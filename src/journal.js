@@ -395,8 +395,7 @@ function validateAlbum(data) {
     data.version !== 1 ||
     !number(g.x, 1100) ||
     !number(g.y, 900) ||
-    !inside(g.x, g.y) ||
-    blocked(g.x, g.y) ||
+    !dryGround(g.x, g.y) ||
     !integer(g.stage, 5) ||
     !number(g.power, 100) ||
     typeof g.ride !== "boolean" ||
@@ -413,7 +412,9 @@ function validateAlbum(data) {
     (g.stage !== 5 && (p.task || p.round))
   )
     throw Error();
-  const { x, y, stage, power, ride, distance, seen, gems } = g;
+  const [x, y] = savedPosition(g.x, g.y);
+  if (blocked(x, y)) throw Error();
+  const { stage, power, ride, distance, seen, gems } = g;
   const { task, round, seconds, finished, paint } = p;
   return {
     x,
@@ -454,6 +455,7 @@ function importAlbum() {
             failDrive("");
             clearPolice();
             s = candidate;
+            restorePrison();
             boost = 0;
             until = 0;
             applyHelmet();
