@@ -120,7 +120,8 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Läänetuule järel.** Seitsmendas loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
-- **Lood.** Kõik 27 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
+- **Lood.** Kõik 28 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
+- **Kadunud paat.** Viimases loos roni Kõpu tuletorni rõdule ja ava E-ga binokkel. Otsi punast Meretähte ning hoia paati vaate keskel, kuni märkamine kinnitatakse. Tule alla ja teata leiust majakavahile.
 - **Kohvikutepäevad ja kalapüük.** 22. loos avad Keskväljakul kohviku. Järgmises loos mine Lehtma kai algusse jalgsi ja vajuta E. Haagi kala kahe täpse vajutusega, kui liikuv joon on rohelises alas. Kalale saad minna ka kohe telefonist.
 - **Hiiumaa heaks.** Vajuta P ja seejärel 0 või klõpsa Facebooki ikoonil. Uusi teateid tuleb ka lugemise ajal. Kerimiseks kasuta hiireratast või nooleklahve. Esc sulgeb grupi. Kell 22–06 häirib rollerimüra magajaid. Mäng salvestab kuni 32 postitust koos sinu meeldimistega.
 - **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata.

@@ -202,4 +202,57 @@ storyDrives.push(
       { text: "Süüta Keskväljaku peotuled", to: squareStop, prop: "lamp", work: 3, time: 170, say: "Uudo • Isa latern põleb jälle. Terve saar näeb seda!" },
     ],
   },
+  {
+    title: "Kadunud paat", at: 4, pay: 135,
+    offer: "Majakavaht • Punane Meretäht ei tulnud sadamasse tagasi. Roni rõdule ja vaata binokliga merele.",
+    steps: [
+      { text: "Roni Kõpu rõdule. Ava E-ga binokkel ja otsi merelt punast paati", to: 4, scopeBoat: true,
+        say: "Majakavaht • Meretäht on leitud! Tule alla ja ütle, kus sa teda nägid." },
+      { text: "Mine alla ja teata leiust majakavahile", to: 4, foot: true, reportBoat: true,
+        say: "Majakavaht • Sain suuna kätte. Saadan sadamasse teate, aitäh." },
+    ],
+  },
 );
+
+// Pick a clear patch of open sea in the binocular camera's field of view.
+// The boat stays put across repeated visits and isn't an enterable vehicle.
+let lostBoatAt, lostBoatModel;
+function lostBoatSpot() {
+  if (lostBoatAt) return lostBoatAt;
+  const eye = tower.base + tower.top + 1.62, water = SEA + 0.6;
+  let best = Infinity;
+  for (const range of [280, 320, 370, 430, 500, 580, 660, 740]) {
+    const score = Math.abs(Math.atan2(eye - water, range) - 0.055);
+    if (score >= best) continue;
+    for (let i = 0; i < 48; i++) {
+      const a = i * pi / 24, dx = sin(a) * range, dz = -cos(a) * range;
+      const x = tower.x + dx, z = tower.z + dz;
+      if (!afloat(x, z)) continue;
+      let clear = true;
+      for (let t = 0.05; t < 1; t += 0.05) {
+        if (ground(tower.x + dx * t, tower.z + dz * t) + 1 >= eye + (water - eye) * t) {
+          clear = false;
+          break;
+        }
+      }
+      if (!clear) continue;
+      best = score;
+      lostBoatAt = [x, z];
+      break;
+    }
+  }
+  return lostBoatAt;
+}
+function showLostBoat(active) {
+  const pos = active && lostBoatSpot();
+  if (pos && !lostBoatModel) {
+    lostBoatModel = boatModel(0xb72d27, "MERETÄHT");
+    scene.add(lostBoatModel);
+  }
+  if (!lostBoatModel) return;
+  lostBoatModel.visible = !!pos;
+  if (pos) {
+    lostBoatModel.position.set(pos[0], SEA + sin(clock * 1.2) * 0.07, pos[1]);
+    lostBoatModel.rotation.set(0, 0.8, sin(clock * 1.2) * 0.025);
+  }
+}

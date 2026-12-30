@@ -215,7 +215,19 @@ function ladderCamera(dt) {
 }
 // The nearest known place in the middle of the view.
 function scopeTarget() {
-  const { aim, zoom } = craft.scope, seen = [...places.slice(0, 10).filter((p, i) => i !== 4).map(([x, z, name]) => [name, x, z]), ...villages, ...landmarks.map(({ name, at }) => [name, ...at])]
+  if (!craft?.scope || !onGallery()) return;
+  const { aim, zoom } = craft.scope, half = zoom * pi / 360;
+  if (drive?.steps[drive.step]?.scopeBoat) {
+    const boat = lostBoatSpot();
+    if (boat) {
+      const [x, z] = boat, d = dist(x, z);
+      const off = Math.abs(angleGap(Math.atan2(x - s.x, s.y - z), aim));
+      const pitch = Math.atan2(SEA + 0.6 - craft.alt - 1.62, d);
+      if (off < Math.min(half, 0.07) && Math.abs(pitch + 0.055) < half)
+        return { id: "lostBoat", name: "Meretäht", d, off };
+    }
+  }
+  const seen = [...places.slice(0, 10).filter((p, i) => i !== 4).map(([x, z, name]) => [name, x, z]), ...villages, ...landmarks.map(({ name, at }) => [name, ...at])]
     .map(([name, x, z]) => ({ name, d: dist(x, z), off: Math.abs(angleGap(Math.atan2(x - s.x, s.y - z), aim)) }))
     .filter(({ d, off }) => d > 20 && off < (zoom * pi) / 180 / 2);
   return seen.sort((a, b) => a.d - b.d)[0];
@@ -245,6 +257,9 @@ function drawScope(W, H, scope = craft?.scope, found = scope === craft?.scope ? 
   ctx.restore();
   shade(Math.round(((scope.aim * 180) / pi + 720) % 360) + "°   •   " + Math.round(57 / scope.zoom) + "×", x, y - r * 0.38, 18, ui.cream, "center");
   if (found) shade(found.name + "  " + Math.round(found.d) + " m", x, y - r * 0.38 + 34, 28, ui.gold, "center", 900);
+  if (found?.id === "lostBoat") shade("Hoia paat vaate keskel", x, y + 44, 18, ui.cream, "center");
+  if (scope === craft?.scope && drive?.steps[drive.step]?.reportBoat)
+    shade("Meretäht leitud!   E   Sulge binokkel ja mine alla", x, y + 44, 18, ui.gold, "center");
 }
 function ladderRows() {
   const c = craft, rows = [];
