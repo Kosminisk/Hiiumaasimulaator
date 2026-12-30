@@ -511,6 +511,39 @@ with sync_playwright() as pw:
                 camYaw=0;one.g.position.set(s.x,0,s.y-1);clock+=1;punch()
                 if(!one.push||!stars)throw Error('Punch')
                 clearPolice();one.push=null
+                {
+                    const [far,near]=people.filter(p=>p!==officer&&p!==rider3&&!p.off)
+                    const before=[far,near].map(p=>[p.g.position.clone(),p.g.scale.clone(),p.ouch,p.g.visible])
+                    const start=new T.Vector3(754,ground(754,270)+1.3,270),end=start.clone()
+                    end.z-=4.6
+                    const oldOfficer=officer.g.position.clone(),wasOff=officer.off
+                    const trace=()=>traceAction(start,end,.05,true)?.person
+                    try{
+                        for(const [p,z] of [[far,267],[near,269]])p.g.position.set(754,ground(754,z),z)
+                        far.g.visible=near.g.visible=true
+                        if(trace()!==near)throw Error('Nearest toy hit')
+                        near.g.visible=false
+                        if(trace()!==far)throw Error('Invisible target')
+                        near.g.visible=true
+                        officer.off=false;officer.g.position.set(754,start.y-1.3,269.5)
+                        if(trace()!==near||traceAction(start,end,.13,false)?.person!==near)throw Error('Officer targeted')
+                        const toy={kind:'water',m:new T.Group()}
+                        toy.m.scale.setScalar(.05);toy.m.position.copy(end)
+                        if(!shotHits(toy,start)||near.ouch!==clock+2.5)throw Error('Swept water')
+                        near.g.scale.setScalar(.55)
+                        if(trace()!==far)throw Error('Toy above small person')
+                        near.g.scale.setScalar(1)
+                        obstacles.push([754,269.5,.4,.01])
+                        try{
+                            if(trace()||traceAction(start,end,.13,false)?.person)throw Error('Hit through thin wall')
+                        }finally{obstacles.pop()}
+                        start.y=end.y=ground(754,270)+2.4
+                        if(trace())throw Error('Toy above heads')
+                    }finally{
+                        officer.g.position.copy(oldOfficer);officer.off=wasOff
+                        ;[far,near].forEach((p,i)=>{p.g.position.copy(before[i][0]);p.g.scale.copy(before[i][1]);p.ouch=before[i][2];p.g.visible=before[i][3]})
+                    }
+                }
                 // New Game must return a borrowed BMW without blocking the red car.
                 newGame()
                 const green=findPlate('325 KRD')
@@ -655,6 +688,41 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert len(result["gems"]) >= 5
         if "disable" not in mode:
+            page.evaluate("""()=>{
+                const saved = {s, keys, route, velocity, yaw, hop}, x=754, z=270;
+                const walker = scene.children.find(o=>o.name==='Jalutaja');
+                for(const g of [officer.g, liida.person.g, walker, rider3.g]){
+                  const pos=g.position.clone(), visible=g.visible, off=officer.off;
+                  g.position.set(x,ground(x,z),z);
+                  officer.off=false;
+                  const run=(offset=0,show=true,height=0)=>{
+                    s={...saved.s,foot:true,ride:false,car:false,scooter:false,x:x+offset,y:z+1.6};
+                    velocity=yaw=0;hop=height;keys={w:true,shift:true};route=[];g.visible=show;
+                    for(let n=0;n<36;n++)update(.03);
+                  }
+                  run();
+                  if(g===rider3.g){
+                    if(s.y>=z)throw Error('Passenger blocked walking')
+                  }else{
+                    if(Math.abs(dist(x,z)-.32*(1+g.scale.x))>.01)throw Error('Walked into pedestrian')
+                    if(Math.abs(velocity)>.01)throw Error('Stored sprint speed on contact')
+                    keys={s:true}
+                    for(let n=0;n<30;n++)update(.03)
+                    if(s.y<z+1)throw Error('Could not back away')
+                    run(.15)
+                    if(s.y>=z || s.x<x+.5)throw Error('Could not slide around NPC')
+                    run(0,false)
+                    if(s.y>=z)throw Error('Invisible NPC blocked walking')
+                    run(0,true,2.1)
+                    if(s.y>=z)throw Error('NPC blocked above head')
+                    run();keys={};route=[[x,z-2],[x,z]]
+                    for(let n=0;route.length&&n<80;n++)update(.03)
+                    if(route.length||dist(x,z-2)>.01)throw Error('Pedestrian blocked GPS')
+                  }
+                  g.position.copy(pos);g.visible=visible;officer.off=off;
+                }
+                ;({s,keys,route,velocity,yaw,hop}=saved)
+              }""")
             # A borrowed car survives a reload, exists once, and the red one is not lost.
             page.evaluate("s.money=-10;s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()

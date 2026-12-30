@@ -1,9 +1,9 @@
 // Cars and gulls already live in car.js and look.js. Only add pedestrians and ferries.
 let trafficTick = () => {};
+const walkers = [];
 function setupTraffic() {
   if (!renderer) return;
-  const walkers = [],
-    ferries = [];
+  const ferries = [];
   const walkerLooks = [
     { coat: 0xdea638, legs: 0x35507a, hair: 0x6b3a22, top: "tee" },
     { coat: 0x7d3445, legs: 0x2a2d35, hair: 0x2a1c14, top: "tank", long: true, slim: true },

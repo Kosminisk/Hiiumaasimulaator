@@ -1249,9 +1249,14 @@
         velocity *= Math.exp(-dt * 2.5);
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
-      if (route.length && step === d) route.pop();
+      let reached = step === d;
+      if (renderer && s.foot && !s.car && !s.scooter)
+        [x, y, reached] = walkPastPeople(x, y, free, reached);
+      if (route.length && reached) route.pop();
       if (u) face = Math.sign(u);
       const travelled = Math.hypot(x - s.x, y - s.y);
+      // A full stop against a pedestrian must not store sprint momentum.
+      if (s.foot && !s.car && !s.scooter && !route.length && dt > 0 && travelled < 1e-8) velocity = 0;
       s.x = x;
       s.y = y;
       s.distance += travelled;

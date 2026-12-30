@@ -166,9 +166,11 @@ function fireGadget() {
   free.kind = armed;
   free.m.material = mat(kind.tone);
   free.m.scale.setScalar(armed === "potato" ? 0.075 : armed === "water" ? 0.05 : 0.035);
-  free.m.position.set(s.x + cos(camYaw) * 0.3 + sin(camYaw) * 0.6, ground(s.x, s.y) + hop + 1.42, s.y + sin(camYaw) * 0.3 - cos(camYaw) * 0.6);
+  const start = new T.Vector3(s.x, handHeight(), s.y);
+  free.m.position.set(s.x + cos(camYaw) * 0.3 + sin(camYaw) * 0.6, start.y, s.y + sin(camYaw) * 0.3 - cos(camYaw) * 0.6);
   free.v.set(sin(camYaw) * kind.speed, armed === "water" ? 2.6 : 1.6, -cos(camYaw) * kind.speed);
-  free.m.visible = true;
+  // The barrel can already be on the other side of a thin wall.
+  free.m.visible = !shotHits(free, start);
   free.life = 2.5;
   gadgetSound(armed);
   return true;
@@ -181,8 +183,9 @@ function punch() {
   punchAt = clock;
   punchSide = 1 - punchSide;
   yaw = camYaw;
-  const x = s.x + sin(camYaw) * 1.05, z = s.y - cos(camYaw) * 1.05;
-  const hit = people.find((p) => !p.off && p !== officer && Math.hypot(p.g.position.x - x, p.g.position.z - z) < 0.85);
+  const start = new T.Vector3(s.x, handHeight(), s.y);
+  const end = new T.Vector3(s.x + sin(yaw) * 0.91, start.y, s.y - cos(yaw) * 0.91);
+  const hit = traceAction(start, end, 0.13, false)?.person;
   if (hit) {
     hit.ouch = clock + 2.5;
     hit.push = [sin(camYaw), -cos(camYaw), clock + 0.35];
@@ -205,44 +208,110 @@ function gadgetSound(kind) {
     o.stop(t + 0.2);
   } catch {}
 }
-function shotHits(p) {
-  const { x, y, z } = p.m.position, close = (o, r) => Math.hypot(o.x - x, o.z - z) < r && y - o.y < 2;
-  for (const cop of cops)
-    if (cop.on && close(cop.car.position, 2)) {
-      if (p.kind !== "water") cop.stall = clock + 7;
-      if (p.kind === "potato") say("Politseiauto summuti on kartulit täis!");
-      return true;
+function handHeight() {
+  return ground(s.x, s.y) + rampHeight(s.x, s.y) + hop + 1.42 - 0.47 * crouchAmount;
+}
+// A segment ends at its first contact. Test the posed body parts in their
+// own coordinates so a raised arm, a short figure and a jump all matter.
+const actionTrace = {
+  ray: new T.Ray(), local: new T.Ray(), inverse: new T.Matrix4(),
+  box: new T.Box3(), point: new T.Vector3(), padding: new T.Vector3(),
+};
+function traceAction(start, end, radius, toy) {
+  const { ray, local, inverse, box, point, padding } = actionTrace;
+  const length = start.distanceTo(end);
+  ray.origin.copy(start);
+  ray.direction.subVectors(end, start).normalize();
+  let nearest = length + 1e-8, hit = null;
+  function test(kind, target, matrix) {
+    const path = matrix ? local.copy(ray).applyMatrix4(inverse.copy(matrix).invert()) : ray;
+    if (box.containsPoint(path.origin)) point.copy(path.origin);
+    else if (!path.intersectBox(box, point)) return;
+    if (matrix) point.applyMatrix4(matrix);
+    const d = start.distanceTo(point);
+    if (d < nearest) {
+      nearest = d;
+      hit = kind ? { [kind]: target } : {};
     }
-  for (const t of traffic)
-    if (close(t.car.position, 2)) {
-      if (p.kind !== "water") {
-        t.stall = clock + 5;
-        crime(1, "Juht • Kes siin loobib?!");
-      }
-      return true;
+  }
+  for (const [x, z, w, h] of obstacles) {
+    if (Math.abs(x - start.x) > w + length + radius || Math.abs(z - start.z) > h + length + radius) continue;
+    box.min.set(x - w, -Infinity, z - h);
+    box.max.set(x + w, Infinity, z + h);
+    box.expandByScalar(radius);
+    test();
+  }
+  for (const p of people) {
+    if (p.off || !p.g.visible || p === rider3 || p === officer || p === liida?.person || liida?.pupils.includes(p)) continue;
+    const g = p.g;
+    if (Math.hypot(g.position.x - start.x, g.position.z - start.z) > length + radius + g.scale.length()) continue;
+    g.updateWorldMatrix(true, true);
+    g.traverseVisible((part) => {
+      if (!part.isMesh || part.material !== fleshMaterial) return;
+      const geo = part.geometry;
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      padding.setFromMatrixScale(part.matrixWorld);
+      padding.set(radius / padding.x, radius / padding.y, radius / padding.z);
+      box.copy(geo.boundingBox).expandByVector(padding);
+      test("person", p, part.matrixWorld);
+    });
+  }
+  if (toy) {
+    function carHit(one, kind) {
+      if (one.car.position.distanceTo(start) > length + 3) return;
+      one.car.updateWorldMatrix(true, false);
+      box.min.set(-0.96, 0, -2);
+      box.max.set(0.96, 2, 2);
+      box.expandByScalar(radius);
+      test(kind, one, one.car.matrixWorld);
     }
-  for (const one of people)
-    if (!one.off && one !== officer && close(one.g.position, 0.7)) {
-      one.ouch = clock + 2.5;
-      if (p.kind !== "water") crime(1);
-      return true;
+    for (const cop of cops) if (cop.on) carHit(cop, "cop");
+    for (const driver of traffic) carHit(driver, "driver");
+    for (const bottle of bottles) if (bottle.visible) {
+      box.min.copy(bottle.position).addScalar(-0.1);
+      box.max.copy(bottle.position).addScalar(0.1);
+      box.min.y = bottle.position.y;
+      box.max.y = bottle.position.y + 0.55;
+      box.expandByScalar(radius);
+      test("bottle", bottle);
     }
-  for (const b of bottles)
-    if (b.visible && close(b.position, 0.8)) {
-      b.visible = false;
-      bell();
-      return true;
-    }
-  return y < ground(x, z) || blocked(x, z);
+  }
+  // Check terrain only as far as the nearest solid hit.
+  const steps = Math.max(1, Math.ceil(nearest / 0.25));
+  for (let i = 0; i <= steps; i++) {
+    const { x, y, z } = ray.at(nearest * i / steps, point);
+    if (y - radius <= ground(x, z) + rampHeight(x, z)) return {};
+  }
+  return hit;
+}
+function shotHits(p, start = p.m.position) {
+  const hit = traceAction(start, p.m.position, p.m.scale.x, true);
+  if (!hit) return false;
+  const { cop, driver, person, bottle } = hit;
+  if (cop) {
+    if (p.kind !== "water") cop.stall = clock + 7;
+    if (p.kind === "potato") say("Politseiauto summuti on kartulit täis!");
+  } else if (driver && p.kind !== "water") {
+    driver.stall = clock + 5;
+    crime(1, "Juht • Kes siin loobib?!");
+  } else if (person) {
+    person.ouch = clock + 2.5;
+    if (p.kind !== "water") crime(1);
+  } else if (bottle) {
+    bottle.visible = false;
+    bell();
+  }
+  return true;
 }
 function updateGadgets(dt) {
   for (const p of shots) {
     if (!p.m.visible) continue;
-    // Small steps, so a fast potato cannot pass through a car.
+    const start = new T.Vector3();
     for (let i = 0; i < 4 && p.m.visible; i++) {
       p.v.y -= (9.8 * dt) / 4;
+      start.copy(p.m.position);
       p.m.position.addScaledVector(p.v, dt / 4);
-      if (shotHits(p)) p.m.visible = false;
+      if (shotHits(p, start)) p.m.visible = false;
     }
     p.life -= dt;
     if (p.life < 0) p.m.visible = false;
