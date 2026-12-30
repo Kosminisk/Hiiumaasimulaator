@@ -79,8 +79,8 @@ with sync_playwright() as p:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})")
-    page.goto((root / "Hiiumaa.html").as_uri())
-    page.wait_for_function("typeof myCar !== 'undefined' && !!myCar && !!roadGap", timeout=60000)
+    page.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
+    page.wait_for_function("typeof myCar !== 'undefined' && !!myCar && !!roadGap", timeout=120000)
     page.wait_for_timeout(1000)
     result = page.evaluate(measure)
     browser.close()

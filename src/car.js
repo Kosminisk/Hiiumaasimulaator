@@ -425,7 +425,7 @@ function placeCars(byPlate = new Map()) {
   for (const [colour, plate, x, z, a] of [
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
     [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
-    [0xb4b9bd, "320 HEL", ...clearSpot(980, 484, 6, 2.5), 1.9],
+    [0xb4b9bd, "320 HEL", ...clearSpot(...worldAt(980, 484), 6, 2.5), 1.9],
   ]) {
     if (mine !== plate) parkCar(byPlate.get(plate) || e36(colour, plate), x, z, a);
   }
@@ -527,7 +527,7 @@ function driveCar(turn, gas, dt) {
   const spec = carSpec();
   if (spec) return driveFourWheels(spec, turn, gas, dt);
   const kit = myCar.userData.kit,
-    rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
+    rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
     brake = keys[" "],
     top = kit.top * (keys.shift ? 1.39 : 1) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
@@ -582,7 +582,7 @@ function driftScore(dt) {
     ride.points += Math.abs(ride.side) * speed * dt * ride.times * 2;
     ride.rest = 1.4;
   } else if (ride.points && (ride.rest -= dt) < 0) {
-    const points = Math.round(ride.points), pay = Math.min(10, Math.floor(points / 600));
+    const points = Math.round(ride.points), pay = Math.min(economy.drift.most, Math.floor(points / economy.drift.points) * 4);
     if (points >= 300) {
       const best = points > s.drift;
       s.drift = Math.max(s.drift, points);
@@ -768,7 +768,7 @@ function engineSound() {
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
-    engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
+    engine.gain.gain.setTargetAtTime(s.car && outOfFuel() ? 0 : 0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}
 }
 function settleBody(car) {
@@ -794,6 +794,7 @@ function updateCars(dt) {
   for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
   vehicleTick(dt);
+  fuelTick(dt);
   engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;

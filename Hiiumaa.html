@@ -261,7 +261,127 @@ THE SOFTWARE.
     "use strict";
     const canvas = document.querySelector("canvas"),
       c = canvas.getContext("2d");
-    const coast = [
+    // The size of the island. Data is written in map units (see AGENTS.md). worldAt
+// turns them into metres in the game: the distance between places grows, while
+// each place keeps its own size, so houses, yards and quays stay as they were built.
+const WORLD_SCALE = 2.5;
+// The island grows around Kärdla. The town and its airport keep their old positions.
+const unitKm = 0.0575 / WORLD_SCALE; // One metre in the game stands for this many real kilometres.
+const mapHeart = [736, 248];
+const MAP = {
+  x: mapHeart[0] * (1 - WORLD_SCALE), z: mapHeart[1] * (1 - WORLD_SCALE),
+  w: 1100 * WORLD_SCALE, h: 890 * WORLD_SCALE,
+};
+const { worldAt, widen, widePath, mapDistance } = (() => {
+  const K = WORLD_SCALE;
+  // Circles that keep their size: x, z, radius. Close ones move together.
+  const circles = [
+    [754, 258, 36], [743, 238, 26], [698, 238, 26], [722, 250, 24], [778, 262, 13], [664, 272, 14], [653, 261, 17], // Kärdla
+    [808, 246, 16], [829, 246, 17], [850, 246, 14], [840, 260, 16], // Airport
+    [570, 300, 36], [775, 553, 32], [210, 391, 34], [626, 99, 32], [602, 787, 32], [985, 490, 30], [81, 350, 30], [500, 420, 26],
+    [474, 280, 24], [462, 262, 17], [485, 321, 16], [512, 318, 22], [522, 330, 14], [392, 364, 24], [320, 365, 17],
+    [98, 384, 22], [105, 371, 10], [676, 120, 28], [872, 330, 24], [934, 384, 24], [948, 474, 26], [927, 447, 26], [912, 451, 17], [960, 494, 16], [975, 521, 14], // Heltermaa with its shore
+    [1034, 530, 24], [842, 526, 24], [858, 532, 14], [826, 630, 24], [850, 628, 16], [790, 645, 30],
+    [690, 690, 24], [622, 752, 24], [566, 770, 16], [585, 760, 10], [512, 668, 24], [516, 612, 24], [648, 500, 24], [676, 540, 24],
+    [722, 336, 24], [812, 384, 44], [452, 470, 18], [600, 135, 16], [640, 122, 10], [735, 580, 16], [812, 411, 10],
+  ];
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2];
+  const groups = [];
+  for (const one of circles) {
+    const near = groups.filter((g) => g.some((c) => gap(c, one) < 5));
+    const joined = [one, ...near.flat()];
+    for (const g of near) groups.splice(groups.indexOf(g), 1);
+    groups.push(joined);
+  }
+  for (const g of groups) {
+    g.home = g.some((c) => c[0] === 754 && c[1] === 258);
+    g.x = g.home ? mapHeart[0] : g.reduce((n, c) => n + c[0], 0) / g.length;
+    g.z = g.home ? mapHeart[1] : g.reduce((n, c) => n + c[1], 0) / g.length;
+  }
+  for (const g of groups)
+    g.band = Math.min(24, ...groups.filter((o) => o !== g).flatMap((o) => o.flatMap((a) => g.map((b) => gap(a, b) / 2))));
+  const reach = (g, x, z) => {
+    let d = Infinity;
+    for (const [a, b, r] of g) d = Math.min(d, Math.hypot(a - x, b - z) - r);
+    return d;
+  };
+  const inPlace = (x, z) => groups.some((g) => reach(g, x, z) <= 0);
+  function worldAt(x, z) {
+    for (const g of groups) {
+      const t = reach(g, x, z) / g.band;
+      if (t >= 1) continue;
+      const w = t <= 0 ? 1 : 1 - t * t * (3 - 2 * t);
+      return [x + (K - 1) * (x - mapHeart[0] - w * (x - g.x)), z + (K - 1) * (z - mapHeart[1] - w * (z - g.z))];
+    }
+    return [x + (K - 1) * (x - mapHeart[0]), z + (K - 1) * (z - mapHeart[1])];
+  }
+  // Move a position in data once. Anything after x and z, such as a heading, stays.
+  const source = new Map();
+  function widen(at) {
+    if (source.has(at)) return at;
+    source.set(at, [at[0], at[1]]);
+    [at[0], at[1]] = worldAt(at[0], at[1]);
+    return at;
+  }
+  // How many times longer the trip between two widened positions became.
+  function mapDistance(a, b) {
+    const p = source.get(a), q = source.get(b);
+    if (!p || !q) return K;
+    const old = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    return old < 1 ? 1 : Math.max(1, Math.min(2 * K, Math.hypot(a[0] - b[0], a[1] - b[1]) / old));
+  }
+  // A line in map units as a line in the game. `round` cuts the corners of a road.
+  function widePath(points, round = false) {
+    let line = points;
+    if (round) {
+      // Round the corners a little so the asphalt has no sharp kinks.
+      line = [points[0]];
+      for (let i = 1; i < points.length - 1; i++) {
+        const [x, z] = points[i], most = inPlace(x, z) ? 9 : 5;
+        const cut = ([a, b]) => {
+          const L = Math.hypot(a - x, b - z), t = Math.min(most, L * 0.35) / L;
+          return [x + (a - x) * t, z + (b - z) * t];
+        };
+        const p = cut(points[i - 1]), q = cut(points[i + 1]);
+        for (let j = 0; j <= 6; j++) {
+          const t = j / 6, u = 1 - t;
+          line.push([u * u * p[0] + 2 * u * t * x + t * t * q[0], u * u * p[1] + 2 * u * t * z + t * t * q[1]]);
+        }
+      }
+      line.push(points.at(-1));
+    }
+    const put = (p) => Object.assign(worldAt(...p), { map: p }), out = [put(line[0])];
+    // Add points only where the island stretches unevenly.
+    const split = (p, q, a, b, depth) => {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      let bend = 0;
+      for (let k = 1; k < 16 && bend < 0.15; k++) {
+        const [x, z] = worldAt(p[0] + ((q[0] - p[0]) * k) / 16, p[1] + ((q[1] - p[1]) * k) / 16);
+        bend = Math.abs((x - a[0]) * (b[1] - a[1]) - (z - a[1]) * (b[0] - a[0])) / L;
+      }
+      if (bend >= 0.15 && depth < 9) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], c = put(m);
+        split(p, m, a, c, depth + 1);
+        split(m, q, c, b, depth + 1);
+      } else out.push(b);
+    };
+    for (let i = 1; i < line.length; i++) split(line[i - 1], line[i], out.at(-1), put(line[i]), 0);
+    return out;
+  }
+  return { worldAt, widen, widePath, mapDistance };
+})();
+// Older saves hold positions in map units.
+function widerSave(game) {
+  if (!game || game.map === 2) return game;
+  const moved = { ...game, map: 2 }, fits = (x, z) => Number.isFinite(x) && x >= 0 && x <= 1100 && Number.isFinite(z) && z >= 0 && z <= 900;
+  if (fits(game.x, game.y)) [moved.x, moved.y] = worldAt(game.x, game.y);
+  if (Array.isArray(game.carAt) && fits(...game.carAt)) moved.carAt = [...worldAt(...game.carAt), ...game.carAt.slice(2)];
+  if (Number.isFinite(game.distance)) moved.distance = game.distance * WORLD_SCALE;
+  delete moved.best; // The sprint is longer now.
+  return moved;
+}
+
+    const mapCoast = [
       [487, 228],
       [488, 237],
       [499, 238],
@@ -796,17 +916,12 @@ THE SOFTWARE.
       fn();
       ctx.restore();
     }
-    const land = new Path2D();
+    const coast = widePath([...mapCoast, mapCoast[0]]).slice(0, -1);
+    const land = new Path2D(), sheetLand = new Path2D();
+    for (let p of mapCoast) sheetLand.lineTo(...p);
+    sheetLand.closePath();
     for (let p of coast) land.lineTo(...p);
     land.closePath();
-    // Causeways carry the Kassari road over shallow water. Pairs of ends, 7 units to each side.
-    const dams = new Path2D();
-    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]]) {
-      const L = Math.hypot(a - x, b - z), u = ((a - x) / L) * 7, v = ((b - z) / L) * 7;
-      dams.moveTo(x - u - v, z - v + u);
-      for (const p of [[a + u - v, b + v + u], [a + u + v, b + v - u], [x - u + v, z - v - u]]) dams.lineTo(...p);
-      dams.closePath();
-    }
     const bg = document.createElement("canvas");
     bg.width = 2200;
     bg.height = 1880;
@@ -821,6 +936,7 @@ THE SOFTWARE.
       return seed / 2147483647;
     }
     const places = [
+      // In map units, like the roads.
       [754, 258, "Selver", "Joonas Teller", "Selveri töötaja"],
       [698, 238, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"],
       [570, 300, "Pompsud", "Pompsud", "Sass ja Volli"],
@@ -832,8 +948,9 @@ THE SOFTWARE.
       [81, 350, "Ristna", "Surfar Liis", "Ristna"],
       [500, 420, "Käina tee", "Metsaülem", "Matkarada"],
     ];
+    places.forEach(widen);
 
-    const roads = [
+    const mapRoads = [
       [
         [81, 350],
         [133, 366],
@@ -893,6 +1010,21 @@ THE SOFTWARE.
       [[749, 427], [812, 411], [893, 394]], // Prison
       [[745, 563.5], [745, 590], [749, 613], [764, 621], [779, 637], [802, 645], [830, 626], [850, 612], [866, 594], [873, 580], [866, 556], [866, 518.7]], // Kassari
     ];
+    const roads = mapRoads.map((road) => widePath(road, true));
+    // Causeways carry the Kassari road over shallow water, 7 units to each side.
+    const dams = new Path2D();
+    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]])
+      for (let i = 1; i < roads[15].length; i++) {
+        const p = roads[15][i - 1], q = roads[15][i], near = ([u, v]) => {
+          const t = Math.max(0, Math.min(1, ((u - x) * (a - x) + (v - z) * (b - z)) / ((a - x) ** 2 + (b - z) ** 2)));
+          return Math.hypot(u - x - (a - x) * t, v - z - (b - z) * t) < 3;
+        };
+        if (!near([(p.map[0] + q.map[0]) / 2, (p.map[1] + q.map[1]) / 2])) continue;
+        const L = Math.hypot(q[0] - p[0], q[1] - p[1]), u = ((q[0] - p[0]) / L) * 7, v = ((q[1] - p[1]) / L) * 7;
+        dams.moveTo(p[0] - u - v, p[1] - v + u);
+        for (const c of [[q[0] + u - v, q[1] + v + u], [q[0] + u + v, q[1] + v - u], [p[0] - u + v, p[1] - v - u]]) dams.lineTo(...c);
+        dams.closePath();
+      }
     function pine() {
       box(-1, 0, 3, 7, "#785744");
       line(
@@ -955,15 +1087,15 @@ THE SOFTWARE.
       ctx.strokeStyle = col;
       ctx.lineWidth = w;
       ctx.lineJoin = "round";
-      ctx.stroke(land);
+      ctx.stroke(sheetLand);
     }
     ctx.save();
-    ctx.clip(land);
+    ctx.clip(sheetLand);
     box(0, 0, 1100, 900, "#bcd67d");
     for (let i = 0; i < 1100; i++) {
       let x = rnd() * 1100,
         y = rnd() * 850;
-      if (!inside(x, y)) continue;
+      if (!ctxMap.isPointInPath(sheetLand, x, y)) continue;
       dot(
         x,
         y,
@@ -976,7 +1108,7 @@ THE SOFTWARE.
     for (let i = 0; i < 240; i++) {
       let x = rnd() * 1100,
         y = rnd() * 850;
-      if (inside(x, y))
+      if (ctxMap.isPointInPath(sheetLand, x, y))
         for (let j = 0; j < 10; j++)
           at(x + rnd() * 55 - 27, y + j * 4, 0.45 + rnd() * 0.44, pine);
     }
@@ -984,7 +1116,7 @@ THE SOFTWARE.
       [11, "#aa8c54"],
       [8, "#fff0bb"],
     ])
-      for (let r of roads) line(r, col, w);
+      for (let r of mapRoads) line(r, col, w);
     ctx.restore();
     txt("V Ä I N A M E R I", 908, 750, 16, "#c8f7ed", "center");
     txt("L Ä Ä N E M E R I", 233, 609, 17, "#d7f8e9", "center");
@@ -1061,7 +1193,7 @@ THE SOFTWARE.
       });
     }
     function landmark(i, t) {
-      let [x, y, name] = places[i];
+      const name = places[i][2], [x, y] = onSheet(places[i]);
       at(x, y, 1, () => {
         ctx.save();
         ctx.scale(1, 0.32);
@@ -1142,6 +1274,7 @@ THE SOFTWARE.
       });
     }
     const state = () => ({
+      map: 2, // Positions in metres. Saves without it are in map units.
       x: 754,
       y: 270,
       stage: 0,
@@ -1153,7 +1286,7 @@ THE SOFTWARE.
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {},
+      damage: {}, fuel: {},
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -1178,12 +1311,13 @@ THE SOFTWARE.
       try { localStorage.hiiu1backup = localStorage.hiiu1; } catch {}
     }
     function readLocalState(raw) {
-      const defaults = state(), data = JSON.parse(raw);
+      const defaults = state(), stored = JSON.parse(raw), data = widerSave(stored);
       if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
       // Preserve optional fields from older and newer saves, but never install a
       // partial or wrong-typed state before the early startup checks succeed.
       const game = { ...defaults, ...data };
       const original = JSON.stringify(game);
+      if (data !== stored) backupLocalState();
       for (const [key, fallback] of Object.entries(defaults)) {
         if (["carAt", "x", "y"].includes(key)) continue;
         const value = game[key];
@@ -1191,8 +1325,8 @@ THE SOFTWARE.
             fallback !== null && (typeof value !== typeof fallback ||
               (typeof fallback === "number" && !Number.isFinite(value)))) game[key] = fallback;
       }
-      const onMap = (x, y) => Number.isFinite(x) && x >= 0 && x <= 1100 &&
-        Number.isFinite(y) && y >= 0 && y <= 900;
+      const onMap = (x, y) => Number.isFinite(x) && x >= MAP.x && x <= MAP.x + MAP.w &&
+        Number.isFinite(y) && y >= MAP.z && y <= MAP.z + MAP.h;
       const parked = game.carAt;
       if (!Array.isArray(parked) || parked.length !== 3 || !onMap(parked[0], parked[1]) || !Number.isFinite(parked[2])) {
         game.carAt = defaults.carAt;
@@ -1207,6 +1341,7 @@ THE SOFTWARE.
       if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
       game.damage = savedDamage(game.damage);
+      game.fuel = savedFuel(game.fuel);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1229,7 +1364,7 @@ THE SOFTWARE.
     }
     function nearest() {
       let best = -1,
-        d = mapOpen ? 32 : 16;
+        d = mapOpen ? 32 * WORLD_SCALE : 16;
       places.forEach(([x, y], i) => {
         if (dist(x, y) < d) {
           best = i;
@@ -1304,13 +1439,10 @@ THE SOFTWARE.
       save();
     }
     // Breadth-first search over a five-unit grid. Keep diagonal moves on land.
-    const safe = new Uint8Array(40000);
-    ctxMap.lineWidth = 7.2;
-    for (let k = 0; k < safe.length; k++) {
-      const x = (k % 220) * 5,
-        y = Math.floor(k / 220) * 5;
-      safe[k] = ctxMap.isPointInPath(dams, x, y) || (inside(x, y) && !ctxMap.isPointInStroke(land, x, y));
-    }
+    const navWide = 220 * WORLD_SCALE, navHigh = 180 * WORLD_SCALE;
+    const safe = new Uint8Array(navWide * navHigh); // Filled by makeHeights.
+    const navAt = (k) => [MAP.x + (k % navWide) * 5, MAP.z + Math.floor(k / navWide) * 5];
+    const navPrev = new Int32Array(safe.length), navCosts = new Float64Array(safe.length);
     function go(x, y) {
       route = [];
       if (!inside(x, y)) {
@@ -1349,14 +1481,26 @@ THE SOFTWARE.
       }
     }
     function routePart([sx,sy],[x,y],local) {
-      const unit = local ? .5 : 5, left = local ? shop.x-12 : 0, top = local ? shop.z-8 : 0;
-      const id = (x, y) => Math.round((y-top)/unit)*220 + Math.round((x-left)/unit);
-      const point = k => [left+(k%220)*unit, top+Math.floor(k/220)*unit];
+      const unit = local ? .5 : 5, left = local ? shop.x-12 : MAP.x, top = local ? shop.z-8 : MAP.z, row = local ? 220 : navWide;
+      const id = (x, y) => Math.round((y-top)/unit)*row + Math.round((x-left)/unit);
+      const point = k => [left+(k%row)*unit, top+Math.floor(k/row)*unit];
       const start = id(sx,sy),
         end = id(x, y),
-        prev = new Int32Array(40000),
+        prev = navPrev.fill(0),
         queue = [];
-      const costs = new Float32Array(40000).fill(Infinity);
+      const costs = navCosts.fill(Infinity);
+      // Look only at the obstacles beside a step, not at every wall on the island.
+      const beside = new Map();
+      if (!local)
+        for (const one of obstacles) {
+          const [ox, oz, w, d] = one;
+          for (let j = Math.floor((oz - d - top) / unit) - 2; j <= Math.ceil((oz + d - top) / unit) + 2; j++)
+            for (let i = Math.floor((ox - w - left) / unit) - 2; i <= Math.ceil((ox + w - left) / unit) + 2; i++) {
+              const n = j * row + i;
+              if (beside.has(n)) beside.get(n).push(one);
+              else beside.set(n, [one]);
+            }
+        }
       function push(k, cost) {
         const [a, b] = point(k),
           score = cost + Math.hypot(a - x, b - y) / unit;
@@ -1391,7 +1535,8 @@ THE SOFTWARE.
         if (k === end) break;
         if (cost > costs[k] + 0.001) continue;
         let [u, v] = k === start ? [sx,sy] : point(k);
-        for (let step of [1, -1, 220, -220, 221, -221, 219, -219]) {
+        const walls = local ? obstacles : beside.get(k) || [];
+        for (let step of [1, -1, row, -row, row + 1, -row - 1, row - 1, 1 - row]) {
           const n = k + step;
           if (local ? n<0 || n%220>48 || n>=220*33 : !safe[n] && n!==end) continue;
           let [a, b] = n === end ? [x, y] : point(n);
@@ -1399,7 +1544,7 @@ THE SOFTWARE.
             cost + (Math.hypot(u - a, v - b) / unit) * (local || onRoad[n] ? 1 : 2.7);
           if (price >= costs[n] || rampBlocks(u, v, a, b, 0.95)) continue;
           if (
-            obstacles.some(([ox, oz, w, d]) => {
+            walls.some(([ox, oz, w, d]) => {
               const minX = ox - w,
                 maxX = ox + w,
                 minZ = oz - d,
@@ -1435,7 +1580,7 @@ THE SOFTWARE.
       return part;
     }
     function routeSpeed() {
-      if (mapOpen) return s.ride ? 150 : 96;
+      if (mapOpen) return (s.ride ? 150 : 96) * WORLD_SCALE;
       if (s.foot) return isCrouching() ? 2 : 9;
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
@@ -1443,7 +1588,7 @@ THE SOFTWARE.
     }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
-      if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
+      if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
       if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
@@ -1516,6 +1661,7 @@ THE SOFTWARE.
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
           else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
+          if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;
@@ -1557,7 +1703,8 @@ THE SOFTWARE.
       }
     }
     function rider() {
-      at(s.x - 19, s.y + 19, 0.84, () => {
+      const [x, y] = onSheet([s.x, s.y]);
+      at(x - 19, y + 19, 0.84, () => {
         ctx.scale(face, 1);
         dot(0, -12, 24, "#ffe66067");
         if (s.ride) horse(0, -6, 1, spin);
@@ -1628,6 +1775,8 @@ THE SOFTWARE.
         box(-5, -42, 23, 3, gold);
       });
     }
+    // A position on the 1100 units wide sheet of the 2D map.
+    const onSheet = ([x, y]) => [(x - MAP.x) / WORLD_SCALE, (y - MAP.z) / WORLD_SCALE];
     function draw() {
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.drawImage(bg, 0, 0, 1100, 940);
@@ -1647,19 +1796,20 @@ THE SOFTWARE.
         );
       if (route.length) {
         ctx.setLineDash([3, 8]);
-        line([[s.x, s.y], ...route.slice().reverse()], ink, 3);
+        line([[s.x, s.y], ...route.slice().reverse()].map(onSheet), ink, 3);
         ctx.setLineDash([]);
-        dot(...route[0], 6, red);
+        dot(...onSheet(route[0]), 6, red);
       }
       let goal = target();
       if (goal >= 0) {
-        let [x, y] = places[goal];
+        let [x, y] = onSheet(places[goal]);
         dot(x, y - 14, 38 + 4 * Math.sin(clock * 4), "#ffdf5777");
         dot(x, y - 14, 32, gold);
       }
       places.forEach((p, i) => {
         landmark(i, clock);
-        if (s.seen.includes(i)) dot(p[0] - 22, p[1], 5, green);
+        const [x, y] = onSheet(p);
+        if (s.seen.includes(i)) dot(x - 22, y, 5, green);
       });
       rider();
       ctx.restore();
@@ -1678,7 +1828,7 @@ THE SOFTWARE.
       box(1100, 0, 340, 940, ink);
       txt("V Ä N D A V Ä G I", 1127, 53, 18, gold);
       txt(
-        (s.distance * 0.0575).toFixed(1) + " km",
+        (s.distance * unitKm).toFixed(1) + " km",
         1412,
         53,
         17,
@@ -1830,7 +1980,7 @@ THE SOFTWARE.
         if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
         return;
       }
-      if (shopKey(k) || shop.open) return;
+      if (shopKey(k) || shop.open || aidKey(k)) return;
       if (renderer && !mapOpen) {
         if (k === " ") jump();
         if (k === "i") drawGadget();
@@ -1838,7 +1988,7 @@ THE SOFTWARE.
       }
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
       if (phoneKey(k)) return;
-      if (renderer && s.car && k === "9") return repairCar();
+      if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
         if (startStory()) openMission(spot, plan);
@@ -1926,15 +2076,292 @@ THE SOFTWARE.
         return;
       }
       const hit = places.find(
-        ([a, b], i) =>
-          Math.hypot(a - x, b - y + 24) < 29 ||
+        (p, i) => {
+          const [a, b] = onSheet(p);
+          return Math.hypot(a - x, b - y + 24) < 29 ||
           (Math.abs(x - a - (i === 1 ? -40 : i === 0 ? 58 : 0)) < 45 &&
-            Math.abs(y - b - (i === 1 ? -18 : 66)) < 13),
+            Math.abs(y - b - (i === 1 ? -18 : 66)) < 13);
+        },
       );
       if (hit) go(hit[0], hit[1]);
-      else go(x, y - 45);
+      else go(MAP.x + x * WORLD_SCALE, MAP.z + (y - 45) * WORLD_SCALE);
     };
-    // All distances use the same local coordinates as the map.
+    // Every price, wage and fine in one place, plus fuel, petrol stations, repairs and towing.
+const economy = {
+  story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
+  courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
+  jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
+  mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
+  sight: 25, drift: { points: 600, most: 40 },
+  fines: [80, 250, 600], schoolFine: 80, bail: 250, planeRepair: 150,
+  tune: [300, 900, 2400, 6000],
+  fuel: 1.8, canister: { litres: 10, price: 40 }, tow: 150,
+  burn: 8, // Fuel goes this many times faster than in a real car, because the island is small.
+  // price: at the dealer, tank: litres, value: cost of repairing a complete wreck.
+  cars: {
+    sedan: { tank: 39, value: 400 }, hatch: { tank: 42, value: 500 }, van: { tank: 70, value: 900 }, pickup: { tank: 75, value: 1100 },
+    wagon: { tank: 55, value: 700 }, omega: { price: 1200, tank: 75, value: 600 }, e36: { price: 2400, tank: 62, value: 800 },
+    passat: { price: 3200, tank: 62, value: 900 }, z3: { tank: 51, value: 1200 }, e46: { price: 7500, tank: 63, value: 1300 },
+    e60: { price: 12000, tank: 70, value: 1800 }, e92: { price: 28000, tank: 63, value: 2500 },
+  },
+};
+
+// ---- Fuel ----
+function savedFuel(data) {
+  // Litres left per number plate. A car without an entry has a full tank, so older saves start full.
+  return Object.fromEntries(Object.entries(data && typeof data === "object" ? data : {})
+    .filter(([plate, v]) => plate.length <= 24 && Number.isFinite(v) && v >= 0 && v <= 120).slice(-80));
+}
+function carClass() {
+  const spec = carSpec();
+  if (!spec) return null;
+  spec.name ??= Object.keys(carSpecs).find((k) => carSpecs[k] === spec);
+  return economy.cars[spec.name];
+}
+function fuelLeft() {
+  const kind = carClass();
+  return kind ? Math.min(kind.tank, s.fuel?.[myCar.userData.look?.[1]] ?? kind.tank) : 1;
+}
+const outOfFuel = () => fuelLeft() <= 0;
+function setFuel(litres) {
+  (s.fuel ??= {})[myCar.userData.look[1]] = Math.max(0, Math.min(carClass().tank, litres));
+}
+function fuelTick(dt) {
+  if (!s.car || craft || !carSpec()) return;
+  const spec = carSpec(), before = fuelLeft();
+  if (before <= 0) {
+    if (route.length) route = [];
+    return;
+  }
+  // A petrol engine drinks about a third of a litre per kilowatt-hour, a diesel a quarter less.
+  const load = route.length ? 0.18 : Math.abs(telemetry.throttle) * motor.rev;
+  const left = before - dt * economy.burn * (0.0003 + spec.power * load * 0.000094) * (spec.diesel ? 0.75 : 1);
+  setFuel(left);
+  const low = carClass().tank * 0.12;
+  if (left <= 0) {
+    route = [];
+    banner = { top: "Paak on tühi", low: "Peatu ja vajuta 9", until: clock + 5, bad: true };
+    bell();
+    save();
+  } else if (before > low && left <= low) say("Kütus hakkab otsa saama. 9 näitab lähimat tanklat.");
+}
+
+// ---- Petrol stations ----
+// A point on the road, the direction of the road and the side the station stands on.
+const stations = [
+  { name: "Hiiu Kütus Kärdla", road: [653, 260.9], turn: -0.47, side: -1 },
+  { name: "Hiiu Kütus Luidja", road: [319.9, 364.8], turn: -0.13, side: -1 },
+  { name: "Hiiu Kütus Suuremõisa", road: [912.1, 451], turn: 1.39, side: 1 },
+  { name: "Hiiu Kütus Emmaste", road: [513.7, 683.6], turn: 1.27, side: 1 },
+];
+for (const one of stations) {
+  const { turn, side } = one, [x, z] = (one.road = worldAt(...one.road)), c = Math.cos(turn), n = Math.sin(turn);
+  one.spot = (along, out) => [x + c * along - n * side * out, z + n * along + c * side * out];
+  one.at = one.spot(0, 5.9);
+  one.pumps = [one.spot(-3, 8.4), one.spot(3, 8.4)];
+}
+function stationPad(x, z) {
+  for (const { road, turn, side } of stations) {
+    const dx = x - road[0], dz = z - road[1];
+    if (Math.abs(dx) > 18 || Math.abs(dz) > 18) continue;
+    const along = dx * Math.cos(turn) + dz * Math.sin(turn), out = (dz * Math.cos(turn) - dx * Math.sin(turn)) * side;
+    if (Math.abs(along) < 7.6 && out > 2.5 && out < 14.4) return true;
+  }
+  return false;
+}
+function makeStations() {
+  // Called while the village is built: the parts join its batches and the pad keeps trees and grass away.
+  for (const one of stations) {
+    const turn = -one.turn, put = (color, along, out, y, w, h, d, material) => {
+      const [x, z] = one.spot(along, out);
+      fixed(cube, color, x, y, z, w, h, d, turn, material);
+    };
+    put(0xf2efe6, 0, 8.4, 4.5, 11, 0.34, 6.4);
+    put(0x1f6f8b, 0, 8.4, 4.52, 11.1, 0.16, 6.5);
+    for (const along of [-3, 3]) {
+      put(0xc9cdca, along, 8.4, 1.9, 0.24, 5.2, 0.24);
+      put(0xa8aaa5, along, 8.4, 0.02, 2.3, 0.24, 1, surfaces.concrete);
+      put(0xf2efe6, along - 0.6, 8.4, 0.86, 0.72, 1.5, 0.5);
+      put(0x1f6f8b, along - 0.6, 8.4, 1.66, 0.74, 0.2, 0.52);
+      put(0x14202a, along - 0.6, 8.4, 1.3, 0.5, 0.3, 0.54);
+      put(0x202326, along - 0.15, 8.4, 0.95, 0.1, 0.5, 0.2);
+    }
+    put(0xe9e4d6, 0, 12.8, 1.35, 5.4, 3.1, 2.8);
+    put(0x1f6f8b, 0, 12.8, 2.98, 5.8, 0.24, 3.2);
+    put(0x22323a, -1, 11.38, 1.45, 2.6, 1.3, 0.08);
+    put(0x4b5a5e, 1.7, 11.38, 1.1, 1, 2.2, 0.08);
+    // The price sign faces both ways along the road.
+    put(0x1f6f8b, -6.6, 5.2, 1.7, 0.24, 3.9, 1.5);
+    for (const face of [1, -1]) {
+      const [x, z] = one.spot(-6.6 + face * 0.14, 5.2);
+      board(x, 2.55, z, 1.3, 1.9, (g, w, h) => {
+        g.fillStyle = "#f8f4e8";
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "#1f6f8b";
+        g.textAlign = "center";
+        g.font = `900 ${w * 0.27}px sans-serif`;
+        g.fillText("HIIU", w / 2, h * 0.24);
+        g.fillText("KÜTUS", w / 2, h * 0.44, w * 0.9);
+        g.fillStyle = "#c9393f";
+        g.fillText(economy.fuel.toFixed(2).replace(".", ","), w / 2, h * 0.78, w * 0.9);
+      }, 0.35, turn + face * pi / 2);
+    }
+    for (const [x, z] of one.pumps) obstacles.push([x, z, 0.75, 0.75]);
+    for (const along of [-1.6, 1.6]) obstacles.push([...one.spot(along, 12.8), 1.6, 1.6]);
+  }
+}
+const atPump = () => stations.find((one) => one.pumps.some(([x, z]) => dist(x, z) < 4.6));
+const nearestStation = () => stations.reduce((a, b) => (dist(...a.at) < dist(...b.at) ? a : b));
+
+// ---- Roadside help: 9 ----
+const aid = { open: false };
+const purse = () => Math.max(0, s.money);
+function spend(price) {
+  // Help never depends on money: whoever is short pays what is left.
+  const paid = Math.min(purse(), Math.round(price));
+  s.money -= paid;
+  return paid;
+}
+const repairPrice = () => (carDamage() ? Math.max(50, Math.round((carDamage() / 100) * carClass().value)) : 0);
+function openAid() {
+  if (!renderer || craft || race || s.jail || intro || mapOpen) return;
+  phone = false;
+  if (s.car) {
+    if (!carSpec()) return say("Teeabi tegeleb autodega.");
+    if (route.length || Math.hypot(velocity, ride.side) > 1 || ride.air > 0.1) return say("Peatu enne teeabi kutsumist.");
+  } else if (s.scooter || s.ride) return say("Astu maha, siis saad auto juurde tellida.");
+  aid.open = true;
+}
+function aidRows() {
+  // text, note, price, what it does. A row without an action is grey.
+  const tow = Math.min(economy.tow, purse());
+  if (!s.car) return [
+    ["Too minu auto siia", drive ? "Töö ajal ei saa" : "Puksiir jätab selle lähimale teele", tow, drive ? null : bringCar],
+  ];
+  const need = carClass().tank - fuelLeft(), pump = atPump(), broken = carDamage();
+  const litres = Math.min(need, purse() / economy.fuel);
+  return [
+    pump
+      ? ["Tangi", need < 1 ? "Paak on täis" : Math.round(litres) + " l  ·  " + economy.fuel.toFixed(2).replace(".", ",") + " €/l", Math.round(litres * economy.fuel), need < 1 || litres < 0.6 ? null : () => refuel(litres)]
+      : ["Kanister 10 l", need < 1 ? "Paak on täis" : "Tuuakse kohale", Math.min(economy.canister.price, purse()), need < 1 ? null : canister],
+    ["Puksiir garaaži", stars ? "Politsei on kannul" : inGarageBay() ? "Oled juba garaažis" : "Pompsude garaaž, paagis vähemalt 5 l", tow, stars || inGarageBay() ? null : towCar],
+    ["Töökoja remont", !broken ? "Auto on korras" : inGarageBay() ? "Kahju " + broken + "%" : "Ainult Pompsude garaažis", repairPrice(), broken && inGarageBay() && purse() ? repairAtGarage : null],
+    ["Paranda ise", !broken ? "Auto on korras" : broken <= 25 ? "Peenema töö teeb garaaž" : "Tasuta, kahju jääb 25%", 0, broken > 25 ? repairCar : null],
+    ["Näita lähimat tanklat", nearestStation().name, 0, () => { setWaypoint(...nearestStation().at); say(nearestStation().name + "  •  R viib kohale"); }],
+  ];
+}
+function done(top, paid, note = "") {
+  banner = { top, low: (paid ? "−" + paid + " €" : "Tasuta") + (note ? "   •   " + note : ""), until: clock + 4 };
+  bell();
+  save();
+}
+function refuel(litres) {
+  const paid = spend(litres * economy.fuel);
+  setFuel(fuelLeft() + litres);
+  done("Tangitud", paid, Math.round(litres) + " l");
+}
+function canister() {
+  const paid = spend(economy.canister.price);
+  setFuel(fuelLeft() + economy.canister.litres);
+  done("Kütus toodi kohale", paid, "10 l");
+}
+function towCar() {
+  const paid = spend(economy.tow);
+  resetCarMotion();
+  velocity = 0;
+  [s.x, s.y] = garageStop;
+  yaw = camYaw = pi;
+  s.carAt = [s.x, s.y, yaw];
+  placeCar(myCar, ...s.carAt);
+  if (fuelLeft() < 5) setFuel(5);
+  done("Auto on garaažis", paid);
+}
+function bringCar() {
+  // The nearest free place at the edge of a road, close to the player but not on top of them.
+  let best = null;
+  for (const road of smoothRoads)
+    for (let i = 1; i < road.length; i++) {
+      const [a, b] = road[i], [p, q] = road[i - 1], heading = Math.atan2(a - p, q - b);
+      const x = a + Math.cos(heading) * 1.9, z = b + Math.sin(heading) * 1.9, d = dist(x, z);
+      if (d < 5 || (best && d >= best.d) || blocked(x, z) || !dryGround(x, z)) continue;
+      if (traffic.some(({ car }) => Math.hypot(car.position.x - x, car.position.z - z) < 7)) continue;
+      best = { d, at: [x, z, heading] };
+    }
+  if (!best) return say("Puksiir ei leidnud vaba kohta.");
+  const paid = spend(economy.tow);
+  s.carAt = best.at;
+  placeCar(myCar, ...s.carAt);
+  if (fuelLeft() < 5) setFuel(5);
+  done("Auto on teel", paid, Math.round(best.d) + " m kaugusel");
+}
+function repairAtGarage() {
+  // Short of money the workshop repairs as much as the player can pay for.
+  const price = repairPrice(), plate = myCar.userData.look[1], paid = spend(price);
+  const left = Math.ceil(carDamage() * (1 - paid / price));
+  if (left) s.damage[plate] = left;
+  else delete s.damage[plate];
+  done(left ? "Osa kahjust parandatud" : "Auto on korras", paid, left ? "Kahju " + left + "%" : "");
+}
+function aidKey(k) {
+  if (!aid.open) return false;
+  const row = aidRows()[+k - 1];
+  if (row?.[3]) {
+    aid.open = false;
+    row[3]();
+  } else if (["9", "e", "escape", "p"].includes(k)) aid.open = false;
+  return true;
+}
+function aidFrame() {
+  const h = 110 + aidRows().length * 62;
+  return { w: 500, h, x: hudWidth / 2 - 250, y: hudHeight / 2 - h / 2 };
+}
+function drawAid() {
+  if (!aid.open) return;
+  const { x, y, w, h } = aidFrame();
+  sheet(x, y, w, h);
+  txt("Teeabi", x + 24, y + 39, 27, ui.cream, "left", 900);
+  txt(s.money + " €", x + w - 24, y + 38, 24, s.money < 0 ? ui.red : ui.green, "right", 800);
+  aidRows().forEach(([name, note, price, run], i) => {
+    const v = y + 60 + i * 62;
+    ctx.globalAlpha = run ? 1 : 0.45;
+    box(x + 16, v, w - 32, 54, "#1e2d33", 10);
+    box(x + 28, v + 13, 28, 28, ui.cream, 7);
+    txt(String(i + 1), x + 42, v + 34, 18, ui.solid, "center", 900);
+    txt(name, x + 70, v + 24, 19, ui.cream);
+    txt(note, x + 70, v + 44, 15, ui.soft, "left", 500);
+    txt(price ? price + " €" : "0 €", x + w - 34, v + 34, 20, ui.gold, "right", 800);
+  });
+  ctx.globalAlpha = 1;
+  txt("9   Sulge", x + w / 2, y + h - 18, 16, ui.soft, "center");
+}
+function aidClick(px, py) {
+  if (!aid.open) return false;
+  const { x, y, w, h } = aidFrame(), row = Math.floor((py - y - 60) / 62);
+  if (px < x || px > x + w || py < y || py > y + h || row >= aidRows().length) aid.open = false;
+  else if (row >= 0) aidKey(String(row + 1));
+  return true;
+}
+function drawFuel(W, H) {
+  if (!s.car || !carSpec()) return;
+  const share = fuelLeft() / carClass().tank, low = share <= 0.12;
+  box(W - 210, H - 20, 180, 7, "rgba(13,28,41,.75)", 3);
+  if (share > 0.01) box(W - 210, H - 20, 180 * share, 7, low ? ui.red : ui.cream, 3);
+  shade("Kütus", W - 220, H - 12, 15, low ? ui.red : ui.soft, "right");
+}
+
+// ---- Crashes ----
+let crashAt = -9;
+function crashCar(speed) {
+  // speed: metres per second into the obstacle. Parking bumps are free and one crash counts once.
+  if (!s.car || speed < 7 || !carSpec() || clock - crashAt < 1.2) return;
+  crashAt = clock;
+  const loss = Math.min(55, Math.round((speed - 5) ** 2 * 0.16));
+  if (loss >= 10) return damageCar(loss, "Avarii");
+  (s.damage ??= {})[myCar.userData.look[1]] = Math.min(100, carDamage() + loss);
+  if (carDamage() === 100) damageCar(0, "Avarii");
+}
+
+// All distances use the same local coordinates as the map.
 const T = THREE,
   sin = Math.sin,
   cos = Math.cos,
@@ -2044,15 +2471,27 @@ function crystals() {
       roughness: 0.18,
       metalness: 0.7,
     });
-  for (const [x, z, dx, dz, L] of segments)
-    for (let j = 12; j < L; j += 30) {
-      const X = x + (dx * j) / L,
-        Z = z + (dz * j) / L;
+  // Counted in map units, so that saved numbers keep pointing at the same crystal.
+  for (const road of mapRoads)
+    for (let i = 1; i < road.length; i++) {
+      const [x, z] = road[i - 1], dx = road[i][0] - x, dz = road[i][1] - z, L = Math.hypot(dx, dz);
+      for (let j = 12; j < L; j += 30) {
+      const [X, Z] = roadSpot(...worldAt(x + (dx * j) / L, z + (dz * j) / L));
       if (!inside(X, Z) || blocked(X, Z)) continue;
       const coin = model(scene, gem, gold, X, 1, Z);
       model(coin, ring, gold, 0, 0, 0);
       tokens.push(coin);
+      }
     }
+}
+// The closest point in the middle of a road.
+function roadSpot(x, z) {
+  let best = Infinity, spot = [x, z];
+  for (const [a, b, u, v, L] of segments) {
+    const t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (L * L || 1))), p = a + u * t, q = b + v * t, d = Math.hypot(p - x, q - z);
+    if (d < best) [best, spot] = [d, [p, q]];
+  }
+  return spot;
 }
 function nearRoad(x, z, r) {
   return segments.some(([a, b, u, v, L]) => {
@@ -2326,7 +2765,7 @@ function hudClick(x, y, mouse = true) {
     return;
   }
   if (intro) return skipIntro();
-  if (shopClick(px, py)) return;
+  if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
@@ -2419,7 +2858,7 @@ function renderWorld(dt) {
   presentView();
   hud();
 }
-const onRoad = new Uint8Array(40000);
+const onRoad = new Uint8Array(safe.length);
 let race = null;
 const circuit = [
   [754, 258],
@@ -2427,7 +2866,7 @@ const circuit = [
   [919, 340],
   [947, 424],
   [985, 490],
-];
+].map((at) => roadSpot(...worldAt(...at)));
 const gates = [];
 function buildRace() {
   for (let [i, [x, z]] of circuit.entries()) {
@@ -2529,6 +2968,7 @@ function lighting() {
 }
 
 function setupWorld() {
+  widenStories();
   makeHeights();
   paintMap();
   const surface = document.createElement("canvas");
@@ -2552,9 +2992,11 @@ function setupWorld() {
   makeSurfaces();
   town();
   setupSquare();
+  makeStations();
   makeCars();
   setupSigns();
   pickSights();
+  makeByways();
   makeTerrain();
   makeRoads();
   makeTrees();
@@ -2580,13 +3022,15 @@ function setupWorld() {
   lighting();
   for (let k = 0; k < safe.length; k++) {
     if (!safe[k]) continue;
-    const x = (k % 220) * 5,
-      z = Math.floor(k / 220) * 5;
-    if (blocked(x, z)) safe[k] = 0;
-    else onRoad[k] = nearRoad(x, z, 3.8) ? 1 : 0;
+    const [x, z] = navAt(k);
+    onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
+  for (const [x, z, w, d] of obstacles)
+    for (let j = Math.ceil((z - d - MAP.z) / 5); j * 5 + MAP.z < z + d; j++)
+      for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
+        if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y)) {
+  if (blocked(s.x, s.y) || !dryGround(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }
@@ -2603,7 +3047,7 @@ const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
 let mouseLookRequest = null, mouseLookOwned = false, mouseLookLeaving = false, mouseLookFallback = false;
 function isCrouching() {
   return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
-    !mapOpen && !s.jail && !intro && !shopping && !shop.open && !book.open && !hop);
+    !mapOpen && !s.jail && !intro && !shopping && !shop.open && !aid.open && !book.open && !hop);
 }
 function useEyeView() {
   return firstPerson && !craft && !mapOpen && !intro && !shopping && !wardrobeOpen && !bmwOpen;
@@ -2630,7 +3074,7 @@ function useOrbitView() {
   return !firstPerson && !craft && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
 }
 function lookInputMode() {
-  if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open ||
+  if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open || aid.open ||
       optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
@@ -3411,8 +3855,8 @@ const windTime = { value: 0 },
   viewer = { value: new T.Vector3() };
 const SEA = -0.55,
   CELL = 2,
-  GW = 561,
-  GH = 449,
+  GW = 560 * WORLD_SCALE + 1,
+  GH = 448 * WORLD_SCALE + 1,
   TREE_NEAR = 46;
 const glsl = (v) => Number(v).toFixed(5);
 
@@ -3664,30 +4108,7 @@ function makeSurfaces() {
 
 // ---- Height map and distance fields ----
 let heights, roadGap, shoreGap, forest;
-const smoothRoads = roads.map((road) => {
-  // Round the corners a little so the asphalt has no sharp kinks.
-  const out = [road[0]];
-  for (let i = 1; i < road.length - 1; i++) {
-    const [x, z] = road[i];
-    const cut = ([a, b]) => {
-      const L = Math.hypot(a - x, b - z),
-        t = Math.min(9, L * 0.35) / L;
-      return [x + (a - x) * t, z + (b - z) * t];
-    };
-    const p = cut(road[i - 1]),
-      q = cut(road[i + 1]);
-    for (let j = 0; j <= 6; j++) {
-      const t = j / 6,
-        u = 1 - t;
-      out.push([
-        u * u * p[0] + 2 * u * t * x + t * t * q[0],
-        u * u * p[1] + 2 * u * t * z + t * t * q[1],
-      ]);
-    }
-  }
-  out.push(road.at(-1));
-  return out;
-});
+const smoothRoads = roads; // Already rounded and stretched by scale.js.
 function distanceTo(lines, limit) {
   // Exact distance near the line; the plain limit everywhere else is enough.
   const field = new Float32Array(GW * GH).fill(limit);
@@ -3698,14 +4119,14 @@ function distanceTo(lines, limit) {
         dx = a - x,
         dz = b - z,
         q = dx * dx + dz * dz || 1;
-      const i0 = Math.max(0, Math.floor((Math.min(x, a) - limit) / CELL)),
-        i1 = Math.min(GW - 1, Math.ceil((Math.max(x, a) + limit) / CELL)),
-        j0 = Math.max(0, Math.floor((Math.min(z, b) - limit) / CELL)),
-        j1 = Math.min(GH - 1, Math.ceil((Math.max(z, b) + limit) / CELL));
+      const i0 = Math.max(0, Math.floor((Math.min(x, a) - limit - MAP.x) / CELL)),
+        i1 = Math.min(GW - 1, Math.ceil((Math.max(x, a) + limit - MAP.x) / CELL)),
+        j0 = Math.max(0, Math.floor((Math.min(z, b) - limit - MAP.z) / CELL)),
+        j1 = Math.min(GH - 1, Math.ceil((Math.max(z, b) + limit - MAP.z) / CELL));
       for (let j = j0; j <= j1; j++)
         for (let k = i0; k <= i1; k++) {
-          const px = k * CELL - x,
-            pz = j * CELL - z,
+          const px = MAP.x + k * CELL - x,
+            pz = MAP.z + j * CELL - z,
             t = Math.max(0, Math.min(1, (px * dx + pz * dz) / q)),
             d = Math.hypot(px - dx * t, pz - dz * t),
             n = j * GW + k;
@@ -3715,8 +4136,8 @@ function distanceTo(lines, limit) {
   return field;
 }
 function sample(field, x, z) {
-  const u = Math.max(0, Math.min(GW - 1.001, x / CELL)),
-    v = Math.max(0, Math.min(GH - 1.001, z / CELL)),
+  const u = Math.max(0, Math.min(GW - 1.001, (x - MAP.x) / CELL)),
+    v = Math.max(0, Math.min(GH - 1.001, (z - MAP.z) / CELL)),
     i = Math.floor(u),
     j = Math.floor(v),
     n = j * GW + i,
@@ -3739,22 +4160,36 @@ function makeHeights() {
   shoreGap = distanceTo([[...coast, coast[0]]], 70);
   heights = new Float32Array(GW * GH);
   forest = new Float32Array(GW * GH);
-  for (let j = 0, n = 0; j < GH; j++)
-    for (let i = 0; i < GW; i++, n++) {
-      const x = i * CELL,
-        z = j * CELL;
-      if (!inside(x, z)) shoreGap[n] *= -1;
+  const shore = [...coast, coast[0]], flats = flatSpots.map(([a, b, extra]) => [a, b, 8 - extra * 1.5]);
+  for (let j = 0, n = 0; j < GH; j++) {
+    const z = MAP.z + j * CELL, cuts = [];
+    // Land lies between every other crossing of the shoreline with this row.
+    for (let i = 1; i < shore.length; i++) {
+      const [a, b] = shore[i - 1], [p, q] = shore[i];
+      if (b > z !== q > z) cuts.push(a + ((z - b) / (q - b)) * (p - a));
+    }
+    cuts.sort((a, b) => a - b);
+    for (let i = 0, k = 0; i < GW; i++, n++) {
+      const x = MAP.x + i * CELL;
+      while (k < cuts.length && cuts[k] < x) k++;
+      if (!(k % 2) && !(roadGap[n] < 14 && ctxMap.isPointInPath(dams, x, z))) shoreGap[n] *= -1;
       const c = shoreGap[n],
         r = roadGap[n];
+      if (c < 0) {
+        // The sea floor has no hills or forest.
+        const h = Math.max(-4, SEA + c * 0.12);
+        heights[n] = h * smooth(roadBed, 11, r);
+        continue;
+      }
       let near = 1e9;
       for (const [a, b] of places)
         near = Math.min(near, Math.hypot(a - x, b - z));
-      for (const [a, b, extra] of flatSpots)
-        near = Math.min(near, Math.hypot(a - x, b - z) + 8 - extra * 1.5);
+      for (const [a, b, more] of flats)
+        near = Math.min(near, Math.hypot(a - x, b - z) + more);
       const flat = smooth(44, 100, near);
       // The hill of crosses keeps its hill, only the trees give way.
       near = Math.min(near, Math.hypot(landmarks[4].at[0] - x, landmarks[4].at[1] - z) + 8);
-      let h = c < 0 ? Math.max(-4, SEA + c * 0.12) : Math.min(0, SEA + c * 0.1);
+      let h = Math.min(0, SEA + c * 0.1);
       const hill = Math.max(0, fbm(x / 130 + 3, z / 130 + 8, 3) - 0.36) * 27;
       h += hill * smooth(12, 70, c) * flat;
       h +=
@@ -3768,7 +4203,15 @@ function makeHeights() {
         smooth(0.47, 0.56, fbm(x / 74 + 40, z / 74 + 11, 4)) *
         smooth(6, 20, c) *
         smooth(17, 42, near);
+      // Planes leave the runway to the east, over open ground.
+      if (x > runway[0] && x < runway[0] + 230) forest[n] *= smooth(14, 24, Math.abs(z - runway[1]));
     }
+  }
+  levelByways();
+  for (let k = 0; k < safe.length; k++) {
+    const [x, z] = navAt(k);
+    safe[k] = sample(shoreGap, x, z) > 3.6 || (offRoad(x, z) < 14 && ctxMap.isPointInPath(dams, x, z)) ? 1 : 0;
+  }
 }
 
 // ---- Sky ----
@@ -3833,12 +4276,17 @@ let tintMap, heightMap, grainMap;
 function makeTerrain() {
   const tint = new Uint8Array(GW * GH * 4);
   const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const deepTint = [...[0.56, 0.47, 0.32].map((v) => Math.sqrt(v) * 255), 0];
   for (let j = 0, n = 0; j < GH; j++)
     for (let i = 0; i < GW; i++, n++) {
-      const x = i * CELL,
-        z = j * CELL,
+      const x = MAP.x + i * CELL,
+        z = MAP.z + j * CELL,
         c = shoreGap[n],
         r = roadGap[n];
+      if (c < -8) {
+        tint.set(deepTint, n * 4);
+        continue;
+      }
       const dry = smooth(0.38, 0.62, fbm(x / 34 + 90, z / 34, 4));
       let col = mix3([0.2, 0.26, 0.075], [0.4, 0.34, 0.13], dry);
       col = mix3(col, [0.105, 0.105, 0.045], forest[n] * 0.86);
@@ -3846,8 +4294,6 @@ function makeTerrain() {
       col = mix3([0.27, 0.24, 0.18], col, smooth(3.6, 5.2, r + dry * 0.8));
       let grass =
         smooth(5, 10, c) * smooth(3.9, 5.2, r) * (1 - forest[n] * 0.55);
-      for (const [a, b, w, d] of obstacles)
-        if (Math.abs(a - x) < w + 2 && Math.abs(b - z) < d + 2) grass = 0;
       if (paved(x, z) || (Math.abs(x-dealer[0]) < 3.5 && Math.abs(z-dealer[1]+3) < 2.5)) {
         grass = 0;
         col = [0.23, 0.22, 0.2];
@@ -3855,6 +4301,12 @@ function makeTerrain() {
       for (let k = 0; k < 3; k++) tint[n * 4 + k] = Math.sqrt(col[k]) * 255;
       tint[n * 4 + 3] = grass * 255;
     }
+  // No grass inside or right beside a building.
+  for (const [a, b, w, d] of obstacles)
+    for (let j = Math.max(0, Math.floor((b - d - 2 - MAP.z) / CELL) + 1); j < GH && MAP.z + j * CELL < b + d + 2; j++)
+      for (let i = Math.max(0, Math.floor((a - w - 2 - MAP.x) / CELL) + 1); i < GW && MAP.x + i * CELL < a + w + 2; i++)
+        tint[(j * GW + i) * 4 + 3] = 0;
+  tintByways(tint);
   tintMap = new T.DataTexture(tint, GW, GH);
   tintMap.magFilter = tintMap.minFilter = T.LinearFilter;
   tintMap.needsUpdate = true;
@@ -3891,7 +4343,7 @@ function makeTerrain() {
       )
       .replace(
         "#include <map_fragment>",
-        `vec4 land=texture2D(tintMap,(vLand.xz/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));
+        `vec4 land=texture2D(tintMap,((vLand.xz-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));
         float g1=texture2D(grainMap,vLand.xz*.21).r,g2=texture2D(grainMap,vLand.xz*.031).g;
         vec4 soil=texture2D(soilMap,vLand.xz*.83);
         float tide=1.-smoothstep(-.55,-.23,vLand.y+.15*(g1-.5));
@@ -3913,14 +4365,34 @@ function makeTerrain() {
     heights[
       Math.max(0, Math.min(GH - 1, j)) * GW + Math.max(0, Math.min(GW - 1, i))
     ];
+  // Pieces are built when the player comes near and their buffers are used again.
+  const spare = { 1: [], 4: [] }, indexes = {};
   function patch(ci, cj, step) {
     const n = 28 / step,
-      side = n + 3,
-      pos = [],
-      nor = [],
-      idx = [];
-    for (let j = -1; j <= n + 1; j++)
-      for (let i = -1; i <= n + 1; i++) {
+      side = n + 3;
+    if (!indexes[step]) {
+      const idx = [];
+      for (let j = 0; j < side - 1; j++)
+        for (let i = 0; i < side - 1; i++) {
+          const k = j * side + i;
+          idx.push(k, k + side, k + 1, k + 1, k + side, k + side + 1);
+        }
+      indexes[step] = new T.Uint16BufferAttribute(idx, 1);
+    }
+    let obj = spare[step].pop();
+    if (!obj) {
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.BufferAttribute(new Float32Array(side * side * 3), 3));
+      geo.setAttribute("normal", new T.BufferAttribute(new Float32Array(side * side * 3), 3));
+      geo.setIndex(indexes[step]);
+      obj = new T.Mesh(geo, material);
+      obj.receiveShadow = true;
+      scene.add(obj);
+    }
+    const { position, normal } = obj.geometry.attributes, pos = position.array, nor = normal.array;
+    let low = 1e9, high = -1e9;
+    for (let j = -1, k = 0; j <= n + 1; j++)
+      for (let i = -1; i <= n + 1; i++, k += 3) {
         const a = ci + Math.max(0, Math.min(n, i)) * step,
           b = cj + Math.max(0, Math.min(n, j)) * step;
         const edge = i < 0 || j < 0 || i > n || j > n,
@@ -3930,30 +4402,21 @@ function makeTerrain() {
           step === 1
             ? 0.22 * (1 - smooth(2.2, 4.4, r))
             : 0.9 * (1 - smooth(7, 18, r));
-        pos.push(
-          a * CELL,
-          height(a, b) - sink - (edge ? (step === 1 ? 0.6 : 2) : 0),
-          b * CELL,
-        );
-        const v = new T.Vector3(
-          height(a - 1, b) - height(a + 1, b),
-          4,
-          height(a, b - 1) - height(a, b + 1),
-        ).normalize();
-        nor.push(v.x, v.y, v.z);
+        const y = height(a, b) - sink - (edge ? (step === 1 ? 0.6 : 2) : 0);
+        pos[k] = MAP.x + a * CELL;
+        pos[k + 1] = y;
+        pos[k + 2] = MAP.z + b * CELL;
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+        const u = height(a - 1, b) - height(a + 1, b), v = height(a, b - 1) - height(a, b + 1), L = Math.hypot(u, 4, v);
+        nor[k] = u / L;
+        nor[k + 1] = 4 / L;
+        nor[k + 2] = v / L;
       }
-    for (let j = 0; j < side - 1; j++)
-      for (let i = 0; i < side - 1; i++) {
-        const k = j * side + i;
-        idx.push(k, k + side, k + 1, k + 1, k + side, k + side + 1);
-      }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
-    geo.setIndex(idx);
-    const obj = new T.Mesh(geo, material);
-    obj.receiveShadow = true;
-    scene.add(obj);
+    position.needsUpdate = normal.needsUpdate = true;
+    const half = 14 * CELL, ball = (obj.geometry.boundingSphere ??= new T.Sphere());
+    ball.center.set(MAP.x + (ci + 14) * CELL, (low + high) / 2, MAP.z + (cj + 14) * CELL);
+    ball.radius = Math.hypot(half, half, (high - low) / 2);
     return obj;
   }
   for (let cj = 0; cj < GH - 1; cj += 28)
@@ -3964,12 +4427,38 @@ function makeTerrain() {
           top = Math.max(top, height(ci + i, cj + j));
       if (top < -3.5) continue;
       chunks.push({
-        x: (ci + 14) * CELL,
-        z: (cj + 14) * CELL,
-        fine: patch(ci, cj, 1),
-        coarse: patch(ci, cj, 4),
+        x: MAP.x + (ci + 14) * CELL,
+        z: MAP.z + (cj + 14) * CELL,
+        fine: null,
+        coarse: null,
+        build(step) { return patch(ci, cj, step); },
+        drop(kind) {
+          this[kind].visible = false;
+          spare[kind === "fine" ? 1 : 4].push(this[kind]);
+          this[kind] = null;
+        },
       });
     }
+}
+// Show the ground around a point. Pieces far outside give their buffers back,
+// and up to `ahead` pieces per call are prepared before they come into view.
+function showGround(x, z, near, far, ahead = 1) {
+  for (const c of chunks) {
+    const d = Math.hypot(c.x - x, c.z - z), close = d < near;
+    if (c.fine && d > near + 70) c.drop("fine");
+    if (c.coarse && d > far + 140) c.drop("coarse");
+    if (close && !c.fine) c.fine = c.build(1);
+    if (!close && d < far && !c.coarse) c.coarse = c.build(4);
+    if (ahead > 0 && !close && !c.fine && d < near + 35) {
+      c.fine = c.build(1);
+      ahead--;
+    } else if (ahead > 0 && !c.coarse && d < far + 70) {
+      c.coarse = c.build(4);
+      ahead--;
+    }
+    if (c.fine) c.fine.visible = close;
+    if (c.coarse) c.coarse.visible = !close && d < far;
+  }
 }
 // Reproject the last mirrored view between captures so camera motion stays smooth.
 let reflectSea;
@@ -4119,9 +4608,9 @@ function makeWater() {
         }`,
       );
   };
-  const sea = new T.Mesh(new T.PlaneGeometry(3000, 3000), material);
+  const sea = new T.Mesh(new T.PlaneGeometry(9000, 9000), material);
   sea.rotation.x = -pi / 2;
-  sea.position.set(550, SEA + 0.03, 450);
+  sea.position.set(MAP.x + MAP.w / 2, SEA + 0.03, MAP.z + MAP.h / 2);
   sea.receiveShadow = true;
   scene.add(sea);
   reflectSea = makeSeaReflection(sea, reflection);
@@ -4245,7 +4734,9 @@ function makeAsphalt() {
 let asphalt;
 function makeRoads() {
   asphalt = makeAsphalt();
-  smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, asphalt, i));
+  const gravel = looseMaterial(false);
+  smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
+  drawTracks();
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
@@ -4257,6 +4748,7 @@ function makeRoads() {
   const dash = [],
     index = [];
   smoothRoads.forEach((road, r) => {
+    if (gravelRoads.has(r)) return;
     let left = 3;
     for (let i = 1; i < road.length; i++) {
       const [x, z] = road[i - 1],
@@ -4354,9 +4846,9 @@ function makeRoads() {
         }
     }
   });
-  for (let i = 0; i < 1500; i++) {
-    const x = lrnd() * 1100,
-      z = lrnd() * 890,
+  for (let i = 0; i < 1500 * WORLD_SCALE ** 2; i++) {
+    const x = MAP.x + lrnd() * MAP.w,
+      z = MAP.z + lrnd() * MAP.h,
       w = 0.4 + lrnd() ** 3 * 2.6;
     if (
       sample(shoreGap, x, z) < -3 ||
@@ -4518,9 +5010,9 @@ function plantMaterial(options, body, key) {
         "#include <common>",
         `#include <common>
         uniform float time;uniform vec2 lodCentre;uniform vec3 viewer;uniform sampler2D tintMap;uniform highp sampler2D heightMap;
-        float landAt(vec2 p){vec2 q=clamp(p/${glsl(CELL)},vec2(0.),vec2(${glsl(GW - 1.01)},${glsl(GH - 1.01)}));ivec2 i=ivec2(q);vec2 f=fract(q);
+        float landAt(vec2 p){vec2 q=clamp((p-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)},vec2(0.),vec2(${glsl(GW - 1.01)},${glsl(GH - 1.01)}));ivec2 i=ivec2(q);vec2 f=fract(q);
           return mix(mix(texelFetch(heightMap,i,0).r,texelFetch(heightMap,i+ivec2(1,0),0).r,f.x),mix(texelFetch(heightMap,i+ivec2(0,1),0).r,texelFetch(heightMap,i+ivec2(1,1),0).r,f.x),f.y);}
-        vec4 toneAt(vec2 p){vec4 c=texture2D(tintMap,(p/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));c.rgb*=c.rgb;return c;}
+        vec4 toneAt(vec2 p){vec4 c=texture2D(tintMap,((p-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));c.rgb*=c.rgb;return c;}
         ${body.head || ""}`,
       )
       .replace("#include <uv_vertex>", `#include <uv_vertex>\n${body.uv || ""}`)
@@ -4886,15 +5378,15 @@ function makeTrees() {
   makeUnderPlants();
   // Where the shared sequence stood when the forest was first planted.
   lookSeed = 814465738;
-  for (let j = 0; j < 890 / 4.6; j++)
-    for (let i = 0; i < 1100 / 4.6; i++) {
-      const x = (i + lrnd()) * 4.6,
-        z = (j + lrnd()) * 4.6,
+  for (let j = 0; j < MAP.h / 4.6; j++)
+    for (let i = 0; i < MAP.w / 4.6; i++) {
+      const x = MAP.x + (i + lrnd()) * 4.6,
+        z = MAP.z + (j + lrnd()) * 4.6,
         roll = lrnd(),
         kind = lrnd(),
         size = lrnd();
       const c = sample(shoreGap, x, z);
-      if (c < 7 || offRoad(x, z) < 6.6) continue;
+      if (c < 7 || offRoad(x, z) < 6.6 || onTrack(x, z) < 3.6 || onField(x, z)) continue;
       const wood = sample(forest, x, z);
       if (roll > wood * 0.86 + 0.045) continue;
       const near = Math.min(
@@ -4905,6 +5397,7 @@ function makeTrees() {
         (Math.abs(x - runway[0]) < runway[2] + 10 && Math.abs(z - runway[1]) < runway[3] + 3) ||
         paved(x, z) ||
         clearing(x, z) ||
+        (x > runway[0] && x < runway[0] + 230 && Math.abs(z - runway[1]) < 13) ||
         obstacles.some(
           ([a, b, w, d]) => Math.abs(a - x) < w + 3 && Math.abs(b - z) < d + 3,
         )
@@ -5464,11 +5957,301 @@ function updateLook() {
   viewer.value.copy(camera.position);
   updateTrees();
   updateGulls();
-  for (const c of chunks) {
-    const d = Math.hypot(c.x - s.x, c.z - s.y);
-    c.fine.visible = d < (lite ? 85 : 125);
-    c.coarse.visible = !c.fine.visible && d < (craft?.air && !lite ? 760 : 470);
+  showGround(s.x, s.y, lite ? 85 : 125, craft?.air && !lite ? 760 : 470);
+}
+
+// Gravel roads, forest tracks, fields, bus stops, signposts and the ferry queue.
+// Positions are map units (see AGENTS.md) and are turned into metres here.
+const gravelRoads = new Set([9, 10, 12]); // Sarve, Jausa and the Harju coast, by their number in mapRoads.
+// Two wheel marks in the forest. They start and end at a road. The GPS and the crystals leave them out.
+const tracks = [
+  [[580, 219], [553, 244], [546, 275], [549, 304]], // Tahkuna forest
+  [[549, 465], [560, 420], [590, 380], [600, 330], [598, 288]], // Across the middle of the island
+  [[720, 338], [690, 360], [668, 400], [665, 440], [668, 463]], // Tubala
+  [[760, 480], [800, 470], [840, 478], [872, 452], [898, 412]], // Käina and Palade
+  [[511, 675], [545, 690], [580, 680], [620, 690], [650, 712]], // Nurste and Jausa
+  [[826, 630], [821, 646], [818, 664], [813, 681], [807, 688], [799, 694], [792, 702]], // Sääretirp
+].map((line) => widePath(line, true));
+// Open fields: middle, half size in metres, angle, crop.
+const crops = {
+  rye: { tone: [0.52, 0.4, 0.13], row: [0.43, 0.32, 0.1], grass: 0.85 },
+  stubble: { tone: [0.46, 0.37, 0.17], row: [0.35, 0.27, 0.12], grass: 0.12 },
+  soil: { tone: [0.2, 0.15, 0.09], row: [0.12, 0.09, 0.055], grass: 0 },
+};
+const fields = [
+  [905, 360, 62, 40, 0.5, "rye"], [690, 520, 55, 38, -0.4, "stubble"], [800, 540, 58, 36, 0.25, "rye"],
+  [540, 312, 50, 34, 0.35, "stubble"], [530, 640, 48, 40, 0.1, "soil"], [645, 690, 52, 34, -0.7, "rye"],
+  [712, 440, 50, 36, 0.9, "stubble"], [880, 500, 46, 34, 0.3, "soil"], [600, 740, 44, 32, 0.4, "stubble"],
+  [360, 372, 44, 26, 0.2, "rye"],
+].map(([x, z, w, d, turn, crop]) => ({ at: worldAt(x, z), w, d, c: Math.cos(turn), s: Math.sin(turn), turn, crop }));
+const busStops = [
+  ["Kõrgessaare", 486, 303], ["Luidja", 392, 356], ["Palade", 868, 318], ["Suuremõisa", 917, 470], ["Käina", 768, 520],
+  ["Männamaa", 646, 497], ["Nurste", 512, 660], ["Emmaste", 612, 772], ["Tubala", 722, 345], ["Kassari", 842, 620],
+];
+// Junction, then each arm: name, the place it leads to and a point the arm turns to.
+const signposts = [
+  [570, 300, ["Kärdla", 754, 258, 600, 286], ["Kõpu", 210, 391, 545, 306], ["Tahkuna", 626, 99, 572, 280]],
+  [480, 321, ["Kõpu", 210, 391, 455, 332], ["Emmaste", 622, 752, 482, 350], ["Kärdla", 754, 258, 510, 314]],
+  [488, 452, ["Käina", 775, 553, 520, 458], ["Emmaste", 622, 752, 492, 475], ["Kõrgessaare", 474, 280, 487, 425]],
+  [749, 427, ["Kärdla", 754, 258, 742, 405], ["Käina", 775, 553, 752, 450], ["Männamaa", 648, 500, 725, 436]],
+  [863, 279, ["Heltermaa", 985, 490, 880, 296], ["Kärdla", 754, 258, 840, 274], ["Suuremõisa", 948, 474, 866, 300]],
+  [775, 553, ["Heltermaa", 985, 490, 800, 543], ["Kärdla", 754, 258, 770, 530], ["Emmaste", 622, 752, 755, 560], ["Kassari", 826, 630, 746, 575]],
+  [704, 577, ["Käina", 775, 553, 725, 570], ["Emmaste", 622, 752, 695, 598], ["Männamaa", 648, 500, 690, 560]],
+  [621, 170, ["Tahkuna", 626, 99, 623, 145], ["Lehtma", 676, 118, 640, 159], ["Kärdla", 754, 258, 605, 190]],
+];
+let asphaltGap, trackGap, fieldMap;
+const onTrack = (x, z) => (trackGap ? sample(trackGap, x, z) : 40);
+const onField = (x, z) => fieldMap[Math.round((z - MAP.z) / CELL) * GW + Math.round((x - MAP.x) / CELL)] > 0;
+
+function eachFieldCell(one, paint) {
+  const [x, z] = one.at, r = Math.hypot(one.w, one.d) + 4;
+  for (let j = Math.floor((z - r - MAP.z) / CELL); j <= (z + r - MAP.z) / CELL; j++)
+    for (let i = Math.floor((x - r - MAP.x) / CELL); i <= (x + r - MAP.x) / CELL; i++) {
+      const a = MAP.x + i * CELL - x, b = MAP.z + j * CELL - z, u = a * one.c - b * one.s, v = a * one.s + b * one.c;
+      // A soft, slightly wavy edge.
+      const edge = Math.max(Math.abs(u) - one.w, Math.abs(v) - one.d) + (noise(a / 9 + 40, b / 9) - 0.5) * 5;
+      if (edge < 4) paint(j * GW + i, 1 - smooth(-1, 2, edge), v, edge);
+    }
+}
+// Runs right after the height map: no forest or bumps on tracks and fields.
+function levelByways() {
+  asphaltGap = distanceTo(smoothRoads.filter((_, i) => !gravelRoads.has(i)), 14);
+  trackGap = distanceTo(tracks, 14);
+  for (let n = 0; n < trackGap.length; n++) if (trackGap[n] < 8) forest[n] *= smooth(3, 8, trackGap[n]);
+  fieldMap = new Uint8Array(GW * GH);
+  for (const one of fields)
+    eachFieldCell(one, (n, share, v, edge) => {
+      forest[n] *= smooth(0, 4, edge);
+      fieldMap[n] = 1;
+    });
+}
+function tintByways(tint) {
+  const put = (n, tone, share) => {
+    for (let k = 0; k < 3; k++) tint[n * 4 + k] = tint[n * 4 + k] * (1 - share) + Math.sqrt(tone[k]) * 255 * share;
+  };
+  for (const one of fields) {
+    const { tone, row, grass } = crops[one.crop];
+    eachFieldCell(one, (n, share, v) => {
+      share *= smooth(6, 10, roadGap[n]) * smooth(9, 14, shoreGap[n]) * smooth(2, 4, trackGap[n]);
+      if (!share || !tint[n * 4 + 3]) return;
+      put(n, Math.abs(v) % 12 < 6 ? tone : row, share);
+      tint[n * 4 + 3] *= 1 - share * (1 - grass);
+    });
   }
+  for (let n = 0; n < trackGap.length; n++) {
+    if (trackGap[n] > 3.4 || roadGap[n] < 3) continue;
+    const share = 1 - smooth(1.4, 3.4, trackGap[n]);
+    put(n, [0.3, 0.25, 0.16], share * 0.85);
+    tint[n * 4 + 3] *= 1 - share;
+  }
+}
+function looseMaterial(track) {
+  // Gravel with pale wheel marks. A forest track fades out at its sides and keeps grass in the middle.
+  const map = canvasTexture(256, 256, (g) => {
+    const image = g.createImageData(256, 256);
+    for (let j = 0, k = 0; j < 256; j++)
+      for (let i = 0; i < 256; i++, k += 4) {
+        const u = Math.abs(i / 255 - 0.5) * 2, wheel = 1 - smooth(0.1, 0.27, Math.abs(u - (track ? 0.55 : 0.42)));
+        const grain = lrnd(), light = 0.72 + grain * 0.3 + wheel * 0.18, green = track ? (1 - smooth(0.08, 0.3, u)) * 0.75 : 0;
+        const tone = track ? [128, 108, 80] : [150, 140, 122];
+        [104, 112, 58].forEach((v, c) => (image.data[k + c] = (tone[c] * (1 - green) + v * green) * light));
+        const side = 1 - smooth(track ? 0.62 : 0.86, 1, u + (grain - 0.5) * 0.25);
+        image.data[k + 3] = 255 * side * (track ? Math.max(wheel, 0.55) : 1);
+      }
+    g.putImageData(image, 0, 0);
+  });
+  map.wrapT = T.RepeatWrapping;
+  return new T.MeshStandardMaterial({ map, roughness: 0.96, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+}
+function drawTracks() {
+  const material = looseMaterial(true);
+  // Shorter pieces, so that tracks out of view are skipped.
+  for (const line of tracks)
+    for (let i = 0; i < line.length - 1; i += 12) ribbon(line.slice(i, i + 13), 1.9, 0.11, material);
+}
+
+function verge(x, z, side, room, accept = () => true) {
+  // The closest free place beside a road, with the direction of the road.
+  let best = null;
+  for (const road of smoothRoads)
+    for (let i = 1; i < road.length; i++) {
+      const [a, b] = road[i - 1], u = road[i][0] - a, v = road[i][1] - b, L = Math.hypot(u, v) || 1;
+      if (Math.hypot(a - x, b - z) > 130 + L) continue;
+      for (let t = 0; t < L; t += 2)
+        for (const f of [1, -1]) {
+          const px = a + (u * t) / L - (v / L) * side * f, pz = b + (v * t) / L + (u / L) * side * f, d = Math.hypot(px - x, pz - z);
+          if ((best && d >= best.d) || d > 90 || !accept(px, pz)) continue;
+          if (!inside(px, pz) || sample(shoreGap, px, pz) < 5 || offRoad(px, pz) < side - 0.4 || onTrack(px, pz) < 4 + room || paved(px, pz)) continue;
+          if (obstacles.some(([p, q, w, h]) => Math.abs(p - px) < w + room && Math.abs(q - pz) < h + room)) continue;
+          if (parked.some((c) => Math.hypot(c.position.x - px, c.position.z - pz) < room + 4)) continue;
+          if (busy.some(([p, q]) => Math.hypot(p - px, q - pz) < room + 6)) continue;
+          best = { d, x: px, z: pz, turn: Math.atan2((v / L) * f, (-u / L) * f) };
+        }
+    }
+  return best;
+}
+let busy = [];
+const stopSpots = [], postSpots = [];
+function makeByways() {
+  // Keep clear of people, targets and side jobs.
+  busy = [...places, ...nameSigns, ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
+  // Every sign shares one picture, so all of them are drawn in one go.
+  const boards = [], rows = 40, tall = 48;
+  const board = (group, kind, text, x, y, z, w, h, turn = 0) => boards.push({ group, kind, text, x, y, z, w, h, turn });
+  const all = new T.Group(), steel = 0x8b9094;
+  scene.add(all);
+  const group = (x, z, turn = 0) => {
+    const g = new T.Group();
+    g.position.set(x, ground(x, z), z);
+    g.rotation.y = turn;
+    all.add(g);
+    return g;
+  };
+  for (const [name, x, z] of busStops) {
+    const spot = verge(...worldAt(x, z), 6.6, 3);
+    if (!spot) continue;
+    // Open towards the road, which lies in the direction of +z.
+    const g = group(spot.x, spot.z, spot.turn);
+    model(g, cube, 0x9a968b, 0, 0.05, 0.1, 3.6, 0.12, 2);
+    for (const f of [-1, 1]) {
+      model(g, cube, 0x7b5a3a, f * 1.6, 1.2, -0.7, 0.1, 2.3, 0.1);
+      model(g, cube, 0x7b5a3a, f * 1.6, 1.12, 0.6, 0.1, 2.15, 0.1);
+      model(g, cube, 0xb0483a, f * 1.6, 0.95, -0.05, 0.05, 1.3, 1.25);
+    }
+    model(g, cube, 0xb0483a, 0, 1.2, -0.72, 3.2, 1.9, 0.06);
+    model(g, cube, 0x4b4f52, 0, 2.36, 0, 3.7, 0.08, 1.9).rotation.x = 0.09;
+    model(g, cube, 0x8a5a35, 0, 0.5, -0.4, 2.6, 0.06, 0.42);
+    for (const f of [-1, 1]) model(g, cube, 0x55595c, f, 0.27, -0.4, 0.07, 0.42, 0.34);
+    model(g, trunk, steel, 2.3, 1.35, 0.9, 0.035, 2.7, 0.035);
+    board(g, "bus", "BUSS", 2.3, 2.45, 0.95, 0.5, 0.5);
+    board(g, "name", name, 0, 2.02, 0.66, 2.3, 0.3);
+    obstacles.push([spot.x, spot.z, 1.9, 1.9]);
+    stopSpots.push(spot);
+  }
+  for (const [x, z, ...arms] of signposts) {
+    const spot = verge(...worldAt(x, z), 6, 1);
+    if (!spot) continue;
+    const g = group(spot.x, spot.z);
+    model(g, trunk, steel, 0, 1.6, 0, 0.05, 3.2, 0.05);
+    arms.forEach(([name, px, pz, qx, qz], i) => {
+      const [tx, tz] = worldAt(qx, qz), way = Math.atan2(-(tz - spot.z), tx - spot.x);
+      const km = Math.max(1, Math.round(Math.hypot(px - x, pz - z) * 0.0575 * 1.15));
+      const dx = Math.cos(way) * 0.95, dz = -Math.sin(way) * 0.95;
+      board(g, "arm", name + "  " + km, dx, 2.95 - i * 0.42, dz, 1.9, 0.36, way);
+    });
+    obstacles.push([spot.x, spot.z, 0.2, 0.2]);
+    postSpots.push(spot);
+  }
+  // Round bales on the stubble.
+  for (const one of fields)
+    if (one.crop === "stubble")
+      for (let i = 0; i < 7; i++) {
+        const u = (lrnd() * 2 - 1) * (one.w - 6), v = (lrnd() * 2 - 1) * (one.d - 5), x = one.at[0] + u * one.c + v * one.s, z = one.at[1] - u * one.s + v * one.c;
+        if (!roomFor(x, z, 1, 1, 4) || onTrack(x, z) < 5 || busy.some(([p, q]) => Math.hypot(p - x, q - z) < 9)) continue;
+        const bale = model(scene, trunk, surfaces.straw, x, ground(x, z) + 0.72, z, 0.75, 1.25, 0.75);
+        bale.rotation.set(pi / 2, 0, lrnd() * 3);
+        bale.castShadow = true;
+        obstacles.push([x, z, 0.8, 0.8]);
+      }
+  ferryQueue(group, board);
+  spit(group, board);
+  // One picture and one mesh for all boards.
+  const texts = [...new Set(boards.map((b) => b.kind + ":" + b.text))], parts = [];
+  const map = canvasTexture(512, tall * Math.max(rows, texts.length), (g) => {
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    texts.forEach((key, i) => {
+      const [kind, text] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)], y = i * tall;
+      g.fillStyle = "#f6f8f8";
+      g.fillRect(0, y, 512, tall);
+      g.fillStyle = { bus: "#1c58a7", name: "#1c58a7", arm: "#1c58a7", queue: "#0f5d3f", info: "#5a4128" }[kind];
+      g.fillRect(4, y + 3, 504, tall - 6);
+      g.fillStyle = "#fff";
+      g.font = "700 " + (kind === "bus" ? 40 : 33) + "px Arial";
+      // Letters keep their shape on boards of any width.
+      const one = boards.find((o) => o.kind === kind && o.text === text), k = (512 / tall) * (one.h / one.w);
+      g.save();
+      g.translate(256, y + tall / 2 + 2);
+      g.scale(k, 1);
+      g.fillText(text, 0, 0, 480 / k);
+      g.restore();
+    });
+  });
+  for (const one of boards) {
+    const i = texts.indexOf(one.kind + ":" + one.text), high = tall * Math.max(rows, texts.length);
+    for (const back of [0, 1]) {
+      const geo = new T.PlaneGeometry(one.w, one.h).toNonIndexed(), uv = geo.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - ((i + 1 - uv.getY(k)) * tall) / high);
+      const at = new T.Object3D();
+      one.group.add(at);
+      at.position.set(one.x, one.y, one.z);
+      at.rotation.y = one.turn + back * pi;
+      at.translateZ(0.02);
+      at.updateWorldMatrix(true, false);
+      geo.applyMatrix4(at.matrixWorld);
+      one.group.remove(at);
+      parts.push(geo);
+    }
+  }
+  const joined = new T.BufferGeometry();
+  for (const [name, size] of [["position", 3], ["normal", 3], ["uv", 2]]) {
+    const data = new Float32Array(parts.length * 6 * size);
+    parts.forEach((geo, i) => data.set(geo.attributes[name].array, i * 6 * size));
+    joined.setAttribute(name, new T.BufferAttribute(data, size));
+  }
+  scene.add(new T.Mesh(joined, new T.MeshStandardMaterial({ map, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.12 })));
+  compact(all);
+}
+function ferryQueue(group, board) {
+  // Two painted lanes for cars that wait for the ferry, a barrier and the signs above them.
+  const [hx, hz] = places[7], w = 4.2, d = 15;
+  let spot = null;
+  for (let r = 12; r < 60 && !spot; r += 2)
+    for (let a = 0; a < 6.28 && !spot; a += 0.15) {
+      const x = hx + cos(a) * r, z = hz + sin(a) * r;
+      if (roomFor(x, z, w + 1, d + 2, 2) && ![-1, 0, 1].some((f) => onTrack(x, z + f * d) < 7) && !busy.some(([p, q]) => Math.abs(p - x) < w + 4 && Math.abs(q - z) < d + 4) &&
+        !parked.some((c) => Math.abs(c.position.x - x) < w + 4 && Math.abs(c.position.z - z) < d + 4)) spot = [x, z];
+    }
+  if (!spot) return;
+  const [x, z] = spot, g = group(x, z);
+  pavements.push([x, z, w, d]);
+  queueYard = { x, z, w, d };
+  const line = (u, v, long, wide = 0.12) => {
+    const m = model(scene, cube, 0xe9e7dc, x + u, ground(x + u, z + v) + 0.075, z + v, wide, 0.02, long);
+    m.receiveShadow = true;
+  };
+  const deck = model(scene, cube, new T.MeshStandardMaterial({ color: 0x55575a, roughness: 0.9 }), x, ground(x, z) + 0.02, z, w * 2, 0.08, d * 2);
+  deck.receiveShadow = true;
+  for (const u of [-w + 0.3, 0, w - 0.3]) line(u, 0, d * 2 - 1);
+  for (const u of [-w, w]) model(g, trunk, 0x8b9094, u, 2.3, -d + 1, 0.09, 4.6, 0.09);
+  model(g, cube, 0x8b9094, 0, 4.45, -d + 1, w * 2, 0.14, 0.14);
+  board(g, "queue", "PARVLAEV  ·  ROHUKÜLA", 0, 4, -d + 1.1, 5.6, 0.6);
+  board(g, "queue", "1", -w / 2, 3.4, -d + 1.1, 0.6, 0.5);
+  board(g, "queue", "2", w / 2, 3.4, -d + 1.1, 0.6, 0.5);
+  // Raised barriers, so the player can drive through.
+  for (const f of [-1, 1]) {
+    model(g, cube, 0xd9a52c, f * w, 0.55, -d + 2, 0.32, 1.1, 0.32);
+    for (let i = 0; i < 5; i++) model(g, cube, i % 2 ? 0xf4f2ea : 0xc22c25, f * (w - 0.12 - i * 0.1), 1.35 + i * 0.6, -d + 2, 0.1, 0.62, 0.06).rotation.z = f * 0.16;
+    obstacles.push([x + f * w, z - d + 1.5, 0.3, 0.8]);
+  }
+}
+let queueYard = null;
+function spit(group, board) {
+  // Sääretirp: a narrow gravel spit with junipers and boulders.
+  const line = tracks[5], end = line.at(-1);
+  for (const [i, [x, z]] of line.entries()) {
+    if (z < worldAt(815, 672)[1] || i % 2) continue;
+    for (const f of [-1, 1]) {
+      const p = line[Math.max(0, i - 1)], q = line[Math.min(line.length - 1, i + 1)], L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const off = f * (3.4 + lrnd() * 2.5), u = x - ((q[1] - p[1]) / L) * off, v = z + ((q[0] - p[0]) / L) * off;
+      if (sample(shoreGap, u, v) < 0.6) continue;
+      if (lrnd() < 0.5) model(scene, round, 0x3c5233, u, ground(u, v) + 0.6, v, 0.5 + lrnd() * 0.4, 0.9 + lrnd() * 0.6, 0.5 + lrnd() * 0.4).castShadow = true;
+      else model(scene, round, 0x8c8a83, u, ground(u, v) + 0.12, v, 0.4 + lrnd() * 0.5, 0.35, 0.4 + lrnd() * 0.4).castShadow = true;
+    }
+  }
+  const [x, z] = line[Math.floor(line.length * 0.35)], [sx, sz] = clearSpot(x + 5, z, 5, 1), g = group(sx, sz);
+  for (const f of [-0.8, 0.8]) model(g, trunk, 0x6d5136, f, 0.9, 0, 0.06, 1.8, 0.06);
+  board(g, "info", "SÄÄRETIRP", 0, 1.5, 0.08, 2, 0.4);
 }
 
 // Coast Rocks 01, Poly Haven (CC0) https://polyhaven.com/a/coast_rocks_01
@@ -5999,17 +6782,18 @@ function makeShore() {
   );
 
   // West of Ristna and north of Tahkuna, well away from both ferry routes.
-  reef(28, 347, 3.04, 1.12, 1.25, 0.39);
-  reef(76, 315, 1.63, 1.25, 0.92, 0.55);
-  reef(636, 51, 2.45, 1.6, 1.56, 0.46);
-  reef(659, 51, 0.27, 0.95, 0.86, 0.56);
+  const [[a, b], [c, d]] = [places[8], places[5]];
+  reef(a - 53, b - 3, 3.04, 1.12, 1.25, 0.39);
+  reef(a - 5, b - 35, 1.63, 1.25, 0.92, 0.55);
+  reef(c + 10, d - 48, 2.45, 1.6, 1.56, 0.46);
+  reef(c + 33, d - 48, 0.27, 0.95, 0.86, 0.56);
 }
 
 // Buildings, townspeople and the men outside Selver who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
 function paved(x, z) {
   return (
-    [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
+    stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
   );
 }
 const gable = (() => {
@@ -6770,7 +7554,7 @@ const villages = [
   ["Sarve", 1034, 530], ["Vaemla", 842, 526], ["Kassari", 826, 630], ["Orjaku", 790, 640],
   ["Jausa", 690, 690], ["Emmaste", 622, 752], ["Nurste", 512, 668], ["Mänspäe", 516, 612],
   ["Männamaa", 648, 500], ["Valgu", 676, 540], ["Tubala", 722, 336],
-];
+].map(([name, x, z]) => [name, ...worldAt(x, z)]);
 const landmarks = [
   { name: "Suuremõisa loss", at: [930, 462], kind: "Vaatamisväärsus", icon: "♜", note: "Barokne mõisahäärber pargi keskel" },
   { name: "Pühalepa kirik", at: [925, 432], kind: "Vaatamisväärsus", icon: "✝", note: "Saare vanim kivikirik" },
@@ -6781,11 +7565,13 @@ const landmarks = [
   { name: "Kärdla lennujaam", at: [840, 256], kind: "Transport", icon: "✈", note: "Lennuk ootab rajal. Astu ligi ja vajuta G" },
   { name: "Orjaku sadam", at: [792, 654], kind: "Transport", icon: "⚓", note: "Jahid ja mootorpaat, millega saab merele" },
   { name: "Viskoosa", at: [462, 262], kind: "Vaatamisväärsus", icon: "⌂", note: "Vana kivist tehasehoone Kõrgessaares" },
+  { name: "Sääretirp", at: [808, 687], kind: "Vaatamisväärsus", icon: "≈", note: "Kitsas kruusane neem Kassari lõunatipus" },
 ];
-const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]];
+landmarks.forEach(({ at }) => widen(at));
+const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]].map(([n, x, z]) => [n, ...worldAt(x, z)]);
 const runway = [829, 246, 28, 4.5]; // Middle and half size.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
-const jailhouse = [812, 384]; // Middle of the prison yard, see prison.js.
+const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
 const flatSpots = [...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
 const pavements = [[...runway], [...jailhouse, 21.5, 16.5]];
@@ -6795,7 +7581,7 @@ function roomFor(x, z, w, d, gap = 3) {
   for (let a = -1; a <= 1; a++)
     for (let b = -1; b <= 1; b++) {
       const u = x + a * w, v = z + b * d;
-      if (!inside(u, v) || sample(shoreGap, u, v) < 5 || offRoad(u, v) < 4.8 || paved(u, v)) return false;
+      if (!inside(u, v) || sample(shoreGap, u, v) < 5 || offRoad(u, v) < 4.8 || onTrack(u, v) < 3.6 || paved(u, v)) return false;
     }
   return !obstacles.some(([p, q, e, f]) => Math.abs(p - x) < e + w + gap && Math.abs(q - z) < f + d + gap);
 }
@@ -6820,6 +7606,7 @@ function hall(x, z, w, d, h, wall, look, roof, roofLook, floors = 1, frame = 0xf
   doorAt(x, z + d / 2 + 0.03, 1.4, 2.3, 0x4a3322);
   obstacles.push([x, z, w / 2 + 0.5, d / 2 + 0.5]);
 }
+const nameSigns = [];
 function villageSign(name, x, z) {
   // Blue name board beside the closest road, readable from both directions.
   let best = null;
@@ -6831,6 +7618,7 @@ function villageSign(name, x, z) {
     }
   const { p, q, u, v } = best, sx = p - v * 5, sz = q + u * 5, y = ground(sx, sz);
   if (!inside(sx, sz)) return;
+  nameSigns.push([sx, sz]);
   const map = canvasTexture(384, 88, (g, w, h) => {
     g.fillStyle = "#f4f6f8";
     g.fillRect(0, 0, w, h);
@@ -7215,7 +8003,7 @@ const { setupSquare, updateSquare } = (() => {
 // Kärdla prison. Being caught with two or more stars outside a mission leads here: wait, pay bail or saw through the bars.
 const myCell = [jailhouse[0], jailhouse[1] - 12]; // Middle of the player's cell.
 const prison = { saw: 0, alarm: 0, gate: 0, bars: [myCell[0], myCell[1] + 3, 2.3, 0.35], lamps: [] };
-const bail = 30;
+const bail = economy.bail;
 function makePrison() {
   const [x, z] = jailhouse, wallTone = 0xb7b3a7, grey = surfaces.concrete;
   model(scene, cube, mat(0x8d8b84), x, 0.03, z, 43, 0.05, 33).castShadow = false;
@@ -7812,7 +8600,7 @@ function placeCars(byPlate = new Map()) {
   for (const [colour, plate, x, z, a] of [
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
     [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
-    [0xb4b9bd, "320 HEL", ...clearSpot(980, 484, 6, 2.5), 1.9],
+    [0xb4b9bd, "320 HEL", ...clearSpot(...worldAt(980, 484), 6, 2.5), 1.9],
   ]) {
     if (mine !== plate) parkCar(byPlate.get(plate) || e36(colour, plate), x, z, a);
   }
@@ -7914,7 +8702,7 @@ function driveCar(turn, gas, dt) {
   const spec = carSpec();
   if (spec) return driveFourWheels(spec, turn, gas, dt);
   const kit = myCar.userData.kit,
-    rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
+    rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
     brake = keys[" "],
     top = kit.top * (keys.shift ? 1.39 : 1) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
@@ -7969,7 +8757,7 @@ function driftScore(dt) {
     ride.points += Math.abs(ride.side) * speed * dt * ride.times * 2;
     ride.rest = 1.4;
   } else if (ride.points && (ride.rest -= dt) < 0) {
-    const points = Math.round(ride.points), pay = Math.min(10, Math.floor(points / 600));
+    const points = Math.round(ride.points), pay = Math.min(economy.drift.most, Math.floor(points / economy.drift.points) * 4);
     if (points >= 300) {
       const best = points > s.drift;
       s.drift = Math.max(s.drift, points);
@@ -8155,7 +8943,7 @@ function engineSound() {
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
-    engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
+    engine.gain.gain.setTargetAtTime(s.car && outOfFuel() ? 0 : 0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}
 }
 function settleBody(car) {
@@ -8181,6 +8969,7 @@ function updateCars(dt) {
   for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
   vehicleTick(dt);
+  fuelTick(dt);
   engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
@@ -8301,8 +9090,9 @@ function gearSpeeds(q) {
 function getSurfaceAt(x, z, out = surfaceHere) {
   // Blends over a metre or two, so grip never jumps at the edge of the road.
   const off = offRoad(x, z), hard = off >= 4.5 && paved(x, z);
-  const gravel = hard ? 0 : smooth(3.8, 6, off), grass = hard ? 0 : smooth(6.6, 8.6, off),
-    sand = gravel * (1 - smooth(7, 11, sample(shoreGap, x, z)));
+  // Gravel roads and forest tracks are loose, but firmer than grass.
+  const gravel = hard ? 0 : smooth(3.8, 6, sample(asphaltGap, x, z)), grass = hard ? 0 : smooth(6.6, 8.6, off) * smooth(1.8, 3.4, onTrack(x, z)),
+    sand = gravel * (1 - smooth(7, 11, sample(shoreGap, x, z))) * smooth(1.8, 3.4, onTrack(x, z));
   out.grip = out.slow = 0;
   let most = -1;
   for (const name in surfaceTypes) {
@@ -8351,6 +9141,7 @@ function pedalForces(q, gas, handbrake, changing, ground, dt) {
 // Sideways force of a tyre: grows with the slip angle, peaks near nine degrees and then fades a little.
 const tyre = (slip) => Math.sin(1.4 * Math.atan(13 * slip));
 function driveFourWheels(q, turn, gas, dt) {
+  if (velocity * gas >= 0 && outOfFuel()) gas = 0; // The brakes still work with an empty tank.
   const kit = myCar.userData.kit, base = kit?.base || 2.7, handbrake = !!keys[" "], ground = getSurfaceAt(s.x, s.y);
   tuning.power = 1 + 0.08 * (s.tune || 0);
   // All-terrain tyres bite better on loose ground.
@@ -8439,6 +9230,7 @@ function driveFourWheels(q, turn, gas, dt) {
 function motorRevs() {
   // On autopilot nobody works the carPush, so the revs follow the road speed.
   const q = carSpec();
+  if (outOfFuel()) return 0;
   if (!route.length) return Math.max(820, motor.rev * q.redline);
   const v = routeSpeed(), end = gearSpeeds(q).find((x) => x > v * 1.4) || q.speeds.at(-1);
   return Math.max(820, (v / end) * q.redline);
@@ -8689,39 +9481,41 @@ function setupZ3Route() {
   const point = (x, z) => controls.push(new T.Vector3(x, 0, z));
   // Follow the right lane on the existing curved road meshes. Leave a few
   // metres at each junction for the turn onto the next road.
+  // Positions are in map units; `from` and `to` compare the x of the same units.
+  const near = (x, z) => point(...worldAt(x, z));
   function lane(road, from, to) {
     const path = from < to ? road : road.slice().reverse();
     for (let i = 1; i < path.length - 1; i++) {
-      const [x, z] = path[i];
-      if (x <= Math.min(from, to) || x >= Math.max(from, to)) continue;
+      const [x, z] = path[i], at = path[i].map[0];
+      if (at <= Math.min(from, to) || at >= Math.max(from, to)) continue;
       const dx = path[i+1][0] - path[i-1][0], dz = path[i+1][1] - path[i-1][1];
       const offset = 1.45 / Math.hypot(dx, dz);
       point(x - dz * offset, z + dx * offset);
     }
   }
   const main = smoothRoads[0];
-  point(...bay);
-  point(bay[0], 255);
-  point(778.3, 260);
-  point(785, 265.8);
+  near(...bay);
+  near(bay[0], 255);
+  near(778.3, 260);
+  near(785, 265.8);
   lane(main, 787, 985); // Heltermaa
-  point(980, 484);
-  point(980, 488);
-  point(974, 491);
+  near(980, 484);
+  near(980, 488);
+  near(974, 491);
   lane(smoothRoads[2], 973, 782); // Käina
-  point(775, 551.5);
+  near(775, 551.5);
   lane(smoothRoads[3], 773, 481); // Sõru, then back north
-  point(482, 327);
-  point(484, 322);
-  point(491, 319.9);
+  near(482, 327);
+  near(484, 322);
+  near(491, 319.9);
   lane(main, 495, 760); // Kärdla
-  point(763, 261.2);
-  point(768, 261.2);
-  point(771, 258);
-  point(771.4, 253.2);
-  point(774.4, 252);
-  point(bay[0], 254);
-  point(bay[0], 257);
+  near(763, 261.2);
+  near(768, 261.2);
+  near(771, 258);
+  near(771.4, 253.2);
+  near(774.4, 252);
+  near(bay[0], 254);
+  near(bay[0], 257);
 
   // The final few metres are in reverse. Allocate extra time at both ends
   // for low-speed manoeuvres in the car park. One game night lasts 200 s.
@@ -8841,7 +9635,7 @@ const fleetSpots = [
   [0x1f2937, "77 MC", "moto", 725, 268, 0.9],
   [0xa32020, "88 MC", "moto", 110, 372, 1.8],
   [0x2d5b3c, "99 MC", "moto", 560, 300, 0.2],
-];
+].map(([colour, plate, kind, x, z, a]) => [colour, plate, kind, ...worldAt(x, z), a]);
 function vehicle([colour, plate, kind]) {
   const spec = Object.hasOwn(fleet, kind) ? fleet[kind] : Object.hasOwn(dealerFleet, kind) ? dealerFleet[kind] : null;
   if (!spec) return e36(colour, plate);
@@ -9794,7 +10588,7 @@ function bmwBody(colour, plate, later, sedan=false) {
 // Driving missions. This file is only data, so new missions need no other code.
 //
 // at:    place index from `places`, or [x, z] on the map
-// offer: what the giver says. steps run in order. pay: euros at the end.
+// offer: what the giver says. steps run in order. pay: euros at the end, scaled by economy.story.
 // Each step has a `text` and any of these:
 //   to      drive here (place index or [x, z]); `stop: true` also asks you to stop
 //   take    get into the car with this number plate; `from: [x, z, heading]` is where it waits
@@ -9882,7 +10676,7 @@ const sideDrives = {
   dog: {
     title: "Joonase koer Pitsu", note: "Jaluta Pitsuga Kärdlas",
     build: () => ({
-      pay: 32,
+      pay: economy.jobs.dog,
       steps: [
         { text: "Võta Pitsu Selveri eest kaasa", to: 0, dog: true, foot: true, work: 1, say: "Joonas • Pitsu tahab iga kord kooli juurest läbi minna." },
         { text: "Jaluta Pitsuga kooli juurde", to: 1, dog: true, foot: true, say: "Mari • Pitsu, kuhu sa selle palli peitsid?" },
@@ -9894,10 +10688,10 @@ const sideDrives = {
   network: {
     title: "Joonase IT-abi", note: "Selveri kassad on võrgust maas",
     build: () => ({
-      pay: 58,
+      pay: economy.jobs.network,
       steps: [
         { text: "Kontrolli Selveri kassaterminali", to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
-        { text: "Mõõda signaali Tubalas", to: [720,338], prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
+        { text: "Mõõda signaali Tubalas", to: worldAt(720,338), prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
         { text: "Võta Sassilt võrgukaabel", to: 2, prop: "box", work: 2 },
         { text: "Ühenda Keskväljaku võrgusõlm", to: squareStop, prop: "terminal", work: 3 },
         { text: "Tee Selveris proovimakse", payment: true, to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
@@ -9907,10 +10701,10 @@ const sideDrives = {
   backup: {
     title: "Joonase külmaring", note: "Vänta Selveri varuaku täis",
     build: () => ({
-      pay: 65,
+      pay: economy.jobs.backup,
       steps: [
         { text: "Ühenda Selveri varuaku dünamoga", to: 0, prop: "battery", work: 2, say: "Joonas • Jäätis juba tilgub! Ainult rattaga vändatud meetritest tuleb voolu." },
-        { text: "Vänta Tubala poole", to: [720,338], cycle: true, charge: true, time: 95 },
+        { text: "Vänta Tubala poole", to: worldAt(720,338), cycle: true, charge: true, time: 95 },
         { text: "Näita dünamot Sassile", to: 2, cycle: true, charge: true, prop: "wheel", work: 2, say: "Sass • Tuli juba vilgub. Mine kooli kaudu tagasi!" },
         { text: "Vänta kooli eest läbi", to: 1, cycle: true, charge: true, time: 110 },
         { text: "Vii täis aku Selverisse", to: 0, cycle: true, charge: true, full: true, prop: "battery", work: 2, say: "Joonas • Sügavkülm müriseb! Üks pulgajäätis on sulle ka." },
@@ -9920,7 +10714,7 @@ const sideDrives = {
   catch: {
     title: "Õhtune kalapüük", note: "Uudo ootab Lehtma rannas",
     build: () => ({
-      pay: 43,
+      pay: economy.jobs.catch,
       steps: [
         { text: "Püüa Lehtma kailt ahven", to: fishingBank, fish: true, foot: true, work: 5, say: "Uudo • Hea saak! Joonasel läheb seda kohvikus tarvis." },
         { text: "Vii kala Joonasele Keskväljakule", to: squareStop, prop: "cafe", work: 2 },
@@ -9931,10 +10725,10 @@ const sideDrives = {
     title: "Kuller",
     note: "Vii Selveri kotid kohale",
     build: (pick) => ({
-      pay: Math.round(8 + pick.far / 22),
+      pay: economy.courier(pick.far),
       steps: [
         { text: "Võta Selverist kotid", to: 0, stop: true, say: "Kotid on peal. Kohuke on üleval!" },
-        { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Aitäh, isegi munad on terved!" },
+        { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / (9 * WORLD_SCALE)), say: "Klient • Aitäh, isegi munad on terved!" },
       ],
     }),
   },
@@ -9942,10 +10736,10 @@ const sideDrives = {
     title: "Takso",
     note: "Sõiduta saarerahvast",
     build: (pick) => ({
-      pay: Math.round(10 + pick.far / 18),
+      pay: economy.taxi(pick.far),
       steps: [
         { text: "Võta klient peale", to: pick.start, car: true, stop: true, passenger: true, say: "Klient • " + pick.name + ", palun. Aga ruttu!" },
-        { text: "Vii klient: " + pick.name, to: pick.place, car: true, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Jäta tagasiraha endale." },
+        { text: "Vii klient: " + pick.name, to: pick.place, car: true, stop: true, time: Math.round(35 + pick.far / (9 * WORLD_SCALE)), say: "Klient • Jäta tagasiraha endale." },
       ],
     }),
   },
@@ -9953,7 +10747,7 @@ const sideDrives = {
     title: "Taararing",
     note: "Korja kaheksa pudelit",
     build: (pick) => ({
-      pay: 12,
+      pay: economy.jobs.bottles,
       steps: [
         { text: "Korja taarat: " + pick.name, to: pick.place, bottles: 8, say: "Kott on täis!" },
         { text: "Vii taara Selverisse", to: 0, say: "Joonas • Automaat töötab, uskumatu!" },
@@ -9961,6 +10755,23 @@ const sideDrives = {
     }),
   },
 };
+
+// Move the positions of the stories onto the real island. Runs once, at startup.
+function widenStories() {
+  for (const story of storyDrives) {
+    if (Array.isArray(story.at)) widen(story.at);
+    for (const step of story.steps) {
+      if (Array.isArray(step.to)) widen(step.to);
+      if (Array.isArray(step.from)) widen(step.from);
+    }
+  }
+}
+// Time limits were set for the small map. Longer legs give more seconds.
+function stepTime(step, before) {
+  if (!step.time) return null;
+  const spot = (to) => Number.isInteger(to) ? places[to] : to;
+  return Math.round(step.time * mapDistance(spot(before), spot(step.to)));
+}
 
 // Cars use metres, +Y up, -Z forward. Bake the trim into one coloured mesh;
 // each wheel is a separate draw so traffic can animate it without rebuilding.
@@ -10091,7 +10902,7 @@ function islandCar(color = 0x008e87) {
 }
 
 const surfPlate = "001 HII",
-  surfAt = [78, 356, pi / 2];
+  surfAt = widen([78, 356, pi / 2]);
 storyDrives.push({
   title: "Läänetuule järel",
   at: 8,
@@ -10221,7 +11032,7 @@ function vehicleTick(dt) {
 
 // Append only, after Liis's surf wagon. Save files store the number of completed stories.
 // work: press E to start an interactive task while stopped. cycle: pedal a bicycle. speed: minimum km/h.
-const fishingBank = [682,122];
+const fishingBank = widen([682,122]);
 storyDrives.push(
   // 8–13. A message washed ashore leads to an old coastal radio network.
   {
@@ -10736,6 +11547,8 @@ function showLostBoat(active) {
     lostBoatModel.rotation.set(0, 0.8, sin(clock * 1.2) * 0.025);
   }
 }
+// Every story is in the list now.
+for (const job of storyDrives) job.pay = economy.story(job.pay);
 
 // Story props are decorative. Keep their meshes outside the collision and pickup lists.
 const updateStoryProps = (() => {
@@ -11117,7 +11930,7 @@ function updateLiida(dt) {
   liida.speed = measuring ? Math.round(Math.abs(velocity) * 3.6) : 0;
   if (liida.speed > 50 && clock >= liida.next) {
     liida.next = clock + 90;
-    const fine = liida.speed >= 60 ? Math.max(0, Math.min(5, Math.floor(s.money))) : 0;
+    const fine = liida.speed >= 60 ? Math.max(0, Math.min(economy.schoolFine, Math.floor(s.money))) : 0;
     say("Liida • Kooli juures " + liida.speed + " km/h! Lubatud 50. " +
       (fine ? "Trahv " + fine + " €." : "Seekord hoiatus."));
     if (fine) {
@@ -11892,6 +12705,7 @@ function carBumps() {
     const lateral = nx * body.side[0] + nz * body.side[1];
     const closing = -(velocity * forward + ride.side * lateral);
     if (closing <= 0) return;
+    crashCar(closing);
     const impulse = closing * (moving && closing > 6 ? 1.16 : 1);
     velocity += impulse * forward;
     ride.side += impulse * lateral;
@@ -12002,7 +12816,7 @@ function clearPolice() {
 }
 function busted() {
   const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-  const fine = Math.ceil(stars) * 10, level = Math.ceil(stars);
+  const level = Math.ceil(stars), fine = economy.fines[Math.min(level, economy.fines.length) - 1] || 0;
   s.money -= fine;
   clearPolice();
   // Keep the current job, vehicle and remaining time. Paying is not an escape.
@@ -12177,7 +12991,8 @@ function nextStep() {
     return;
   }
   const step = drive.steps[drive.step];
-  drive.left = step.time || null;
+  const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
+  drive.left = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
@@ -12436,7 +13251,7 @@ function driveSave(g) {
   return {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
-    damage: savedDamage(g.damage),
+    damage: savedDamage(g.damage), fuel: savedFuel(g.fuel),
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
@@ -12768,7 +13583,7 @@ function clearSpot(x, z, gap = 5, room = 1) {
   for (let r = 0; r < 60; r += 1)
     for (let a = 0; a < 6.28; a += r ? 0.7 / Math.sqrt(r) : 7) {
       const u = x + cos(a) * r, v = z + sin(a) * r;
-      if (!inside(u, v) || offRoad(u, v) < gap || sample(shoreGap, u, v) < 6) continue;
+      if (!inside(u, v) || offRoad(u, v) < gap || onTrack(u, v) < 3 || sample(shoreGap, u, v) < 6) continue;
       if (paved(u, v) || obstacles.some(([p, q, w, d]) => Math.abs(p - u) < w + room && Math.abs(q - v) < d + room)) continue;
       return [u, v];
     }
@@ -12882,6 +13697,7 @@ const gadgets = {
   potato: { name: "Kartulipüss", at: [585, 760], speed: 46, wait: 0.8, tone: 0xc9a36a, uses: true },
   water: { name: "Veepüstol", at: [100, 368], speed: 17, wait: 0.12, tone: 0x7fd0ff },
 };
+Object.values(gadgets).forEach(({ at }) => widen(at));
 const shots = [], gadgetProps = {};
 let armed = null, shotAt = 0, handheld = {};
 function gadgetModel(kind) {
@@ -12914,7 +13730,7 @@ function drawGadget() {
   if (armed) say(gadgets[armed].name + (armed === "potato" ? "  •  " + s.ammo + " kartulit" : "") + "  •  Z või klõps laseb");
 }
 function fireGadget() {
-  if (!armed || !s.foot || s.car || mapOpen || race || intro || shop.open) return false;
+  if (!armed || !s.foot || s.car || mapOpen || race || intro || shop.open || aid.open) return false;
   const kind = gadgets[armed];
   if (clock < shotAt) return true;
   if (kind.uses && s.ammo < 1) {
@@ -12941,7 +13757,7 @@ function fireGadget() {
 // Fists: Z or a click on foot with nothing in hand. People stumble back and complain.
 let punchAt = -9, punchSide = 0;
 function punch() {
-  if (!renderer || !s.foot || s.car || armed || phone || mapOpen || race || intro || shop.open) return false;
+  if (!renderer || !s.foot || s.car || armed || phone || mapOpen || race || intro || shop.open || aid.open) return false;
   if (clock - punchAt < 0.38) return true;
   punchAt = clock;
   punchSide = 1 - punchSide;
@@ -13105,6 +13921,7 @@ const sights = [
   { name: "Laevavrakk", at: [566, 770], icon: "⛵", tone: "#4d6b7d" },
   { name: "Hiiumaa silt", at: [955, 500], icon: "H", tone: "#1d7a8c" },
 ];
+sights.forEach(({ at }) => widen(at));
 // Wooden jump ramps beside straight pieces of road: x, z and heading are set in makeSights.
 const ramps = [];
 const sightParts = {};
@@ -13386,8 +14203,8 @@ function updateSights(dt) {
   for (const [i, one] of sights.entries())
     if (!s.spots.includes(i) && dist(...one.at) < 14 && !race) {
       s.spots.push(i);
-      s.money += 5;
-      banner = { top: one.name, low: "Leitud! +5 €  ·  " + s.spots.length + " / " + sights.length, until: clock + 4 };
+      s.money += economy.sight;
+      banner = { top: one.name, low: "Leitud! +" + economy.sight + " €  ·  " + s.spots.length + " / " + sights.length, until: clock + 4 };
       bell();
       save();
     }
@@ -13743,12 +14560,13 @@ function islandKey(k) {
   if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
   if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et tellida mootori täiustus.");
   if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne mootori tuunimist.");
-  if (s.money < 30) return say("Mootori täiustus maksab 30 €.");
   if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
-  s.money -= 30;
+  const price = economy.tune[s.tune || 0];
+  if (s.money < price) return say("Mootori järgmine tase maksab " + price + " €.");
+  s.money -= price;
   s.tune = (s.tune || 0) + 1;
   save();
-  say("Mootori tase " + s.tune + " / 4   −30 €");
+  say("Mootori tase " + s.tune + " / 4   −" + price + " €");
 }
 
 // A call takes place even if the player never opens the phone. The marker is
@@ -13760,6 +14578,7 @@ const roadside = (() => {
     [133, 366, "Ristna"], [645, 265, "Kärdla tee"], [919, 340, "Lennujaama tee"],
     [520, 552, "Emmaste tee"]
   ];
+  sites.forEach(widen);
   let wreck, smoke, hazards, point, heading, elapsed = 0, phase = "waiting";
   function setup() {
     // Match the nearest curved stretch of asphalt rather than the map polyline.
@@ -13835,12 +14654,12 @@ const roadside = (() => {
     if(!near()||!s.foot||s.car||craft||phone||route.length||Math.abs(velocity)>=1)return;
     openBench({prop:"wheel",text:"Paranda mootor",service:true},()=>{
       if(!near())return;
-      s.money+=35;
+      s.money+=economy.jobs.roadside;
       s.repairs=(s.repairs||0)+1;
       phase="leaving";elapsed=0;
       smoke.forEach(m=>m.visible=false);
       if(tracking())waypoint=gps=null;
-      banner={top:"Auto sõidab jälle",low:"+35 €   •   Teeabi "+s.repairs,until:clock+4};
+      banner={top:"Auto sõidab jälle",low:"+"+economy.jobs.roadside+" €   •   Teeabi "+s.repairs,until:clock+4};
       bell();save();
     });
   }
@@ -13848,9 +14667,9 @@ const roadside = (() => {
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
       const out=s.car||!s.foot;
-      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +35 €",W/2-140,H-282,280);
+      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(!drive&&!stars){
-      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,154,17,ui.gold,"right");
+      shade("V   Teeabi  •  "+point[2]+"  +"+economy.jobs.roadside+" €",W-30,154,17,ui.gold,"right");
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
@@ -14007,11 +14826,11 @@ function makeScooter({name, paint, accent, style}) {
 
 // Game balance values in metres per second, not manufacturers' specifications.
 const scooters = [
-  {name:"Aprilia SR 50", style:0, paint:0xf23937, accent:0xffffff, price:35, speed:18, accel:7, turn:2.6, detail:"50 cm³  •  Linnasõit  •  Väike pöörderaadius"},
-  {name:"Yamaha Aerox 77BR", style:1, paint:0x225ceb, accent:0xffe725, price:85, speed:27, accel:11, turn:2.3, detail:"77 cm³  •  Big Racing  •  Kiire start"},
-  {name:"Aprilia SR 77BR", style:2, paint:0x222434, accent:0x39fcb0, price:120, speed:30, accel:10, turn:2.55, detail:"77 cm³  •  Big Racing  •  Kurvilistele teedele"},
-  {name:"Piaggio Zip 88BR", style:3, paint:0xb63bfc, accent:0x61edff, price:160, speed:32, accel:15, turn:2.4, detail:"88 cm³  •  Big Racing  •  Parim kiirendus"},
-  {name:"Aprilia SR 88BR", style:4, paint:0xff5414, accent:0x191c29, price:210, speed:37, accel:13, turn:2.1, detail:"88 cm³  •  Big Racing  •  Suurim tippkiirus"},
+  {name:"Aprilia SR 50", style:0, paint:0xf23937, accent:0xffffff, price:350, speed:18, accel:7, turn:2.6, detail:"50 cm³  •  Linnasõit  •  Väike pöörderaadius"},
+  {name:"Yamaha Aerox 77BR", style:1, paint:0x225ceb, accent:0xffe725, price:850, speed:27, accel:11, turn:2.3, detail:"77 cm³  •  Big Racing  •  Kiire start"},
+  {name:"Aprilia SR 77BR", style:2, paint:0x222434, accent:0x39fcb0, price:1200, speed:30, accel:10, turn:2.55, detail:"77 cm³  •  Big Racing  •  Kurvilistele teedele"},
+  {name:"Piaggio Zip 88BR", style:3, paint:0xb63bfc, accent:0x61edff, price:1600, speed:32, accel:15, turn:2.4, detail:"88 cm³  •  Big Racing  •  Parim kiirendus"},
+  {name:"Aprilia SR 88BR", style:4, paint:0xff5414, accent:0x191c29, price:2100, speed:37, accel:13, turn:2.1, detail:"88 cm³  •  Big Racing  •  Suurim tippkiirus"},
 ];
 const dealer = [764,272];
 let shopping = false, selection = 0, scooterLean = 0;
@@ -14127,12 +14946,12 @@ function shopHud(W,H) {
 // Persistent IDs are the model codes. A bought car keeps its plate when
 // collected again, including after borrowing a different vehicle in town.
 const bmwShop = [
-  { kind: "e36", name: "BMW E36", plate: "336 HII", colour: 0xb72025, price: 120, paint: "Kirsipunane" },
-  { kind: "e46", name: "BMW E46", plate: "346 HII", colour: 0x145bb9, price: 280, paint: "Koobaltsinine" },
-  { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: 440, paint: "Jäävalge" },
-  { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: 355, paint: "Grafiithall" },
-  { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: 95, paint: "Metsaroheline" },
-  { kind: "passat", name: "VW Passat 1.9 TDI", plate: "190 VW", colour: 0x85898d, price: 145, paint: "Metallikhall" },
+  { kind: "e36", name: "BMW E36", plate: "336 HII", colour: 0xb72025, price: economy.cars.e36.price, paint: "Kirsipunane" },
+  { kind: "e46", name: "BMW E46", plate: "346 HII", colour: 0x145bb9, price: economy.cars.e46.price, paint: "Koobaltsinine" },
+  { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: economy.cars.e92.price, paint: "Jäävalge" },
+  { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: economy.cars.e60.price, paint: "Grafiithall" },
+  { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: economy.cars.omega.price, paint: "Metsaroheline" },
+  { kind: "passat", name: "VW Passat 1.9 TDI", plate: "190 VW", colour: 0x85898d, price: economy.cars.passat.price, paint: "Metallikhall" },
 ];
 let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };
@@ -14495,6 +15314,7 @@ function mapMarks(k, turn = 0) {
   for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
   for (const end of roadEnds) if (end.closed) mark(end.x,end.z,7,"#c43428","−","#fff");
   for (const r of ramps) mark(r.x, r.z, 5, "#b98545", "");
+  for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
   mark(...clothingStop, 8, "#c95287", "8");
   mark(...dealer, 8, "#25c8af", "O");
   craftMarks(mark);
@@ -14636,7 +15456,8 @@ function hud() {
     ctx.scale(k, k);
     ctx.rotate(-miniYaw);
     ctx.translate(-s.x, -s.y);
-    ctx.drawImage(bg, 0, -45, 1100, 940);
+    drawSheet(ctx, bg);
+    roadLines(ctx, k, false, 0.6);
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
@@ -14671,6 +15492,7 @@ function hud() {
     shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
+  drawFuel(W, H);
   wildlife.hud(W,H);
   drawCraft(W, H);
   if (!s.jail) prompts(W, H);
@@ -14693,15 +15515,19 @@ function hud() {
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);
+  drawAid();
 }
 function prompts(W, H) {
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
-  if (race || phone || shop.open || atWork()) return;
+  if (race || phone || shop.open || aid.open || atWork()) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? ["S", "Tagurda või pööra kõrvale"] : ["W", "Sõida edasi või pööra kõrvale"]);
   if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay() && (s.tune || 0) < 4)
-    rows.push(["J", "Tuuni mootorit • 30 €"]);
+    rows.push(["J", "Tuuni mootorit • " + economy.tune[s.tune || 0] + " €"]);
+  if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
+  else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
+  else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
   if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
@@ -14738,7 +15564,7 @@ function sheet(x, y, w, h) {
 function drawKeys(W, H) {
   const groups = [
     ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või kiirenda rattal"], ["Tühik", "Hüppa, autos käsipidur"], ["U", "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
-    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"]],
+    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
   box(0, 0, W, H, "rgba(8,21,32,.86)");
@@ -14776,7 +15602,7 @@ function newGame() {
   roadside.reset();
   applyHelmet();
   yaw = velocity = boost = 0;
-  Object.assign(view, { zoom: 1, x: 550, y: 425 });
+  Object.assign(view, { zoom: 1, ...sheetCentre });
   route = [];
   waypoint = gps = null;
   until = 0;
@@ -14787,8 +15613,13 @@ function newGame() {
 // Everything is drawn from the game's own coastline, height map and road list.
 const sheetTone = { land: [246, 243, 234], forest: [205, 230, 200], sand: [250, 238, 208], sea: [156, 205, 226], deep: [128, 186, 214], ink: "#26343a", soft: "#66757b", line: "#dfe3e2", blue: "#1a6bd0", road: "#ffffff", main: "#ffd966", edge: "#b9bfb9" };
 let aerial = null, satellite = false;
+const sheetCentre = { x: MAP.x + MAP.w / 2, y: MAP.z + 425 * WORLD_SCALE };
+// The painted map has a margin of 45 map units above the island.
+const drawSheet = (g, sheet) => g.drawImage(sheet, MAP.x, MAP.z - 45 * WORLD_SCALE, 1100 * WORLD_SCALE, 940 * WORLD_SCALE);
+const roadPaths = [];
+let trackPath;
 function mapBitmap(photo) {
-  // One pixel per map unit; roads and names are drawn as sharp lines on top.
+  // One pixel per map unit, not per metre; roads and names are drawn as sharp lines on top.
   const W = 1100, H = 940, art = document.createElement("canvas");
   art.width = W;
   art.height = H;
@@ -14796,16 +15627,16 @@ function mapBitmap(photo) {
   const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   for (let y = 0, k = 0; y < H; y++)
     for (let x = 0; x < W; x++, k += 4) {
-      const z = y - 45, on = z >= 0 && z < 895, shore = on ? sample(shoreGap, x, z) : -70;
+      const flat = [x, y - 45], X = MAP.x + x * WORLD_SCALE, z = MAP.z + flat[1] * WORLD_SCALE, on = flat[1] >= 0 && flat[1] < 890, shore = on ? sample(shoreGap, X, z) : -70;
       let col;
       if (shore < 0) {
-        const t = Math.max(smooth(0, 55, -shore), smooth(40, 4, Math.min(W - x, x, H - y, y)));
+        const t = Math.max(smooth(0, 68, -shore), smooth(40, 4, Math.min(W - x, x, H - y, y)));
         col = photo ? blend([92, 128, 122], [21, 52, 68], Math.sqrt(t)) : blend(sheetTone.sea, sheetTone.deep, t);
       } else {
-        const slope = ground(x - 2, z) - ground(x + 2, z) + ground(x, z - 2) - ground(x, z + 2), wood = sample(forest, x, z);
+        const slope = ground(X - 2, z) - ground(X + 2, z) + ground(X, z - 2) - ground(X, z + 2), wood = sample(forest, X, z);
         if (photo) {
           // Fields in patches, dark forest with a rough canopy, pale beach.
-          const field = noise(Math.floor(x / 13) * 7.3, Math.floor(z / 10) * 5.1), rough = noise(x * 0.9, z * 0.9) - 0.5;
+          const field = noise(Math.floor(x / 13) * 7.3, Math.floor(flat[1] / 10) * 5.1), rough = noise(x * 0.9, flat[1] * 0.9) - 0.5;
           col = blend([112, 122, 68], [150, 138, 88], field);
           col = blend(col, [38, 54, 32], Math.min(1, wood * 1.15)).map((v) => v * (1 + rough * (0.2 + wood * 0.5)));
           col = blend([196, 182, 148], col, smooth(1, 5, shore));
@@ -14821,28 +15652,40 @@ function mapBitmap(photo) {
   g.putImageData(image, 0, 0);
   return art;
 }
-function roadLines(g, k, photo) {
-  // Width in map units with a lower limit in screen pixels.
+function roadLines(g, k, photo, thin = 1) {
+  // Width in metres with a lower limit in screen pixels.
   g.lineJoin = g.lineCap = "round";
   for (const pass of [0, 1])
     for (let i = smoothRoads.length - 1; i >= 0; i--) {
-      const main = i < 5, w = Math.max(main ? 4.6 : 3.4, (main ? 5 : 3.2) / k);
-      g.beginPath();
-      for (const p of smoothRoads[i]) g.lineTo(...p);
+      const main = i < 5, w = Math.max(main ? 6.6 : 5.6, ((main ? 5 : 3.2) * thin) / k);
+      if (!roadPaths[i]) {
+        roadPaths[i] = new Path2D();
+        for (const p of smoothRoads[i]) roadPaths[i].lineTo(...p);
+      }
       g.strokeStyle = pass ? (i === 0 ? sheetTone.main : photo ? "#f2efe4" : sheetTone.road) : i === 0 ? "#d9a93c" : photo ? "rgba(20,28,24,.6)" : sheetTone.edge;
       g.lineWidth = pass ? w : w + 2 / k;
-      g.stroke();
+      g.stroke(roadPaths[i]);
     }
+  trackPath ??= tracks.reduce((path, line) => (line.forEach(([x, z], i) => (i ? path.lineTo(x, z) : path.moveTo(x, z))), path), new Path2D());
+  g.setLineDash([9, 6]);
+  g.strokeStyle = photo ? "#cbb890" : "#a08a62";
+  g.lineWidth = Math.max(2.4, (1.6 * thin) / k);
+  g.stroke(trackPath);
+  g.setLineDash([]);
 }
 function paintMap() {
   const m = bg.getContext("2d");
   m.setTransform(2, 0, 0, 2, 0, 0);
   m.drawImage(mapBitmap(false), 0, 0);
-  m.translate(0, 45);
+  m.save();
+  m.scale(1 / WORLD_SCALE, 1 / WORLD_SCALE);
+  m.translate(-MAP.x, 45 * WORLD_SCALE - MAP.z);
   m.strokeStyle = "#7fb0c4";
-  m.lineWidth = 1.2;
+  m.lineWidth = 1.2 * WORLD_SCALE;
   m.stroke(land);
-  roadLines(m, 1.6, false);
+  roadLines(m, 1.6 / WORLD_SCALE, false);
+  m.restore();
+  m.translate(0, 45);
   m.textAlign = "center";
   m.font = "italic 600 19px Georgia";
   m.fillStyle = "#4b87a3";
@@ -14869,11 +15712,12 @@ function atlas() {
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "BMW, Opel Omega ja Volkswagen Passat • Ä", "#264bb0", "Ä");
-    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J • 30 €", "#2f5a4e", "J");
+    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J tuunib, 9 parandab", "#2f5a4e", "J");
+    for (const one of stations) add(one.name, one.at, "Teenus", "Sõida tankuri kõrvale ja vajuta 9 • " + economy.fuel.toFixed(2).replace(".", ",") + " €/l", "#1f6f8b", "+");
     add("Rolleripood", dealer, "Poed", "Viis rolleri mudelit ja oma garaaž", "#25a58f", "O");
     add("Kärdla vangla", [jailhouse[0], jailhouse[1] + 20], "Teenus", "Siia satub, kes politsei eest liiga kaugele jookseb", "#4b5960", "V", { eye: [...jailhouse, 40, 15] });
     for (const one of landmarks) add(one.name, one.at, one.kind === "Transport" ? "Transport" : "Vaatamist", one.note, one.kind === "Transport" ? "#2f7fa5" : "#8a5fb0", one.icon, { near: true });
-    for (const one of sights) add(one.name, one.at, "Vaatamist", "Eriline koht. Esimene külastus toob 5 €", one.tone, one.icon, { near: true });
+    for (const one of sights) add(one.name, one.at, "Vaatamist", "Eriline koht. Esimene külastus toob " + economy.sight + " €", one.tone, one.icon, { near: true });
     for (const [name, x, z] of villages) add(name, [x, z], "Küla", "Hiiumaa küla", "#7b8a8f", "", { village: true, eye: [x, z, 28, 17] });
   }
   return atlasList;
@@ -14884,12 +15728,12 @@ function myCarPlace() {
 const plain = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 // ---- State and input ----
-const view = { zoom: 1, x: 550, y: 425 };
+const view = { zoom: 1, ...sheetCentre };
 const finder = { open: false, text: "", kind: "", pick: null, first: 0 };
 let grab = null, mapButtons = [];
 const PANEL = 372;
 function mapFrame() {
-  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1080, H / 870), k = fit * view.zoom;
+  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1080, H / 870) / WORLD_SCALE, k = fit * view.zoom;
   return { W, H, k, cx: PANEL + (W - PANEL) / 2, cy: H / 2 };
 }
 function toLand(px, py) {
@@ -14897,13 +15741,13 @@ function toLand(px, py) {
   return [(px - cx) / k + view.x, (py - cy) / k + view.y];
 }
 function moveView(dx, dy) {
-  view.x = Math.max(0, Math.min(1100, view.x + dx));
-  view.y = Math.max(-45, Math.min(895, view.y + dy));
-  if (view.zoom === 1) Object.assign(view, { x: 550, y: 425 });
+  view.x = Math.max(MAP.x, Math.min(MAP.x + MAP.w, view.x + dx));
+  view.y = Math.max(MAP.z, Math.min(MAP.z + MAP.h, view.y + dy));
+  if (view.zoom === 1) Object.assign(view, sheetCentre);
 }
 function zoomMap(factor, px, py) {
   const before = toLand(px, py);
-  view.zoom = Math.max(1, Math.min(9, view.zoom * factor));
+  view.zoom = Math.max(1, Math.min(20, view.zoom * factor));
   const after = toLand(px, py);
   moveView(before[0] - after[0], before[1] - after[1]);
 }
@@ -14945,7 +15789,7 @@ function pickPlace(p, look = true) {
   finder.open = false;
   finder.route = null;
   if (look) {
-    view.zoom = Math.max(view.zoom, 2.6);
+    view.zoom = Math.max(view.zoom, 5);
     Object.assign(view, { x: p.at[0], y: p.at[1] });
     moveView(0, 0);
   }
@@ -15042,11 +15886,11 @@ addEventListener("pointerup", (e) => {
 
 // ---- Directions ----
 const km = (units) => {
-  const d = units * 0.0575;
+  const d = units * unitKm;
   return d < 1 ? Math.max(10, Math.round((d * 1000) / 10) * 10) + " m" : d.toFixed(1).replace(".", ",") + " km";
 };
 const minutes = (units, speed) => {
-  const t = Math.max(1, Math.round(((units * 0.0575) / speed) * 60));
+  const t = Math.max(1, Math.round(((units * unitKm) / speed) * 60));
   return t < 60 ? t + " min" : Math.floor(t / 60) + " h " + (t % 60) + " min";
 };
 function segmentGap([a, b], [c, d], x, z) {
@@ -15201,7 +16045,7 @@ function drawIsland() {
   ctx.scale(k, k);
   ctx.translate(-view.x, -view.y);
   if (satellite) aerial ??= mapBitmap(true);
-  ctx.drawImage(satellite ? aerial : bg, 0, -45, 1100, 940);
+  drawSheet(ctx, satellite ? aerial : bg);
   if (view.zoom > 1.5 || satellite) {
     // Sharp shore, roads and house outlines over the soft bitmap.
     if (!satellite) {
@@ -15212,7 +16056,7 @@ function drawIsland() {
       box(rx - rw, rz - rd, rw * 2, rd * 2, "#c9d2dc");
     }
     roadLines(ctx, k, satellite);
-    if (view.zoom > 2.4)
+    if (view.zoom > 4)
       for (const [x, z, w, d] of obstacles) if (w > 1.2 && d > 0.3) box(x - w, z - d, w * 2, d * 2, satellite ? "#a88f7c" : "#d9d3c7");
   }
   const goal = wayGoal();
@@ -15338,7 +16182,7 @@ function mapControls(W, H, k) {
   ctx.stroke();
   dot(x + 22, H - 210, 4.5, sheetTone.blue);
   mapButtons.push([x, H - 232, 44, 44, () => {
-    view.zoom = Math.max(view.zoom, 3.4);
+    view.zoom = Math.max(view.zoom, 7);
     Object.assign(view, { x: s.x, y: s.y });
     moveView(0, 0);
   }]);
@@ -15361,7 +16205,7 @@ function mapControls(W, H, k) {
   ctx.restore();
   txt(satellite ? "Kaart" : "Satelliit", lx + 41, ly + 72, 14, "#fff", "center", 700);
   mapButtons.push([lx, ly, 82, 82, () => (satellite = !satellite)]);
-  const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / 0.0575) * k < 150) || 0.5, w = (step / 0.0575) * k;
+  const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / unitKm) * k < 150) || 0.5, w = (step / unitKm) * k;
   halo("Kärdla  © OpenStreetMapi kaastöölised", lx + 98, H - 25, 13, sheetTone.ink, "left");
   halo(String(step).replace(".", ",") + " km", W - 24, H - 40, 14, sheetTone.ink, "right");
   for (const [tone, h] of [["#fff", 6], [sheetTone.ink, 3]]) box(W - 24 - w, H - 32 + (6 - h) / 2, w, h, tone);
@@ -15490,7 +16334,7 @@ function overview(x, y, w, H) {
   }
   const rows = [
     ["Lood", s.story + " / " + storyDrives.length], ["Tööotsad", s.jobs], ["Paigad", s.seen.length + " / 10"], ["Erilised kohad", s.spots.length + " / " + sights.length],
-    ["Kristallid", (s.gems?.length || 0) + " / " + tokens.length], ["Triivirekord", String(s.drift)], ["Sõidetud", (s.distance * 0.0575).toFixed(1).replace(".", ",") + " km"],
+    ["Kristallid", (s.gems?.length || 0) + " / " + tokens.length], ["Triivirekord", String(s.drift)], ["Sõidetud", (s.distance * unitKm).toFixed(1).replace(".", ",") + " km"],
   ];
   if (s.best) rows.push(["Sprindi rekord", s.best.toFixed(2).replace(".", ",") + " s"]);
   rows.forEach(([a, b], i) => {
@@ -15518,11 +16362,11 @@ const crafts = [], drops = [], nets = [];
 let wakeMesh, wakeAt = 0, wakeDue = 0, goalRing, canopy, footShade;
 const wakes = [], craftPoint = new T.Vector3();
 const craftRules = {
-  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: 10 },
+  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: economy.planeRepair },
   boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
 };
 const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
-const afloat = (x, z) => x > 6 && z > -40 && x < 1114 && z < 890 && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
+const afloat = (x, z) => x > MAP.x && z > MAP.z && x < MAP.x + MAP.w && z < MAP.z + MAP.h && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
 
 // ---- Models. They face -z and stand on y = 0 like the cars ----
 function craftPaint(color, rough = 0.32) {
@@ -15866,11 +16710,11 @@ function steerCraft(dt) {
   else glide(turn, dt);
   if (!craft) return;
   // Turn back gently at the edge of the world.
-  const x = Math.max(8, Math.min(1112, craft.x)), z = Math.max(-38, Math.min(888, craft.z));
+  const x = Math.max(MAP.x + 8, Math.min(MAP.x + MAP.w - 8, craft.x)), z = Math.max(MAP.z + 8, Math.min(MAP.z + MAP.h - 8, craft.z));
   if (x !== craft.x || z !== craft.z) {
     craft.x = x;
     craft.z = z;
-    const back = Math.atan2(550 - x, z - 430);
+    const back = Math.atan2(MAP.x + MAP.w / 2 - x, z - MAP.z - MAP.h / 2);
     craft.heading += Math.atan2(sin(back - craft.heading), cos(back - craft.heading)) * Math.min(1, dt * 1.6);
     if (clock > until) say("Edasi on avameri. Pöörame tagasi saare poole.");
   }
@@ -15913,7 +16757,9 @@ function flyPlane(turn, dt) {
   c.air += dt;
   const slow = Math.max(0, c.lift - c.speed);
   c.speed += (12 + c.throttle * (c.top - 12) - c.pitch * 15 - c.speed) * Math.min(1, dt * 0.55);
-  c.pitch += (up * 0.42 - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
+  // With full throttle and no other key it still climbs clear of the ground.
+  const lift = !up && c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : 0;
+  c.pitch += (up * 0.42 + lift - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
   c.roll += (turn * 0.85 - c.roll) * Math.min(1, dt * 2.6);
   c.heading += sin(c.roll) * dt * 1.05;
   c.vy += (sin(c.pitch) * c.speed - slow * 1.5 - (c.throttle < 0.05 ? 1.6 : 0) - c.vy) * Math.min(1, dt * 3);
@@ -15935,8 +16781,8 @@ function flyPlane(turn, dt) {
   c.air = c.vy = 0;
   if (runwayHit && long && !errand) {
     const soft = sink > -2.2;
-    if (soft) s.money += 5;
-    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +5 €" : "Järgmine kord pehmemalt", until: clock + 4 };
+    if (soft) s.money += economy.mail.softLanding;
+    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +" + economy.mail.softLanding + " €" : "Järgmine kord pehmemalt", until: clock + 4 };
   }
 }
 function sailBoat(turn, dt) {
@@ -15997,7 +16843,7 @@ function startErrand() {
     while (stops.length < 3) {
       const near = stops.length ? stops.at(-1).at : [craft.x, craft.z];
       const pick = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
-      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
+      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330 * WORLD_SCALE)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
     }
     errand = { kind: "mail", stops, step: 0, earned: 0, fall: null };
     return say("Õhupost  •  Lenda küla kohale ja lase pakk lahti enne rõngast.");
@@ -16048,19 +16894,19 @@ function updateErrand(dt) {
         f.y = floor;
         f.obj.userData.sail.visible = false;
         errand.fall = null;
-        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? 15 : miss < 14 ? 9 : 0;
+        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? economy.mail.ring : miss < 14 ? economy.mail.edge : 0;
         if (pay) {
           s.money += pay;
           errand.earned += pay;
           errand.step++;
           bell();
-          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
+          say((pay > economy.mail.edge ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
         } else say("Pakk maandus " + Math.round(miss) + " m kaugusel. Proovi uuesti.");
       }
       f.obj.position.set(f.x, f.y, f.z);
       f.obj.rotation.y += dt;
     }
-    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(12, "Õhupost toodud");
+    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(economy.mail.home, "Õhupost toodud");
     return;
   }
   errand.stops.forEach((one, i) => {
@@ -16077,7 +16923,7 @@ function updateErrand(dt) {
     bell();
     say("Võrgus " + fish + " kala" + (errand.step === errand.stops.length ? "  •  Vii saak sadamasse" : ""));
   });
-  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
+  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(economy.nets + economy.fish * errand.fish, "Saak maale toodud");
 }
 function finishErrand(pay, top) {
   s.money += pay;
@@ -18823,7 +19669,7 @@ function panel(label, content) {
 function poster(node, index) {
   // A postcard with each chapter's route drawn over the same map used for travel.
   const g = node.getContext("2d"),
-    stops = logbook[index][4].map(([i]) => places[i]);
+    stops = logbook[index][4].map(([i]) => onSheet(places[i]));
   g.drawImage(bg, 0, 0, 660, 564);
   g.save();
   g.scale(0.6, 0.6);
@@ -19112,15 +19958,15 @@ function savedPaint({paint, task}) {
   return Number.isInteger(paint) && helmetColors[paint] && paint <= Math.floor(task / perPage) ? paint : 0;
 }
 function validateAlbum(data) {
-  const g = data.game,
+  const g = widerSave(data.game),
     p = g.journal;
   const number = (x, max) => Number.isFinite(x) && x >= 0 && x <= max;
   const integer = (x, max) => number(x, max) && Number.isInteger(x);
   const list = (a, max) => Array.isArray(a) && a.every((n) => integer(n, max));
   if (
     data.version !== 1 ||
-    !number(g.x, 1100) ||
-    !number(g.y, 900) ||
+    !Number.isFinite(g.x) || Math.abs(g.x - MAP.x - MAP.w / 2) > MAP.w / 2 ||
+    !Number.isFinite(g.y) || Math.abs(g.y - MAP.z - MAP.h / 2) > MAP.h / 2 ||
     !dryGround(g.x, g.y) ||
     !integer(g.stage, 5) ||
     !number(g.power, 100) ||
@@ -19142,6 +19988,7 @@ function validateAlbum(data) {
   const { stage, power, ride, distance, seen, gems } = g;
   const { task, round, seconds, finished } = p;
   return {
+    map: 2,
     x,
     y,
     stage,
@@ -19468,8 +20315,9 @@ function setupTraffic() {
     compact(obj);
     ferries.push({ obj, x, z, dx, dz, phase: 0 });
   }
-  ferry(1069, 468, 17, 30);
-  ferry(598, 858, 41, -2);
+  // In open water: the bay south of Heltermaa and off the shore of Sõru.
+  ferry(places[7][0] + 30, places[7][1] + 170, 2, 30);
+  ferry(places[6][0] + 35, places[6][1] + 140, 41, -2);
 
   let time = 0;
   trafficTick = function (dt) {
@@ -20234,7 +21082,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     }
     // A held movement key must be pressed again after closing the menu.
     if (!bmwOpen && !wardrobeOpen && e.repeat && !keys[e.key.toLowerCase()] && /^(w|a|s|d|e|shift| |arrow(up|down|left|right))$/i.test(e.key) && !mapOpen) return true;
-    if (intro || shop.open || shopping || bmwOpen || wardrobeOpen || (mapOpen && renderer)) return false;
+    if (intro || shop.open || aid.open || shopping || bmwOpen || wardrobeOpen || (mapOpen && renderer)) return false;
     if (e.key !== "Escape" && e.key !== ",") return false;
     e.preventDefault();
     if (!e.repeat) {
@@ -21175,12 +22023,11 @@ function damageCar(amount,reason) {
   save();
 }
 function repairCar(){
-  if(!carDamage())return say("Auto on korras.");
-  if(route.length || Math.hypot(velocity,ride.side)>1 || ride.air>.1)return say("Peatu enne teeabi kutsumist.");
+  // The free roadside fix gets the car moving. The garage does the rest.
   const plate=myCar.userData.look[1];
   openBench({service:true,prop:"wheel",text:"Teeabi • "+plate},()=>{
-    delete s.damage[plate];
-    banner={top:"Auto korras",low:"Võid edasi sõita",until:clock+3};
+    s.damage[plate]=25;
+    banner={top:"Auto sõidab jälle",low:"Kahju 25%   •   Garaaž parandab lõpuni",until:clock+3};
     bell();save();
   });
 }
@@ -21477,14 +22324,16 @@ function openingShot(t) {
       left.rotation.z = right.rotation.z = sin(ph * 4) * .48;
     });
   } else if (t < 9.2) {
-    const q = (t - 6.1) / 3.1, path = smoothRoads.find(road => road.at(-1)[0] === 92) ?? smoothRoads[0];
+    const q = (t - 6.1) / 3.1, path = smoothRoads[7];
     const travel = 4 + q * 30, [x, z, dx, dz] = along(path, travel);
     a.car.visible = true;
+    // The parked original faces south, which its copy can store as a roll of half a turn.
+    a.car.rotation.set(0, 0, 0, "YXZ");
     placeCar(a.car, x, z, Math.atan2(dx, -dz));
     a.wheelClones.forEach(w => w.rotation.x = -travel / .31);
     aim(x - dx * 3 - dz * 5, a.car.position.y + 1.7, z - dz * 3 + dx * 5, x + dx * 2, a.car.position.y + .7, z + dz * 2);
   } else if (t < 10.35) {
-    const q = (t - 9.2) / 1.15, x = 119 + q * 32, z = 322 + q * 8, y = 16 + q * 2;
+    const q = (t - 9.2) / 1.15, [px, pz] = worldAt(119, 322), x = px + q * 32, z = pz + q * 8, y = 16 + q * 2;
     a.plane.visible = true;
     a.plane.position.set(x, y, z);
     a.plane.rotation.set(.02, -1.82, -.12);
@@ -21505,7 +22354,7 @@ function openingShot(t) {
     a.deer.rotation.set(.045 * sin(t * 13), a.deerAngle + .32 * sin(t * 11), .1 * sin(t * 18));
     aim(home.x - 3 + 1.7 * q, home.y + 1.5, home.z + 4.7, home.x, home.y + .5, home.z);
   } else if (t < 13.8) {
-    const q = (t - 12.65) / 1.15, x = 770 + q * 6, z = 554 + q * 2.5;
+    const q = (t - 12.65) / 1.15, [hx, hz] = worldAt(770, 554), x = hx + q * 6, z = hz + q * 2.5;
     a.horse.visible = true;
     a.horse.position.set(x, ground(x, z) + .06 * sin(t * 20), z);
     a.horse.rotation.y = -1.9;
@@ -21528,7 +22377,8 @@ function openingShot(t) {
     view.rotation.set(-.055, -heading, 0, "YXZ");
   } else {
     const q = openingEase(Math.min(1, (t - 16.25) / 3.75));
-    aim(184 - 62 * q, 33 + 99 * q, 415 + 88 * q, 318 + 200 * q, 6, 335);
+    const eye = worldAt(184 - 62 * q, 415 + 88 * q), at = worldAt(318 + 200 * q, 335);
+    aim(eye[0], 40 + 210 * q, eye[1], at[0], 6, at[1]);
   }
   view.updateProjectionMatrix();
   renderOpeningWorld(view, dawn, rave, t);
@@ -21542,7 +22392,6 @@ function renderOpeningWorld(view, dawn, rave, t) {
     waterClock: windTime.value, viewer: viewer.value.clone(), lod: lodCentre.value.clone(),
     target: renderer.getRenderTarget() };
   const skyValues = ["daylight", "sunset", "overcast", "moonPower"].map(k => uniforms?.[k]?.value);
-  const terrain = chunks.map(o => [o.fine.visible, o.coarse.visible]);
   const actors = [avatar, myCar, ...aSceneExtras()].filter(Boolean), visibility = actors.map(o => o.visible);
   try {
     actors.forEach(o => o.visible = false);
@@ -21551,23 +22400,19 @@ function renderOpeningWorld(view, dawn, rave, t) {
       if (uniforms?.[k]) uniforms[k].value = [rave ? .18 : dawn ? .62 : 1, dawn ? .82 : .09, .04, 0][i];
     });
     fog.color.setHex(rave ? 0x32304c : dawn ? 0xb77d57 : 0x8eabbc);
-    fog.density = view.position.y > 55 ? .0017 : .0027;
+    fog.density = view.position.y > 55 ? .0008 : .0027;
     sun.color.setHex(rave ? 0xb49bff : dawn ? 0xffb16e : 0xffecd0);
     sun.intensity = rave ? 1.45 : 2.1;
     sun.target.position.set(view.position.x, 0, view.position.z);
     sun.position.copy(sun.target.position).addScaledVector(SUN, 85);
-    for (const o of chunks) {
-      const d = Math.hypot(o.x - view.position.x, o.z - view.position.z);
-      o.fine.visible = d < 115;
-      o.coarse.visible = !o.fine.visible && d < 1200;
-    }
+    showGround(view.position.x, view.position.z, 115, 1600, 0);
     windTime.value = t; viewer.value.copy(view.position); lodCentre.value.set(view.position.x, view.position.z);
     renderer.setRenderTarget(null);
     renderer.render(scene, view);
   } finally {
     renderer.setRenderTarget(saved.target);
     actors.forEach((o, i) => o.visible = visibility[i]);
-    chunks.forEach((o, i) => { [o.fine.visible, o.coarse.visible] = terrain[i]; });
+    showGround(s.x, s.y, lite ? 85 : 125, 470, 0);
     sky?.position.copy(saved.sky);
     ["daylight", "sunset", "overcast", "moonPower"].forEach((k, i) => {
       if (uniforms?.[k]) uniforms[k].value = skyValues[i];

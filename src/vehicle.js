@@ -127,7 +127,7 @@ function islandCar(color = 0x008e87) {
 }
 
 const surfPlate = "001 HII",
-  surfAt = [78, 356, pi / 2];
+  surfAt = widen([78, 356, pi / 2]);
 storyDrives.push({
   title: "Läänetuule järel",
   at: 8,

@@ -583,18 +583,18 @@ def test_tour():
         assert ev("s.jobs === 4 && !s.story")
         ev("""() => {
             newGame()
-            Object.assign(s, {x:698, y:240, car:true, money:50})
+            Object.assign(s, {x:698, y:240, car:true, money:120})
             velocity=50/3.6
             updateLiida(.1)
-            if(liida.speed !== 50 || s.money !== 50) throw Error('School speed limit')
+            if(liida.speed !== 50 || s.money !== 120) throw Error('School speed limit')
             velocity=20
             updateLiida(.1)
             updateLiida(.1)
-            if(liida.speed !== 72 || s.money !== 45) throw Error('Speed ticket')
+            if(liida.speed !== 72 || s.money !== 40) throw Error('Speed ticket')
             clock+=100
             startDrive(storyDrives[0], "story")
             updateLiida(.1)
-            if(s.money !== 45) throw Error('Mission speeding fine')
+            if(s.money !== 40) throw Error('Mission speeding fine')
             newGame()
         }""")
         ev("""() => {
@@ -637,9 +637,13 @@ def test_tour():
             keys={w:true};route=[[s.x+2,s.y]];update(.05)
             if(velocity || route.length)throw Error('Broken car drivable')
         }""")
+        # The free fix always works, also without money. The garage repairs the rest.
+        ev('s.money = 0')
         press('9')
+        assert ev('aid.open')
+        press('4')
         ev('solveBench()')
-        assert ev('!carDamage() && !workPanel')
+        assert ev('carDamage() === 25 && !workPanel && !aid.open && s.money === 0')
         ev('newGame()')
         ev("""() => {
             Object.assign(s,{chosen:0,garage:[0],scooter:true,foot:false,car:false,ride:false,islandSeconds:0})

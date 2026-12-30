@@ -39,7 +39,7 @@ const fleetSpots = [
   [0x1f2937, "77 MC", "moto", 725, 268, 0.9],
   [0xa32020, "88 MC", "moto", 110, 372, 1.8],
   [0x2d5b3c, "99 MC", "moto", 560, 300, 0.2],
-];
+].map(([colour, plate, kind, x, z, a]) => [colour, plate, kind, ...worldAt(x, z), a]);
 function vehicle([colour, plate, kind]) {
   const spec = Object.hasOwn(fleet, kind) ? fleet[kind] : Object.hasOwn(dealerFleet, kind) ? dealerFleet[kind] : null;
   if (!spec) return e36(colour, plate);

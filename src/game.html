@@ -35,7 +35,8 @@
     "use strict";
     const canvas = document.querySelector("canvas"),
       c = canvas.getContext("2d");
-    const coast = [
+    /* SCALE */
+    const mapCoast = [
       [487, 228],
       [488, 237],
       [499, 238],
@@ -570,17 +571,12 @@
       fn();
       ctx.restore();
     }
-    const land = new Path2D();
+    const coast = widePath([...mapCoast, mapCoast[0]]).slice(0, -1);
+    const land = new Path2D(), sheetLand = new Path2D();
+    for (let p of mapCoast) sheetLand.lineTo(...p);
+    sheetLand.closePath();
     for (let p of coast) land.lineTo(...p);
     land.closePath();
-    // Causeways carry the Kassari road over shallow water. Pairs of ends, 7 units to each side.
-    const dams = new Path2D();
-    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]]) {
-      const L = Math.hypot(a - x, b - z), u = ((a - x) / L) * 7, v = ((b - z) / L) * 7;
-      dams.moveTo(x - u - v, z - v + u);
-      for (const p of [[a + u - v, b + v + u], [a + u + v, b + v - u], [x - u + v, z - v - u]]) dams.lineTo(...p);
-      dams.closePath();
-    }
     const bg = document.createElement("canvas");
     bg.width = 2200;
     bg.height = 1880;
@@ -595,6 +591,7 @@
       return seed / 2147483647;
     }
     const places = [
+      // In map units, like the roads.
       [754, 258, "Selver", "Joonas Teller", "Selveri töötaja"],
       [698, 238, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"],
       [570, 300, "Pompsud", "Pompsud", "Sass ja Volli"],
@@ -606,8 +603,9 @@
       [81, 350, "Ristna", "Surfar Liis", "Ristna"],
       [500, 420, "Käina tee", "Metsaülem", "Matkarada"],
     ];
+    places.forEach(widen);
 
-    const roads = [
+    const mapRoads = [
       [
         [81, 350],
         [133, 366],
@@ -667,6 +665,21 @@
       [[749, 427], [812, 411], [893, 394]], // Prison
       [[745, 563.5], [745, 590], [749, 613], [764, 621], [779, 637], [802, 645], [830, 626], [850, 612], [866, 594], [873, 580], [866, 556], [866, 518.7]], // Kassari
     ];
+    const roads = mapRoads.map((road) => widePath(road, true));
+    // Causeways carry the Kassari road over shallow water, 7 units to each side.
+    const dams = new Path2D();
+    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]])
+      for (let i = 1; i < roads[15].length; i++) {
+        const p = roads[15][i - 1], q = roads[15][i], near = ([u, v]) => {
+          const t = Math.max(0, Math.min(1, ((u - x) * (a - x) + (v - z) * (b - z)) / ((a - x) ** 2 + (b - z) ** 2)));
+          return Math.hypot(u - x - (a - x) * t, v - z - (b - z) * t) < 3;
+        };
+        if (!near([(p.map[0] + q.map[0]) / 2, (p.map[1] + q.map[1]) / 2])) continue;
+        const L = Math.hypot(q[0] - p[0], q[1] - p[1]), u = ((q[0] - p[0]) / L) * 7, v = ((q[1] - p[1]) / L) * 7;
+        dams.moveTo(p[0] - u - v, p[1] - v + u);
+        for (const c of [[q[0] + u - v, q[1] + v + u], [q[0] + u + v, q[1] + v - u], [p[0] - u + v, p[1] - v - u]]) dams.lineTo(...c);
+        dams.closePath();
+      }
     function pine() {
       box(-1, 0, 3, 7, "#785744");
       line(
@@ -729,15 +742,15 @@
       ctx.strokeStyle = col;
       ctx.lineWidth = w;
       ctx.lineJoin = "round";
-      ctx.stroke(land);
+      ctx.stroke(sheetLand);
     }
     ctx.save();
-    ctx.clip(land);
+    ctx.clip(sheetLand);
     box(0, 0, 1100, 900, "#bcd67d");
     for (let i = 0; i < 1100; i++) {
       let x = rnd() * 1100,
         y = rnd() * 850;
-      if (!inside(x, y)) continue;
+      if (!ctxMap.isPointInPath(sheetLand, x, y)) continue;
       dot(
         x,
         y,
@@ -750,7 +763,7 @@
     for (let i = 0; i < 240; i++) {
       let x = rnd() * 1100,
         y = rnd() * 850;
-      if (inside(x, y))
+      if (ctxMap.isPointInPath(sheetLand, x, y))
         for (let j = 0; j < 10; j++)
           at(x + rnd() * 55 - 27, y + j * 4, 0.45 + rnd() * 0.44, pine);
     }
@@ -758,7 +771,7 @@
       [11, "#aa8c54"],
       [8, "#fff0bb"],
     ])
-      for (let r of roads) line(r, col, w);
+      for (let r of mapRoads) line(r, col, w);
     ctx.restore();
     txt("V Ä I N A M E R I", 908, 750, 16, "#c8f7ed", "center");
     txt("L Ä Ä N E M E R I", 233, 609, 17, "#d7f8e9", "center");
@@ -835,7 +848,7 @@
       });
     }
     function landmark(i, t) {
-      let [x, y, name] = places[i];
+      const name = places[i][2], [x, y] = onSheet(places[i]);
       at(x, y, 1, () => {
         ctx.save();
         ctx.scale(1, 0.32);
@@ -916,6 +929,7 @@
       });
     }
     const state = () => ({
+      map: 2, // Positions in metres. Saves without it are in map units.
       x: 754,
       y: 270,
       stage: 0,
@@ -927,7 +941,7 @@
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {},
+      damage: {}, fuel: {},
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -952,12 +966,13 @@
       try { localStorage.hiiu1backup = localStorage.hiiu1; } catch {}
     }
     function readLocalState(raw) {
-      const defaults = state(), data = JSON.parse(raw);
+      const defaults = state(), stored = JSON.parse(raw), data = widerSave(stored);
       if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
       // Preserve optional fields from older and newer saves, but never install a
       // partial or wrong-typed state before the early startup checks succeed.
       const game = { ...defaults, ...data };
       const original = JSON.stringify(game);
+      if (data !== stored) backupLocalState();
       for (const [key, fallback] of Object.entries(defaults)) {
         if (["carAt", "x", "y"].includes(key)) continue;
         const value = game[key];
@@ -965,8 +980,8 @@
             fallback !== null && (typeof value !== typeof fallback ||
               (typeof fallback === "number" && !Number.isFinite(value)))) game[key] = fallback;
       }
-      const onMap = (x, y) => Number.isFinite(x) && x >= 0 && x <= 1100 &&
-        Number.isFinite(y) && y >= 0 && y <= 900;
+      const onMap = (x, y) => Number.isFinite(x) && x >= MAP.x && x <= MAP.x + MAP.w &&
+        Number.isFinite(y) && y >= MAP.z && y <= MAP.z + MAP.h;
       const parked = game.carAt;
       if (!Array.isArray(parked) || parked.length !== 3 || !onMap(parked[0], parked[1]) || !Number.isFinite(parked[2])) {
         game.carAt = defaults.carAt;
@@ -981,6 +996,7 @@
       if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
       game.damage = savedDamage(game.damage);
+      game.fuel = savedFuel(game.fuel);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1003,7 +1019,7 @@
     }
     function nearest() {
       let best = -1,
-        d = mapOpen ? 32 : 16;
+        d = mapOpen ? 32 * WORLD_SCALE : 16;
       places.forEach(([x, y], i) => {
         if (dist(x, y) < d) {
           best = i;
@@ -1078,13 +1094,10 @@
       save();
     }
     // Breadth-first search over a five-unit grid. Keep diagonal moves on land.
-    const safe = new Uint8Array(40000);
-    ctxMap.lineWidth = 7.2;
-    for (let k = 0; k < safe.length; k++) {
-      const x = (k % 220) * 5,
-        y = Math.floor(k / 220) * 5;
-      safe[k] = ctxMap.isPointInPath(dams, x, y) || (inside(x, y) && !ctxMap.isPointInStroke(land, x, y));
-    }
+    const navWide = 220 * WORLD_SCALE, navHigh = 180 * WORLD_SCALE;
+    const safe = new Uint8Array(navWide * navHigh); // Filled by makeHeights.
+    const navAt = (k) => [MAP.x + (k % navWide) * 5, MAP.z + Math.floor(k / navWide) * 5];
+    const navPrev = new Int32Array(safe.length), navCosts = new Float64Array(safe.length);
     function go(x, y) {
       route = [];
       if (!inside(x, y)) {
@@ -1123,14 +1136,26 @@
       }
     }
     function routePart([sx,sy],[x,y],local) {
-      const unit = local ? .5 : 5, left = local ? shop.x-12 : 0, top = local ? shop.z-8 : 0;
-      const id = (x, y) => Math.round((y-top)/unit)*220 + Math.round((x-left)/unit);
-      const point = k => [left+(k%220)*unit, top+Math.floor(k/220)*unit];
+      const unit = local ? .5 : 5, left = local ? shop.x-12 : MAP.x, top = local ? shop.z-8 : MAP.z, row = local ? 220 : navWide;
+      const id = (x, y) => Math.round((y-top)/unit)*row + Math.round((x-left)/unit);
+      const point = k => [left+(k%row)*unit, top+Math.floor(k/row)*unit];
       const start = id(sx,sy),
         end = id(x, y),
-        prev = new Int32Array(40000),
+        prev = navPrev.fill(0),
         queue = [];
-      const costs = new Float32Array(40000).fill(Infinity);
+      const costs = navCosts.fill(Infinity);
+      // Look only at the obstacles beside a step, not at every wall on the island.
+      const beside = new Map();
+      if (!local)
+        for (const one of obstacles) {
+          const [ox, oz, w, d] = one;
+          for (let j = Math.floor((oz - d - top) / unit) - 2; j <= Math.ceil((oz + d - top) / unit) + 2; j++)
+            for (let i = Math.floor((ox - w - left) / unit) - 2; i <= Math.ceil((ox + w - left) / unit) + 2; i++) {
+              const n = j * row + i;
+              if (beside.has(n)) beside.get(n).push(one);
+              else beside.set(n, [one]);
+            }
+        }
       function push(k, cost) {
         const [a, b] = point(k),
           score = cost + Math.hypot(a - x, b - y) / unit;
@@ -1165,7 +1190,8 @@
         if (k === end) break;
         if (cost > costs[k] + 0.001) continue;
         let [u, v] = k === start ? [sx,sy] : point(k);
-        for (let step of [1, -1, 220, -220, 221, -221, 219, -219]) {
+        const walls = local ? obstacles : beside.get(k) || [];
+        for (let step of [1, -1, row, -row, row + 1, -row - 1, row - 1, 1 - row]) {
           const n = k + step;
           if (local ? n<0 || n%220>48 || n>=220*33 : !safe[n] && n!==end) continue;
           let [a, b] = n === end ? [x, y] : point(n);
@@ -1173,7 +1199,7 @@
             cost + (Math.hypot(u - a, v - b) / unit) * (local || onRoad[n] ? 1 : 2.7);
           if (price >= costs[n] || rampBlocks(u, v, a, b, 0.95)) continue;
           if (
-            obstacles.some(([ox, oz, w, d]) => {
+            walls.some(([ox, oz, w, d]) => {
               const minX = ox - w,
                 maxX = ox + w,
                 minZ = oz - d,
@@ -1209,7 +1235,7 @@
       return part;
     }
     function routeSpeed() {
-      if (mapOpen) return s.ride ? 150 : 96;
+      if (mapOpen) return (s.ride ? 150 : 96) * WORLD_SCALE;
       if (s.foot) return isCrouching() ? 2 : 9;
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
@@ -1217,7 +1243,7 @@
     }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
-      if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
+      if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
       if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
@@ -1290,6 +1316,7 @@
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
           else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
+          if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;
@@ -1331,7 +1358,8 @@
       }
     }
     function rider() {
-      at(s.x - 19, s.y + 19, 0.84, () => {
+      const [x, y] = onSheet([s.x, s.y]);
+      at(x - 19, y + 19, 0.84, () => {
         ctx.scale(face, 1);
         dot(0, -12, 24, "#ffe66067");
         if (s.ride) horse(0, -6, 1, spin);
@@ -1402,6 +1430,8 @@
         box(-5, -42, 23, 3, gold);
       });
     }
+    // A position on the 1100 units wide sheet of the 2D map.
+    const onSheet = ([x, y]) => [(x - MAP.x) / WORLD_SCALE, (y - MAP.z) / WORLD_SCALE];
     function draw() {
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.drawImage(bg, 0, 0, 1100, 940);
@@ -1421,19 +1451,20 @@
         );
       if (route.length) {
         ctx.setLineDash([3, 8]);
-        line([[s.x, s.y], ...route.slice().reverse()], ink, 3);
+        line([[s.x, s.y], ...route.slice().reverse()].map(onSheet), ink, 3);
         ctx.setLineDash([]);
-        dot(...route[0], 6, red);
+        dot(...onSheet(route[0]), 6, red);
       }
       let goal = target();
       if (goal >= 0) {
-        let [x, y] = places[goal];
+        let [x, y] = onSheet(places[goal]);
         dot(x, y - 14, 38 + 4 * Math.sin(clock * 4), "#ffdf5777");
         dot(x, y - 14, 32, gold);
       }
       places.forEach((p, i) => {
         landmark(i, clock);
-        if (s.seen.includes(i)) dot(p[0] - 22, p[1], 5, green);
+        const [x, y] = onSheet(p);
+        if (s.seen.includes(i)) dot(x - 22, y, 5, green);
       });
       rider();
       ctx.restore();
@@ -1452,7 +1483,7 @@
       box(1100, 0, 340, 940, ink);
       txt("V Ä N D A V Ä G I", 1127, 53, 18, gold);
       txt(
-        (s.distance * 0.0575).toFixed(1) + " km",
+        (s.distance * unitKm).toFixed(1) + " km",
         1412,
         53,
         17,
@@ -1604,7 +1635,7 @@
         if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
         return;
       }
-      if (shopKey(k) || shop.open) return;
+      if (shopKey(k) || shop.open || aidKey(k)) return;
       if (renderer && !mapOpen) {
         if (k === " ") jump();
         if (k === "i") drawGadget();
@@ -1612,7 +1643,7 @@
       }
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
       if (phoneKey(k)) return;
-      if (renderer && s.car && k === "9") return repairCar();
+      if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
         if (startStory()) openMission(spot, plan);
@@ -1700,13 +1731,15 @@
         return;
       }
       const hit = places.find(
-        ([a, b], i) =>
-          Math.hypot(a - x, b - y + 24) < 29 ||
+        (p, i) => {
+          const [a, b] = onSheet(p);
+          return Math.hypot(a - x, b - y + 24) < 29 ||
           (Math.abs(x - a - (i === 1 ? -40 : i === 0 ? 58 : 0)) < 45 &&
-            Math.abs(y - b - (i === 1 ? -18 : 66)) < 13),
+            Math.abs(y - b - (i === 1 ? -18 : 66)) < 13);
+        },
       );
       if (hit) go(hit[0], hit[1]);
-      else go(x, y - 45);
+      else go(MAP.x + x * WORLD_SCALE, MAP.z + (y - 45) * WORLD_SCALE);
     };
     /* SCRIPTS */
     // The journal limits and helmet palette are available only after the scripts.

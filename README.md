@@ -48,7 +48,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 | | |
 |---|---|
 | **67 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
-| **19 küla** | Päris rannajoon ja teed, tuletornid, sadamad ja kaart koos teejuhistega |
+| **19 küla** | 2,7 km lai saar ja üle 10 km teid, päris rannajoon, kruusateed ja metsarajad, tuletornid, sadamad ja kaart koos teejuhistega |
 | **Sõidukid** | BMW E36, E46, E60 ja E92, Opel Omega, Volkswagen Passat, rollerid, mootorrattad, ratas ja hobune |
 | **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
 | **Politsei ja vangla** | Tagaotsimistärnid, põgenemine, kautsjon ja saag trellide jaoks |
@@ -91,11 +91,13 @@ Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib va
 
 Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. Kerge müks paneb ainult taaruma. Oota, kuni tegelane ise püsti tõuseb.
 
-**Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Üks tase maksab 30 €.
+**Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Tasemed maksavad 300, 900, 2400 ja 6000 €.
 
 **Selveri ees.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
 
-**Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**, et auto korda teha.
+**Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
+
+**Kütus ja teeabi.** Igal autol on oma paak ja seisukord. Tangi neljas Hiiu Kütuse tanklas: sõida tankuri kõrvale ja vajuta **9**. Sama klahv toob mujal kanistri, puksiiri või remondi. Kui raha otsas, aidatakse sind ikka.
 
 </details>
 
@@ -111,7 +113,7 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdu
 <details>
 <summary><b>Kaart, politsei, ilm ja inimesed</b></summary>
 
-**M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 30 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
+**M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 

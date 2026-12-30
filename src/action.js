@@ -6,7 +6,7 @@ function clearSpot(x, z, gap = 5, room = 1) {
   for (let r = 0; r < 60; r += 1)
     for (let a = 0; a < 6.28; a += r ? 0.7 / Math.sqrt(r) : 7) {
       const u = x + cos(a) * r, v = z + sin(a) * r;
-      if (!inside(u, v) || offRoad(u, v) < gap || sample(shoreGap, u, v) < 6) continue;
+      if (!inside(u, v) || offRoad(u, v) < gap || onTrack(u, v) < 3 || sample(shoreGap, u, v) < 6) continue;
       if (paved(u, v) || obstacles.some(([p, q, w, d]) => Math.abs(p - u) < w + room && Math.abs(q - v) < d + room)) continue;
       return [u, v];
     }
@@ -120,6 +120,7 @@ const gadgets = {
   potato: { name: "Kartulipüss", at: [585, 760], speed: 46, wait: 0.8, tone: 0xc9a36a, uses: true },
   water: { name: "Veepüstol", at: [100, 368], speed: 17, wait: 0.12, tone: 0x7fd0ff },
 };
+Object.values(gadgets).forEach(({ at }) => widen(at));
 const shots = [], gadgetProps = {};
 let armed = null, shotAt = 0, handheld = {};
 function gadgetModel(kind) {
@@ -152,7 +153,7 @@ function drawGadget() {
   if (armed) say(gadgets[armed].name + (armed === "potato" ? "  •  " + s.ammo + " kartulit" : "") + "  •  Z või klõps laseb");
 }
 function fireGadget() {
-  if (!armed || !s.foot || s.car || mapOpen || race || intro || shop.open) return false;
+  if (!armed || !s.foot || s.car || mapOpen || race || intro || shop.open || aid.open) return false;
   const kind = gadgets[armed];
   if (clock < shotAt) return true;
   if (kind.uses && s.ammo < 1) {
@@ -179,7 +180,7 @@ function fireGadget() {
 // Fists: Z or a click on foot with nothing in hand. People stumble back and complain.
 let punchAt = -9, punchSide = 0;
 function punch() {
-  if (!renderer || !s.foot || s.car || armed || phone || mapOpen || race || intro || shop.open) return false;
+  if (!renderer || !s.foot || s.car || armed || phone || mapOpen || race || intro || shop.open || aid.open) return false;
   if (clock - punchAt < 0.38) return true;
   punchAt = clock;
   punchSide = 1 - punchSide;
@@ -343,6 +344,7 @@ const sights = [
   { name: "Laevavrakk", at: [566, 770], icon: "⛵", tone: "#4d6b7d" },
   { name: "Hiiumaa silt", at: [955, 500], icon: "H", tone: "#1d7a8c" },
 ];
+sights.forEach(({ at }) => widen(at));
 // Wooden jump ramps beside straight pieces of road: x, z and heading are set in makeSights.
 const ramps = [];
 const sightParts = {};
@@ -624,8 +626,8 @@ function updateSights(dt) {
   for (const [i, one] of sights.entries())
     if (!s.spots.includes(i) && dist(...one.at) < 14 && !race) {
       s.spots.push(i);
-      s.money += 5;
-      banner = { top: one.name, low: "Leitud! +5 €  ·  " + s.spots.length + " / " + sights.length, until: clock + 4 };
+      s.money += economy.sight;
+      banner = { top: one.name, low: "Leitud! +" + economy.sight + " €  ·  " + s.spots.length + " / " + sights.length, until: clock + 4 };
       bell();
       save();
     }

@@ -51,8 +51,11 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama and scanned coastal rocks with two levels of detail |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
+| `byways.js` | Gravel roads (`gravelRoads`), forest `tracks`, `fields`, bus stops, signposts, the ferry queue and Sääretirp. All boards share one picture |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
 | `car.js` | Source: BMW E36 model, `driveCar` for two-wheelers, traffic, engine sound |
+| `scale.js` | Source: size of the island. `WORLD_SCALE`, `worldAt(x, z)`, `widen`, `widePath`, `widerSave`. Packed before the coastline |
+| `economy.js` | Source: all prices, wages and fines in `economy`, fuel, petrol stations (`stations`), crash damage, repairs, towing and the help menu on 9 (`aid`) |
 | `drive.js` | Source: driving physics of cars. `carSpecs` holds power, weight, gears, brakes and grip per car, `tuning` the multipliers for workshop parts, `telemetry` the live values for sounds and dials, `getSurfaceAt(x, z)` the grip of the ground |
 | `z3.js`, `z3-route.js` | Joonas’s BMW Z3, night route and Selver parking |
 | `fleet.js` | Source: the other cars, scooters and motorcycles, and how the player sits on anything rideable |
@@ -128,6 +131,16 @@ Search for these names, since line numbers move.
 
 All files are packed into one script, so they share one set of names. Search all of them before you add a new top-level name.
 
+## Positions
+
+The island is 2750 × 2225 m, 2.5 times the original map. Coastline, roads, places, villages and story steps are written in the original **map units**, and `scale.js` turns them into metres once at startup. After that every position in the game is in metres.
+
+- Write a new position in map units and pass it through `worldAt(x, z)`, or `widen([x, z])` for an array in a list. Positions in `storyDrives` are widened for you.
+- Kärdla and the airport have the same numbers in both systems.
+- Each place keeps its own size. The circles in `scale.js` list these areas. Add a circle for a new place outside them, and build around `worldAt` of its centre with plain metres.
+- Terrain comes in 56 m pieces from `showGround`. `ground`, `offRoad` and `shoreGap` work everywhere, with or without a piece.
+- `s.map` is 2 in new saves. Older saves are moved once by `widerSave`.
+
 ## Adding things
 
 Small steps are easiest to review. One mission, one building or one car per pull request is fine.
@@ -135,9 +148,10 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A story mission:** append to `storyDrives` in `saarelood.js`, after `missions.js` and `vehicle.js` have supplied the first seven. The comment at the top of the file lists every step option. Never reorder the list, because saved games store how many are done. The test plays every mission by itself, checks that each target can be reached, and checks the pay.
 - **A side job:** add an entry to `sideDrives`, then a key for it in `phoneKey` and an icon in `phoneApps` in `phone.js`.
 - **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them. Keep moving people out of that static list. Use `walkPastPeople` for walking clearance and `traceAction` for posed body parts. School patrol, pupils, walkers and passengers stay outside the target list.
-- **A road:** add it to the end of `roads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to `dams`. The test checks that new roads are dry and free.
-- **A village or landmark:** add a row to `villages` or `landmarks` in `atlas.js` with x = (longitude - 22) * 1000 and z = (59.12 - latitude) * 1930. The map, the search and the name sign pick it up. `landmarks` are unpacked in order in `makeVillages`. Don't copy map data from other services.
-- **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. A new four-wheeled kind also needs a row in `carSpecs` and in the targets of `test_driving.py`. The test drives every kind and counts all vehicles.
+- **A road:** add it to the end of `mapRoads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to the list above `dams`. The test checks that new roads are dry and free.
+- **A forest track, field, bus stop or signpost:** add a row in `byways.js` in map units. Tracks are outside `roads`, so the GPS and the crystals leave them out. `onTrack(x, z)` is the distance to the closest one. `test_island.py` checks that tracks are dry and free.
+- **A village or landmark:** add a row to `villages` or `landmarks` in `atlas.js` with x = (longitude - 22) * 1000 and z = (59.12 - latitude) * 1930 (map units). The map, the search and the name sign pick it up. `landmarks` are unpacked in order in `makeVillages`. Don't copy map data from other services.
+- **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. A new four-wheeled kind also needs a row in `carSpecs`, in `economy.cars` and in the targets of `test_driving.py`. The test drives every kind and counts all vehicles.
 - **A plane or boat:** give it a model that faces -z, a row in `craftRules` and an `addCraft` call in `makeCrafts`. `craft` is what the player steers and is never saved. While it is set, `update` calls `steerCraft` instead of walking, `craftKey` takes the keys, and `save` stores the last dry place. Use `insideFerry` for both directions of boat and ferry contact. Like story missions, active mail and net jobs continue after a police fine.
 - **A shop item, weapon or special place:** add an entry to `goods`, `gadgets` or `sights` in `action.js`. Saved games store `sights` by index, so add new ones at the end. Positions go through `clearSpot`, which moves them off roads and buildings.
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
@@ -145,7 +159,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A spoken line:** write it as `Name • text`, give new speakers a voice in `cast` in `make_voices.py`, run `python3 tools/make_voices.py`, then `python3 tools/pack.py`. Lines without a clip stay silent.
 - **A setting:** add one row to `groups` in `settings.js` and read it as `prefs.id`. The comment above `sections` explains the fields and how to add a group.
 - **Screen texts:** use the colours in `ui` and the fonts `uiFont` and `uiTitle`. `keycap`, `promptRow`, `title` and `goalCard` in `hud.js` draw the shared shapes, and `appIcons` in `phone.js` holds the phone icons.
-- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab and 1–4. J and V are for the journal and its activities. Escape and comma open settings during play.
+- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab, 1–4 and 9 (roadside help). J and V are for the journal and its activities. Escape and comma open settings during play.
 
 ## Agreed limits
 
@@ -179,6 +193,8 @@ python -m playwright install --with-deps chromium
 python3 tests/test_game.py
 python3 tests/test_tour.py
 python3 tests/test_driving.py
+python3 tests/test_economy.py
+python3 tests/test_island.py
 ```
 
 The test starts its own web server and plays the quest in 3D and in 2D. It tests `Hiiumaa.html`, so run `python3 tools/pack.py` first. If a browser is already installed, skip the second command and set `CHROMIUM` to its path. After a change to the campaign or minigames, also run `test_puzzles.py`, `test_arcade.py` and `test_campaign.py`. For visual changes, also look at the game in a browser.

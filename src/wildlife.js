@@ -110,12 +110,11 @@ function damageCar(amount,reason) {
   save();
 }
 function repairCar(){
-  if(!carDamage())return say("Auto on korras.");
-  if(route.length || Math.hypot(velocity,ride.side)>1 || ride.air>.1)return say("Peatu enne teeabi kutsumist.");
+  // The free roadside fix gets the car moving. The garage does the rest.
   const plate=myCar.userData.look[1];
   openBench({service:true,prop:"wheel",text:"Teeabi • "+plate},()=>{
-    delete s.damage[plate];
-    banner={top:"Auto korras",low:"Võid edasi sõita",until:clock+3};
+    s.damage[plate]=25;
+    banner={top:"Auto sõidab jälle",low:"Kahju 25%   •   Garaaž parandab lõpuni",until:clock+3};
     bell();save();
   });
 }
