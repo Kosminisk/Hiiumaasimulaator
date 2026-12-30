@@ -1125,9 +1125,8 @@
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
+      const turn = u, gas = -v;
       if (!mapOpen) {
-        const turn = u,
-          gas = -v;
         if (turn || gas) route = [];
         if (!route.length && s.car) {
           driveCar(turn, gas, dt);
@@ -1193,7 +1192,14 @@
           along = Math.abs(y - s.y) > step * 0.25 && free(s.x, y);
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
-          else if (s.car && Math.abs(velocity) > 1) say(velocity > 0 ? "Tee on kinni  •  S tagurdab" : "Tee on kinni  •  W sõidab edasi");
+          else if (s.car) {
+            // A head-on stop removes all speed, so normal steering has no grip.
+            // Let the driver turn away without crossing the collision boundary.
+            if (gas && turn && !keys[" "] && ride.air < 0.05) yaw += turn * gas * dt;
+            ride.side = ride.spin = 0;
+            const hint = velocity > 0 ? "Tee on kinni  •  S tagurdab" : "Tee on kinni  •  W sõidab edasi";
+            if ((gas || Math.abs(velocity) > 1) && (message !== hint || clock >= until)) say(hint);
+          }
           route = [];
           velocity = 0;
           return;
@@ -1201,6 +1207,7 @@
         if (side) y = s.y;
         else x = s.x;
         velocity *= Math.exp(-dt * 2.5);
+        if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       if (route.length && step === d) route.pop();
       if (u) face = Math.sign(u);

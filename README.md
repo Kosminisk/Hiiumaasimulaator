@@ -60,6 +60,7 @@ Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korr
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
 - **Lood.** Seitse autoga sõidetavat lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
+- **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale.
 - **Hüpped.** Kiiresti üle künka või hüpperambi sõites jääb auto õhku. Rooli ja pidurda uuesti pärast maandumist.
 - **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad trahvi.
 - **Triiv.** Hoia kurvis Shifti ja W-d või tõmba Tühikuga käsipidurit, siis tuleb auto taga lahti. Keera vastu, et see tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 1 €, ühe triivi eest saab kuni 10 €. Rekord on kaardil.

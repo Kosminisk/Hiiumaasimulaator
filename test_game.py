@@ -102,6 +102,20 @@ with sync_playwright() as pw:
                 keys={};s.y=s.carAt[1];velocity=.04
                 update(1/180)
                 if(velocity)throw Error('Coasting to a stop')
+                // At the two forest houses, even a head-on stop must allow steering away.
+                for(const [x,z] of [[533,409],[497,404]]){
+                    s.x=x;s.y=z;yaw=Math.PI;keys={w:true}
+                    for(let n=0;n<180;n++)update(1/180)
+                    if(velocity||blocked(s.x,s.y))throw Error('Wall contact '+x)
+                    keys.d=true
+                    for(let n=0;n<540;n++){
+                        update(1/180)
+                        if(blocked(s.x,s.y))throw Error('Drove through cabin')
+                    }
+                    if(dist(x,z)<2)throw Error('Stuck on grass '+x)
+                    steerNow=ride.side=ride.spin=velocity=0
+                }
+                yaw=s.carAt[2]
                 // Drive over a real crest at three render rates, without a ramp.
                 const originalYaw=yaw
                 for(const hz of [30,60,144]){
