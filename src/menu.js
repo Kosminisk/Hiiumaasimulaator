@@ -66,7 +66,10 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     // The game must not hear these keys. A key still held from the film must not choose either.
     e.stopImmediatePropagation();
     if (e.repeat && e.key !== "Tab" && !e.key.startsWith("Arrow")) e.preventDefault();
-    const step = { ArrowDown: 1, s: 1, ArrowUp: -1, w: -1 }[e.key];
+    const key = e.key.toLowerCase(), walk = prefs.bindings.walk;
+    if (key === " " || e.ctrlKey || e.metaKey || e.altKey) return;
+    const step = key === "arrowdown" || key === walk.back ? 1 :
+      key === "arrowup" || key === walk.forward ? -1 : 0;
     if (!step) return;
     e.preventDefault();
     const list = [...startPanel.querySelectorAll("button:not([hidden])")];

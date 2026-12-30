@@ -1216,6 +1216,7 @@
       return clock < boost ? 36 : s.ride ? 30 : 24;
     }
     function update(dt) {
+      syncHeldGameKeys();
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
@@ -1545,6 +1546,42 @@
         txt(message, 625, 47, 21, paper, "center");
       }
     }
+    // Keep traditional held slots so aircraft, minigames and the driving
+    // physics can keep their existing readers. Physical identity is only
+    // needed here, to release the slot even when Shift or the mode changes.
+    const physicalKeys = new Map();
+    let trackedKeys = keys;
+    function controlProfile() {
+      if (craft || intro || mapOpen || s.jail || shopping || shop.open || bmwOpen ||
+          wardrobeOpen || book.open || race) return null;
+      if (s.car && !myCar?.userData.kit?.bike) return "car";
+      return s.foot && !s.car && !s.scooter ? "walk" : null;
+    }
+    function releaseGameSlot(slot) {
+      for (const {slot: held} of physicalKeys.values()) if (held === slot) return;
+      keys[slot] = false;
+    }
+    function syncHeldGameKeys() {
+      if (trackedKeys !== keys) {
+        physicalKeys.clear();
+        trackedKeys = keys;
+      }
+      if (!physicalKeys.size) return;
+      const profile = controlProfile();
+      for (const [id, {raw, slot}] of physicalKeys) {
+        if (boundGameKey(profile, raw) === slot) continue;
+        physicalKeys.delete(id);
+        releaseGameSlot(slot);
+      }
+    }
+    function trackGameKey(e, raw, slot) {
+      if (e.repeat && !keys[slot]) { e.preventDefault(); return false; }
+      const id = e.code || raw, previous = physicalKeys.get(id);
+      physicalKeys.set(id, {raw, slot});
+      if (previous && previous.slot !== slot) releaseGameSlot(previous.slot);
+      keys[slot] = true;
+      return true;
+    }
     function gameKey(e) {
       // Synthetic events directed at window can reach this handler before capture.
       if (openingActive) return skipOpening(e);
@@ -1588,8 +1625,11 @@
       }
       if (k === "j" && !e.repeat) { journal(); return; }
       if (k === "v" && !e.repeat) { activities(); return; }
-      keys[k] = true;
-      if (e.repeat) return;
+      const raw = k;
+      k = boundGameKey(controlProfile(), raw);
+      if (k === null) { e.preventDefault(); return; }
+      if (k !== raw) e.preventDefault();
+      if (!trackGameKey(e, raw, k) || e.repeat) return;
       if (k === "y" && renderer) cycleWeather();
       if (k === "q" && renderer) {
         setQualityChoice(lite ? 1 : 2);
@@ -1648,13 +1688,18 @@
       }
     }
     window.onkeydown = (e) => {
+      if (optionsPanel.open) return optionsKey(e);
+      syncHeldGameKeys();
       if (mouseLookKey(e)) return;
       gameKey(e);
       syncMouseLook();
     };
     window.onkeyup = (e) => {
       if (openingKey === e.key) openingKey = null;
-      keys[e.key.toLowerCase()] = false;
+      syncHeldGameKeys();
+      const raw = e.key.toLowerCase(), id = e.code || raw, held = physicalKeys.get(id);
+      physicalKeys.delete(id);
+      releaseGameSlot(held?.slot ?? raw);
     };
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {

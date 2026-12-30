@@ -23,7 +23,7 @@
 #options main {display:flex;flex-direction:column;justify-content:center;min-height:0;width:min(47vw,780px);min-width:min(495px,90vw)}
 #options h1 {font:italic 1000 clamp(42px,min(7.7vw,10vh),122px)/1 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.052em;margin:0 0 .24em -.035em;text-transform:uppercase}
 #options h1 span {color:var(--peach)}
-#options nav {gap:2em;border-bottom:1px solid #d5faff45;margin-bottom:1em}
+#options nav {gap:clamp(.65em,1.5vw,1.6em);border-bottom:1px solid #d5faff45;margin-bottom:1em}
 #options nav button {display:flex;align-items:center;gap:.45em;font-size:1.03em;padding:.6em 0 .8em;color:var(--dim);font-weight:700;position:relative}
 #options nav svg {width:1.24em;height:1.24em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #options nav button[aria-pressed=true],#options nav button:hover {color:var(--gold)}
@@ -36,7 +36,8 @@
 #options .selected .adjust {color:#95411f}
 #options .adjust button {min-width:1.8em;height:1.8em;font-size:1.16em;font-weight:800;border-radius:4px}
 #options .adjust button:hover {background:#a991762f}
-#options button.value {font-size:.96em;min-width:7.3em;font-weight:700}
+#options button.value,#options button.binding {font-size:.96em;min-width:7.3em;font-weight:700}
+#options button.binding {height:auto;min-height:1.8em;padding:.1em .3em}
 #options .adjust input {appearance:none;width:clamp(88px,11vw,195px);height:22px;cursor:pointer;margin:0;background:linear-gradient(90deg,var(--gold),var(--peach)) 0/var(--fill,50%) 6px no-repeat,linear-gradient(#ffffff38,#ffffff38) 0/100% 6px no-repeat;background-position:0 50%;border-radius:3px}
 #options .adjust input::-webkit-slider-thumb {appearance:none;width:9px;height:20px;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
 #options .adjust input::-moz-range-thumb {width:9px;height:20px;border:0;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
@@ -71,6 +72,7 @@
 @media(max-width:490px){
  #options nav{justify-content:space-between;gap:.3em}
  #options nav button{font-size:.93em}
+ #options nav svg{display:none}
  #options .adjust{gap:.15em}
  #options .row{font-size:.94em;min-height:48px}
  #options .note{max-width:48%;text-align:right}
@@ -106,7 +108,7 @@
   </main>
   <aside><strong></strong><div></div></aside>
   <footer>
-    <button class="reset">↺ &nbsp; Taasta algseaded</button>
+    <button class="reset">↺ &nbsp; Taasta vaikeseaded</button>
     <div class="note" role="status"></div>
     <div class="keytips"><span><kbd>↑ ↓</kbd>Vali</span><span><kbd>← →</kbd>Muuda</span><span><kbd>Esc</kbd>Jätka</span></div>
   </footer>
