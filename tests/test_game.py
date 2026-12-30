@@ -655,6 +655,47 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert len(result["gems"]) >= 5
         if "disable" not in mode:
+            page.evaluate("""() => {
+                // Recorded movements: whole numbers, seamless loops, feet on the ground, elbows and knees folding the right way.
+                const stop=text=>{throw Error('Movement '+text)}
+                for(const [name,move] of Object.entries(moves)){
+                    if(moveFrames(move).length!==move.frames*poseSize)stop(name+' size')
+                    if(move.loop){
+                        const a=movePose(name,move.seconds-1e-4),b=movePose(name,0)
+                        if(a.some((v,i)=>Math.abs(v-b[i])>.02))stop(name+' loop')
+                    }
+                    for(const rig of [beggars[0].body]){
+                        for(let t=0;t<move.seconds;t+=.05){
+                            const p=movePose(name,t)
+                            setPose(rig,p);rig.g.updateMatrixWorld(true)
+                            rig.limbs.forEach(({f,shin,fore},i)=>{
+                                const foot=rig.g.worldToLocal(shin.localToWorld(new T.Vector3(0,-.42,0))),a=f>0?14:11
+                                if(!Number.isFinite(foot.x+fore.rotation.x))stop(name+' broken')
+                                if(foot.distanceTo(new T.Vector3(p[a],p[a+1],p[a+2]))>.07)stop(name+' foot off by '+foot.distanceTo(new T.Vector3(p[a],p[a+1],p[a+2])))
+                                if(p[a+1]<.04)stop(name+' foot in the ground')
+                                if(shin.rotation.x<-1e-6||fore.rotation.x>1e-6)stop(name+' joint')
+                            })
+                        }
+                    }
+                }
+                // The men wait, drink with the bottle hand near the mouth, stagger to the player and ask.
+                const real=structuredClone(s),b=beggars[0],rig=b.body,seen=new Set()
+                s.car=s.ride=s.scooter=false;s.foot=true
+                ;[s.x,s.y]=[b.x+12,b.z+12]
+                let near=9
+                for(let i=0;i<900;i++){
+                    clock+=1/30;updatePeople(1/30);seen.add(rig.move)
+                    if(rig.move==='drink'){
+                        rig.g.updateMatrixWorld(true)
+                        near=Math.min(near,rig.arms[0].fore.localToWorld(new T.Vector3(0,-.3,.05)).distanceTo(rig.head.getWorldPosition(new T.Vector3())))
+                    }
+                }
+                if(!seen.has('drunkWait')||!seen.has('drink')||near>.32)stop('sip '+[...seen]+' '+near)
+                ;[s.x,s.y]=[b.x+3.4,b.z+3.4]
+                for(let i=0;i<60;i++){clock+=1/30;updatePeople(1/30);seen.add(rig.move)}
+                if(!seen.has('drunkWalk')||b.reach<.8)stop('asking')
+                s=real;rig.g.position.set(b.x,ground(b.x,b.z),b.z)
+            }""")
             # A borrowed car survives a reload, exists once, and the red one is not lost.
             page.evaluate("s.money=-10;s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()

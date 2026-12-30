@@ -374,13 +374,15 @@ function person(x, z, look) {
   g.position.set(x, ground(x, z), z);
   // Workers' shoes are dark unless the look says otherwise.
   look = { shoes: look.worn ? 0x3a2f27 : 0x4a3a2c, ...look };
-  const still = new T.Group(), head = new T.Group(), figure = new T.Group();
-  g.add(still, head, figure);
+  const still = new T.Group(), head = new T.Group(), figure = new T.Group(), frame = new T.Group(), limbs = [];
+  g.add(frame);
+  frame.add(still, head, figure);
   head.position.set(0, 1.66, 0.015);
   flesh(figure, bodyGeo("torso", look));
   for (const f of [-1, 1]) {
     const thigh = new T.Group(), shin = new T.Group();
     figure.add(thigh);
+    limbs.push({ f, leg: thigh, shin });
     thigh.position.set(f * 0.093, 0.94, 0);
     thigh.rotation.set(-0.03, f * 0.14, f * 0.045);
     thigh.add(shin);
@@ -395,7 +397,7 @@ function person(x, z, look) {
     const arm = new T.Group(), fore = new T.Group();
     arm.position.set(f * (look.slim ? 0.19 : 0.212), 1.4, 0);
     arm.rotation.z = f * 0.09;
-    g.add(arm);
+    frame.add(arm);
     arm.add(fore);
     fore.position.set(0, -0.28, 0);
     fore.rotation.x = -0.12;
@@ -423,7 +425,8 @@ function person(x, z, look) {
   compact(head);
   flesh(head, bodyGeo("head", look));
   contact(g, 0.95, 0.8, 0.6);
-  const one = { g, head, arms, x, z, look, phase: lrnd() * 6 };
+  arms.forEach((pair, i) => Object.assign(limbs[i], pair));
+  const one = { g, frame, limbs, head, arms, x, z, look, phase: lrnd() * 6 };
   people.push(one);
   return one;
 }
@@ -512,11 +515,9 @@ function updatePeople(dt) {
       p.arms.forEach(({ arm }, i) => (arm.rotation.x = sin(clock + p.phase + i * 2) * 0.05));
   }
   for (const b of beggars) {
-    const { g, arms, head, phase } = b.body;
+    const { g, arms, phase } = b.body;
     if (!g.visible) continue;
-    // Sway, take a sip now and then, and shuffle towards someone close by.
-    g.rotation.z = sin(clock * 1.1 + phase) * 0.055;
-    g.rotation.x = 0.05 + sin(clock * 0.8 + phase * 2) * 0.04;
+    // Recorded movement: wait unsteadily, take a sip now and then, and stagger towards someone close by.
     const d = dist(g.position.x, g.position.z),
       asks = d < 8 && !race;
     const home = Math.hypot(g.position.x - b.x, g.position.z - b.z);
@@ -525,17 +526,18 @@ function updatePeople(dt) {
       step = [(s.x - g.position.x) / d, (s.y - g.position.z) / d];
     else if (!asks && home > 0.1)
       step = [(b.x - g.position.x) / home, (b.z - g.position.z) / home];
-    g.position.x += step[0] * dt * 0.7;
-    g.position.z += step[1] * dt * 0.7;
+    const pace = moves.drunkWalk.speed;
+    g.position.x += step[0] * dt * pace;
+    g.position.z += step[1] * dt * pace;
     g.position.y = ground(g.position.x, g.position.z) + 0.06;
     const sip = !asks && sin(clock * 0.37 + phase) > 0.8 ? 1 : 0;
-    const ease = Math.min(1, dt * 4);
-    const [left, right] = arms;
-    left.arm.rotation.x += (-0.35 - sip * 0.75 - left.arm.rotation.x) * ease;
-    left.fore.rotation.x += (-0.7 - sip * 1.35 - left.fore.rotation.x) * ease;
-    right.arm.rotation.x += ((asks ? -0.75 : 0.05) - right.arm.rotation.x) * ease;
-    right.fore.rotation.x += ((asks ? -0.75 : -0.2) - right.fore.rotation.x) * ease;
-    head.rotation.z = sin(clock * 0.7 + phase) * 0.12;
+    const going = step[0] || step[1];
+    playMove(b.body, going ? "drunkWalk" : sip || (b.body.move === "drink" && !moveDone(b.body)) ? "drink" : "drunkWait", dt);
+    // The free hand asks for money.
+    b.reach = (b.reach || 0) + ((asks ? 1 : 0) - (b.reach || 0)) * Math.min(1, dt * 4);
+    const hand = arms[1];
+    hand.arm.quaternion.slerp(askArm, b.reach);
+    hand.fore.rotation.x += (-0.8 - hand.fore.rotation.x) * b.reach;
     if (asks && (!bubble || d < bubble.d))
       bubble = {
         d,
