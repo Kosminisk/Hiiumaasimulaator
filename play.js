@@ -119,7 +119,7 @@ function takeCar(found) {
       extra.car = null;
       traffic.splice(traffic.indexOf(extra), 1);
       // The old car takes over the empty traffic slot when it is far away.
-      setTimeout(() => refillTraffic(extra), 25000);
+      scheduleTraffic(extra);
     }
     parkCar(myCar, ...s.carAt);
     myCar = car;
@@ -139,10 +139,15 @@ function takeCar(found) {
   if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur  •  Shift täisgaas  •  G välju");
   save();
 }
+const pendingTraffic = new Map();
+function scheduleTraffic(slot) {
+  pendingTraffic.set(slot, setTimeout(() => refillTraffic(slot), 25000));
+}
 function refillTraffic(slot) {
+  pendingTraffic.delete(slot);
   const spare = parked.filter((c) => !c.userData.police && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
   if (!spare) {
-    setTimeout(() => refillTraffic(slot), 25000);
+    scheduleTraffic(slot);
     return;
   }
   unpark(spare);

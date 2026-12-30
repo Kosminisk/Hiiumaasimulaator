@@ -383,6 +383,29 @@ const parked = [],
 function makeCars() {
   carMaterials();
   setupVehicles();
+  placeCars();
+}
+function resetCars() {
+  // Reuse every model by plate, including cars swapped into traffic.
+  const cars = [myCar, ...parked, ...traffic.map((t) => t.car)];
+  const byPlate = new Map(cars.map((car) => [car.userData.look[1], car]));
+  for (const car of [...parked]) unpark(car);
+  for (const timer of pendingTraffic.values()) clearTimeout(timer);
+  pendingTraffic.clear();
+  traffic.length = 0;
+  for (const car of cars) {
+    car.userData.shell.rotation.x = car.userData.shell.rotation.z = 0;
+    turnWheels(car, 0, 0);
+  }
+  steerNow = 0;
+  lastSpot = null;
+  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, lean: 0 });
+  myCar = byPlate.get("036 HIU");
+  placeCar(myCar, ...carStart);
+  parkCar(islandVehicles.car, ...surfAt);
+  placeCars(byPlate);
+}
+function placeCars(byPlate = new Map()) {
   const mine = myCar.userData.look[1];
   // Estoril blue, Boston green and arctic silver outside the shop and at the harbour.
   for (const [colour, plate, x, z, a] of [
@@ -390,15 +413,15 @@ function makeCars() {
     [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
     [0xb4b9bd, "320 HEL", ...clearSpot(980, 484, 6, 2.5), 1.9],
   ]) {
-    if (mine !== plate) parkCar(e36(colour, plate), x, z, a);
+    if (mine !== plate) parkCar(byPlate.get(plate) || e36(colour, plate), x, z, a);
   }
-  placeFleet(mine);
+  placeFleet(mine, byPlate);
   // A few cars keep to the right-hand lane of the main road.
   const path = smoothRoads[0],
     total = path.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0), 0);
   [0x20242b, 0xd8d6cc, 0xc7a01b].forEach((colour, i) => {
     const plate = ["777 EST", "101 KDL", "246 KPU"][i];
-    if (mine !== plate) traffic.push({ car: vehicle([colour, plate, ["", "van", "sedan"][i]]), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
+    if (mine !== plate) traffic.push({ car: byPlate.get(plate) || vehicle([colour, plate, ["", "van", "sedan"][i]]), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
   });
 }
 function along(path, d) {

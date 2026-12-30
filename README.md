@@ -60,7 +60,7 @@ Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korr
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
 - **Hüpped.** Kiiresti üle künka või hüpperambi sõites jääb auto õhku. Rooli ja pidurda uuesti pärast maandumist.
 - **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad trahvi.
-- **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Igaüks sõidab erinevalt.
+- **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Igaüks sõidab erinevalt. Uue mängu alguses naasevad kõik sõidukid oma algsetele kohtadele.
 - **Selver.** Kõnni uksest sisse ja vajuta E. Kohuke ja kohv annavad kiirenduse, kartulid on kartulipüssile ja parkimiskell võtab maha ühe politseitähe.
 - **Relvad.** Ragulka, kartulipüss ja veepüstol on kaardil märgiga ✦. Kartul summutis peatab ka politseiauto. Keegi viga ei saa, aga politsei võib tulla.
 - **Erilised kohad.** Metsareiv, jaanilõke, suitsusaun, laevavrakk ja Hiiumaa silt. Iga leid annab 5 €. Pruunid täpid kaardil on hüpperambid.

@@ -350,15 +350,7 @@ function mapPress(px, py) {
 function newGame() {
   failDrive("");
   clearPolice();
-  if (myCar) {
-    // Give every borrowed car back before a fresh start.
-    for (const spare of [...parked]) if (spare.userData.look[1] === "036 HIU") {
-      unpark(spare);
-      parkCar(myCar, spare.position.x, spare.position.z, spare.userData.heading || 0);
-      myCar = spare;
-    }
-  }
-  resetSurfCar();
+  if (myCar) resetCars();
   selection=0;
   s = state();
   roadside.reset();

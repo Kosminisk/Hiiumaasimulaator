@@ -83,7 +83,7 @@ Search for these names, since line numbers move.
 | Height of the ground, distance to road or shore | `ground`, `roadGap`, `shoreGap` in `look.js` |
 | Terrain, water, roads, trees, meadow | `makeTerrain`, `makeWater`, `makeRoads`, `makeTrees`, `makeMeadow` in `look.js` |
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
-| Cars | `e36`, `makeCars`, `driveCar`, `toggleCar` in `car.js` |
+| Cars | `e36`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js` |
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
 | Looks of people | `heroLook` in `play.js`, `bodyGeo` in `sculpt.js`, `giverLooks` in `action.js` |
 | Shop, weapons, places | `goods`, `gadgets`, `sights`, `clearSpot` in `action.js` |

@@ -259,6 +259,13 @@ with sync_playwright() as pw:
                 camYaw=0;one.g.position.set(s.x,0,s.y-1);clock+=1;punch()
                 if(!one.push||!stars)throw Error('Punch')
                 clearPolice();one.push=null
+                // New Game must return a borrowed BMW without blocking the red car.
+                newGame()
+                const green=findPlate('325 KRD')
+                takeCar({car:green,x:green.position.x,z:green.position.z,kind:'parked'})
+                newGame()
+                if(blocked(...s.carAt)||green.position.x!==767.5||green.position.z!==247.9)throw Error('Overlapping cars')
+                const original=parked.map(c=>[c,c.position.x,c.position.z])
                 // Each vehicle drives off and is saved with its kind.
                 for(const kind of Object.keys(fleet)){
                     const car=parked.find(c=>c.userData.look[2]===kind)
@@ -270,8 +277,14 @@ with sync_playwright() as pw:
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
                     velocity=0;leaveCar();clearPolice()
                 }
-                // The opening scene can be skipped and leaves the story running.
+                // Returning a traffic car must also cancel the delayed replacement.
+                const slot=traffic[0],borrowed=slot.car
+                takeCar({car:borrowed,x:borrowed.position.x,z:borrowed.position.z,kind:'traffic',extra:slot})
+                if(!pendingTraffic.has(slot))throw Error('Missing replacement')
                 newGame()
+                if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
+                if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
+                // The opening scene can be skipped and leaves the story running.
                 ;{const spot=giverSpot(),plan=storyDrives[0];[s.x,s.y]=spot;startStory();openMission(spot,plan);introCamera(1);skipIntro()}
                 if(intro||!drive)throw Error('Opening')
                 newGame()
@@ -332,6 +345,8 @@ with sync_playwright() as pw:
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
             assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 18, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
+        if "disable" not in mode:
+            assert page.evaluate("() => {newGame();return traffic.length===3&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
         assert not errors, errors
         print("OK", mode)
         browser.close()
