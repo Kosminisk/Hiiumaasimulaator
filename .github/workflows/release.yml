@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   release:
-    if: github.repository == 'Kosminisk/Hiiumaasimulaator'
+    if: github.repository == 'maidla63/Hiiumaasimulaator'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
