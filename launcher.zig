@@ -37,6 +37,18 @@ extern "user32" fn GetMonitorInfoW(?*anyopaque, *Monitor) callconv(api) i32;
 extern "user32" fn LoadIconW(?*anyopaque, usize) callconv(api) ?*anyopaque;
 extern "user32" fn LoadCursorW(?*anyopaque, usize) callconv(api) ?*anyopaque;
 extern "user32" fn SetProcessDPIAware() callconv(api) i32;
+extern "user32" fn FindWindowW(Str, ?Str) callconv(api) ?w.HWND;
+extern "user32" fn GetWindowRect(w.HWND, *Rect) callconv(api) i32;
+extern "user32" fn MonitorFromRect(*const Rect, u32) callconv(api) ?*anyopaque;
+extern "user32" fn GetWindowThreadProcessId(w.HWND, *u32) callconv(api) u32;
+extern "user32" fn AllowSetForegroundWindow(u32) callconv(api) i32;
+extern "user32" fn SetForegroundWindow(w.HWND) callconv(api) i32;
+extern "user32" fn IsIconic(w.HWND) callconv(api) i32;
+extern "user32" fn IsZoomed(w.HWND) callconv(api) i32;
+extern "user32" fn FlashWindow(w.HWND, i32) callconv(api) i32;
+extern "kernel32" fn CreateMutexW(?*anyopaque, i32, Str) callconv(api) ?w.HANDLE;
+extern "kernel32" fn ReleaseMutex(w.HANDLE) callconv(api) i32;
+extern "kernel32" fn WaitForSingleObject(w.HANDLE, u32) callconv(api) u32;
 extern "gdi32" fn CreateSolidBrush(u32) callconv(api) ?*anyopaque;
 extern "ole32" fn CoInitializeEx(?*anyopaque, u32) callconv(api) i32;
 extern "kernel32" fn SetEnvironmentVariableW(Str, ?Str) callconv(api) i32;
@@ -83,6 +95,12 @@ var controller: ?*Object = null;
 var game: [:0]const u16 = undefined; // Path of the unpacked game.
 var address: [:0]const u16 = undefined; // The same as a file:// address.
 var before = Placement{};
+const frame: isize = 0x00CF0000; // WS_OVERLAPPEDWINDOW
+const activate_existing: u32 = 0x8001; // WM_APP + 1
+const bounds_file = "window.json";
+const WindowState = struct { bounds: Rect, maximized: bool = false };
+var normal_bounds: ?Rect = null;
+var window_dir: ?std.fs.Dir = null;
 
 fn environmentReady(_: *Object, result: i32, environment: ?*Object) callconv(api) i32 {
     if (result < 0 or environment == null) inBrowser() else if (call(environment.?, 3, .{ window, &ControllerReady.object }) < 0) inBrowser();
@@ -119,7 +137,6 @@ fn controllerReady(_: *Object, result: i32, made: ?*Object) callconv(api) i32 {
 fn fullScreen(_: *Object, view: *Object, _: ?*anyopaque) callconv(api) i32 {
     var on: i32 = 0;
     _ = call(view, 54, .{&on});
-    const frame: isize = 0x00CF0000; // WS_OVERLAPPEDWINDOW
     const style = GetWindowLongPtrW(window, -16);
     if (on != 0 and style & frame != 0) {
         var screen = Monitor{};
@@ -140,14 +157,137 @@ fn closeAsked(_: *Object, _: *Object, _: ?*anyopaque) callconv(api) i32 {
     return 0;
 }
 fn fit() void {
-    var area = Rect{};
-    _ = GetClientRect(window, &area);
-    if (controller) |c| _ = call(c, 6, .{area});
+    if (controller) |c| {
+        var area = Rect{};
+        _ = GetClientRect(window, &area);
+        _ = call(c, 6, .{area});
+    }
+}
+
+// One launcher per app-data profile in this Windows session. Try the mutex
+// again if the first process exits before handing off its window.
+fn acquire(mutex: w.HANDLE, class: Str) !bool {
+    for (0..100) |_| {
+        switch (WaitForSingleObject(mutex, 80)) {
+            0, 0x80 => return true, // WAIT_OBJECT_0 / WAIT_ABANDONED
+            0x102 => {}, // WAIT_TIMEOUT
+            else => return error.Instance,
+        }
+        if (FindWindowW(class, null)) |other| {
+            var owner: u32 = 0;
+            _ = GetWindowThreadProcessId(other, &owner);
+            if (owner == 0) continue;
+            // Windows can deny foreground stealing. Pass the shell's grant to
+            // the first process when available; the first flashes if denied.
+            _ = AllowSetForegroundWindow(owner);
+            if (PostMessageW(other, activate_existing, 0, 0) != 0) return false;
+        }
+    }
+    return error.Instance;
+}
+
+fn setDpiAwareness() void {
+    if (w.kernel32.GetModuleHandleW(wide("user32.dll"))) |user| {
+        if (w.kernel32.GetProcAddress(user, "SetProcessDpiAwarenessContext")) |f| {
+            const set: *const fn (isize) callconv(api) i32 = @ptrCast(f);
+            if (set(-4) != 0) return; // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
+        }
+    }
+    _ = SetProcessDPIAware();
+}
+
+fn writeIfChanged(dir: std.fs.Dir, name: []const u8, bytes: []const u8) !bool {
+    if (try sameBytes(dir, name, bytes)) return false;
+    var output = try dir.atomicFile(name, .{});
+    defer output.deinit();
+    try output.file.writeAll(bytes);
+    try output.file.sync();
+    try output.finish();
+    return true;
+}
+
+fn sameBytes(dir: std.fs.Dir, name: []const u8, bytes: []const u8) !bool {
+    const file = dir.openFile(name, .{}) catch |err| switch (err) {
+        error.FileNotFound => return false,
+        else => return err,
+    };
+    defer file.close();
+    if (try file.getEndPos() != bytes.len) return false;
+    var buf: [8192]u8 = undefined;
+    var offset: usize = 0;
+    while (offset < bytes.len) {
+        const size = @min(buf.len, bytes.len - offset);
+        if (try file.readAll(buf[0..size]) != size or !std.mem.eql(u8, buf[0..size], bytes[offset..][0..size])) return false;
+        offset += size;
+    }
+    return true;
+}
+
+fn fitsWorkArea(bounds: Rect, work: Rect) bool {
+    const width = @as(i64, bounds.right) - bounds.left;
+    const height = @as(i64, bounds.bottom) - bounds.top;
+    return width >= 320 and height >= 240 and bounds.left >= work.left and bounds.top >= work.top and
+        bounds.right <= work.right and bounds.bottom <= work.bottom;
+}
+
+fn validBounds(bounds: Rect) bool {
+    // Reject malformed coordinates before passing them to Win32.
+    if (@as(i64, bounds.right) - bounds.left < 320 or @as(i64, bounds.bottom) - bounds.top < 240) return false;
+    const screen = MonitorFromRect(&bounds, 0) orelse return false;
+    var info = Monitor{};
+    return GetMonitorInfoW(screen, &info) != 0 and fitsWorkArea(bounds, info.work);
+}
+
+fn readWindow(dir: std.fs.Dir, memory: std.mem.Allocator) ?WindowState {
+    const json = dir.readFileAlloc(memory, bounds_file, 1024) catch return null;
+    defer memory.free(json);
+    const parsed = std.json.parseFromSlice(WindowState, memory, json, .{}) catch return null;
+    defer parsed.deinit();
+    const settings = parsed.value;
+    return if (validBounds(settings.bounds)) settings else null;
+}
+
+fn rememberBounds(hwnd: w.HWND) void {
+    if (IsIconic(hwnd) != 0 or IsZoomed(hwnd) != 0 or GetWindowLongPtrW(hwnd, -16) & frame == 0) return;
+    var bounds = Rect{};
+    if (GetWindowRect(hwnd, &bounds) != 0 and validBounds(bounds)) normal_bounds = bounds;
+}
+
+fn saveWindow(hwnd: w.HWND) void {
+    const dir = window_dir orelse return;
+    rememberBounds(hwnd);
+    const bounds = normal_bounds orelse return;
+    const memory = std.heap.page_allocator;
+    var placement = Placement{};
+    if (GetWindowLongPtrW(hwnd, -16) & frame == 0) placement = before else _ = GetWindowPlacement(hwnd, &placement);
+    const settings = WindowState{ .bounds = bounds, .maximized = placement.show == 3 or placement.flags & 2 != 0 };
+    const json = std.json.stringifyAlloc(memory, settings, .{}) catch return;
+    defer memory.free(json);
+    _ = writeIfChanged(dir, bounds_file, json) catch return;
 }
 fn windowEvent(hwnd: w.HWND, message: u32, wparam: usize, lparam: isize) callconv(api) isize {
     switch (message) {
         0x0002 => PostQuitMessage(0), // Destroyed.
-        0x0005 => fit(), // Resized.
+        0x0003 => rememberBounds(hwnd), // Moved.
+        0x0005 => { // Resized.
+            fit();
+            rememberBounds(hwnd);
+        },
+        0x0010 => { // Closing.
+            saveWindow(hwnd);
+            return DefWindowProcW(hwnd, message, wparam, lparam);
+        },
+        0x02E0 => { // WM_DPICHANGED: use the target monitor's physical rectangle.
+            if (GetWindowLongPtrW(hwnd, -16) & frame != 0) {
+                const suggested: *const Rect = @ptrFromInt(@as(usize, @bitCast(lparam)));
+                _ = SetWindowPos(hwnd, null, suggested.left, suggested.top, suggested.right - suggested.left, suggested.bottom - suggested.top, 0x0014);
+            }
+            fit();
+        },
+        activate_existing => {
+            if (IsIconic(hwnd) != 0) _ = ShowWindow(hwnd, 9); // SW_RESTORE
+            if (SetForegroundWindow(hwnd) == 0) _ = FlashWindow(hwnd, 1);
+        },
         0x0007 => if (controller) |c| { // Focused: give the keyboard to the game.
             _ = call(c, 12, .{@as(i32, 0)});
         },
@@ -166,9 +306,21 @@ fn failed() void {
 fn launch() !void {
     const memory = std.heap.page_allocator;
     const dir = try std.fs.getAppDataDir(memory, "HiiumaaSimulator");
+    const identity = std.hash.Wyhash.hash(0, dir);
+    const mutex_name = try std.fmt.allocPrint(memory, "Local\\HiiumaaSimulator-{x}", .{identity});
+    const class_name = try std.fmt.allocPrint(memory, "HiiumaaSimulator-{x}", .{identity});
+    const class_name_w = try std.unicode.utf8ToUtf16LeAllocZ(memory, class_name);
+    const mutex = CreateMutexW(null, 0, (try std.unicode.utf8ToUtf16LeAllocZ(memory, mutex_name)).ptr) orelse return error.Instance;
+    defer _ = w.kernel32.CloseHandle(mutex);
+    if (!try acquire(mutex, class_name_w.ptr)) return;
+    defer _ = ReleaseMutex(mutex);
+
     try std.fs.cwd().makePath(dir);
+    var data = try std.fs.cwd().openDir(dir, .{});
+    defer data.close();
+    window_dir = data;
+    _ = try writeIfChanged(data, "Hiiumaa.html", @embedFile("Hiiumaa.html"));
     const path = try std.fs.path.join(memory, &.{ dir, "Hiiumaa.html" });
-    try std.fs.cwd().writeFile(.{ .sub_path = path, .data = @embedFile("Hiiumaa.html") });
     game = try std.unicode.utf8ToUtf16LeAllocZ(memory, path);
     // User names may hold letters such as õ or a space.
     var url = std.ArrayList(u8).init(memory);
@@ -180,15 +332,18 @@ fn launch() !void {
     };
     address = try std.unicode.utf8ToUtf16LeAllocZ(memory, url.items);
 
-    _ = SetProcessDPIAware();
+    setDpiAwareness();
     _ = CoInitializeEx(null, 2);
     const instance = w.kernel32.GetModuleHandleW(null);
     const icon = LoadIconW(instance, 1) orelse LoadIconW(null, 32512);
-    const class = Class{ .proc = windowEvent, .instance = instance, .icon = icon, .small_icon = icon, .cursor = LoadCursorW(null, 32512), .background = CreateSolidBrush(0x291c10), .name = wide("Hiiumaa") };
+    const class = Class{ .proc = windowEvent, .instance = instance, .icon = icon, .small_icon = icon, .cursor = LoadCursorW(null, 32512), .background = CreateSolidBrush(0x291c10), .name = class_name_w.ptr };
     if (RegisterClassExW(&class) == 0) return error.Window;
     const usual: i32 = std.math.minInt(i32);
-    window = CreateWindowExW(0, wide("Hiiumaa"), wide("Hiiumaa simulaator"), 0x02CF0000, usual, usual, 1280, 760, null, null, instance, null) orelse return error.Window;
-    _ = ShowWindow(window, 3);
+    const settings = readWindow(data, memory);
+    const bounds = if (settings) |saved| saved.bounds else Rect{ .left = usual, .top = usual, .right = usual + 1280, .bottom = usual + 760 };
+    window = CreateWindowExW(0, class_name_w.ptr, wide("Hiiumaa simulaator"), 0x02CF0000, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, null, null, instance, null) orelse return error.Window;
+    rememberBounds(window);
+    _ = ShowWindow(window, if (settings != null and !settings.?.maximized) 1 else 3);
     startView(memory, dir) catch inBrowser();
     var message: Message = undefined;
     while (GetMessageW(&message, null, 0, 0) > 0) {
@@ -211,4 +366,24 @@ fn startView(memory: std.mem.Allocator, dir: []const u8) !void {
 }
 pub fn main() void {
     launch() catch failed();
+}
+
+test "HTML is unchanged unless its bytes differ" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const dir = tmp.dir;
+    try std.testing.expect(try writeIfChanged(dir, "game.html", "old"));
+    try std.testing.expect(!try writeIfChanged(dir, "game.html", "old"));
+    try std.testing.expect(try writeIfChanged(dir, "game.html", "new"));
+    const final = try dir.readFileAlloc(std.testing.allocator, "game.html", 10);
+    defer std.testing.allocator.free(final);
+    try std.testing.expectEqualStrings("new", final);
+}
+
+test "saved bounds accept a negative-coordinate monitor but reject corrupted or offscreen rectangles" {
+    const work = Rect{ .left = -1920, .top = 0, .right = 0, .bottom = 1040 };
+    try std.testing.expect(fitsWorkArea(.{ .left = -1800, .top = 70, .right = -600, .bottom = 900 }, work));
+    try std.testing.expect(!fitsWorkArea(.{ .left = -1800, .top = 70, .right = 50, .bottom = 900 }, work));
+    try std.testing.expect(!fitsWorkArea(.{ .left = 900, .right = 600, .bottom = 900 }, work));
+    try std.testing.expect(!fitsWorkArea(.{ .left = -200, .right = 0, .bottom = 900 }, work));
 }
