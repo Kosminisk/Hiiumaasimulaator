@@ -927,7 +927,7 @@
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {},
+      damage: {}, fuel: {},
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -981,6 +981,7 @@
       if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
       game.damage = savedDamage(game.damage);
+      game.fuel = savedFuel(game.fuel);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1217,7 +1218,7 @@
     }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
-      if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
+      if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
       if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
@@ -1290,6 +1291,7 @@
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
           else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
+          if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;
@@ -1604,7 +1606,7 @@
         if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
         return;
       }
-      if (shopKey(k) || shop.open) return;
+      if (shopKey(k) || shop.open || aidKey(k)) return;
       if (renderer && !mapOpen) {
         if (k === " ") jump();
         if (k === "i") drawGadget();
@@ -1612,7 +1614,7 @@
       }
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
       if (phoneKey(k)) return;
-      if (renderer && s.car && k === "9") return repairCar();
+      if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
         if (startStory()) openMission(spot, plan);

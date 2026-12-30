@@ -2,7 +2,7 @@
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
 function paved(x, z) {
   return (
-    [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
+    stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
   );
 }
 const gable = (() => {

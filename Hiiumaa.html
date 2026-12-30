@@ -1153,7 +1153,7 @@ THE SOFTWARE.
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {},
+      damage: {}, fuel: {},
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -1207,6 +1207,7 @@ THE SOFTWARE.
       if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
       game.damage = savedDamage(game.damage);
+      game.fuel = savedFuel(game.fuel);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1443,7 +1444,7 @@ THE SOFTWARE.
     }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
-      if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
+      if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
       if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
@@ -1516,6 +1517,7 @@ THE SOFTWARE.
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
           else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
+          if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;
@@ -1830,7 +1832,7 @@ THE SOFTWARE.
         if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
         return;
       }
-      if (shopKey(k) || shop.open) return;
+      if (shopKey(k) || shop.open || aidKey(k)) return;
       if (renderer && !mapOpen) {
         if (k === " ") jump();
         if (k === "i") drawGadget();
@@ -1838,7 +1840,7 @@ THE SOFTWARE.
       }
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
       if (phoneKey(k)) return;
-      if (renderer && s.car && k === "9") return repairCar();
+      if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
         if (startStory()) openMission(spot, plan);
@@ -1934,7 +1936,282 @@ THE SOFTWARE.
       if (hit) go(hit[0], hit[1]);
       else go(x, y - 45);
     };
-    // All distances use the same local coordinates as the map.
+    // Every price, wage and fine in one place, plus fuel, petrol stations, repairs and towing.
+const economy = {
+  story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
+  courier: (far) => Math.round(40 + far / 9), taxi: (far) => Math.round(45 + far / 8),
+  jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
+  mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
+  sight: 25, drift: { points: 600, most: 40 },
+  fines: [80, 250, 600], schoolFine: 80, bail: 250, planeRepair: 150,
+  tune: [300, 900, 2400, 6000],
+  fuel: 1.8, canister: { litres: 10, price: 40 }, tow: 150,
+  burn: 8, // Fuel goes this many times faster than in a real car, because the island is small.
+  // price: at the dealer, tank: litres, value: cost of repairing a complete wreck.
+  cars: {
+    sedan: { tank: 39, value: 400 }, hatch: { tank: 42, value: 500 }, van: { tank: 70, value: 900 }, pickup: { tank: 75, value: 1100 },
+    wagon: { tank: 55, value: 700 }, omega: { price: 1200, tank: 75, value: 600 }, e36: { price: 2400, tank: 62, value: 800 },
+    passat: { price: 3200, tank: 62, value: 900 }, z3: { tank: 51, value: 1200 }, e46: { price: 7500, tank: 63, value: 1300 },
+    e60: { price: 12000, tank: 70, value: 1800 }, e92: { price: 28000, tank: 63, value: 2500 },
+  },
+};
+
+// ---- Fuel ----
+function savedFuel(data) {
+  // Litres left per number plate. A car without an entry has a full tank, so older saves start full.
+  return Object.fromEntries(Object.entries(data && typeof data === "object" ? data : {})
+    .filter(([plate, v]) => plate.length <= 24 && Number.isFinite(v) && v >= 0 && v <= 120).slice(-80));
+}
+function carClass() {
+  const spec = carSpec();
+  if (!spec) return null;
+  spec.name ??= Object.keys(carSpecs).find((k) => carSpecs[k] === spec);
+  return economy.cars[spec.name];
+}
+function fuelLeft() {
+  const kind = carClass();
+  return kind ? Math.min(kind.tank, s.fuel?.[myCar.userData.look?.[1]] ?? kind.tank) : 1;
+}
+const outOfFuel = () => fuelLeft() <= 0;
+function setFuel(litres) {
+  (s.fuel ??= {})[myCar.userData.look[1]] = Math.max(0, Math.min(carClass().tank, litres));
+}
+function fuelTick(dt) {
+  if (!s.car || craft || !carSpec()) return;
+  const spec = carSpec(), before = fuelLeft();
+  if (before <= 0) {
+    if (route.length) route = [];
+    return;
+  }
+  // A petrol engine drinks about a third of a litre per kilowatt-hour, a diesel a quarter less.
+  const load = route.length ? 0.18 : Math.abs(telemetry.throttle) * motor.rev;
+  const left = before - dt * economy.burn * (0.0003 + spec.power * load * 0.000094) * (spec.diesel ? 0.75 : 1);
+  setFuel(left);
+  const low = carClass().tank * 0.12;
+  if (left <= 0) {
+    route = [];
+    banner = { top: "Paak on tühi", low: "Peatu ja vajuta 9", until: clock + 5, bad: true };
+    bell();
+    save();
+  } else if (before > low && left <= low) say("Kütus hakkab otsa saama. 9 näitab lähimat tanklat.");
+}
+
+// ---- Petrol stations ----
+// A point on the road, the direction of the road and the side the station stands on.
+const stations = [
+  { name: "Hiiu Kütus Kärdla", road: [653, 260.9], turn: -0.47, side: -1 },
+  { name: "Hiiu Kütus Luidja", road: [319.9, 364.8], turn: -0.13, side: -1 },
+  { name: "Hiiu Kütus Suuremõisa", road: [912.1, 451], turn: 1.39, side: 1 },
+  { name: "Hiiu Kütus Emmaste", road: [513.7, 683.6], turn: 1.27, side: 1 },
+];
+for (const one of stations) {
+  const { road: [x, z], turn, side } = one, c = Math.cos(turn), n = Math.sin(turn);
+  one.spot = (along, out) => [x + c * along - n * side * out, z + n * along + c * side * out];
+  one.at = one.spot(0, 5.9);
+  one.pumps = [one.spot(-3, 8.4), one.spot(3, 8.4)];
+}
+function stationPad(x, z) {
+  for (const { road, turn, side } of stations) {
+    const dx = x - road[0], dz = z - road[1];
+    if (Math.abs(dx) > 18 || Math.abs(dz) > 18) continue;
+    const along = dx * Math.cos(turn) + dz * Math.sin(turn), out = (dz * Math.cos(turn) - dx * Math.sin(turn)) * side;
+    if (Math.abs(along) < 7.6 && out > 2.5 && out < 14.4) return true;
+  }
+  return false;
+}
+function makeStations() {
+  // Called while the village is built: the parts join its batches and the pad keeps trees and grass away.
+  for (const one of stations) {
+    const turn = -one.turn, put = (color, along, out, y, w, h, d, material) => {
+      const [x, z] = one.spot(along, out);
+      fixed(cube, color, x, y, z, w, h, d, turn, material);
+    };
+    put(0xf2efe6, 0, 8.4, 4.5, 11, 0.34, 6.4);
+    put(0x1f6f8b, 0, 8.4, 4.52, 11.1, 0.16, 6.5);
+    for (const along of [-3, 3]) {
+      put(0xc9cdca, along, 8.4, 1.9, 0.24, 5.2, 0.24);
+      put(0xa8aaa5, along, 8.4, 0.02, 2.3, 0.24, 1, surfaces.concrete);
+      put(0xf2efe6, along - 0.6, 8.4, 0.86, 0.72, 1.5, 0.5);
+      put(0x1f6f8b, along - 0.6, 8.4, 1.66, 0.74, 0.2, 0.52);
+      put(0x14202a, along - 0.6, 8.4, 1.3, 0.5, 0.3, 0.54);
+      put(0x202326, along - 0.15, 8.4, 0.95, 0.1, 0.5, 0.2);
+    }
+    put(0xe9e4d6, 0, 12.8, 1.35, 5.4, 3.1, 2.8);
+    put(0x1f6f8b, 0, 12.8, 2.98, 5.8, 0.24, 3.2);
+    put(0x22323a, -1, 11.38, 1.45, 2.6, 1.3, 0.08);
+    put(0x4b5a5e, 1.7, 11.38, 1.1, 1, 2.2, 0.08);
+    // The price sign faces both ways along the road.
+    put(0x1f6f8b, -6.6, 5.2, 1.7, 0.24, 3.9, 1.5);
+    for (const face of [1, -1]) {
+      const [x, z] = one.spot(-6.6 + face * 0.14, 5.2);
+      board(x, 2.55, z, 1.3, 1.9, (g, w, h) => {
+        g.fillStyle = "#f8f4e8";
+        g.fillRect(0, 0, w, h);
+        g.fillStyle = "#1f6f8b";
+        g.textAlign = "center";
+        g.font = `900 ${w * 0.27}px sans-serif`;
+        g.fillText("HIIU", w / 2, h * 0.24);
+        g.fillText("KÜTUS", w / 2, h * 0.44, w * 0.9);
+        g.fillStyle = "#c9393f";
+        g.fillText(economy.fuel.toFixed(2).replace(".", ","), w / 2, h * 0.78, w * 0.9);
+      }, 0.35, turn + face * pi / 2);
+    }
+    for (const [x, z] of one.pumps) obstacles.push([x, z, 0.75, 0.75]);
+    for (const along of [-1.6, 1.6]) obstacles.push([...one.spot(along, 12.8), 1.6, 1.6]);
+  }
+}
+const atPump = () => stations.find((one) => one.pumps.some(([x, z]) => dist(x, z) < 4.6));
+const nearestStation = () => stations.reduce((a, b) => (dist(...a.at) < dist(...b.at) ? a : b));
+
+// ---- Roadside help: 9 ----
+const aid = { open: false };
+const purse = () => Math.max(0, s.money);
+function spend(price) {
+  // Help never depends on money: whoever is short pays what is left.
+  const paid = Math.min(purse(), Math.round(price));
+  s.money -= paid;
+  return paid;
+}
+const repairPrice = () => (carDamage() ? Math.max(50, Math.round((carDamage() / 100) * carClass().value)) : 0);
+function openAid() {
+  if (!renderer || craft || race || s.jail || intro || mapOpen) return;
+  phone = false;
+  if (s.car) {
+    if (!carSpec()) return say("Teeabi tegeleb autodega.");
+    if (route.length || Math.hypot(velocity, ride.side) > 1 || ride.air > 0.1) return say("Peatu enne teeabi kutsumist.");
+  } else if (s.scooter || s.ride) return say("Astu maha, siis saad auto juurde tellida.");
+  aid.open = true;
+}
+function aidRows() {
+  // text, note, price, what it does. A row without an action is grey.
+  const tow = Math.min(economy.tow, purse());
+  if (!s.car) return [
+    ["Too minu auto siia", drive ? "Töö ajal ei saa" : "Puksiir jätab selle lähimale teele", tow, drive ? null : bringCar],
+  ];
+  const need = carClass().tank - fuelLeft(), pump = atPump(), broken = carDamage();
+  const litres = Math.min(need, purse() / economy.fuel);
+  return [
+    pump
+      ? ["Tangi", need < 1 ? "Paak on täis" : Math.round(litres) + " l  ·  " + economy.fuel.toFixed(2).replace(".", ",") + " €/l", Math.round(litres * economy.fuel), need < 1 || litres < 0.6 ? null : () => refuel(litres)]
+      : ["Kanister 10 l", need < 1 ? "Paak on täis" : "Tuuakse kohale", Math.min(economy.canister.price, purse()), need < 1 ? null : canister],
+    ["Puksiir garaaži", stars ? "Politsei on kannul" : inGarageBay() ? "Oled juba garaažis" : "Pompsude garaaž, paagis vähemalt 5 l", tow, stars || inGarageBay() ? null : towCar],
+    ["Töökoja remont", !broken ? "Auto on korras" : inGarageBay() ? "Kahju " + broken + "%" : "Ainult Pompsude garaažis", repairPrice(), broken && inGarageBay() && purse() ? repairAtGarage : null],
+    ["Paranda ise", !broken ? "Auto on korras" : broken <= 25 ? "Peenema töö teeb garaaž" : "Tasuta, kahju jääb 25%", 0, broken > 25 ? repairCar : null],
+    ["Näita lähimat tanklat", nearestStation().name, 0, () => { setWaypoint(...nearestStation().at); say(nearestStation().name + "  •  R viib kohale"); }],
+  ];
+}
+function done(top, paid, note = "") {
+  banner = { top, low: (paid ? "−" + paid + " €" : "Tasuta") + (note ? "   •   " + note : ""), until: clock + 4 };
+  bell();
+  save();
+}
+function refuel(litres) {
+  const paid = spend(litres * economy.fuel);
+  setFuel(fuelLeft() + litres);
+  done("Tangitud", paid, Math.round(litres) + " l");
+}
+function canister() {
+  const paid = spend(economy.canister.price);
+  setFuel(fuelLeft() + economy.canister.litres);
+  done("Kütus toodi kohale", paid, "10 l");
+}
+function towCar() {
+  const paid = spend(economy.tow);
+  resetCarMotion();
+  velocity = 0;
+  [s.x, s.y] = garageStop;
+  yaw = camYaw = pi;
+  s.carAt = [s.x, s.y, yaw];
+  placeCar(myCar, ...s.carAt);
+  if (fuelLeft() < 5) setFuel(5);
+  done("Auto on garaažis", paid);
+}
+function bringCar() {
+  // The nearest free place at the edge of a road, close to the player but not on top of them.
+  let best = null;
+  for (const road of smoothRoads)
+    for (let i = 1; i < road.length; i++) {
+      const [a, b] = road[i], [p, q] = road[i - 1], heading = Math.atan2(a - p, q - b);
+      const x = a + Math.cos(heading) * 1.9, z = b + Math.sin(heading) * 1.9, d = dist(x, z);
+      if (d < 5 || (best && d >= best.d) || blocked(x, z) || !dryGround(x, z)) continue;
+      if (traffic.some(({ car }) => Math.hypot(car.position.x - x, car.position.z - z) < 7)) continue;
+      best = { d, at: [x, z, heading] };
+    }
+  if (!best) return say("Puksiir ei leidnud vaba kohta.");
+  const paid = spend(economy.tow);
+  s.carAt = best.at;
+  placeCar(myCar, ...s.carAt);
+  if (fuelLeft() < 5) setFuel(5);
+  done("Auto on teel", paid, Math.round(best.d) + " m kaugusel");
+}
+function repairAtGarage() {
+  // Short of money the workshop repairs as much as the player can pay for.
+  const price = repairPrice(), plate = myCar.userData.look[1], paid = spend(price);
+  const left = Math.ceil(carDamage() * (1 - paid / price));
+  if (left) s.damage[plate] = left;
+  else delete s.damage[plate];
+  done(left ? "Osa kahjust parandatud" : "Auto on korras", paid, left ? "Kahju " + left + "%" : "");
+}
+function aidKey(k) {
+  if (!aid.open) return false;
+  const row = aidRows()[+k - 1];
+  if (row?.[3]) {
+    aid.open = false;
+    row[3]();
+  } else if (["9", "e", "escape", "p"].includes(k)) aid.open = false;
+  return true;
+}
+function aidFrame() {
+  const h = 110 + aidRows().length * 62;
+  return { w: 500, h, x: hudWidth / 2 - 250, y: hudHeight / 2 - h / 2 };
+}
+function drawAid() {
+  if (!aid.open) return;
+  const { x, y, w, h } = aidFrame();
+  sheet(x, y, w, h);
+  txt("Teeabi", x + 24, y + 39, 27, ui.cream, "left", 900);
+  txt(s.money + " €", x + w - 24, y + 38, 24, s.money < 0 ? ui.red : ui.green, "right", 800);
+  aidRows().forEach(([name, note, price, run], i) => {
+    const v = y + 60 + i * 62;
+    ctx.globalAlpha = run ? 1 : 0.45;
+    box(x + 16, v, w - 32, 54, "#1e2d33", 10);
+    box(x + 28, v + 13, 28, 28, ui.cream, 7);
+    txt(String(i + 1), x + 42, v + 34, 18, ui.solid, "center", 900);
+    txt(name, x + 70, v + 24, 19, ui.cream);
+    txt(note, x + 70, v + 44, 15, ui.soft, "left", 500);
+    txt(price ? price + " €" : "0 €", x + w - 34, v + 34, 20, ui.gold, "right", 800);
+  });
+  ctx.globalAlpha = 1;
+  txt("9   Sulge", x + w / 2, y + h - 18, 16, ui.soft, "center");
+}
+function aidClick(px, py) {
+  if (!aid.open) return false;
+  const { x, y, w, h } = aidFrame(), row = Math.floor((py - y - 60) / 62);
+  if (px < x || px > x + w || py < y || py > y + h || row >= aidRows().length) aid.open = false;
+  else if (row >= 0) aidKey(String(row + 1));
+  return true;
+}
+function drawFuel(W, H) {
+  if (!s.car || !carSpec()) return;
+  const share = fuelLeft() / carClass().tank, low = share <= 0.12;
+  box(W - 210, H - 20, 180, 7, "rgba(13,28,41,.75)", 3);
+  if (share > 0.01) box(W - 210, H - 20, 180 * share, 7, low ? ui.red : ui.cream, 3);
+  shade("Kütus", W - 220, H - 12, 15, low ? ui.red : ui.soft, "right");
+}
+
+// ---- Crashes ----
+let crashAt = -9;
+function crashCar(speed) {
+  // speed: metres per second into the obstacle. Parking bumps are free and one crash counts once.
+  if (!s.car || speed < 7 || !carSpec() || clock - crashAt < 1.2) return;
+  crashAt = clock;
+  const loss = Math.min(55, Math.round((speed - 5) ** 2 * 0.16));
+  if (loss >= 10) return damageCar(loss, "Avarii");
+  (s.damage ??= {})[myCar.userData.look[1]] = Math.min(100, carDamage() + loss);
+  if (carDamage() === 100) damageCar(0, "Avarii");
+}
+
+// All distances use the same local coordinates as the map.
 const T = THREE,
   sin = Math.sin,
   cos = Math.cos,
@@ -2326,7 +2603,7 @@ function hudClick(x, y, mouse = true) {
     return;
   }
   if (intro) return skipIntro();
-  if (shopClick(px, py)) return;
+  if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
@@ -2552,6 +2829,7 @@ function setupWorld() {
   makeSurfaces();
   town();
   setupSquare();
+  makeStations();
   makeCars();
   setupSigns();
   pickSights();
@@ -2603,7 +2881,7 @@ const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
 let mouseLookRequest = null, mouseLookOwned = false, mouseLookLeaving = false, mouseLookFallback = false;
 function isCrouching() {
   return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
-    !mapOpen && !s.jail && !intro && !shopping && !shop.open && !book.open && !hop);
+    !mapOpen && !s.jail && !intro && !shopping && !shop.open && !aid.open && !book.open && !hop);
 }
 function useEyeView() {
   return firstPerson && !craft && !mapOpen && !intro && !shopping && !wardrobeOpen && !bmwOpen;
@@ -2630,7 +2908,7 @@ function useOrbitView() {
   return !firstPerson && !craft && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
 }
 function lookInputMode() {
-  if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open ||
+  if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open || aid.open ||
       optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
@@ -6009,7 +6287,7 @@ function makeShore() {
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
 function paved(x, z) {
   return (
-    [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
+    stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
   );
 }
 const gable = (() => {
@@ -7215,7 +7493,7 @@ const { setupSquare, updateSquare } = (() => {
 // Kärdla prison. Being caught with two or more stars outside a mission leads here: wait, pay bail or saw through the bars.
 const myCell = [jailhouse[0], jailhouse[1] - 12]; // Middle of the player's cell.
 const prison = { saw: 0, alarm: 0, gate: 0, bars: [myCell[0], myCell[1] + 3, 2.3, 0.35], lamps: [] };
-const bail = 30;
+const bail = economy.bail;
 function makePrison() {
   const [x, z] = jailhouse, wallTone = 0xb7b3a7, grey = surfaces.concrete;
   model(scene, cube, mat(0x8d8b84), x, 0.03, z, 43, 0.05, 33).castShadow = false;
@@ -7969,7 +8247,7 @@ function driftScore(dt) {
     ride.points += Math.abs(ride.side) * speed * dt * ride.times * 2;
     ride.rest = 1.4;
   } else if (ride.points && (ride.rest -= dt) < 0) {
-    const points = Math.round(ride.points), pay = Math.min(10, Math.floor(points / 600));
+    const points = Math.round(ride.points), pay = Math.min(economy.drift.most, Math.floor(points / economy.drift.points) * 4);
     if (points >= 300) {
       const best = points > s.drift;
       s.drift = Math.max(s.drift, points);
@@ -8155,7 +8433,7 @@ function engineSound() {
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
-    engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
+    engine.gain.gain.setTargetAtTime(s.car && outOfFuel() ? 0 : 0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}
 }
 function settleBody(car) {
@@ -8181,6 +8459,7 @@ function updateCars(dt) {
   for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
   vehicleTick(dt);
+  fuelTick(dt);
   engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
@@ -8351,6 +8630,7 @@ function pedalForces(q, gas, handbrake, changing, ground, dt) {
 // Sideways force of a tyre: grows with the slip angle, peaks near nine degrees and then fades a little.
 const tyre = (slip) => Math.sin(1.4 * Math.atan(13 * slip));
 function driveFourWheels(q, turn, gas, dt) {
+  if (velocity * gas >= 0 && outOfFuel()) gas = 0; // The brakes still work with an empty tank.
   const kit = myCar.userData.kit, base = kit?.base || 2.7, handbrake = !!keys[" "], ground = getSurfaceAt(s.x, s.y);
   tuning.power = 1 + 0.08 * (s.tune || 0);
   // All-terrain tyres bite better on loose ground.
@@ -8439,6 +8719,7 @@ function driveFourWheels(q, turn, gas, dt) {
 function motorRevs() {
   // On autopilot nobody works the carPush, so the revs follow the road speed.
   const q = carSpec();
+  if (outOfFuel()) return 0;
   if (!route.length) return Math.max(820, motor.rev * q.redline);
   const v = routeSpeed(), end = gearSpeeds(q).find((x) => x > v * 1.4) || q.speeds.at(-1);
   return Math.max(820, (v / end) * q.redline);
@@ -9794,7 +10075,7 @@ function bmwBody(colour, plate, later, sedan=false) {
 // Driving missions. This file is only data, so new missions need no other code.
 //
 // at:    place index from `places`, or [x, z] on the map
-// offer: what the giver says. steps run in order. pay: euros at the end.
+// offer: what the giver says. steps run in order. pay: euros at the end, scaled by economy.story.
 // Each step has a `text` and any of these:
 //   to      drive here (place index or [x, z]); `stop: true` also asks you to stop
 //   take    get into the car with this number plate; `from: [x, z, heading]` is where it waits
@@ -9882,7 +10163,7 @@ const sideDrives = {
   dog: {
     title: "Joonase koer Pitsu", note: "Jaluta Pitsuga Kärdlas",
     build: () => ({
-      pay: 32,
+      pay: economy.jobs.dog,
       steps: [
         { text: "Võta Pitsu Selveri eest kaasa", to: 0, dog: true, foot: true, work: 1, say: "Joonas • Pitsu tahab iga kord kooli juurest läbi minna." },
         { text: "Jaluta Pitsuga kooli juurde", to: 1, dog: true, foot: true, say: "Mari • Pitsu, kuhu sa selle palli peitsid?" },
@@ -9894,7 +10175,7 @@ const sideDrives = {
   network: {
     title: "Joonase IT-abi", note: "Selveri kassad on võrgust maas",
     build: () => ({
-      pay: 58,
+      pay: economy.jobs.network,
       steps: [
         { text: "Kontrolli Selveri kassaterminali", to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
         { text: "Mõõda signaali Tubalas", to: [720,338], prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
@@ -9907,7 +10188,7 @@ const sideDrives = {
   backup: {
     title: "Joonase külmaring", note: "Vänta Selveri varuaku täis",
     build: () => ({
-      pay: 65,
+      pay: economy.jobs.backup,
       steps: [
         { text: "Ühenda Selveri varuaku dünamoga", to: 0, prop: "battery", work: 2, say: "Joonas • Jäätis juba tilgub! Ainult rattaga vändatud meetritest tuleb voolu." },
         { text: "Vänta Tubala poole", to: [720,338], cycle: true, charge: true, time: 95 },
@@ -9920,7 +10201,7 @@ const sideDrives = {
   catch: {
     title: "Õhtune kalapüük", note: "Uudo ootab Lehtma rannas",
     build: () => ({
-      pay: 43,
+      pay: economy.jobs.catch,
       steps: [
         { text: "Püüa Lehtma kailt ahven", to: fishingBank, fish: true, foot: true, work: 5, say: "Uudo • Hea saak! Joonasel läheb seda kohvikus tarvis." },
         { text: "Vii kala Joonasele Keskväljakule", to: squareStop, prop: "cafe", work: 2 },
@@ -9931,7 +10212,7 @@ const sideDrives = {
     title: "Kuller",
     note: "Vii Selveri kotid kohale",
     build: (pick) => ({
-      pay: Math.round(8 + pick.far / 22),
+      pay: economy.courier(pick.far),
       steps: [
         { text: "Võta Selverist kotid", to: 0, stop: true, say: "Kotid on peal. Kohuke on üleval!" },
         { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Aitäh, isegi munad on terved!" },
@@ -9942,7 +10223,7 @@ const sideDrives = {
     title: "Takso",
     note: "Sõiduta saarerahvast",
     build: (pick) => ({
-      pay: Math.round(10 + pick.far / 18),
+      pay: economy.taxi(pick.far),
       steps: [
         { text: "Võta klient peale", to: pick.start, car: true, stop: true, passenger: true, say: "Klient • " + pick.name + ", palun. Aga ruttu!" },
         { text: "Vii klient: " + pick.name, to: pick.place, car: true, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Jäta tagasiraha endale." },
@@ -9953,7 +10234,7 @@ const sideDrives = {
     title: "Taararing",
     note: "Korja kaheksa pudelit",
     build: (pick) => ({
-      pay: 12,
+      pay: economy.jobs.bottles,
       steps: [
         { text: "Korja taarat: " + pick.name, to: pick.place, bottles: 8, say: "Kott on täis!" },
         { text: "Vii taara Selverisse", to: 0, say: "Joonas • Automaat töötab, uskumatu!" },
@@ -10736,6 +11017,8 @@ function showLostBoat(active) {
     lostBoatModel.rotation.set(0, 0.8, sin(clock * 1.2) * 0.025);
   }
 }
+// Every story is in the list now.
+for (const job of storyDrives) job.pay = economy.story(job.pay);
 
 // Story props are decorative. Keep their meshes outside the collision and pickup lists.
 const updateStoryProps = (() => {
@@ -11117,7 +11400,7 @@ function updateLiida(dt) {
   liida.speed = measuring ? Math.round(Math.abs(velocity) * 3.6) : 0;
   if (liida.speed > 50 && clock >= liida.next) {
     liida.next = clock + 90;
-    const fine = liida.speed >= 60 ? Math.max(0, Math.min(5, Math.floor(s.money))) : 0;
+    const fine = liida.speed >= 60 ? Math.max(0, Math.min(economy.schoolFine, Math.floor(s.money))) : 0;
     say("Liida • Kooli juures " + liida.speed + " km/h! Lubatud 50. " +
       (fine ? "Trahv " + fine + " €." : "Seekord hoiatus."));
     if (fine) {
@@ -11892,6 +12175,7 @@ function carBumps() {
     const lateral = nx * body.side[0] + nz * body.side[1];
     const closing = -(velocity * forward + ride.side * lateral);
     if (closing <= 0) return;
+    crashCar(closing);
     const impulse = closing * (moving && closing > 6 ? 1.16 : 1);
     velocity += impulse * forward;
     ride.side += impulse * lateral;
@@ -12002,7 +12286,7 @@ function clearPolice() {
 }
 function busted() {
   const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-  const fine = Math.ceil(stars) * 10, level = Math.ceil(stars);
+  const level = Math.ceil(stars), fine = economy.fines[Math.min(level, economy.fines.length) - 1] || 0;
   s.money -= fine;
   clearPolice();
   // Keep the current job, vehicle and remaining time. Paying is not an escape.
@@ -12436,7 +12720,7 @@ function driveSave(g) {
   return {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
-    damage: savedDamage(g.damage),
+    damage: savedDamage(g.damage), fuel: savedFuel(g.fuel),
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
@@ -12914,7 +13198,7 @@ function drawGadget() {
   if (armed) say(gadgets[armed].name + (armed === "potato" ? "  •  " + s.ammo + " kartulit" : "") + "  •  Z või klõps laseb");
 }
 function fireGadget() {
-  if (!armed || !s.foot || s.car || mapOpen || race || intro || shop.open) return false;
+  if (!armed || !s.foot || s.car || mapOpen || race || intro || shop.open || aid.open) return false;
   const kind = gadgets[armed];
   if (clock < shotAt) return true;
   if (kind.uses && s.ammo < 1) {
@@ -12941,7 +13225,7 @@ function fireGadget() {
 // Fists: Z or a click on foot with nothing in hand. People stumble back and complain.
 let punchAt = -9, punchSide = 0;
 function punch() {
-  if (!renderer || !s.foot || s.car || armed || phone || mapOpen || race || intro || shop.open) return false;
+  if (!renderer || !s.foot || s.car || armed || phone || mapOpen || race || intro || shop.open || aid.open) return false;
   if (clock - punchAt < 0.38) return true;
   punchAt = clock;
   punchSide = 1 - punchSide;
@@ -13386,8 +13670,8 @@ function updateSights(dt) {
   for (const [i, one] of sights.entries())
     if (!s.spots.includes(i) && dist(...one.at) < 14 && !race) {
       s.spots.push(i);
-      s.money += 5;
-      banner = { top: one.name, low: "Leitud! +5 €  ·  " + s.spots.length + " / " + sights.length, until: clock + 4 };
+      s.money += economy.sight;
+      banner = { top: one.name, low: "Leitud! +" + economy.sight + " €  ·  " + s.spots.length + " / " + sights.length, until: clock + 4 };
       bell();
       save();
     }
@@ -13743,12 +14027,13 @@ function islandKey(k) {
   if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
   if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et tellida mootori täiustus.");
   if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne mootori tuunimist.");
-  if (s.money < 30) return say("Mootori täiustus maksab 30 €.");
   if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
-  s.money -= 30;
+  const price = economy.tune[s.tune || 0];
+  if (s.money < price) return say("Mootori järgmine tase maksab " + price + " €.");
+  s.money -= price;
   s.tune = (s.tune || 0) + 1;
   save();
-  say("Mootori tase " + s.tune + " / 4   −30 €");
+  say("Mootori tase " + s.tune + " / 4   −" + price + " €");
 }
 
 // A call takes place even if the player never opens the phone. The marker is
@@ -13835,12 +14120,12 @@ const roadside = (() => {
     if(!near()||!s.foot||s.car||craft||phone||route.length||Math.abs(velocity)>=1)return;
     openBench({prop:"wheel",text:"Paranda mootor",service:true},()=>{
       if(!near())return;
-      s.money+=35;
+      s.money+=economy.jobs.roadside;
       s.repairs=(s.repairs||0)+1;
       phase="leaving";elapsed=0;
       smoke.forEach(m=>m.visible=false);
       if(tracking())waypoint=gps=null;
-      banner={top:"Auto sõidab jälle",low:"+35 €   •   Teeabi "+s.repairs,until:clock+4};
+      banner={top:"Auto sõidab jälle",low:"+"+economy.jobs.roadside+" €   •   Teeabi "+s.repairs,until:clock+4};
       bell();save();
     });
   }
@@ -13848,9 +14133,9 @@ const roadside = (() => {
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
       const out=s.car||!s.foot;
-      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +35 €",W/2-140,H-282,280);
+      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(!drive&&!stars){
-      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,154,17,ui.gold,"right");
+      shade("V   Teeabi  •  "+point[2]+"  +"+economy.jobs.roadside+" €",W-30,154,17,ui.gold,"right");
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
@@ -14007,11 +14292,11 @@ function makeScooter({name, paint, accent, style}) {
 
 // Game balance values in metres per second, not manufacturers' specifications.
 const scooters = [
-  {name:"Aprilia SR 50", style:0, paint:0xf23937, accent:0xffffff, price:35, speed:18, accel:7, turn:2.6, detail:"50 cm³  •  Linnasõit  •  Väike pöörderaadius"},
-  {name:"Yamaha Aerox 77BR", style:1, paint:0x225ceb, accent:0xffe725, price:85, speed:27, accel:11, turn:2.3, detail:"77 cm³  •  Big Racing  •  Kiire start"},
-  {name:"Aprilia SR 77BR", style:2, paint:0x222434, accent:0x39fcb0, price:120, speed:30, accel:10, turn:2.55, detail:"77 cm³  •  Big Racing  •  Kurvilistele teedele"},
-  {name:"Piaggio Zip 88BR", style:3, paint:0xb63bfc, accent:0x61edff, price:160, speed:32, accel:15, turn:2.4, detail:"88 cm³  •  Big Racing  •  Parim kiirendus"},
-  {name:"Aprilia SR 88BR", style:4, paint:0xff5414, accent:0x191c29, price:210, speed:37, accel:13, turn:2.1, detail:"88 cm³  •  Big Racing  •  Suurim tippkiirus"},
+  {name:"Aprilia SR 50", style:0, paint:0xf23937, accent:0xffffff, price:350, speed:18, accel:7, turn:2.6, detail:"50 cm³  •  Linnasõit  •  Väike pöörderaadius"},
+  {name:"Yamaha Aerox 77BR", style:1, paint:0x225ceb, accent:0xffe725, price:850, speed:27, accel:11, turn:2.3, detail:"77 cm³  •  Big Racing  •  Kiire start"},
+  {name:"Aprilia SR 77BR", style:2, paint:0x222434, accent:0x39fcb0, price:1200, speed:30, accel:10, turn:2.55, detail:"77 cm³  •  Big Racing  •  Kurvilistele teedele"},
+  {name:"Piaggio Zip 88BR", style:3, paint:0xb63bfc, accent:0x61edff, price:1600, speed:32, accel:15, turn:2.4, detail:"88 cm³  •  Big Racing  •  Parim kiirendus"},
+  {name:"Aprilia SR 88BR", style:4, paint:0xff5414, accent:0x191c29, price:2100, speed:37, accel:13, turn:2.1, detail:"88 cm³  •  Big Racing  •  Suurim tippkiirus"},
 ];
 const dealer = [764,272];
 let shopping = false, selection = 0, scooterLean = 0;
@@ -14127,12 +14412,12 @@ function shopHud(W,H) {
 // Persistent IDs are the model codes. A bought car keeps its plate when
 // collected again, including after borrowing a different vehicle in town.
 const bmwShop = [
-  { kind: "e36", name: "BMW E36", plate: "336 HII", colour: 0xb72025, price: 120, paint: "Kirsipunane" },
-  { kind: "e46", name: "BMW E46", plate: "346 HII", colour: 0x145bb9, price: 280, paint: "Koobaltsinine" },
-  { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: 440, paint: "Jäävalge" },
-  { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: 355, paint: "Grafiithall" },
-  { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: 95, paint: "Metsaroheline" },
-  { kind: "passat", name: "VW Passat 1.9 TDI", plate: "190 VW", colour: 0x85898d, price: 145, paint: "Metallikhall" },
+  { kind: "e36", name: "BMW E36", plate: "336 HII", colour: 0xb72025, price: economy.cars.e36.price, paint: "Kirsipunane" },
+  { kind: "e46", name: "BMW E46", plate: "346 HII", colour: 0x145bb9, price: economy.cars.e46.price, paint: "Koobaltsinine" },
+  { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: economy.cars.e92.price, paint: "Jäävalge" },
+  { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: economy.cars.e60.price, paint: "Grafiithall" },
+  { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: economy.cars.omega.price, paint: "Metsaroheline" },
+  { kind: "passat", name: "VW Passat 1.9 TDI", plate: "190 VW", colour: 0x85898d, price: economy.cars.passat.price, paint: "Metallikhall" },
 ];
 let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };
@@ -14495,6 +14780,7 @@ function mapMarks(k, turn = 0) {
   for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
   for (const end of roadEnds) if (end.closed) mark(end.x,end.z,7,"#c43428","−","#fff");
   for (const r of ramps) mark(r.x, r.z, 5, "#b98545", "");
+  for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
   mark(...clothingStop, 8, "#c95287", "8");
   mark(...dealer, 8, "#25c8af", "O");
   craftMarks(mark);
@@ -14671,6 +14957,7 @@ function hud() {
     shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
+  drawFuel(W, H);
   wildlife.hud(W,H);
   drawCraft(W, H);
   if (!s.jail) prompts(W, H);
@@ -14693,15 +14980,19 @@ function hud() {
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);
+  drawAid();
 }
 function prompts(W, H) {
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
-  if (race || phone || shop.open || atWork()) return;
+  if (race || phone || shop.open || aid.open || atWork()) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? ["S", "Tagurda või pööra kõrvale"] : ["W", "Sõida edasi või pööra kõrvale"]);
   if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay() && (s.tune || 0) < 4)
-    rows.push(["J", "Tuuni mootorit • 30 €"]);
+    rows.push(["J", "Tuuni mootorit • " + economy.tune[s.tune || 0] + " €"]);
+  if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
+  else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
+  else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
   if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
@@ -14738,7 +15029,7 @@ function sheet(x, y, w, h) {
 function drawKeys(W, H) {
   const groups = [
     ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või kiirenda rattal"], ["Tühik", "Hüppa, autos käsipidur"], ["U", "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
-    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"]],
+    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
   box(0, 0, W, H, "rgba(8,21,32,.86)");
@@ -14869,11 +15160,12 @@ function atlas() {
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "BMW, Opel Omega ja Volkswagen Passat • Ä", "#264bb0", "Ä");
-    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J • 30 €", "#2f5a4e", "J");
+    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J tuunib, 9 parandab", "#2f5a4e", "J");
+    for (const one of stations) add(one.name, one.at, "Teenus", "Sõida tankuri kõrvale ja vajuta 9 • " + economy.fuel.toFixed(2).replace(".", ",") + " €/l", "#1f6f8b", "+");
     add("Rolleripood", dealer, "Poed", "Viis rolleri mudelit ja oma garaaž", "#25a58f", "O");
     add("Kärdla vangla", [jailhouse[0], jailhouse[1] + 20], "Teenus", "Siia satub, kes politsei eest liiga kaugele jookseb", "#4b5960", "V", { eye: [...jailhouse, 40, 15] });
     for (const one of landmarks) add(one.name, one.at, one.kind === "Transport" ? "Transport" : "Vaatamist", one.note, one.kind === "Transport" ? "#2f7fa5" : "#8a5fb0", one.icon, { near: true });
-    for (const one of sights) add(one.name, one.at, "Vaatamist", "Eriline koht. Esimene külastus toob 5 €", one.tone, one.icon, { near: true });
+    for (const one of sights) add(one.name, one.at, "Vaatamist", "Eriline koht. Esimene külastus toob " + economy.sight + " €", one.tone, one.icon, { near: true });
     for (const [name, x, z] of villages) add(name, [x, z], "Küla", "Hiiumaa küla", "#7b8a8f", "", { village: true, eye: [x, z, 28, 17] });
   }
   return atlasList;
@@ -15518,7 +15810,7 @@ const crafts = [], drops = [], nets = [];
 let wakeMesh, wakeAt = 0, wakeDue = 0, goalRing, canopy, footShade;
 const wakes = [], craftPoint = new T.Vector3();
 const craftRules = {
-  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: 10 },
+  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: economy.planeRepair },
   boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
 };
 const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
@@ -15935,8 +16227,8 @@ function flyPlane(turn, dt) {
   c.air = c.vy = 0;
   if (runwayHit && long && !errand) {
     const soft = sink > -2.2;
-    if (soft) s.money += 5;
-    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +5 €" : "Järgmine kord pehmemalt", until: clock + 4 };
+    if (soft) s.money += economy.mail.softLanding;
+    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +" + economy.mail.softLanding + " €" : "Järgmine kord pehmemalt", until: clock + 4 };
   }
 }
 function sailBoat(turn, dt) {
@@ -16048,19 +16340,19 @@ function updateErrand(dt) {
         f.y = floor;
         f.obj.userData.sail.visible = false;
         errand.fall = null;
-        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? 15 : miss < 14 ? 9 : 0;
+        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? economy.mail.ring : miss < 14 ? economy.mail.edge : 0;
         if (pay) {
           s.money += pay;
           errand.earned += pay;
           errand.step++;
           bell();
-          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
+          say((pay > economy.mail.edge ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
         } else say("Pakk maandus " + Math.round(miss) + " m kaugusel. Proovi uuesti.");
       }
       f.obj.position.set(f.x, f.y, f.z);
       f.obj.rotation.y += dt;
     }
-    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(12, "Õhupost toodud");
+    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(economy.mail.home, "Õhupost toodud");
     return;
   }
   errand.stops.forEach((one, i) => {
@@ -16077,7 +16369,7 @@ function updateErrand(dt) {
     bell();
     say("Võrgus " + fish + " kala" + (errand.step === errand.stops.length ? "  •  Vii saak sadamasse" : ""));
   });
-  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
+  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(economy.nets + economy.fish * errand.fish, "Saak maale toodud");
 }
 function finishErrand(pay, top) {
   s.money += pay;
@@ -20234,7 +20526,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     }
     // A held movement key must be pressed again after closing the menu.
     if (!bmwOpen && !wardrobeOpen && e.repeat && !keys[e.key.toLowerCase()] && /^(w|a|s|d|e|shift| |arrow(up|down|left|right))$/i.test(e.key) && !mapOpen) return true;
-    if (intro || shop.open || shopping || bmwOpen || wardrobeOpen || (mapOpen && renderer)) return false;
+    if (intro || shop.open || aid.open || shopping || bmwOpen || wardrobeOpen || (mapOpen && renderer)) return false;
     if (e.key !== "Escape" && e.key !== ",") return false;
     e.preventDefault();
     if (!e.repeat) {
@@ -21175,12 +21467,11 @@ function damageCar(amount,reason) {
   save();
 }
 function repairCar(){
-  if(!carDamage())return say("Auto on korras.");
-  if(route.length || Math.hypot(velocity,ride.side)>1 || ride.air>.1)return say("Peatu enne teeabi kutsumist.");
+  // The free roadside fix gets the car moving. The garage does the rest.
   const plate=myCar.userData.look[1];
   openBench({service:true,prop:"wheel",text:"Teeabi • "+plate},()=>{
-    delete s.damage[plate];
-    banner={top:"Auto korras",low:"Võid edasi sõita",until:clock+3};
+    s.damage[plate]=25;
+    banner={top:"Auto sõidab jälle",low:"Kahju 25%   •   Garaaž parandab lõpuni",until:clock+3};
     bell();save();
   });
 }

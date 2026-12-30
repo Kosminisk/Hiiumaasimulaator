@@ -515,3 +515,5 @@ function showLostBoat(active) {
     lostBoatModel.rotation.set(0, 0.8, sin(clock * 1.2) * 0.025);
   }
 }
+// Every story is in the list now.
+for (const job of storyDrives) job.pay = economy.story(job.pay);

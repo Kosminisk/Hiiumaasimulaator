@@ -5,7 +5,7 @@ const crafts = [], drops = [], nets = [];
 let wakeMesh, wakeAt = 0, wakeDue = 0, goalRing, canopy, footShade;
 const wakes = [], craftPoint = new T.Vector3();
 const craftRules = {
-  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: 10 },
+  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: economy.planeRepair },
   boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
 };
 const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
@@ -422,8 +422,8 @@ function flyPlane(turn, dt) {
   c.air = c.vy = 0;
   if (runwayHit && long && !errand) {
     const soft = sink > -2.2;
-    if (soft) s.money += 5;
-    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +5 €" : "Järgmine kord pehmemalt", until: clock + 4 };
+    if (soft) s.money += economy.mail.softLanding;
+    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +" + economy.mail.softLanding + " €" : "Järgmine kord pehmemalt", until: clock + 4 };
   }
 }
 function sailBoat(turn, dt) {
@@ -535,19 +535,19 @@ function updateErrand(dt) {
         f.y = floor;
         f.obj.userData.sail.visible = false;
         errand.fall = null;
-        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? 15 : miss < 14 ? 9 : 0;
+        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? economy.mail.ring : miss < 14 ? economy.mail.edge : 0;
         if (pay) {
           s.money += pay;
           errand.earned += pay;
           errand.step++;
           bell();
-          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
+          say((pay > economy.mail.edge ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
         } else say("Pakk maandus " + Math.round(miss) + " m kaugusel. Proovi uuesti.");
       }
       f.obj.position.set(f.x, f.y, f.z);
       f.obj.rotation.y += dt;
     }
-    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(12, "Õhupost toodud");
+    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(economy.mail.home, "Õhupost toodud");
     return;
   }
   errand.stops.forEach((one, i) => {
@@ -564,7 +564,7 @@ function updateErrand(dt) {
     bell();
     say("Võrgus " + fish + " kala" + (errand.step === errand.stops.length ? "  •  Vii saak sadamasse" : ""));
   });
-  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
+  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(economy.nets + economy.fish * errand.fish, "Saak maale toodud");
 }
 function finishErrand(pay, top) {
   s.money += pay;

@@ -390,7 +390,7 @@ function hudClick(x, y, mouse = true) {
     return;
   }
   if (intro) return skipIntro();
-  if (shopClick(px, py)) return;
+  if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
@@ -616,6 +616,7 @@ function setupWorld() {
   makeSurfaces();
   town();
   setupSquare();
+  makeStations();
   makeCars();
   setupSigns();
   pickSights();

@@ -1,7 +1,7 @@
 // Driving missions. This file is only data, so new missions need no other code.
 //
 // at:    place index from `places`, or [x, z] on the map
-// offer: what the giver says. steps run in order. pay: euros at the end.
+// offer: what the giver says. steps run in order. pay: euros at the end, scaled by economy.story.
 // Each step has a `text` and any of these:
 //   to      drive here (place index or [x, z]); `stop: true` also asks you to stop
 //   take    get into the car with this number plate; `from: [x, z, heading]` is where it waits
@@ -89,7 +89,7 @@ const sideDrives = {
   dog: {
     title: "Joonase koer Pitsu", note: "Jaluta Pitsuga Kärdlas",
     build: () => ({
-      pay: 32,
+      pay: economy.jobs.dog,
       steps: [
         { text: "Võta Pitsu Selveri eest kaasa", to: 0, dog: true, foot: true, work: 1, say: "Joonas • Pitsu tahab iga kord kooli juurest läbi minna." },
         { text: "Jaluta Pitsuga kooli juurde", to: 1, dog: true, foot: true, say: "Mari • Pitsu, kuhu sa selle palli peitsid?" },
@@ -101,7 +101,7 @@ const sideDrives = {
   network: {
     title: "Joonase IT-abi", note: "Selveri kassad on võrgust maas",
     build: () => ({
-      pay: 58,
+      pay: economy.jobs.network,
       steps: [
         { text: "Kontrolli Selveri kassaterminali", to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
         { text: "Mõõda signaali Tubalas", to: [720,338], prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
@@ -114,7 +114,7 @@ const sideDrives = {
   backup: {
     title: "Joonase külmaring", note: "Vänta Selveri varuaku täis",
     build: () => ({
-      pay: 65,
+      pay: economy.jobs.backup,
       steps: [
         { text: "Ühenda Selveri varuaku dünamoga", to: 0, prop: "battery", work: 2, say: "Joonas • Jäätis juba tilgub! Ainult rattaga vändatud meetritest tuleb voolu." },
         { text: "Vänta Tubala poole", to: [720,338], cycle: true, charge: true, time: 95 },
@@ -127,7 +127,7 @@ const sideDrives = {
   catch: {
     title: "Õhtune kalapüük", note: "Uudo ootab Lehtma rannas",
     build: () => ({
-      pay: 43,
+      pay: economy.jobs.catch,
       steps: [
         { text: "Püüa Lehtma kailt ahven", to: fishingBank, fish: true, foot: true, work: 5, say: "Uudo • Hea saak! Joonasel läheb seda kohvikus tarvis." },
         { text: "Vii kala Joonasele Keskväljakule", to: squareStop, prop: "cafe", work: 2 },
@@ -138,7 +138,7 @@ const sideDrives = {
     title: "Kuller",
     note: "Vii Selveri kotid kohale",
     build: (pick) => ({
-      pay: Math.round(8 + pick.far / 22),
+      pay: economy.courier(pick.far),
       steps: [
         { text: "Võta Selverist kotid", to: 0, stop: true, say: "Kotid on peal. Kohuke on üleval!" },
         { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Aitäh, isegi munad on terved!" },
@@ -149,7 +149,7 @@ const sideDrives = {
     title: "Takso",
     note: "Sõiduta saarerahvast",
     build: (pick) => ({
-      pay: Math.round(10 + pick.far / 18),
+      pay: economy.taxi(pick.far),
       steps: [
         { text: "Võta klient peale", to: pick.start, car: true, stop: true, passenger: true, say: "Klient • " + pick.name + ", palun. Aga ruttu!" },
         { text: "Vii klient: " + pick.name, to: pick.place, car: true, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Jäta tagasiraha endale." },
@@ -160,7 +160,7 @@ const sideDrives = {
     title: "Taararing",
     note: "Korja kaheksa pudelit",
     build: (pick) => ({
-      pay: 12,
+      pay: economy.jobs.bottles,
       steps: [
         { text: "Korja taarat: " + pick.name, to: pick.place, bottles: 8, say: "Kott on täis!" },
         { text: "Vii taara Selverisse", to: 0, say: "Joonas • Automaat töötab, uskumatu!" },
