@@ -581,9 +581,62 @@ function restBeggar(b, d, asks, dt) {
   playMove(body, next, dt);
   g.position.y = ground(g.position.x, g.position.z) + 0.06;
   b.reach = 0;
-  if (asks) bubble = { d, who: b.body, at: new T.Vector3(g.position.x, g.position.y + (loop === "sleep" ? 1.5 : 1.9), g.position.z), text: loop === "sleep" ? "Mhh… kes seal on?" : "Oota-oota, ma tõusen!" };
+  if (asks && !bubble) bubble = { d, who: b.body, at: new T.Vector3(g.position.x, g.position.y + (loop === "sleep" ? 1.5 : 1.9), g.position.z), text: loop === "sleep" ? "Mhh… kes seal on?" : "Oota-oota, ma tõusen!" };
   return true;
 }
+// One shout per visit. A wider exit radius prevents repeats at the edge of the lot.
+const admireCar = (() => {
+  const praise = [
+    [
+      "Vello • Oi heldus, kus on alles vinge pill!",
+      "Vello • Mo vana paat tegi ka sihukest häält. Siis läks põhja!",
+      "Vello • See oo ju lennuk! Kus sa tiivad jätsid?",
+      "Vello • Kena auto! Kas sa mo ka ühe tiiru viid?",
+    ],
+    [
+      "Kalju • Vaata, Vello! See oo alles vägev masin!",
+      "Kalju • Küll müriseb kenasti! Nagu Sõru praam!",
+      "Kalju • No on äge auto! Poes käisid või rallil?",
+      "Kalju • Sihukse pilliga jõuad enne praami Saaremaale!",
+    ],
+    [
+      "Uudo • Mo uni läks ära, aga pill oo uhke!",
+      "Uudo • Ohoo! See võtab ju kadakal okkad maha!",
+      "Uudo • Nii kena hääl, et pane või raadio kinni!",
+      "Uudo • Oi poiss! Mitu hobust sa Käinast ära tõid?",
+    ],
+  ];
+  let game, visit, ready, speaker, lines;
+  return function () {
+    if (game !== s) {
+      game = s;
+      visit = null;
+      ready = 0;
+      speaker = 0;
+      lines = praise.map(group => Math.floor(Math.random()*group.length));
+    }
+    const distance = dist(765,255);
+    if (distance > 24) visit = null;
+    if (!s.car || s.tune !== 4 || myCar.userData.kit?.bike || carDamage() === 100 || race || intro || s.jail) return false;
+    if (!visit && distance < 16 && clock >= ready && bubble?.d !== 0) {
+      for (let n = 0; n < beggars.length; n++) {
+        const i = (speaker+n)%beggars.length, who = beggars[i].body;
+        if (!who.g.visible || ["sleep","lieDown","getUpBack","drink"].includes(who.move)) continue;
+        const text = praise[i][lines[i]++ % praise[i].length];
+        speaker = (i+1)%beggars.length;
+        visit = { who, text, until: clock+4.5 };
+        ready = clock+16;
+        break;
+      }
+    }
+    if (visit && clock < visit.until && bubble?.d !== 0) {
+      const {who,text} = visit, at = who.g.position.clone();
+      at.y += who.move === "sit" ? 1.65 : 2.05;
+      bubble = {who, text, at, d:distance, shout:true};
+    }
+    return distance < 16;
+  };
+})();
 function updatePeople(dt) {
   bubble = null;
   for (const p of people) {
@@ -619,6 +672,7 @@ function updatePeople(dt) {
     if (!p.look.bottle)
       p.arms.forEach(({ arm }, i) => (arm.rotation.x = sin(clock + p.phase + i * 2) * 0.05));
   }
+  const admiring = admireCar();
   for (const b of beggars) {
     const { g, arms, phase } = b.body;
     if (!g.visible) continue;
@@ -647,7 +701,7 @@ function updatePeople(dt) {
     const hand = arms[1];
     hand.arm.quaternion.slerp(askArm, b.reach);
     hand.fore.rotation.x += (-0.8 - hand.fore.rotation.x) * b.reach;
-    if (asks && (!bubble || d < bubble.d))
+    if (asks && !admiring && (!bubble || d < bubble.d))
       bubble = {
         d,
         at: new T.Vector3(g.position.x, g.position.y + 2.02, g.position.z),
@@ -656,12 +710,15 @@ function updatePeople(dt) {
       };
   }
   for (const p of people) if (p.g.visible) liveFace(p, dist(p.g.position.x, p.g.position.z), dt);
-  if (bubble) speak(bubble.text, true, bubble.who);
+  if (bubble) speak(bubble.text, true, bubble.who, bubble.shout);
 }
 function drawBubble(W, H) {
   if (!bubble) return;
   const p = bubble.at.clone().project(camera);
-  if (p.z > 1 || Math.abs(p.x) > 0.95) return;
+  if (p.z > 1 || Math.abs(p.x) > 0.95) {
+    if (bubble.shout) shade(bubble.text,W/2,H*.71,21,ui.gold,"center",800);
+    return;
+  }
   ctx.font = "700 19px Arial";
   const w = ctx.measureText(bubble.text).width + 34,
     x = Math.max(w / 2 + 12, Math.min(W - w / 2 - 12, ((p.x + 1) / 2) * W)),

@@ -65,7 +65,7 @@ function toggleVoice() {
 }
 // aside: true is for speech bubbles, which ask for the same text every frame.
 // It never interrupts another line and repeats itself at most every 25 seconds.
-async function speak(text, aside = false, who = null) {
+async function speak(text, aside = false, who = null, shout = false) {
   try {
     if (voiceOff || !text || typeof voiceClips === "undefined") return;
     const key = text in voiceClips ? text : text.replace(/^[^•]* • /, "");
@@ -88,7 +88,7 @@ async function speak(text, aside = false, who = null) {
     }
     if (turn !== voiceTurn) return;
     const volume = audioCtx.createGain();
-    volume.gain.value = aside ? 0.35 : 0.6;
+    volume.gain.value = shout ? 0.72 : aside ? 0.35 : 0.6;
     source.connect(volume).connect(audioGroups.speech);
     if (!voiceMeter) {
       voiceMeter = audioCtx.createAnalyser();

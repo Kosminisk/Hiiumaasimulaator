@@ -392,6 +392,36 @@ def test_tour():
             newGame()
             if(s.feed || s.quietUntil)throw Error('Feed not reset')
         }""")
+        # Drive by Selver repeatedly with the three speakers awake.
+        ev("""async () => {
+            const muted=voiceOff
+            voiceOff=true
+            Object.assign(s,{car:true,foot:false,x:754,y:258,tune:3})
+            velocity=0
+            updatePeople(.01)
+            if(bubble?.shout)throw Error('Praise before level four')
+            s.tune=4
+            const heard=new Set(), audio=new AudioContext()
+            try {
+                for(let n=0;n<12;n++){
+                    for(const b of beggars)b.body.move="drunkWait"
+                    updatePeople(.01)
+                    if(!bubble?.shout || !beggars.some(b=>b.body===bubble.who && bubble.text.startsWith(b.name+" • ")))throw Error('Wrong speaker')
+                    const phrase=bubble.text.split(" • ")[1]
+                    if(heard.has(phrase))throw Error('Repeated praise')
+                    heard.add(phrase)
+                    const bytes=Uint8Array.from(atob(voiceClips[phrase]),c=>c.charCodeAt(0))
+                    const clip=await audio.decodeAudioData(bytes.buffer)
+                    if(clip.duration<.5)throw Error('Missing audio')
+                    clock+=20
+                    updatePeople(.01)
+                    if(bubble?.shout)throw Error('Repeated while parked')
+                    s.x=700;updatePeople(.01);s.x=754
+                }
+                s.car=false;s.foot=true;updatePeople(.01)
+                if(bubble?.shout)throw Error('Praise on foot')
+            } finally {await audio.close();voiceOff=muted;newGame()}
+        }""")
         assert not errors, errors
         browser.close()
         print("OK: Ristna–Kõpu–Ristna, immediate G+R, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")

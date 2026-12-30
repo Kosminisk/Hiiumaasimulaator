@@ -85,6 +85,8 @@ Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külge
 
 Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. Kerge müks paneb ainult taaruma. Oota, kuni tegelane ise püsti tõuseb.
 
+**Selveri ees.** Tuuni seisva auto mootor J-ga neljandale tasemele ja sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
+
 **Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**, et auto korda teha.
 
 </details>
