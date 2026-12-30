@@ -9,7 +9,7 @@ function islandKey(k) {
     roadside.track();
     return;
   }
-  if (!s.car) return say("Istu autosse, et tellida mootori täiustus.");
+  if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et tellida mootori täiustus.");
   if (Math.abs(velocity) > 1 || route.length) return say("Peatu enne mootori tuunimist.");
   if (s.money < 30) return say("Mootori täiustus maksab 30 €.");
   if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");

@@ -126,6 +126,51 @@ with sync_playwright() as pw:
                     if(hundred<7||hundred>10||topTime<16||topTime>28)throw Error('BMW acceleration '+tune+' '+hundred+' '+topTime)
                 }
                 s.tune=0;velocity=0;keys={}
+                // Both edges and the centre of every asphalt ribbon must be drivable.
+                for(const road of smoothRoads)for(let i=1;i<road.length;i++){
+                    const [x,z]=road[i-1],[a,b]=road[i],dx=a-x,dz=b-z,L=Math.hypot(dx,dz)
+                    for(let m=0;m<L;m+=.5)for(const edge of [-3.3,0,3.3]){
+                        const u=x+(m*dx-edge*dz)/L,v=z+(m*dz+edge*dx)/L
+                        if(!dryGround(u,v)||blocked(u,v))throw Error('Closed road '+u+','+v)
+                    }
+                }
+                // Follow the raised road and the grass verge across the coastal inlet.
+                for(const edge of [0,-4.3]){
+                    yaw=Math.atan2(93,12);s.x=365;s.y=366-54*12/93+edge
+                    velocity=10;keys={w:true}
+                    for(let n=0;n<150;n++){
+                        update(.02)
+                        if(ride.stuck||message.includes('Tee on kinni'))throw Error('False road warning')
+                    }
+                    if(s.x<396)throw Error('Inlet '+edge)
+                }
+                // Driving off the verge toward open water still stops the car.
+                s.x=378;s.y=357.35;yaw=0;velocity=10
+                for(let n=0;n<100;n++)update(.02)
+                if(velocity||s.y<352||!ride.stuck)throw Error('Drove into sea')
+                // A parked car stops either direction without overwriting dialogue.
+                for(const key of ['w','s']){
+                    s.x=767.5;s.y=251;yaw=key==='w'?0:Math.PI
+                    keys={[key]:true};resetCarMotion()
+                    const text=message
+                    for(let n=0;n<70;n++)update(.02)
+                    if(velocity||blocked(s.x,s.y)||Math.abs(ride.stuck)<.4||message!==text)throw Error('Parked car stop')
+                    for(let n=0;n<300;n++)update(.02)
+                    if(Math.abs(ride.stuck)<6||message!==text)throw Error('Repeated warning')
+                    keys={[key==='w'?'s':'w']:true};update(.02)
+                    if(ride.stuck||!velocity)throw Error('Stale warning')
+                    velocity=0
+                }
+                // Steer around a parked car while keeping forward throttle.
+                s.x=767.5;s.y=251;yaw=0;keys={w:true}
+                for(let n=0;n<75;n++)update(.02)
+                keys.a=true
+                for(let n=0;n<100;n++){
+                    update(.02)
+                    if(blocked(s.x,s.y))throw Error('Drove through parked car')
+                }
+                if(ride.stuck||dist(767.5,250.1)<1.5)throw Error('Stuck against parked car')
+                resetCarMotion();velocity=0
                 // At the two forest houses, even a head-on stop must allow steering away.
                 for(const [x,z] of [[533,409],[497,404]]){
                     s.x=x;s.y=z;yaw=Math.PI;keys={w:true}
@@ -400,6 +445,22 @@ with sync_playwright() as pw:
                     if(velocity||steerNow||ride.air||ride.vy||ride.side||ride.spin)throw Error('Inherited motion '+kind)
                     for(let i=0;i<150;i++)driveCar(0,1,.02)
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
+                    if(kind==='moto'){
+                        const saved={x:s.x,y:s.y,tune:s.tune},cash=s.money
+                        ;[s.x,s.y]=carStart;s.tune=0;s.money=100;velocity=0
+                        islandKey('j')
+                        if(s.money!==100)throw Error('Car upgrade charged on a bike')
+                        s.money=cash;s.tune=4
+                        for(const shift of [false,true]){
+                            velocity=0;keys={shift}
+                            for(let i=0;i<180;i++)driveCar(0,1,1/180)
+                            if(velocity*3.6>20)throw Error('Motorcycle launch')
+                            for(let i=0;i<2000;i++)driveCar(0,1,.02)
+                            const limit=shift?125:90
+                            if(Math.abs(velocity*3.6-limit)>1)throw Error('Motorcycle top speed')
+                        }
+                        Object.assign(s,saved)
+                    }
                     velocity=8;keys={' ':true,shift:true}
                     for(let i=0;i<100;i++)driveCar(0,1,.02)
                     if(velocity!==0)throw Error('Throttle overrode handbrake '+kind)
