@@ -115,8 +115,12 @@
 #options .adjust button {min-width:1.8em;height:1.8em;font-size:1.16em;font-weight:800;border-radius:4px}
 #options .adjust button:hover {background:#a991762f}
 #options button.value {font-size:.96em;min-width:7.3em;font-weight:700}
-#options .adjust input {width:clamp(88px,11vw,195px);height:22px;cursor:pointer;accent-color:var(--gold);margin:0}
-#options .selected input {accent-color:#c0552a}
+#options .adjust input {appearance:none;width:clamp(88px,11vw,195px);height:22px;cursor:pointer;margin:0;background:linear-gradient(90deg,var(--gold),var(--peach)) 0/var(--fill,50%) 6px no-repeat,linear-gradient(#ffffff38,#ffffff38) 0/100% 6px no-repeat;background-position:0 50%;border-radius:3px}
+#options .adjust input::-webkit-slider-thumb {appearance:none;width:9px;height:20px;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
+#options .adjust input::-moz-range-thumb {width:9px;height:20px;border:0;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
+#options .selected .adjust input {background-image:linear-gradient(90deg,#ff976e,#c0552a),linear-gradient(#101c2933,#101c2933)}
+#options .selected input::-webkit-slider-thumb {background:var(--ink)}
+#options .selected input::-moz-range-thumb {background:var(--ink)}
 #options output {font-size:.93em;font-weight:700;min-width:3.35em;text-align:right;font-variant-numeric:tabular-nums}
 #options .switch {width:2.55em;height:1.35em!important;background:#75868d!important;border-radius:2em!important;position:relative;font-size:1em!important}
 #options .switch::after {content:"";position:absolute;inset:.19em auto auto .2em;width:.97em;height:.97em;border-radius:50%;background:white}
@@ -175,9 +179,6 @@
   <main>
     <h1>Seaded<span>.</span></h1>
     <nav aria-label="Seadete rühmad">
-      <button><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M7 21h10"/></svg>Graafika</button>
-      <button><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Heli</button>
-      <button><svg viewBox="0 0 24 24"><path d="M8 6h8c4 0 5 4 6 11q0 5-6-1H8q-6 6-6 1C3 10 4 6 8 6Z M6 11h4m-2-2v4m7-2h.3m2-2h.3"/></svg>Juhtimine</button>
     </nav>
     <div class="choices"></div>
   </main>
@@ -714,6 +715,7 @@ THE SOFTWARE.
       red = "#cb4839",
       green = "#167559";
     let ctx = c;
+    const uiFont = '"Segoe UI",system-ui,Arial,sans-serif', uiTitle = '"Arial Black","Segoe UI",Arial,sans-serif';
     function box(x, y, w, h, color, r = 0) {
       ctx.beginPath();
       ctx.roundRect(x, y, w, h, r);
@@ -747,7 +749,7 @@ THE SOFTWARE.
       color = ink,
       align = "left",
       weight = 700,
-      font = "Arial",
+      font = uiFont,
     ) {
       ctx.font = weight + " " + size + "px " + font;
       ctx.textAlign = align;
@@ -2252,21 +2254,21 @@ function hudClick(x, y, mouse = true) {
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
   if (s.jail) {
-    if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+    if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
     return;
   }
   if (intro) return skipIntro();
   if (shopClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
-  else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
   else if (px < 520 && py < 125) navigate();
   else if (mouseLookRequest && !mouseLookRequest.cancelled) return;
   else if (mouse && Math.abs(px - hudWidth / 2) < hudWidth * .28 &&
            Math.abs(py - hudHeight * .48) < hudHeight * .26 && captureMouseLook()) return;
   else if (fireGadget() || punch()) return;
-  else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
+  else if (px > hudWidth / 2 - 220 && px < hudWidth / 2 + 420 && py > hudHeight - 215) act();
   else wide = !wide;
 }
 let hudWidth = 1440,
@@ -2280,7 +2282,7 @@ function resize() {
     : Math.min(1.5, devicePixelRatio, 1680 / innerWidth);
   renderer.setSize(innerWidth * scale, innerHeight * scale, false);
   resizePost(renderer.domElement.width, renderer.domElement.height);
-  hudWidth = Math.max(1280, 850 * aspect);
+  hudWidth = Math.max(1280, 850 * aspect) / prefs.hud;
   hudHeight = hudWidth / aspect;
 }
 function quality(low) {
@@ -6470,13 +6472,13 @@ function drawBubble(W, H) {
     if (bubble.shout) shade(bubble.text,W/2,H*.71,21,ui.gold,"center",800);
     return;
   }
-  ctx.font = "700 19px Arial";
+  ctx.font = "700 19px " + uiFont;
   const w = ctx.measureText(bubble.text).width + 34,
     x = Math.max(w / 2 + 12, Math.min(W - w / 2 - 12, ((p.x + 1) / 2) * W)),
     y = Math.max(190, ((1 - p.y) / 2) * H - 26);
   box(x - w / 2, y - 24, w, 42, "#fff9e9", 13);
   line([[x - 8, y + 17], [x + 8, y + 17], [x, y + 29]], "#fff9e9", 0, true);
-  txt(bubble.text, x, y + 4, 19, ink, "center");
+  txt(bubble.text, x, y + 4, 19, ink, "center", 700, uiFont);
 }
 function makeBeggars() {
   for (const b of beggars) {
@@ -13128,19 +13130,49 @@ function poseHands(dt) {
   }
 }
 const phoneSize = { w: 300, h: 560 };
+// App icons on a 24 by 24 grid. A leading "+" means filled, the rest are outlines.
+const appIcons = {
+  star: "+M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z",
+  box: "M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9M7.7 5.3l8.5 4.5",
+  taxi: "M4 17v-4l2-5h12l2 5v4zM4 13h16M9.5 8V5h5v3M6 17v2.5M18 17v2.5M7.3 15h1.4M15.3 15h1.4",
+  bottle: "M10 3h4M10.5 3v5L8 11v10h8V11l-2.5-3V3M8 14h8",
+  paw: "+M12 12c3 0 5.5 3 5.5 5.6 0 3-3 2.6-5.5 2.6s-5.5.4-5.5-2.6C6.5 15 9 12 12 12zM5 9a2 2.5 0 1 0 .01 0zM9.3 4a2 2.5 0 1 0 .01 0zM14.7 4a2 2.5 0 1 0 .01 0zM19 9a2 2.5 0 1 0 .01 0z",
+  screen: "M3 5h18v11H3zM9 20h6M12 16v4M7 11l2.5-2.5L12 11l4-3.5",
+  fish: "M3 12c3-5 9-6 13-1l5-4v10l-5-4c-4 5-10 4-13-1zM7.5 11.5h.01",
+  bolt: "+M13.5 2 4.5 13.5h6L9.5 22l10-12.5h-6.5z",
+  spanner: "M14.5 6.5a4.5 4.5 0 0 1 5.8-3l-2.8 2.8.4 2 2 .4 1.3-1.3a4.5 4.5 0 0 1-6 4.8L7 20.5 3.5 17l8.3-8.2",
+  cog: "M12 8.5a3.5 3.5 0 1 0 .01 0zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1",
+  pin: "M12 21.5c-5-6-7-8.5-7-11.5a7 7 0 0 1 14 0c0 3-2 5.5-7 11.5zM12 7.5a2.5 2.5 0 1 0 .01 0z",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  pen: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5 17.5 10",
+  cross: "M5.5 5.5l13 13M18.5 5.5l-13 13",
+};
+const iconPaths = {};
+function drawIcon(name, x, y, size) {
+  const data = appIcons[name], path = iconPaths[name] ||= new Path2D(data.replace(/^\+/, ""));
+  ctx.save();
+  ctx.translate(x - size / 2, y - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.fillStyle = ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2;
+  ctx.lineCap = ctx.lineJoin = "round";
+  if (data[0] === "+") ctx.fill(path);
+  else ctx.stroke(path);
+  ctx.restore();
+}
 function phoneApps() {
   const next = storyDrives[s.story];
   const fb = ["0","Facebook","f","#176ae6"];
   const extra = classicMode
-    ? [["v", "Tegevused", "▦", "#7a5bd6"], ["j", "Päevik", "✎", "#c4603a"]]
-    : [["v", "Teeabi", "⚒", "#e08a2c"], ["j", "Töökoda", "⚙", "#5a6b75"]];
-  if (drive) return [["1", "Loobu tööst", "✕", "#c9393f"], ...extra, ["m", "Kaart", "⌖", "#3f8f6a"], fb];
+    ? [["v", "Tegevused", "grid", "#7a5bd6"], ["j", "Päevik", "pen", "#c4603a"]]
+    : [["v", "Teeabi", "spanner", "#e08a2c"], ["j", "Töökoda", "cog", "#5a6b75"]];
+  if (drive) return [["1", "Loobu tööst", "cross", "#c9393f"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb];
   return [
-    ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "★", next ? "#d9a024" : "#4b5a5e"],
-    ["2", "Kuller", "▣", "#3a7bd5"], ["3", "Takso", "T", "#e3b91f"], ["4", "Taararing", "♻", "#3f9a57"],
-    ["5", "Joonas · Pitsu", "🐾", "#ab6d3b"], ["6", "Joonas · IT", "⌁", "#3778a6"], ["7", "Kalapüük", "⚓", "#267f85"],
-    ["8", "Joonas · Aku", "ϟ", "#3c9869"],
-    ...extra, ["m", "Kaart", "⌖", "#3f8f6a"], fb,
+    ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "star", next ? "#d9a024" : "#4b5a5e"],
+    ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
+    ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
+    ["8", "Joonas · Aku", "bolt", "#3c9869"],
+    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb,
   ];
 }
 function phoneFrame() {
@@ -13149,7 +13181,7 @@ function phoneFrame() {
 }
 function appSpot(i) {
   const { x, y, w } = phoneFrame(), size = 56, gap = (w - 36 - size * 3) / 2;
-  return [x + 18 + (i % 3) * (size + gap), y + 196 + Math.floor(i / 3) * 83, size];
+  return [x + 18 + (i % 3) * (size + gap), y + 200 + Math.floor(i / 3) * 86, size];
 }
 function drawPhone(W, H) {
   if (phoneSlide < 0.02) return;
@@ -13194,9 +13226,14 @@ function drawPhone(W, H) {
   phoneApps().forEach(([key, name, icon, tone], i) => {
     const [u, v, size] = appSpot(i);
     box(u, v, size, size, tone, 17);
-    txt(icon, u + size / 2, v + 38, 28, "#fff", "center", 800);
-    box(u + size - 17, v - 6, 22, 21, "#f6f1e3", 7);
-    txt(key.toUpperCase(), u + size - 6, v + 10, 14, ui.solid, "center", 900);
+    const shine = ctx.createLinearGradient(0, v, 0, v + size);
+    shine.addColorStop(0, "rgba(255,255,255,.24)");
+    shine.addColorStop(1, "rgba(0,0,0,.14)");
+    box(u, v, size, size, shine, 17);
+    if (appIcons[icon]) drawIcon(icon, u + size / 2, v + size / 2, 31);
+    else txt(icon, u + size / 2, v + 40, 36, "#fff", "center", 800);
+    box(u + size - 15, v - 5, 20, 19, "#fff9ed", 6);
+    txt(key.toUpperCase(), u + size - 5, v + 9.5, 13, ui.solid, "center", 900);
     if (key==="0" && s.unread) {
       box(u-7,v-7,22,21,"#dc303c",8);
       txt(String(s.unread),u+4,v+9,13,"white","center",800);
@@ -13355,10 +13392,10 @@ const roadside = (() => {
   function hud(W,H){
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
-      box(W/2-210,H-282,420,50,ui.dark,10);
-      txt(s.car||!s.foot?"G    Tule sõidukist välja":"E    Paranda mootor   +35 €",W/2,H-250,20,ui.cream,"center");
+      const out=s.car||!s.foot;
+      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +35 €",W/2-140,H-282,280);
     }else if(!drive&&!stars){
-      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,146,17,ui.gold,"right");
+      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,154,17,ui.gold,"right");
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
@@ -13923,12 +13960,13 @@ canvas.addEventListener(
 );
 
 // Screen texts and minimap. The full-screen map is in maps.js.
-const ui = { dark: "rgba(10,18,22,.72)", solid: "#111c21", cream: "#f6f1e3", soft: "#a9b8b8", gold: "#f2c14e", green: "#6fdca9", red: "#ef6a4c", line: "#b57bff" };
+// Colours and lettering follow the settings menu.
+const ui = { dark: "rgba(13,28,41,.8)", solid: "#101c29", cream: "#fff9ed", soft: "#c2d1d6", gold: "#ffd66b", peach: "#ff976e", green: "#7be3b1", red: "#ff7a5c", line: "#b57bff" };
 const pinTone = ["#cf2b36", "#d59a2b", "#4f8f5b", "#8a5a3a", "#c96b3b", "#c96b3b", "#2f7fa5", "#2f7fa5", "#c96b3b", "#5c7f3f"];
 const pinSign = ["S", "K", "P", "T", "M", "M", "⚓", "⚓", "M", "♣"];
 function shade(text, x, y, size, color, align = "left", weight = 800) {
   // Text that stays readable over any scenery without a box behind it.
-  ctx.font = weight + " " + size + "px Arial";
+  ctx.font = weight + " " + size + "px " + uiFont;
   ctx.textAlign = align;
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(3, size * 0.17);
@@ -13937,6 +13975,44 @@ function shade(text, x, y, size, color, align = "left", weight = 800) {
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
 }
+function keycap(key, x, y, size = 17) {
+  // A key drawn like a real one. Returns where the text after it starts.
+  ctx.font = "800 " + size + "px " + uiFont;
+  const w = Math.max(size * 1.6, ctx.measureText(key).width + size * 0.8), h = size * 1.55;
+  box(x, y - h * 0.72 + 2.5, w, h, "rgba(4,10,16,.6)", 6);
+  box(x, y - h * 0.72, w, h, ui.cream, 6);
+  txt(key, x + w / 2, y, size, ui.solid, "center", 800, uiFont);
+  return x + w + size * 0.55;
+}
+function title(text, x, y, size, align = "left", color = ui.cream) {
+  // Heavy slanted heading with the peach full stop of the settings menu.
+  ctx.font = "italic 900 " + size + "px " + uiTitle;
+  const w = ctx.measureText(text).width, from = align === "center" ? x - w / 2 : x;
+  ctx.textAlign = "left";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = size * 0.12;
+  ctx.strokeStyle = "rgba(6,14,22,.6)";
+  ctx.strokeText(text + ".", from, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, from, y);
+  ctx.fillStyle = ui.peach;
+  ctx.fillText(".", from + w, y);
+}
+function goalCard([kicker, text, hint]) {
+  // The goal on a card that fades out towards the middle of the screen.
+  ctx.font = "800 25px " + uiFont;
+  const w = Math.max(330, ctx.measureText(text).width + 110), fade = ctx.createLinearGradient(26, 0, 26 + w, 0);
+  fade.addColorStop(0, "rgba(13,28,41,.86)");
+  fade.addColorStop(0.55, "rgba(13,28,41,.62)");
+  fade.addColorStop(1, "rgba(13,28,41,0)");
+  box(26, 22, w, 104, fade, 6);
+  box(26, 22, 5, 104, ui.peach, 2);
+  txt(kicker, 48, 49, 16, ui.gold, "left", 700, uiFont);
+  txt(text, 48, 80, 25, ui.cream, "left", 800, uiFont);
+  const key = /^(\S)   (?=\S)/.exec(hint);
+  txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 48, 111, 14) : 48, 111, 16, ui.soft, "left", 600, uiFont);
+}
+let mouseHint = 0;
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
@@ -14038,21 +14114,20 @@ function hud() {
     return;
   }
   if (shopping) return shopHud(W,H);
+  if (keysOpen) return drawKeys(W, H);
   // Binoculars cover everything but their own keys.
-  if (craft?.scope && !phone && !keysOpen) {
+  if (craft?.scope && !phone) {
     drawScope(W, H);
     return prompts(W, H);
   }
   // Goal, top left.
   const lines = s.jail ? null : taskLines();
   if (lines) {
-    shade(lines[0], 30, 50, 17, ui.gold);
-    shade(lines[1], 30, 82, 26, ui.cream);
-    shade(lines[2], 30, 111, 17, ui.soft);
+    goalCard(lines);
   }
   if (atWork()) {
-    box(30, 124, 245, 6, ui.dark, 3);
-    if (drive.work) box(30, 124, 245 * drive.work / drive.steps[drive.step].work, 6, ui.gold, 3);
+    box(31, 132, 245, 7, ui.dark, 3);
+    if (drive.work) box(31, 132, 245 * drive.work / drive.steps[drive.step].work, 6, ui.gold, 3);
   }
   const left = drive?.left ?? null;
   if (race || left !== null) {
@@ -14067,13 +14142,25 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
-    const escape = isMouseLookLocked() ? "Esc  vabasta hiir" : "Esc  seaded";
-    const shortcuts = craft ? "P  telefon    M  kaart" : classicMode ?
-      "P  telefon    V  tegevused    J  päevik" : "F1  vaade    P  telefon    M  kaart";
-    shade(shortcuts + "    Tab  klahvid    " + escape, W - 30, stars ? 132 : 90, 16, ui.soft, "right");
-    shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
+    // Every key is listed for the first minute, afterwards only the way to the list.
+    const keys = prefs.tips === 2 ? [] : clock > 60 && !prefs.tips ? [["Tab", "klahvid"]] : [["P", "telefon"], ["M", "kaart"],
+      ...(craft ? [] : classicMode ? [["V", "tegevused"], ["J", "päevik"]] : [["F1", "vaade"]]),
+      ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
+    let right = W - 30;
+    for (const [key, name] of keys.reverse()) {
+      ctx.font = "700 15px " + uiFont;
+      const w = ctx.measureText(name).width;
+      ctx.font = "800 13px " + uiFont;
+      const cap = Math.max(20.8, ctx.measureText(key).width + 10.4) + 7.15;
+      shade(name, right, stars ? 164 : 122, 15, ui.soft, "right", 700);
+      keycap(key, right - w - cap, stars ? 164 : 122, 13);
+      right -= w + cap + 16;
+    }
+    shade(islandTime(), W - 30, stars ? 132 : 88, 17, ui.cream, "right", 700);
     if (!classicMode) roadside.hud(W,H);
-    if (!isMouseLookLocked() && lookInputMode()) {
+    // The reminder shows for a while each time the mouse is free.
+    if (isMouseLookLocked() || !lookInputMode()) mouseHint = clock + 12;
+    else if (clock < Math.max(mouseHint, 20) && !(banner && clock < banner.until)) {
       const hint = mouseLookFallback || typeof canvas.requestPointerLock !== "function" ?
         "Ringivaatamiseks hoia paremat hiirenuppu ja lohista" :
         "Vaba hiirevaade  ·  Klõpsa mängupildi keskele või vajuta F2";
@@ -14082,38 +14169,43 @@ function hud() {
   }
   // On foot, align the map with the camera-relative movement controls.
   const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
-  const y = H - mini.h - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
-  ctx.fillStyle = "#82bcd8";
-  ctx.fill();
-  ctx.clip();
-  ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
-  ctx.scale(k, k);
-  ctx.rotate(-miniYaw);
-  ctx.translate(-s.x, -s.y);
-  ctx.drawImage(bg, 0, -45, 1100, 940);
-  mapMarks(k, miniYaw);
-  playerArrow(k, yaw);
-  ctx.restore();
-  ctx.beginPath();
-  ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "rgba(8,15,18,.85)";
-  ctx.stroke();
-  // Intersect the true north ray from the rider with the inset map border.
-  const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
-  const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
-    ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
-  shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
+  const y = H - (prefs.map < 2 ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
+  if (prefs.map < 2) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
+    ctx.fillStyle = "#82bcd8";
+    ctx.fill();
+    ctx.clip();
+    ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
+    ctx.scale(k, k);
+    ctx.rotate(-miniYaw);
+    ctx.translate(-s.x, -s.y);
+    ctx.drawImage(bg, 0, -45, 1100, 940);
+    mapMarks(k, miniYaw);
+    playerArrow(k, yaw);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "rgba(13,28,41,.8)";
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = ui.cream;
+    ctx.stroke();
+    // Intersect the true north ray from the rider with the inset map border.
+    const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
+    const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
+      ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
+    shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
+  }
   // Quest battery and counters above the minimap.
   if (s.stage === 3 || s.stage === 4) {
     box(mini.x, y - 20, mini.w, 11, "rgba(8,15,18,.8)", 5);
     if (s.power) box(mini.x, y - 20, (mini.w * s.power) / 100, 11, ui.gold, 5);
     shade("Aku " + Math.floor(s.power) + "%", mini.x, y - 30, 17, ui.cream);
   }
-  shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", mini.x + mini.w + 18, H - 32, 17, ui.cream);
+  if (prefs.counters) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", prefs.map < 2 ? mini.x + mini.w + 18 : mini.x, H - 32, 17, ui.cream);
   if (s.car && ride.points > 60) {
     shade(String(Math.round(ride.points)), W / 2, 118, 46, ui.gold, "center", 900);
     shade("Triiv  ×" + ride.times, W / 2, 146, 19, ui.cream, "center");
@@ -14132,21 +14224,20 @@ function hud() {
   if (clock < until || clock < boost) {
     // Subtitles.
     const words = clock < until ? message : "Kiirendus  " + Math.ceil(boost - clock) + " s";
-    ctx.font = "700 25px Arial";
+    ctx.font = "700 25px " + uiFont;
     const scale = craft ? Math.min(1, (W - 2 * (mini.x + mini.w + 12)) / ctx.measureText(words).width) : 1;
     shade(words, W / 2, H - (craft ? 56 : 46), 25 * scale, ui.cream, "center", 700);
   }
   if (banner && clock < banner.until) {
     const t = Math.min(1, (banner.until - clock) * 1.5);
     ctx.globalAlpha = t;
-    shade(banner.top, W / 2, H * 0.3, 52, banner.bad ? ui.red : ui.gold, "center", 900);
-    shade(banner.low, W / 2, H * 0.3 + 44, 27, ui.cream, "center");
+    title(banner.top.replace(/[.!]$/, ""), W / 2, H * 0.3, 58, "center", banner.bad ? ui.red : ui.cream);
+    shade(banner.low, W / 2, H * 0.3 + 46, 26, ui.gold, "center", 700);
     ctx.globalAlpha = 1;
   }
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);
-  if (keysOpen) drawKeys(W, H);
 }
 function prompts(W, H) {
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
@@ -14173,27 +14264,43 @@ function prompts(W, H) {
 }
 function promptRows(rows, W, H) {
   rows.slice(0, 3).forEach(([key, text], i) => {
-    ctx.font = "700 20px Arial";
-    const w = ctx.measureText(text).width + 62, x = W / 2 - w / 2, y = H - 118 - i * 46;
-    box(x, y, w, 38, ui.dark, 10);
-    box(x + 6, y + 6, 28, 26, ui.cream, 6);
-    txt(key, x + 20, y + 26, 18, ui.solid, "center", 900);
-    txt(text, x + 46, y + 26, 20, ui.cream);
+    // Beside the hero on foot, in the middle of the road when driving.
+    ctx.font = "700 19px " + uiFont;
+    const w = ctx.measureText(text).width + 62;
+    promptRow(key, text, onOwnFeet() ? W / 2 + 84 : W / 2 - w / 2, H - 118 - i * 45, w, !i);
   });
+}
+function promptRow(key, text, x, y, w, first = true) {
+  box(x, y, w, 38, ui.dark, 6);
+  if (first) box(x, y, 4, 38, ui.peach, 2);
+  txt(text, keycap(key, x + 11, y + 25, 17), y + 25.5, 19, ui.cream, "left", 700, uiFont);
 }
 let keysOpen = false;
 function sheet(x, y, w, h) {
-  box(x, y, w, h, "rgba(12,21,25,.94)", 18);
+  box(x, y, w, h, "rgba(13,28,41,.95)", 12);
+  box(x, y + 18, 4, h - 36, ui.peach, 2);
 }
 function drawKeys(W, H) {
-  const keyList = [["Ä", "Kärdla autopood"], ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade sisse / välja"], ["Parem hiir", "Hoia ja lohista ringivaatamiseks"], ["U", "Hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Vabasta hiir või ava seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
-  const row = Math.min(34, (H - 84) / keyList.length);
-  const w = 520, h = 62 + keyList.length * row, x = W / 2 - w / 2, y = H / 2 - h / 2;
-  sheet(x, y, w, h);
-  keyList.forEach(([key, text], i) => {
-    txt(key, x + 130, y + 52 + i * row, 19, ui.gold, "right", 800);
-    txt(text, x + 156, y + 52 + i * row, 19, ui.cream, "left", 500);
+  const groups = [
+    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["Tühik", "Hüppa, autos käsipidur"], ["U", "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
+    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"]],
+    ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
+  ];
+  box(0, 0, W, H, "rgba(8,21,32,.86)");
+  const x = W * 0.055, gap = (W - 2 * x) / 3, row = Math.min(44, (H - 330) / 12);
+  title("KLAHVID", x, 128, 74);
+  groups.forEach(([name, ...keys], i) => {
+    const left = x + i * gap;
+    txt(name, left, 196, 21, ui.gold, "left", 700, uiFont);
+    box(left, 210, gap - 44, 2, "rgba(213,250,255,.28)");
+    box(left, 209, 64, 4, ui.peach, 2);
+    keys.forEach(([key, text], j) => {
+      const y = 250 + j * row;
+      keycap(key, left, y, 16);
+      txt(text, left + Math.min(118, gap * 0.3), y, Math.min(18, gap * 0.047), ui.cream, "left", 600, uiFont);
+    });
   });
+  txt("Sulge", keycap("Tab", x, H - 42, 16), H - 42, 18, ui.soft, "left", 600, uiFont);
 }
 
 function newGame() {
@@ -19417,7 +19524,22 @@ const optionsPanel = document.getElementById("options");
 let pausedMillis = 0;
 const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoice } = (() => {
   const panel = optionsPanel, list = panel.querySelector(".choices"),
-    note = panel.querySelector(".note"), tabs = [...panel.querySelectorAll("nav button")];
+    note = panel.querySelector(".note"), nav = panel.querySelector("nav");
+  // A new setting is one row: [id, title, default, help, then nothing for a switch,
+  // a list of choices, or the lowest and highest value]. Read it as prefs.id.
+  // A new group also needs a name and an icon in `sections`.
+  const sections = [
+    ["Graafika", '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M7 21h10"/>'],
+    ["Heli", '<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>'],
+    ["Juhtimine", '<path d="M8 6h8c4 0 5 4 6 11q0 5-6-1H8q-6 6-6 1C3 10 4 6 8 6Z M6 11h4m-2-2v4m7-2h.3m2-2h.3"/>'],
+    ["Liides", '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 8h6M5 11h4M13 16h6v-4h-6z"/>'],
+  ];
+  const tabs = sections.map(([name, icon]) => {
+    const button = document.createElement("button");
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + "</svg>" + name;
+    nav.append(button);
+    return button;
+  });
   const groups = [
     [
       ["quality", "Pildi kvaliteet", 0, "Automaatne režiim valib arvutile sobiva kvaliteedi. Säästlik režiim vähendab varje ja peegeldusi.", ["Automaatne","Detailne","Säästlik"]],
@@ -19440,6 +19562,11 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["distance", "Kaamera kaugus", 1, "Muuda selja tagant vaate kaugust. Seina ees liigub kaamera ise lähemale. F1 vahetab vaadet.", .8, 1.35],
       ["follow", "Kaamera jälgimiskiirus", 1, "Suurem väärtus pöörab kaamera kiiremini liikumise suunda.", .65, 1.5],
       ["mouseLook", "Hiire tundlikkus", 1, "Muuda hiirega ringivaatamise kiirust nii esimese kui kolmanda isiku vaates.", .5, 1.8],
+    ], [
+      ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
+      ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
+      ["tips", "Klahvide meeldetuletus", 0, "Üleval paremal olev klahvirida. Algul näidatakse kõiki klahve ühe minuti.", ["Algul","Alati","Peidus"]],
+      ["counters", "Kogumise loendur", true, "Näita minikaardi kõrval leitud kristalle ja külastatud paiku."],
     ],
   ];
   const prefs = {}, all = groups.flat();
@@ -19466,6 +19593,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     const low = n ? n === 2 : autoLite;
     if (low !== lite) quality(low);
   }
+  function layout() {
+    [mini.w, mini.h] = prefs.map === 1 ? [366, 228] : [282, 176];
+    if (renderer) resize();
+  }
   function mixSound() {
     applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech);
   }
@@ -19476,6 +19607,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     addEventListener("resize", () => { if (panel.open) preview("resize"); });
     setQualityChoice(prefs.quality);
     mixSound();
+    layout();
   }
   function preview(id) {
     if (!renderer) return;
@@ -19521,6 +19653,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (id === "quality") setQualityChoice(prefs.quality);
     if (id === "voices" && prefs.voices === voiceOff) toggleVoice();
     if (tab === 1) mixSound();
+    else if (tab === 3) layout();
     else if (tab === 0 || id === "distance") preview(id);
     savePrefs();
     refresh();
@@ -19536,7 +19669,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button.setAttribute("aria-label", groups[tab][i][1] + ", " + min[value]);
       } else if (typeof value === "boolean") row.querySelector(".switch").setAttribute("aria-checked", String(value && !disabled));
       else {
-        row.querySelector("input").value = value;
+        const input = row.querySelector("input");
+        input.value = value;
+        input.style.setProperty("--fill", (value - min) / (input.max - min) * 100 + "%");
         row.querySelector("output").textContent = Math.round(value * 100) + "%";
       }
     });
@@ -19630,7 +19765,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       } else if (k === "ArrowLeft" || k === "ArrowRight") {
         e.preventDefault();
         change(selected,k === "ArrowLeft" ? -1 : 1);
-      } else if (k === "1" || k === "2" || k === "3") showTab(+k-1);
+      } else if (tabs[k - 1]) showTab(k - 1);
       return true;
     }
     // A held movement key must be pressed again after closing the menu.
@@ -19660,6 +19795,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (voiceOff) toggleVoice();
     setQualityChoice(0);
     mixSound();
+    layout();
     preview();
     cancelReset();
     refresh();

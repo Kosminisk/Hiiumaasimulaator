@@ -522,6 +522,7 @@
       red = "#cb4839",
       green = "#167559";
     let ctx = c;
+    const uiFont = '"Segoe UI",system-ui,Arial,sans-serif', uiTitle = '"Arial Black","Segoe UI",Arial,sans-serif';
     function box(x, y, w, h, color, r = 0) {
       ctx.beginPath();
       ctx.roundRect(x, y, w, h, r);
@@ -555,7 +556,7 @@
       color = ink,
       align = "left",
       weight = 700,
-      font = "Arial",
+      font = uiFont,
     ) {
       ctx.font = weight + " " + size + "px " + font;
       ctx.textAlign = align;
