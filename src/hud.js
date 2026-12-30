@@ -114,6 +114,11 @@ function hud() {
     return;
   }
   if (shopping) return shopHud(W,H);
+  // Binoculars cover everything but their own keys.
+  if (craft?.scope && !phone && !keysOpen) {
+    drawScope(W, H);
+    return prompts(W, H);
+  }
   // Goal, top left.
   const lines = s.jail ? null : taskLines();
   if (lines) {

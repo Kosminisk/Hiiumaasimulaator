@@ -871,6 +871,11 @@ with sync_playwright() as pw:
                     sim(6,{shift:true,w:true});sim(1)
                     if(!onGallery()||Math.abs(craft.alt-tower.base-tower.top)>.01)stop('gallery')
                     for(let i=0;i<40;i++){sim(.2,{d:true});if(Math.abs(Math.hypot(craft.x-tower.x,craft.z-tower.z)-tower.ring)>.01)stop('off the gallery')}
+                    // Binoculars: they stay in front of the rail, name a place, and the first key only puts them away.
+                    press('e');let named=0
+                    for(let i=0;i<60;i++){sim(.2,{d:i<30,a:i>=30,w:i<9});named+=!!scopeTarget()}
+                    if(!craft.scope||!named||craft.scope.zoom<6||camera.fov!==craft.scope.zoom||Math.abs(craft.scope.aim-craft.angle-pi/2)>1.26)stop('binoculars')
+                    press(' ');if(craft.scope||craft.kind!=='ladder')stop('binoculars away')
                     sim(2);press(' ')
                     if(craft?.kind!=='chute')stop('gallery jump')
                     sim(20)
