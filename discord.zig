@@ -5,7 +5,7 @@ const wide = std.unicode.utf8ToUtf16LeStringLiteral;
 const call = win.WINAPI;
 
 // Fill in your own Discord Application ID to enable the EXE settings toggle.
-const application_id = "";
+const application_id = "1587951001481117758";
 pub const available = validId(application_id);
 
 extern "kernel32" fn SetNamedPipeHandleState(win.HANDLE, *const u32, ?*const u32, ?*const u32) callconv(call) i32;
