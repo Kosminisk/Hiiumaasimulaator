@@ -260,7 +260,7 @@ function drawBMW() {
     button(x, b, 406, 64, i);
   });
   txt("Tippkiirus", x, y + 516, 21, muted);
-  txt(Math.round((kit?.top ?? 36) * 3.6) + " km/h", x + 406, y + 516, 23, white, "right");
+  txt(carSpec().top + " km/h", x + 406, y + 516, 23, white, "right");
   txt("Teljevahe", x, y + 552, 21, muted);
   txt(((kit?.base ?? 2.7) * 100).toFixed(0) + " cm", x + 406, y + 552, 23, white, "right");
   const text = note || (owned ? "Võta kasutusele" : "Osta  ·  " + spec.price + " €");

@@ -1,5 +1,8 @@
 # Tests a path containing both õ and a space, not a different Windows account.
-param([Parameter(Mandatory)][ValidateSet('WebView', 'ForcedFallback')][string]$Mode)
+param(
+    [Parameter(Mandatory)][ValidateSet('WebView', 'ForcedFallback')][string]$Mode,
+    [string]$LauncherPath
+)
 
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
@@ -13,7 +16,9 @@ $qa = Join-Path $env:RUNNER_TEMP ('Hiiumaa õ QA ' + [guid]::NewGuid().ToString(
 $local = Join-Path $qa 'Local AppData'
 New-Item -ItemType Directory -Path $local | Out-Null
 $exe = Join-Path $qa 'Hiiumaa.exe'
-Copy-Item -LiteralPath (Join-Path $root 'Hiiumaa.exe') -Destination $exe
+if ($Mode -eq 'ForcedFallback' -and -not $LauncherPath) { throw 'A temporary fallback fixture is required.' }
+if (-not $LauncherPath) { $LauncherPath = Join-Path $root 'Hiiumaa.exe' }
+Copy-Item -LiteralPath $LauncherPath -Destination $exe
 $game = Join-Path $local 'HiiumaaSimulator\Hiiumaa.html'
 $profile = Join-Path $local 'HiiumaaSimulator\WebView'
 $filter = "Name='msedge.exe' OR Name='chrome.exe' OR Name='firefox.exe' OR Name='brave.exe' OR Name='opera.exe' OR Name='vivaldi.exe' OR Name='msedgewebview2.exe'"
@@ -54,13 +59,6 @@ $start.WorkingDirectory = $qa
 $start.Environment['LOCALAPPDATA'] = $local
 $start.Environment.Remove('WEBVIEW2_USER_DATA_FOLDER') | Out-Null
 $start.Environment.Remove('WEBVIEW2_BROWSER_EXECUTABLE_FOLDER') | Out-Null
-if ($Mode -eq 'ForcedFallback') {
-    # Never remove the runner's installed browser/runtime. Use the documented
-    # fixed-runtime override, with a private empty folder for this process.
-    $missing = Join-Path $qa 'No fixed runtime'
-    New-Item -ItemType Directory -Path $missing | Out-Null
-    $start.Environment['WEBVIEW2_BROWSER_EXECUTABLE_FOLDER'] = $missing
-}
 
 $result = [ordered]@{
     mode = $Mode
@@ -72,6 +70,7 @@ $result = [ordered]@{
     webview = $false
     launcherDpi = $null
     extractedHtmlMatches = $false
+    fixtureLoaderObserved = $false
     exitCode = $null
     passed = $false
     outcome = 'not completed'
@@ -119,12 +118,17 @@ try {
         if (-not $proc.CloseMainWindow() -or -not $proc.WaitForExit(15000)) { throw 'Game window did not close cleanly.' }
     } else {
         Save-Screen
+        $loader = Join-Path $local 'HiiumaaSimulator/WebView2Loader.dll'
+        $result.fixtureLoaderObserved = (Test-Path -LiteralPath $loader) -and (
+            [IO.File]::ReadAllText($loader) -ceq 'Hiiumaa QA: deliberately unloadable WebView2 loader'
+        )
+        if (-not $result.fixtureLoaderObserved) { throw 'Launcher did not extract the deliberately unloadable loader.' }
         if ($result.webview) {
-            $result.outcome = 'untested: forced runtime precondition was not met'
+            $result.outcome = 'untested: forced loader-failure precondition was not met'
             throw 'WebView2 still started. This run cannot evaluate the browser fallback.'
         }
         if (-not $proc.HasExited -or -not $result.browser) {
-            $result.outcome = 'browser handoff unconfirmed after forced runtime failure'
+            $result.outcome = 'browser handoff unconfirmed after forced loader failure'
             throw 'Need clean launcher exit and a browser command containing the exact game path.'
         }
     }
@@ -134,7 +138,7 @@ try {
     $result.passed = $true
     $result.outcome = 'passed'
 } catch {
-    Write-Output "::error title=Launcher smoke observation::Mode=$Mode; outcome=$($result.outcome); exited=$($result.exitedBeforeClose); exit=$($result.exitCode); WebView=$($result.webview); matching browser=$($result.browser); default HTML handler=$($result.defaultHtmlHandler); window=$($result.mainWindow); exact HTML=$($result.extractedHtmlMatches)"
+    Write-Output "::error title=Launcher smoke observation::Mode=$Mode; outcome=$($result.outcome); exited=$($result.exitedBeforeClose); exit=$($result.exitCode); WebView=$($result.webview); matching browser=$($result.browser); default HTML handler=$($result.defaultHtmlHandler); window=$($result.mainWindow); exact HTML=$($result.extractedHtmlMatches); fixture loader=$($result.fixtureLoaderObserved)"
     throw
 } finally {
     $result | ConvertTo-Json | Tee-Object -FilePath (Join-Path $report 'launcher.json')

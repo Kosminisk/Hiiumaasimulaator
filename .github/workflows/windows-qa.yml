@@ -17,7 +17,7 @@ jobs:
   launcher:
     name: Launcher (${{ matrix.mode }})
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -26,9 +26,40 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - if: matrix.mode == 'ForcedFallback'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: matrix.mode == 'ForcedFallback'
+        run: python -m pip install ziglang==0.13.0
       - name: Test checked-in EXE in a Unicode data path
+        if: matrix.mode == 'WebView'
         shell: pwsh
-        run: ./tests/test_windows_launcher.ps1 -Mode '${{ matrix.mode }}'
+        run: ./tests/test_windows_launcher.ps1 -Mode WebView
+      - name: Build a temporary launcher with an unloadable WebView2 loader
+        if: matrix.mode == 'ForcedFallback'
+        shell: pwsh
+        run: |
+          $scratch = Join-Path $env:RUNNER_TEMP 'hiiumaa-fallback-fixture'
+          New-Item -ItemType Directory -Path $scratch | Out-Null
+          Copy-Item -Path src, tools, vendor, launcher.zig, launcher.rc, launcher-version.rc, hiiumaa.ico -Destination $scratch -Recurse
+          [IO.File]::WriteAllText((Join-Path $scratch 'vendor/WebView2Loader.dll'), 'Hiiumaa QA: deliberately unloadable WebView2 loader')
+          Push-Location $scratch
+          try {
+              python tools/pack.py
+              if ($LASTEXITCODE) { throw 'Fixture pack failed.' }
+              if ((Get-FileHash Hiiumaa.html).Hash -ne (Get-FileHash (Join-Path $env:GITHUB_WORKSPACE 'Hiiumaa.html')).Hash) {
+                  throw 'Fixture packed HTML differs from the checked-in game.'
+              }
+              python -m ziglang build-exe launcher.zig launcher.rc -target x86_64-windows -O ReleaseSmall --subsystem windows -lshell32 -luser32 -lgdi32 -lole32 -femit-bin=Hiiumaa.exe
+              if ($LASTEXITCODE) { throw 'Fixture build failed.' }
+          } finally { Pop-Location }
+      - name: Verify the browser opens the game when the loader fails
+        if: matrix.mode == 'ForcedFallback'
+        shell: pwsh
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'hiiumaa-fallback-fixture/Hiiumaa.exe'
+          ./tests/test_windows_launcher.ps1 -Mode ForcedFallback -LauncherPath $fixture
       - uses: actions/upload-artifact@v4
         if: always()
         with:

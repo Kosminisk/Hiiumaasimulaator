@@ -1,10 +1,12 @@
 # Working on Hiiumaa simulaator
 
-Two people work on this repo, one with Codex (ChatGPT) and one with Claude Code. Both agents follow this file. `CLAUDE.md` only imports it, so change rules here.
+Two people work on this repo with three agents: Codex (ChatGPT), Claude Code and Gemini (Jules). All agents follow this file. `CLAUDE.md` only imports it, so change rules here.
+
+To avoid conflicts, Claude makes models, movement, looks and new systems, Codex handles bugs, the Windows program and releases, and Gemini adds tests, checks texts and reviews. Gemini changes files under `src/` only when its task names them.
 
 ## Every task
 
-1. Run `git fetch origin` and start a new branch from the latest `origin/main`. Codex uses `codex/<topic>`, Claude uses `pleo-claude/<topic>`. If your tool already gave you a branch, use that one.
+1. Run `git fetch origin` and start a new branch from the latest `origin/main`. Codex uses `codex/<topic>`, Claude uses `pleo-claude/<topic>`, Gemini uses `gemini/<topic>`. If your tool already gave you a branch, use that one.
 2. If you can see GitHub, check the open pull requests. If one changes the same section (see "Where things are"), tell your user before you start.
 3. Do one thing per branch and keep the diff small. Leave unrelated code alone.
 4. Run the test. If you can't run it, say so in the pull request.
@@ -15,7 +17,7 @@ Two people work on this repo, one with Codex (ChatGPT) and one with Claude Code.
 ## Never
 
 - Push to `main`, or merge a pull request, unless your user tells you to.
-- Push to the other agent's branch, force-push it, or delete it.
+- Push to another agent's branch, force-push it, or delete it.
 - Reformat, minify, re-indent or rewrite whole source files. Edit only the lines you need.
 - Commit `Hiiumaa.exe` with a game change. Git can't merge it. See "Windows EXE".
 - Weaken `test_game.py` to make it pass.
@@ -50,7 +52,8 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama and scanned coastal rocks with two levels of detail |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
-| `car.js` | Source: BMW E36 model, driving physics, traffic, engine sound |
+| `car.js` | Source: BMW E36 model, `driveCar` for two-wheelers, traffic, engine sound |
+| `drive.js` | Source: driving physics of cars. `carSpecs` holds power, weight, gears, brakes and grip per car, `tuning` the multipliers for workshop parts, `telemetry` the live values for sounds and dials, `getSurfaceAt(x, z)` the grip of the ground |
 | `z3.js`, `z3-route.js` | Joonas’s BMW Z3, night route and Selver parking |
 | `fleet.js` | Source: the other cars, scooters and motorcycles, and how the player sits on anything rideable |
 | `sculpt.js` | Source: bodies of people and horses, made of capsules that melt into one skin |
@@ -107,7 +110,7 @@ Search for these names, since line numbers move.
 | Height of the ground, distance to road or shore | `ground`, `roadGap`, `shoreGap` in `look.js` |
 | Terrain, water, roads, trees, meadow | `makeTerrain`, `makeWater`, `makeRoads`, `makeTrees` (shapes in `treeModels`, needles in `leafAtlas`, `barkTexture`), `makeUnderPlants`, `makeMeadow` in `look.js` |
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
-| Cars | `e36`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js` |
+| Cars | `e36`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js`; `driveFourWheels` in `drive.js` |
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
 | Walking and running | `gait`, `walkHero` (steering), `strideHero` (legs, arms, hips) in `body.js`; `animateHero` picks between it, crouching and riding |
 | The men outside Selver | `beggars`, `restBeggar`, `updatePeople` in `town.js`; `rest` says how one sits or sleeps while nobody is near |
@@ -134,7 +137,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them. Keep moving people out of that static list. Use `walkPastPeople` for walking clearance and `traceAction` for posed body parts. School patrol, pupils, walkers and passengers stay outside the target list.
 - **A road:** add it to the end of `roads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to `dams`. The test checks that new roads are dry and free.
 - **A village or landmark:** add a row to `villages` or `landmarks` in `atlas.js` with x = (longitude - 22) * 1000 and z = (59.12 - latitude) * 1930. The map, the search and the name sign pick it up. `landmarks` are unpacked in order in `makeVillages`. Don't copy map data from other services.
-- **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. The test drives every kind and counts all vehicles.
+- **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. A new four-wheeled kind also needs a row in `carSpecs` and in the targets of `test_driving.py`. The test drives every kind and counts all vehicles.
 - **A plane or boat:** give it a model that faces -z, a row in `craftRules` and an `addCraft` call in `makeCrafts`. `craft` is what the player steers and is never saved. While it is set, `update` calls `steerCraft` instead of walking, `craftKey` takes the keys, and `save` stores the last dry place. Use `insideFerry` for both directions of boat and ferry contact. Like story missions, active mail and net jobs continue after a police fine.
 - **A shop item, weapon or special place:** add an entry to `goods`, `gadgets` or `sights` in `action.js`. Saved games store `sights` by index, so add new ones at the end. Positions go through `clearSpot`, which moves them off roads and buildings.
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
@@ -175,6 +178,7 @@ python -m pip install playwright
 python -m playwright install --with-deps chromium
 python3 tests/test_game.py
 python3 tests/test_tour.py
+python3 tests/test_driving.py
 ```
 
 The test starts its own web server and plays the quest in 3D and in 2D. It tests `Hiiumaa.html`, so run `python3 tools/pack.py` first. If a browser is already installed, skip the second command and set `CHROMIUM` to its path. After a change to the campaign or minigames, also run `test_puzzles.py`, `test_arcade.py` and `test_campaign.py`. For visual changes, also look at the game in a browser.

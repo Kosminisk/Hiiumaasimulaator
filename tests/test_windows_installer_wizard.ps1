@@ -111,11 +111,12 @@ function Invoke-Wizard([string]$File, [string[]]$Flags, [bool]$Uninstall) {
     $null = $pids.Add($proc.Id)
     $clicked = [System.Collections.Generic.HashSet[string]]::new()
     $last = ''
+    $observed = [System.Collections.Generic.HashSet[string]]::new()
     $timer = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         do {
             $proc.Refresh()
-            if ($proc.HasExited) { break }
+            if (-not $Uninstall -and $proc.HasExited) { break }
             $all = Get-CimInstance Win32_Process
             do {
                 $found = $false
@@ -123,17 +124,23 @@ function Invoke-Wizard([string]$File, [string[]]$Flags, [bool]$Uninstall) {
                     if ($pids.Contains([int]$entry.ParentProcessId) -and $pids.Add([int]$entry.ProcessId)) { $found = $true }
                 }
             } while ($found)
+            # The original Inno uninstaller can exit before its temporary clone.
+            $living = @($all | Where-Object { $pids.Contains([int]$_.ProcessId) })
+            if ($proc.HasExited -and $living.Count -eq 0) { break }
             foreach ($top in [HiiumaaWizardUi]::Tops([int[]]$pids)) {
-                if ($top.Caption -notmatch 'Hiiumaa simulaator') { continue }
+                if (-not $Uninstall -and $top.Caption -notmatch 'Hiiumaa simulaator') { continue }
                 $controls = [HiiumaaWizardUi]::VisibleControls($top.Handle)
                 $caption = @($top.Caption; $controls.Caption) -join ' | '
                 $last = $caption
+                if ($caption.Trim() -and $observed.Add($caption)) {
+                    Add-Content -LiteralPath (Join-Path $report 'wizard-controls.log') -Value $caption
+                }
                 $text = $null
                 $check = $null
                 if (-not $Uninstall) {
                     $text = '^(Next(?: >)?|Install|Finish)$'
                     $check = 'install'
-                } elseif ($caption -match 'Kas kustutada') {
+                } elseif ($caption -match 'Kas kustutada jäädavalt ka salvestused ja seaded') {
                     $text = '^(No|Ei)$'
                     $check = 'keep-save'
                 } elseif ($caption -match 'Do you want to completely remove|Are you sure you want to completely remove') {
@@ -157,12 +164,20 @@ function Invoke-Wizard([string]$File, [string[]]$Flags, [bool]$Uninstall) {
             }
             Start-Sleep -Milliseconds 400
         } while ($timer.Elapsed.TotalSeconds -lt 75)
-        if (-not $proc.HasExited -or $proc.ExitCode) {
+        if ($timer.Elapsed.TotalSeconds -ge 75 -or -not $proc.HasExited -or $proc.ExitCode) {
             Capture-Wizard 'wizard-failure'
             throw "Visible wizard did not exit successfully. Last owned controls: $last"
         }
     } finally {
         if (-not $proc.HasExited) { $proc.Kill($true) }
+        # If cleanup is needed after a timeout, stop only known Inno clones
+        # descended from this launch and still carrying the uninstaller name.
+        if ($Uninstall -and $timer.Elapsed.TotalSeconds -ge 75) {
+            $cloneName = [IO.Path]::GetFileNameWithoutExtension($File) + '.tmp'
+            Get-CimInstance Win32_Process | Where-Object {
+                $pids.Contains([int]$_.ProcessId) -and $_.Name -eq $cloneName
+            } | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+        }
         $proc.Dispose()
     }
 }
