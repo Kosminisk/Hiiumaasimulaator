@@ -93,8 +93,29 @@ function canvasTexture(w, h, paint) {
   return tex;
 }
 
+// Bake periodic height slopes once, so mipmaps filter fine relief in the distance.
+// One sample gives brightness, roughness and both components of the surface slope.
+function reliefTexture(size, pattern, strength) {
+  const heights = new Float32Array(size * size);
+  const map = dataTexture(size, (u, v) => {
+    const [tone, height, rough] = pattern(u, v);
+    const grit = noise(u * 256, v * 256) - 0.5;
+    heights[(v * size) * size + u * size] = height + grit * 0.055;
+    return [tone + grit * 0.085, rough - grit * 0.14, 0, 0];
+  });
+  const data = map.image.data;
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x,
+        dx = heights[y * size + (x + 1) % size] - heights[y * size + (x + size - 1) % size],
+        dy = heights[((y + 1) % size) * size + x] - heights[((y + size - 1) % size) * size + x];
+      data[4 * i + 2] = 128 + 127 * T.MathUtils.clamp(dx * strength, -1, 1);
+      data[4 * i + 3] = 128 + 127 * T.MathUtils.clamp(dy * strength, -1, 1);
+    }
+  return map;
+}
+
 // Surface detail is projected in world space, so stretched boxes keep even texture.
-// Each texture stores brightness in R and height in G.
 const surfaces = {};
 function makeSurfaces() {
   const grain = (x, y, n) => fbm(x * n, y * n, 4, n);
@@ -104,11 +125,12 @@ function makeSurfaces() {
         const row = v * 8,
           f = row % 1,
           tone = lattice[Math.floor(row) * 31 + 7];
-        const wood = fbm(u * 6 + tone * 20, v * 96, 3, 256);
+        const wood = fbm(u * 6 + tone * 20, v * 96 + 1.5 * grain(u, v, 4), 3, 6);
         const gap = smooth(0, 0.07, f) * smooth(1, 0.97, f);
         return [
           (0.72 + tone * 0.16 + wood * 0.2) * (0.35 + gap * 0.65),
-          gap * (0.75 + f * 0.25),
+          gap * (0.65 + f * 0.25 + wood * 0.2),
+          0.94 - wood * 0.28,
         ];
       },
       0.62,
@@ -117,7 +139,7 @@ function makeSurfaces() {
       (u, v) => {
         const a = grain(u, v, 32),
           b = grain(u, v, 4);
-        return [0.76 + a * 0.13 + b * 0.18, a * 0.7];
+        return [0.76 + a * 0.13 + b * 0.18, a * 0.55, 0.98 - a * 0.17];
       },
       0.4,
     ],
@@ -132,10 +154,12 @@ function makeSurfaces() {
           smooth(1, 0.95, f) *
           smooth(0, 0.12, g) *
           smooth(1, 0.88, g);
-        const tone = lattice[(Math.floor(x) % 6) + row * 256];
+        const tone = lattice[(Math.floor(x) % 6) + row * 256],
+          grit = grain(u, v, 64);
         return [
-          0.5 + inside * (0.12 + tone * 0.32) + grain(u, v, 64) * 0.12,
-          inside,
+          0.5 + inside * (0.12 + tone * 0.32) + grit * 0.12,
+          inside * 0.7 + grit * 0.3,
+          0.98 - inside * (0.08 + grit * 0.14),
         ];
       },
       0.55,
@@ -143,7 +167,8 @@ function makeSurfaces() {
     metal: [
       (u, v) => {
         const wave = 0.5 + 0.5 * Math.sin(u * Math.PI * 24);
-        return [0.76 + wave * 0.12 + grain(u, v, 8) * 0.12, wave];
+        const patina = grain(u, v, 8);
+        return [0.76 + wave * 0.12 + patina * 0.12, wave, 0.58 - patina * 0.29];
       },
       0.4,
     ],
@@ -155,6 +180,7 @@ function makeSurfaces() {
         return [
           (0.5 + tone * 0.25 + wave * 0.25) * (0.5 + 0.5 * smooth(0, 0.18, f)),
           wave * 0.6 + (1 - f) * 0.4,
+          0.86 - tone * 0.21,
         ];
       },
       0.42,
@@ -163,7 +189,7 @@ function makeSurfaces() {
       (u, v) => {
         const a = grain(u, v, 64),
           b = grain(u, v, 4);
-        return [0.62 + a * 0.25 + b * 0.22, a * 0.6];
+        return [0.62 + a * 0.25 + b * 0.22, a * 0.55, 0.98 - a * 0.23];
       },
       0.3,
     ],
@@ -171,21 +197,22 @@ function makeSurfaces() {
       (u, v) => {
         const a = grain(u, v, 8),
           b = grain(u, v, 64);
-        return [0.45 + a * 0.5 + b * 0.15, a];
+        return [0.45 + a * 0.5 + b * 0.15, a + b * 0.32, 0.96 - b * 0.22];
       },
       0.55,
     ],
   };
   for (const [name, [fn, scale]] of Object.entries(patterns)) {
-    const map = dataTexture(256, (u, v) => [...fn(u, v), 0, 1]);
+    const map = reliefTexture(256, fn, 2.8 * scale);
     const m = new T.MeshStandardMaterial({
       color: 0xffffff,
-      roughness: name === "metal" ? 0.5 : 0.88,
+      roughness: 1,
       metalness: name === "metal" ? 0.25 : 0,
     });
     m.name = name;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.surfaceMap = { value: map };
+      sh.uniforms.wetness = typeof wetness === "undefined" ? { value: 0 } : wetness;
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
@@ -203,20 +230,26 @@ function makeSurfaces() {
       sh.fragmentShader = sh.fragmentShader
         .replace(
           "#include <common>",
-          "#include <common>\nuniform sampler2D surfaceMap;varying vec3 vSurfP,vSurfN;",
+          "#include <common>\nuniform sampler2D surfaceMap;uniform float wetness;varying vec3 vSurfP,vSurfN;",
         )
         .replace(
           "#include <map_fragment>",
           `vec3 sa=abs(vSurfN);bool sx=sa.x>sa.z&&sa.x>sa.y,sy=sa.y>=sa.x&&sa.y>sa.z*1.4;
           vec2 suv=(sx?vSurfP.zy:sy?vSurfP.xz:vSurfP.xy)*${glsl(scale)};
-          vec2 sd=texture2D(surfaceMap,suv).rg;diffuseColor.rgb*=sd.r;`,
+          vec4 sd=texture2D(surfaceMap,suv);
+          float damp=wetness*mix(.24,1.,max(0.,normalize(vSurfN).y));
+          diffuseColor.rgb*=sd.r*(1.-.24*damp);`,
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          "float roughnessFactor=mix(sd.g,.22,damp);",
         )
         .replace(
           "#include <normal_fragment_maps>",
-          `vec2 sg=vec2(dFdx(sd.g),dFdy(sd.g));
-          vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition);
-          vec3 r1=cross(py,normal),r2=cross(normal,px);float det=dot(px,r1);
-          normal=normalize(max(abs(det),1e-9)*normal-sign(det)*(sg.x*r1+sg.y*r2)*.022);`,
+          `vec2 slope=sd.ba*2.-1.;
+          vec3 grad=sx?vec3(0.,slope.yx):sy?vec3(slope.x,0.,slope.y):vec3(slope,0.);
+          grad=mat3(viewMatrix)*grad;
+          normal=normalize(normal-(grad-normal*dot(normal,grad)));`,
         );
     };
     m.customProgramCacheKey = () => "surface" + name;
@@ -421,10 +454,18 @@ function makeTerrain() {
     fbm(u * 128, v * 128, 2, 128),
     1,
   ]);
-  const material = new T.MeshStandardMaterial({ roughness: 0.96 });
+  const soilMap = reliefTexture(512, (u, v) => {
+    const i = 4 * (v * 512 * 512 + u * 512),
+      grain = grainMap.image.data[i + 2] / 255,
+      stone = smooth(0.61, 0.82, grain);
+    return [grain + stone * 0.12, grain + stone * 0.38, 0.98 - stone * 0.3];
+  }, 0.85);
+  const material = new T.MeshStandardMaterial();
   material.onBeforeCompile = (sh) => {
     sh.uniforms.tintMap = { value: tintMap };
     sh.uniforms.grainMap = { value: grainMap };
+    sh.uniforms.soilMap = { value: soilMap };
+    sh.uniforms.wetness = typeof wetness === "undefined" ? { value: 0 } : wetness;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vLand;")
       .replace(
@@ -434,19 +475,26 @@ function makeTerrain() {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform sampler2D tintMap,grainMap;varying vec3 vLand;",
+        "#include <common>\nuniform sampler2D tintMap,grainMap,soilMap;uniform float wetness;varying vec3 vLand;",
       )
       .replace(
         "#include <map_fragment>",
-        `vec3 tone=texture2D(tintMap,(vLand.xz/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)})).rgb;tone*=tone;
-        float g1=texture2D(grainMap,vLand.xz*.21).r,g2=texture2D(grainMap,vLand.xz*.031).g,g3=texture2D(grainMap,vLand.xz*.83).b;
-        diffuseColor.rgb=tone*(.35+g1*.75+g3*.55)*(.55+g2*.9);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.45,.5,.5),1.-smoothstep(-.6,-.38,vLand.y));`,
+        `vec4 land=texture2D(tintMap,(vLand.xz/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));
+        float g1=texture2D(grainMap,vLand.xz*.21).r,g2=texture2D(grainMap,vLand.xz*.031).g;
+        vec4 soil=texture2D(soilMap,vLand.xz*.83);
+        float tide=1.-smoothstep(-.55,-.23,vLand.y+.15*(g1-.5));
+        float damp=max(tide,wetness*(1.-.6*land.a)*(1.-.48*smoothstep(.28,.72,g1)));
+        diffuseColor.rgb=land.rgb*land.rgb*(.35+g1*.75+soil.r*.55)*(.55+g2*.9);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.56,.58),damp);`,
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        "float roughnessFactor=mix(soil.g,.19,damp);",
       )
       .replace(
         "#include <normal_fragment_maps>",
-        `vec2 e=vec2(.012,0.);float hx=texture2D(grainMap,vLand.xz*.83+e).b-g3,hz=texture2D(grainMap,vLand.xz*.83+e.yx).b-g3;
-        normal=normalize(normal-(viewMatrix*vec4(hx,0.,hz,0.)).xyz*.9);`,
+        `vec2 grad=(soil.ba*2.-1.)*(1.-.7*damp);
+        normal=normalize(normal-mat3(viewMatrix)*vec3(grad.x,0.,grad.y));`,
       );
   };
   const height = (i, j) =>
@@ -1035,10 +1083,15 @@ function plantMaterial(options, body, key) {
         ),
       )
       .replace(
-        "#include <emissivemap_fragment>",
-        `vec3 through=normalize(vViewPosition);
-        float back=pow(max(dot(-through,normalize((viewMatrix*vec4(${SUN.toArray().map(glsl)},0.)).xyz)),0.),3.);
-        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.4)*back*${glsl(body.glow ?? 0.9)};`,
+        // The last direct light in Three r160 is our sun, with shadowing applied.
+        "#include <lights_fragment_begin>",
+        `#include <lights_fragment_begin>
+        #if NUM_DIR_LIGHTS > 0
+          float facing=dot(normal,directLight.direction);
+          float back=max(0.,dot(-geometryViewDir,directLight.direction));
+          float scatter=.12*max(-facing,0.)+.24*back*back*back*(1.-.5*abs(facing));
+          reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*vec3(.92,1.,.52)*scatter*${glsl(body.glow ?? 0.9)};
+        #endif`,
       );
   };
   m.customProgramCacheKey = () => "plant" + key;
@@ -1190,6 +1243,14 @@ function treeModels() {
       card(cos(a) * r, 0.16 + t * 0.62, sin(a) * r, 0.42 - t * 0.14, 0.4, a, 0, 3, [0, 0.35, 0, 0.5]),
     );
   }
+  // Tapered roots join the trunk mesh, keeping the same draw calls and seed.
+  if (!lite)
+    for (const tree of [pine, spruce, birch])
+      for (let i = 0; i < 5; i++) {
+        const a = i * 2.45,
+          r = 0.059 + 0.018 * sin(i * 5);
+        tree.wood.push(limb([0, 0.036, 0], [cos(a) * r, -0.009, sin(a) * r], 0.014, 0.003, grey, 4));
+      }
   return [pine, spruce, birch, juniper].map((t) => ({
     wood: join(t.wood),
     leaf: join(t.leaf),
