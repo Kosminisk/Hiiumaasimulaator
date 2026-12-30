@@ -7,7 +7,7 @@ function isCrouching() {
     !mapOpen && !s.jail && !intro && !shopping && !shop.open && !book.open && !hop);
 }
 function useEyeView() {
-  return firstPerson && !mapOpen && !intro && !shopping && !wardrobeOpen && !bmwOpen;
+  return firstPerson && !craft && !mapOpen && !intro && !shopping && !wardrobeOpen && !bmwOpen;
 }
 function toggleFirstPerson() {
   if (!renderer || mapOpen || intro || shopping || book.open) return;
@@ -15,7 +15,7 @@ function toggleFirstPerson() {
   eyeLook.id = null;
   eyeLook.azimuth = eyeLook.pitch = 0;
   cameraHeight = null;
-  say(firstPerson ? "1. isik • Lohista hiire parema nupuga" : "Vaade selja tagant");
+  say(firstPerson ? craft ? "1. isik" : "1. isik • Lohista hiire parema nupuga" : "Vaade selja tagant");
 }
 
 function allowLook() {

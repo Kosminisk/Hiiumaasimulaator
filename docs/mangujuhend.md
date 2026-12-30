@@ -69,6 +69,27 @@ Poevaates on müügiplatsile pargitud auto peidetud, et see ei varjaks rollerit.
 
 Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korraga all. Zip kiirendab kõige kiiremini, SR 88BR saavutab suurima tippkiiruse. Mudelid on inspireeritud päris rolleritest ja Big Racingu tuuningust. Kujundused, hinnad ja sõiduomadused on mängu jaoks välja mõeldud.
 
+## Lennuk, langevari ja paadid
+
+Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid Orjakul, Heltermaal ja Sõrus. Kaardil on need märgitud ✈ ja ⚓ märgiga.
+
+| Klahv | Lennuk | Paat | Langevari |
+| --- | --- | --- | --- |
+| W ja S | Gaas juurde ja maha, maas S pidurdab | Edasi ja tagasi | Kiiremini ja järsemalt alla |
+| A ja D | Kalluta ja pööra | Rool | Pööra |
+| Tühik | Tõuse | Pidurda | Ava langevari |
+| Shift | Lasku | Täiskäik | |
+| E | Võta õhupost peale, õhus lase pakk lahti | Otsi võrke merelt | |
+| G | Maas välju, õhus hüppa langevarjuga | Astu kaldale | |
+| X | Katkesta töö | Katkesta töö | |
+| F1 | Vaade ninalt | Vaade roolist | Vaade silmadest |
+
+- **Õhkutõus.** Hoia W all ja vajuta umbes 50 km/h juures tühikut.
+- **Maandumine.** Lähene merelt, võta gaas maha ja hoia kiirus veidi üle 50 km/h. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 10 €. Sinuga ei juhtu midagi.
+- **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 15 €, rõnga äär 9 € ja tagasi rajale jõudmine 12 €.
+- **Võrgud.** Peatu nelja poi kõrval ja vii kala tagasi sadamasse.
+- **Politsei.** Patrull ei lenda ega uju. Kui püsid õhus või merel umbes veerand minutit, kaob jälitus.
+
 ## Mida saarel teha
 
 Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka teepinna lähedal.

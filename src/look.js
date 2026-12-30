@@ -1575,6 +1575,6 @@ function updateLook() {
   for (const c of chunks) {
     const d = Math.hypot(c.x - s.x, c.z - s.y);
     c.fine.visible = d < (lite ? 85 : 125);
-    c.coarse.visible = !c.fine.visible && d < 470;
+    c.coarse.visible = !c.fine.visible && d < (craft?.air && !lite ? 760 : 470);
   }
 }
