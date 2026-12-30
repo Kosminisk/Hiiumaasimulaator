@@ -34,7 +34,8 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | C ja Q | Vaheta kaamerat või graafika kvaliteeti |
 | F ja H | Täisekraan ja rattakell |
 | K | Lülita tegelaste hääled sisse või välja |
-| F1 | Vaheta esimese ja kolmanda isiku vaadet. Esimeses isikus hoia ringivaatamiseks hiire paremat nuppu ja lohista |
+| F1 | Vaheta esimese ja kolmanda isiku vaadet ning nulli ringivaatamise nurk |
+| Hiire parem nupp + lohistamine | Vaata mõlemas 3D-vaates ringi. Kolmandas isikus saab kaamera ümber tegelase või sõiduki teha täisringi ja jääb nupu vabastamisel uue nurga alla |
 | U | Hoia jalgsi all, et kükitada ja aeglaselt liikuda |
 | 8 | Kui telefon on kinni, sõida Samaaria riidepoodi. Ukse ees vajuta jalgsi E |
 | Ä | Sõida Kärdla autopoodi. Kohal vajuta uuesti Ä. USA klaviatuuril kasuta ülakoma |

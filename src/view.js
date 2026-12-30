@@ -1,7 +1,8 @@
-// Look direction is independent from steering. Releasing the right mouse
-// button centres the camera without changing the player's course.
+// Free look changes the lens, not the walking or steering direction. In first
+// person it springs back; in third person it keeps the selected orbit.
 let firstPerson = false, crouchAmount = 0;
 const eyeLook = { id: null, azimuth: 0, pitch: 0 };
+const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
 function isCrouching() {
   return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
     !mapOpen && !s.jail && !intro && !shopping && !shop.open && !book.open && !hop);
@@ -9,42 +10,75 @@ function isCrouching() {
 function useEyeView() {
   return firstPerson && !craft && !mapOpen && !intro && !shopping && !wardrobeOpen && !bmwOpen;
 }
+function stopLookDrag() {
+  const pointer = eyeLook.id;
+  eyeLook.id = null;
+  if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+}
 function toggleFirstPerson() {
   if (!renderer || mapOpen || intro || shopping || book.open) return;
   firstPerson = !firstPerson;
   gait.yaw = null;
   gait.turn = 0;
-  eyeLook.id = null;
+  stopLookDrag();
   eyeLook.azimuth = eyeLook.pitch = 0;
+  orbitLook.azimuth = orbitLook.pitch = orbitLook.toAzimuth = orbitLook.toPitch = 0;
   cameraHeight = null;
-  say(firstPerson ? craft ? "1. isik" : "1. isik • Lohista hiire parema nupuga" : "Vaade selja tagant");
+  say(firstPerson ? craft ? "1. isik" : "1. isik • Lohista hiire parema nupuga" : "3. isik • Lohista hiire parema nupuga");
 }
 
-function allowLook() {
-  return useEyeView() && !book.open && !phone && !shop.open;
+function useOrbitView() {
+  return !firstPerson && !craft && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
+}
+function lookInputMode() {
+  if (!renderer || openingActive || mapOpen || book.open || phone || keysOpen || shop.open ||
+      optionsPanel.open || workPanel || community.panel.open || s.jail) return null;
+  return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
+}
+function updateCameraOrbit(dt) {
+  if (eyeLook.id !== null && lookInputMode() !== eyeLook.mode) stopLookDrag();
+  const blend = 1 - Math.exp(-dt * 19);
+  orbitLook.azimuth += (orbitLook.toAzimuth - orbitLook.azimuth) * blend;
+  orbitLook.pitch += (orbitLook.toPitch - orbitLook.pitch) * blend;
+  // Wrap both values together only after settling so fast drags keep their direction.
+  if (Math.abs(orbitLook.toAzimuth - orbitLook.azimuth) < 0.001) {
+    orbitLook.toAzimuth = Math.atan2(sin(orbitLook.toAzimuth), cos(orbitLook.toAzimuth));
+    orbitLook.azimuth = orbitLook.toAzimuth;
+  }
+  if (Math.abs(orbitLook.toPitch - orbitLook.pitch) < 0.001) orbitLook.pitch = orbitLook.toPitch;
 }
 canvas.addEventListener("contextmenu", (e) => {
-  if (allowLook()) e.preventDefault();
+  if (lookInputMode()) e.preventDefault();
 });
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.button !== 2 || !allowLook()) return;
+  if (e.button !== 2) return;
+  const mode = lookInputMode();
+  if (!mode) return;
+  e.preventDefault();
   e.stopImmediatePropagation();
-  eyeLook.id = e.pointerId;
-  eyeLook.x = e.clientX;
-  eyeLook.y = e.clientY;
+  stopLookDrag();
+  Object.assign(eyeLook, { id: e.pointerId, mode, x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
 }, true);
 canvas.addEventListener("pointermove", (e) => {
-  if (eyeLook.id !== e.pointerId || !allowLook()) return;
-  eyeLook.azimuth = T.MathUtils.clamp(eyeLook.azimuth + (e.clientX - eyeLook.x) * .006, -2.6, 2.6);
-  eyeLook.pitch = T.MathUtils.clamp(eyeLook.pitch - (e.clientY - eyeLook.y) * .005, -.76, .77);
+  if (eyeLook.id !== e.pointerId) return;
+  if (!(e.buttons & 2) || lookInputMode() !== eyeLook.mode) return stopLookDrag();
+  const dx = e.clientX - eyeLook.x, dy = e.clientY - eyeLook.y;
+  if (eyeLook.mode === "orbit") {
+    orbitLook.toAzimuth += dx * .006;
+    orbitLook.toPitch = T.MathUtils.clamp(orbitLook.toPitch + dy * .0045, -.28, .64);
+  } else {
+    eyeLook.azimuth = T.MathUtils.clamp(eyeLook.azimuth + dx * .006, -2.6, 2.6);
+    eyeLook.pitch = T.MathUtils.clamp(eyeLook.pitch - dy * .005, -.76, .77);
+  }
   eyeLook.x = e.clientX;
   eyeLook.y = e.clientY;
 });
-canvas.addEventListener("lostpointercapture", (e) => {
-  if (e.pointerId === eyeLook.id) eyeLook.id = null;
-});
-window.addEventListener("blur", () => { eyeLook.id = null; });
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+  canvas.addEventListener(type, (e) => {
+    if (e.pointerId === eyeLook.id && (type !== "pointerup" || !(e.buttons & 2))) stopLookDrag();
+  });
+window.addEventListener("blur", stopLookDrag);
 
 // The parked cars have opaque windows. Use a lightweight interior while
 // driving and restore the exterior model after drawing the frame.
@@ -79,7 +113,6 @@ function buildCockpit() {
 
 function positionEyes(dt) {
   const car = s.car && !myCar.userData.kit?.bike;
-  if (!allowLook()) eyeLook.id = null;
   if (eyeLook.id === null) {
     eyeLook.azimuth *= Math.exp(-dt*9);
     eyeLook.pitch *= Math.exp(-dt*9);
