@@ -20,7 +20,7 @@ Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külge
 
 Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue katse.
 
-Kärdla lennurajalt saab **G**-ga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga käid merel võrke väljas.
+Kärdla lennurajalt saab **G**-ga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga tood merelt välja neli võrku. **M** näitab kaardil sõidukeid ja töö sihtkohti. **G** ilmub paadis siis, kui saad turvaliselt kaldale astuda.
 
 **M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 30 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
 

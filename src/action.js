@@ -253,7 +253,7 @@ function updateGadgets(dt) {
     if (!prop.visible) continue;
     prop.rotation.y = clock * 1.4;
     prop.position.y = ground(x, z) + 1 + sin(clock * 2) * 0.08;
-    if (dist(x, z) < 2.4 && !race) {
+    if (dist(x, z) < 2.4 && !race && !craft?.air && craft?.kind !== "chute") {
       s.arms.push(kind);
       if (kind === "potato") s.ammo += 6;
       banner = { top: name, low: "I võtab välja, Z laseb", until: clock + 5 };

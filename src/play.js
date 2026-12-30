@@ -327,7 +327,13 @@ function busted() {
   route = [];
   showOfficer(patrol);
   say("Kinni peetud! Trahv " + fine + " €  •  Sul on " + s.money + " €");
-  if (level > 1 && !drive) sendToJail(level);
+  if (level > 1 && !drive && !errand) {
+    if (craft) {
+      if (craft.obj) sendHome(craft);
+      landHero(...craft.home);
+    }
+    sendToJail(level);
+  }
   save();
 }
 function updatePolice(dt) {
@@ -506,7 +512,8 @@ function nextStep() {
     const [x, z] = spotOf(step.to);
     for (let i = 0, tries = 0; i < step.bottles && tries < 500; tries++) {
       const a = Math.random() * 2 * pi, r = 5 + Math.random() * 32, u = x + cos(a) * r, v = z + sin(a) * r;
-      if (!inside(u, v) || blocked(u, v) || sample(shoreGap, u, v) < 5) continue;
+      // A narrow strip behind a coastal building can be dry but cut off from the path grid.
+      if (!inside(u, v) || blocked(u, v) || sample(shoreGap, u, v) < 5 || !routePart([u, v], [x, z], false)) continue;
       bottles[i].position.set(u, ground(u, v), v);
       bottles[i++].visible = true;
     }
@@ -615,7 +622,7 @@ function updateMissions(dt) {
   bottles.forEach((b) => {
     if (!b.visible) return;
     b.rotation.y = clock * 2;
-    if (dist(b.position.x, b.position.z) < 2.4) {
+    if (!craft?.air && craft?.kind !== "chute" && dist(b.position.x, b.position.z) < 2.4) {
       b.visible = false;
       bell();
     }
@@ -664,6 +671,8 @@ function wayGoal() {
   return waypoint;
 }
 function updateGps() {
+  // Craft use the heading marker. A road route is only useful after disembarking.
+  if (craft) return;
   if (waypoint && !drive && dist(...waypoint) < 2) waypoint = null;
   const goal = wayGoal();
   if (!goal || route.length) {

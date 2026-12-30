@@ -79,7 +79,7 @@ function taskLines() {
     const step = drive.steps[drive.step];
     const title = drive.kind === "story" ? (s.story + 1) + "/" + storyDrives.length + "  •  " + drive.title : drive.title;
     let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
-    if (craft && !inMissionVehicle(step)) hint = "G   Välju kõigepealt";
+    if (craft) hint = craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
     else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
     else if (!inMissionVehicle(step)) {
       if (step.foot) hint = "G   Astu maha ja jätka jalgsi";
@@ -88,7 +88,7 @@ function taskLines() {
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
       else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : "Hoia E   •   " + Math.ceil(step.work - drive.work) + " s";
-    if (step.speed && s.foot) hint = "B   Võta ratas, hoia Shift ja W";
+    if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
     if (step.fish && drive.work) hint = drive.work > step.work * .7 ? "Näkkab!   •   Hoia E, keri sisse" : "Õng on vees   •   Hoia E";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
     const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : "";
@@ -138,7 +138,7 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
-    shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    shade(craft ? "P  telefon    M  kaart    Tab  klahvid    Esc  seaded" : classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
   }
@@ -192,7 +192,9 @@ function hud() {
   if (clock < until || clock < boost) {
     // Subtitles.
     const words = clock < until ? message : "Kiirendus  " + Math.ceil(boost - clock) + " s";
-    shade(words, W / 2, H - 46, 25, ui.cream, "center", 700);
+    ctx.font = "700 25px Arial";
+    const scale = craft ? Math.min(1, (W - 2 * (mini.x + mini.w + 12)) / ctx.measureText(words).width) : 1;
+    shade(words, W / 2, H - (craft ? 56 : 46), 25 * scale, ui.cream, "center", 700);
   }
   if (banner && clock < banner.until) {
     const t = Math.min(1, (banner.until - clock) * 1.5);

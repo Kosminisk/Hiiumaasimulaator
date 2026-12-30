@@ -97,9 +97,11 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 | F1 | Vaade ninalt | Vaade roolist | Vaade silmadest |
 
 - **Õhkutõus.** Hoia W all ja vajuta umbes 50 km/h juures tühikut.
+- **Langevari.** Hüppa vähemalt 28 m kõrguselt maa või veepinna kohal. Ava vari tühikuga või oota automaatset avanemist.
 - **Maandumine.** Lähene merelt, võta gaas maha ja hoia kiirus veidi üle 50 km/h. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 10 €. Sinuga ei juhtu midagi.
 - **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 15 €, rõnga äär 9 € ja tagasi rajale jõudmine 12 €.
-- **Võrgud.** Peatu nelja poi kõrval ja vii kala tagasi sadamasse.
+- **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **G**. Siis ulatud ka paati tagasi.
+- **Kaart ja politsei.** Lennukis ja paadis näitab suunamärk sihtkohta. Automaatne teekond töötab taas pärast väljumist. Õhuposti ja võrkude ajal saad kinnipidamisel trahvi ning töö jätkub.
 - **Politsei.** Patrull ei lenda ega uju. Kui püsid õhus või merel umbes veerand minutit, kaob jälitus.
 
 ## Mida saarel teha
