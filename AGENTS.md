@@ -183,6 +183,8 @@ The owner enabled automatic publishing in `.github/workflows/check.yml` for `mai
 
 ## Windows EXE
 
+`launcher.rc` embeds the launcher icon from `hiiumaa.ico`; it does not change in-game graphics.
+
 `Hiiumaa.exe` contains a copy of `Hiiumaa.html`, so the committed EXE is out of date after a game change until it is rebuilt. GitHub Actions builds a fresh one for every pull request and for `main`; download it from the run's artifacts.
 
 Update the committed EXE only when your user asks for a release: branch from the latest `main`, run `sh tools/build.sh` (Zig 0.13.0), and commit only the EXE. Without Zig installed:
