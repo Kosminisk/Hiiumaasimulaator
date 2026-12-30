@@ -23,7 +23,9 @@ function setupTraffic() {
       for (const child of part.children) clone.add(copy(child));
       return clone;
     }
-    for (const part of hero.children) obj.add(copy(part));
+    const frame = new T.Group();
+    obj.add(frame);
+    for (const part of hero.children) frame.add(copy(part));
     const limbs = hero.userData.limbs.map(({ f, leg, arm, shin, fore }) => ({
       f,
       leg: copies.get(leg),
@@ -39,7 +41,7 @@ function setupTraffic() {
     });
     obj.position.set(x, ground(x, z), z);
     scene.add(obj);
-    walkers.push({ obj, limbs, x, z, dx, dz, phase: i * 1.3 });
+    walkers.push({ obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
   }
 
   // Keep the entire walk beside the asphalt and clear of local characters,
@@ -151,18 +153,15 @@ function setupTraffic() {
         pz = z + dz * offset;
       const close = dist(px, pz) < (s.car ? 3.7 : 1.3);
       if (!close) w.phase += dt * 0.42;
-      const reach = close ? 0 : 0.39 * Math.abs(direction);
-      const stride = offset * 4.8;
-      for (const { f, leg, arm, shin, fore } of w.limbs) {
-        const swing = sin(stride) * f * reach;
-        leg.rotation.x = swing;
-        shin.rotation.x = -Math.max(0, cos(stride) * f) * reach * 1.25;
-        arm.rotation.x = -swing * 0.82;
-        fore.rotation.x = 0.22;
-      }
+      // Recorded steps follow the distance walked. Slowing down blends into standing.
+      const pace = close ? 0 : 3.8 * 0.42 * Math.abs(direction);
+      w.gone = (w.gone || 0) + (pace * dt) / w.scale;
+      w.stand = (w.stand ?? 1) + ((pace > 0.35 ? 0 : 1) - (w.stand ?? 1)) * Math.min(1, dt * 5);
+      const step = movePose("walk", w.gone / moves.walk.speed), rest = movePose("wait", time + w.phase);
+      setPose(w, blendPose(step, rest, w.stand));
       obj.position.set(
         px,
-        ground(px, pz) + Math.abs(sin(stride)) * reach * 0.05,
+        ground(px, pz),
         pz,
       );
       const target = close

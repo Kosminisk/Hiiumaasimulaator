@@ -3,7 +3,7 @@
 Käivita käsud projekti juurkaustas. Mängu lähtekood asub kaustas [src](../src).
 
 
-Kampaania peatükid on failis `story.js`, päevik failides `journal.html` ja `journal.js`, minimängud failides `arcade.js`, `puzzles.js` ja `tables.js`. Kõigi lähtefailide nimekiri ja juhend ülesannete lisamiseks on failis [AGENTS.md](../AGENTS.md). Käsk `python3 tools/pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis [THREE-LICENSE](../vendor/THREE-LICENSE) ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita projekti juurkaustas Zig 0.13.0 abil `sh tools/build.sh`. Testiks käivita `python3 tests/test_game.py` (Python Playwright ja Chromium).
+Kampaania peatükid on failis `story.js`, päevik failides `journal.html` ja `journal.js`, minimängud failides `arcade.js`, `puzzles.js` ja `tables.js`. Kõigi lähtefailide nimekiri ja juhend ülesannete lisamiseks on failis [AGENTS.md](../AGENTS.md). Käsk `python3 tools/pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis [THREE-LICENSE](../vendor/THREE-LICENSE) ja mängu sees. Joodikute ja jalakäijate liikumine (`moves.js`) pärineb CMU liikumissalvestuste kogust: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Windowsi käivitusfaili ehitamiseks käivita projekti juurkaustas Zig 0.13.0 abil `sh tools/build.sh`. Testiks käivita `python3 tests/test_game.py` (Python Playwright ja Chromium).
 
 Codex ja Claude järgivad mõlemad faili AGENTS.md. Tegelaste hääled teeb `python3 tools/make_voices.py` Tartu Ülikooli TartuNLP kõnesünteesiga. Uute saarelugude ja tööotste dialoogis on ka eSpeak NG-ga salvestatud repliike.
 
