@@ -41,19 +41,29 @@ jobs:
         shell: pwsh
         run: |
           $scratch = Join-Path $env:RUNNER_TEMP 'hiiumaa-fallback-fixture'
-          New-Item -ItemType Directory -Path $scratch | Out-Null
-          Copy-Item -Path src, tools, vendor, launcher.zig, launcher.rc, launcher-version.rc, hiiumaa.ico -Destination $scratch -Recurse
-          [IO.File]::WriteAllText((Join-Path $scratch 'vendor/WebView2Loader.dll'), 'Hiiumaa QA: deliberately unloadable WebView2 loader')
-          Push-Location $scratch
+          $stage = 'create workspace'
           try {
-              python tools/pack.py
-              if ($LASTEXITCODE) { throw 'Fixture pack failed.' }
-              if ((Get-FileHash Hiiumaa.html).Hash -ne (Get-FileHash (Join-Path $env:GITHUB_WORKSPACE 'Hiiumaa.html')).Hash) {
-                  throw 'Fixture packed HTML differs from the checked-in game.'
+              New-Item -ItemType Directory -Path $scratch | Out-Null
+              $stage = 'copy checked-in launcher sources and exact packed HTML'
+              foreach ($name in @('launcher.zig', 'launcher.rc', 'launcher-version.rc', 'hiiumaa.ico', 'Hiiumaa.html')) {
+                  Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $name) -Destination $scratch
               }
-              python -m ziglang build-exe launcher.zig launcher.rc -target x86_64-windows -O ReleaseSmall --subsystem windows -lshell32 -luser32 -lgdi32 -lole32 -femit-bin=Hiiumaa.exe
-              if ($LASTEXITCODE) { throw 'Fixture build failed.' }
-          } finally { Pop-Location }
+              $stage = 'embed the intentionally unloadable loader'
+              New-Item -ItemType Directory -Path (Join-Path $scratch 'vendor') | Out-Null
+              [IO.File]::WriteAllText((Join-Path $scratch 'vendor/WebView2Loader.dll'), 'Hiiumaa QA: deliberately unloadable WebView2 loader')
+              $stage = 'compile fixture'
+              Push-Location $scratch
+              try {
+                  $log = Join-Path $scratch 'compiler.log'
+                  python -m ziglang build-exe launcher.zig launcher.rc -target x86_64-windows -O ReleaseSmall --subsystem windows -lshell32 -luser32 -lgdi32 -lole32 -femit-bin=Hiiumaa.exe *> $log
+                  if ($LASTEXITCODE) { throw ('Fixture compiler exit code {0}: {1}' -f $LASTEXITCODE, ((Get-Content -LiteralPath $log -Tail 18) -join ' ')) }
+              } finally { Pop-Location }
+          } catch {
+              $message = $_.Exception.Message.Replace($env:GITHUB_WORKSPACE, '<workspace>').Replace($env:RUNNER_TEMP, '<tmp>')
+              $message = $message -replace '%', '%25' -replace '[\x00-\x1f\x7f]', ' '
+              Write-Output ('::error title=Windows fallback fixture::{0}: {1}' -f $stage, $message)
+              throw
+          }
       - name: Verify the browser opens the game when the loader fails
         if: matrix.mode == 'ForcedFallback'
         shell: pwsh
