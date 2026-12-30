@@ -143,6 +143,21 @@ with sync_playwright() as pw:
                 // Drive over a real crest at three render rates, without a ramp.
                 const originalYaw=yaw
                 for(const hz of [30,60,144]){
+                    // At 15 m/s the car must roll over a natural crest but fly off a ramp.
+                    if(!ramps.length)throw Error('Missing ramps')
+                    for(const ramp of [null,...ramps]){
+                        yaw=ramp ? ramp.heading : Math.atan2(128,47)
+                        ride.y=null
+                        let peak=0
+                        for(let f=0;f<=3*hz;f++){
+                            const d=f*15/hz-(ramp ? 9 : 0)
+                            s.x=(ramp ? ramp.x : 610)+sin(yaw)*d
+                            s.y=(ramp ? ramp.z : 278.1125)-cos(yaw)*d
+                            carHeight(1/hz)
+                            peak=Math.max(peak,ride.air)
+                        }
+                        if(ride.air || (ramp ? peak<1.6 : peak>0))throw Error('Low-speed lift '+hz+' '+peak)
+                    }
                     s.x=610;s.y=278.1125;yaw=Math.atan2(128,47);ride.y=null;ride.spin=0;velocity=45
                     keys={w:true,shift:true}
                     let flight=0,peak=0

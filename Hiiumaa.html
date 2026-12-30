@@ -5305,18 +5305,21 @@ function carHeight(dt) {
   // Sample the climb even if a slow frame carries us across a crest or a ramp.
   const dx = s.x - ride.x, dz = s.y - ride.z;
   if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
-    ride.y = ground(s.x, s.y) + rampHeight(s.x, s.y, yaw);
+    ride.ramp = rampHeight(s.x, s.y, yaw);
+    ride.y = ground(s.x, s.y) + ride.ramp;
     ride.vy = ride.air = ride.pitch = 0;
   } else if (dt > 0) {
     const steps = Math.ceil(dt * 120), h = dt / steps;
     const speed = Math.hypot(dx, dz) / dt;
     for (let i = 1; i <= steps; i++) {
       const x = ride.x + dx * i / steps, z = ride.z + dz * i / steps;
-      const floor = ground(x, z) + rampHeight(x, z, yaw);
+      const ramp = rampHeight(x, z, yaw), floor = ground(x, z) + ramp;
+      const leftRamp = ride.ramp > 0 && ramp === 0;
+      ride.ramp = ramp;
       const fly = ride.y + ride.vy * h - 4.905 * h * h;
       // The suspension absorbs small bumps at town speeds. Once airborne,
       // keep momentum until contact, even if the road drops more than 9 m.
-      if ((ride.air > 0 || speed >= 18) && fly > floor + 0.0001) {
+      if ((leftRamp || ride.air > 0 || speed >= 18) && fly > floor + 0.0001) {
         ride.vy -= 9.81 * h;
         ride.y = fly;
       } else {
