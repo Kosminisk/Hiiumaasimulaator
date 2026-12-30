@@ -2,7 +2,7 @@
 
 [Tagasi avalehele](../README.md)
 
-Ava Windows x64 arvutis Hiiumaa.exe või tänapäevases brauseris Hiiumaa.html. Internetti pole vaja. EXE salvestab mängu kasutaja rakenduste andmekausta ja avab selle vaikimisi brauseris. Mänguseis salvestub brauserisse, kui brauser seda lubab. Faili asukoha või brauseri muutmisel võib mäng alata algusest.
+Ava Windows x64 arvutis Hiiumaa.exe või tänapäevases brauseris Hiiumaa.html. Internetti pole vaja. EXE avab mängu oma aknas. Selleks kasutab see WebView2, mis on Windows 11-s ja enamikus Windows 10 arvutites olemas; kui seda pole, avaneb mäng vaikimisi brauseris. Oma aknal on eraldi salvestus: varasema brauserimängu seisu saad üle tuua varukoopiaga. Mänguseis salvestub brauserisse, kui brauser seda lubab. Faili asukoha või brauseri muutmisel võib mäng alata algusest.
 
 3D-vaade vajab WebGL 2 tuge. Kui see puudub, avaneb 2D-kaart, kus saab läbida põhiülesande. Kasuta arvutit ja klaviatuuri.
 
