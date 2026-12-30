@@ -454,6 +454,7 @@ function importAlbum() {
             failDrive("");
             clearPolice();
             s = candidate;
+            restorePrison();
             boost = 0;
             until = 0;
             applyHelmet();

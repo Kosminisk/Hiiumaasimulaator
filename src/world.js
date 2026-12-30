@@ -270,7 +270,7 @@ function collect() {
 }
 let boost = 0;
 function navigate() {
-  if (race) return;
+  if (race || s.jail) return;
   const mark = renderer && wayGoal();
   if (mark) {
     go(...mark);
@@ -314,6 +314,10 @@ function hudClick(x, y) {
   if (race) return;
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
+  if (s.jail) {
+    if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+    return;
+  }
   if (intro) return skipIntro();
   if (shopClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;

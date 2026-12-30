@@ -83,20 +83,26 @@ function makePrison() {
 function shutCage(shut) {
   prison.bars[2] = shut ? 2.3 : -1;
 }
-function sendToJail(level) {
-  s.jail = 20 + level * 15;
-  s.foot = true;
+// Restore the cell before the first movement and camera updates.
+function restorePrison() {
+  shutCage(!!s.jail);
+  prison.saw = prison.alarm = 0;
+  if (!s.jail) return;
+  s.foot = !!renderer;
   s.car = s.ride = s.scooter = false;
-  [s.x, s.y] = myCell;
   yaw = camYaw = pi;
+  cameraHeight = null;
   velocity = 0;
   route = [];
-  keys = {};
-  waypoint = gps = armed = cameraHeight = null;
   phone = false;
-  prison.saw = 0;
+  keys = {};
+}
+function sendToJail(level) {
+  s.jail = 20 + level * 15;
+  [s.x, s.y] = myCell;
+  restorePrison();
+  waypoint = gps = armed = null;
   officer.off = true;
-  shutCage(true);
   banner = { top: "Vangla", low: "Oota, maksa või põgene", until: clock + 4 };
   say("Valvur • Tere tulemast Kärdla vanglasse!");
   save();
@@ -111,7 +117,7 @@ function leaveJail(text) {
   save();
 }
 function jailKey(k, e) {
-  if (mapOpen) return false;
+  if (renderer && mapOpen) return false;
   if ("wasde".includes(k) || k.startsWith("arrow")) keys[k] = true;
   if (e.repeat) return true;
   if (k === "1") {
@@ -126,12 +132,11 @@ function jailKey(k, e) {
 function updatePrison(dt) {
   const [x, z] = jailhouse, alarm = prison.alarm > clock, near = dist(x, z) < 170;
   if (s.jail) {
-    if (prison.bars[2] < 0) shutCage(true); // After a reload.
     s.jail = Math.max(0, s.jail - dt);
     route = [];
     s.x = Math.max(myCell[0] - 1.7, Math.min(myCell[0] + 1.7, s.x));
     s.y = Math.max(myCell[1] - 2.2, Math.min(myCell[1] + 2.2, s.y));
-    if (keys.e) {
+    if (renderer && keys.e) {
       const before = Math.floor(prison.saw * 4);
       prison.saw += dt;
       if (Math.floor(prison.saw * 4) > before) gadgetSound("water");
@@ -144,19 +149,20 @@ function updatePrison(dt) {
       save();
     } else if (!s.jail) leaveJail("Valvur • Vaba! Ära enam tagasi tule.");
   }
-  if (!near) return;
+  if (!renderer || !near) return;
   const slide = (m, to, speed) => (m.position.x += (to - m.position.x) * Math.min(1, dt * speed));
   slide(prison.cage, myCell[0] + (s.jail ? 0 : 3.9), 3);
   slide(prison.door, x + (!s.jail && dist(x, z + 17) < 13 ? 6.6 : 0), alarm ? 1.6 : 3);
   prison.lamps.forEach((m, i) => m.material.color.setHex(alarm && Math.floor(clock * 5 + i) % 2 ? 0xff2a1a : 0xfff0c8));
 }
 function drawJail(W, H) {
-  if (!s.jail || mapOpen) return;
+  if (!s.jail || (renderer && mapOpen)) return;
   const x = W / 2 - 230, y = H - 232;
   sheet(x, y, 460, 148);
   txt("VANGLA", x + 24, y + 38, 22, ui.gold, "left", 900);
-  txt("0:" + String(Math.ceil(s.jail)).padStart(2, "0"), x + 436, y + 40, 28, ui.cream, "right", 900);
-  [["E", "Hoia all: saagi trellid läbi"], ["1", "Maksa kautsjon " + bail + " €"]].forEach(([key, text], i) => {
+  txt(clockText(Math.ceil(s.jail)), x + 436, y + 40, 28, ui.cream, "right", 900);
+  const action = renderer ? ["E", "Hoia all, et trellid läbi saagida"] : ["…", "Oota, kuni aeg saab täis"];
+  [action, ["1", "Maksa kautsjon " + bail + " €"]].forEach(([key, text], i) => {
     box(x + 24, y + 54 + i * 36, 28, 28, ui.cream, 7);
     txt(key, x + 38, y + 75 + i * 36, 18, ui.solid, "center", 900);
     txt(text, x + 64, y + 75 + i * 36, 19, ui.cream, "left", 600);

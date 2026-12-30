@@ -221,7 +221,7 @@ function e36(colour, plate) {
     });
   pane(0, -0.12, clearGlass, -1, 1, 0, 1);
   pane(1, 0.11, clearGlass, -1, 1, 0, 1);
-  const room = { belt: 0.94, roof: 1.34, dash: -0.6, front: 0.2, rear: 0.94, back: 1.4, w: 0.68 };
+  const room = { belt: 0.94, roof: 1.34, dash: -0.6, front: 0.2, rear: 0.78, back: 1.4, w: 0.68 };
   carInterior(shell, room);
   for (const [t, bow] of [[0, -0.12], [1, 0.11]]) {
     pane(t, bow, paint, -1, -0.91, 0, 1, 0.006);
@@ -386,7 +386,7 @@ function e36(colour, plate) {
     }),
   );
   contact(car, 2.15, 4.9, 0.85);
-  car.userData = { wheels: wheelSet, shell, look: [colour, plate], driver: carDriver(car, room, plate.charCodeAt(0) + plate.length) };
+  car.userData = { wheels: wheelSet, shell, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(0) + plate.length) };
   scene.add(car);
   return car;
 }

@@ -13,9 +13,13 @@ function carInterior(shell, c) {
   model(shell, rounded(c.w * 1.96, 0.13, 0.3, 0.05), plastic, 0, c.belt + 0.035, c.dash + 0.06);
   model(shell, rounded(0.32, 0.09, 0.16, 0.035), plastic, -c.w * 0.5, c.belt + 0.1, c.dash + 0.1);
   model(shell, rounded(0.2, 0.07, 0.03, 0.015), carParts.dark, 0, c.belt + 0.09, c.dash + 0.2);
-  const wheel = model(shell, new T.TorusGeometry(0.175, 0.016, 8, 26), carParts.dark, -c.w * 0.5, at + 0.045, c.dash + 0.36);
+  c.wheelZ = Math.min(c.dash + 0.36, c.front - 0.32);
+  const wheel = model(shell, new T.TorusGeometry(0.175, 0.016, 8, 26), carParts.dark, -c.w * 0.5, at + 0.045, c.wheelZ);
   wheel.rotation.x = -0.45;
-  bone(shell, plastic, [-c.w * 0.5, at, c.dash + 0.34], [-c.w * 0.5, at - 0.06, c.dash + 0.12], 0.03);
+  model(wheel, cube, plastic, 0, 0, 0, 0.35, 0.032, 0.025);
+  model(wheel, cube, plastic, 0, -0.09, 0, 0.04, 0.17, 0.025);
+  model(wheel, round, carParts.dark, 0, 0, 0, 0.078, 0.052, 0.035);
+  bone(shell, plastic, [-c.w * 0.5, at + 0.045, c.wheelZ], [-c.w * 0.5, c.belt + 0.055, c.dash + 0.12], 0.03);
   for (const z of c.rear ? [c.front, c.rear] : [c.front])
     for (const f of [-1, 1]) {
       const back = model(shell, rounded(0.44, 0.34 + lift, 0.09, 0.09), cloth, f * c.w * 0.5, c.belt + 0.06 + lift / 2, z + 0.06);
@@ -26,16 +30,16 @@ function carInterior(shell, c) {
     }
   if (c.roof - c.belt < 0.75) model(shell, rounded(0.2, 0.05, 0.025, 0.02), plastic, 0, c.roof - 0.1, c.dash + 0.52);
 }
-function carDriver(car, c, look = 0) {
+function carDriver(shell, c, look = 0) {
   // Head, shoulders and arms on the wheel. Hidden while the car is parked.
   const coat = [0x33506b, 0x6b3a32, 0x4a5a3c, 0x2b2f36][look % 4], hair = [0x3a2a1e, 0x8a6a3f, 0x1d1a18, 0x9a9590][(look * 3) % 4], tan = 0xd09a78;
   const g = new T.Group(), lift = Math.max(0, (c.roof - c.belt - 0.4) * 0.5);
-  car.add(g);
+  shell.add(g);
   g.position.set(-c.w * 0.5, c.belt + lift, c.front - 0.05);
-  const far = c.dash + 0.38 - c.front + 0.05;
-  flesh(g, sculpt("driver" + coat + hair + far.toFixed(2), 0.017, () => [
+  const far = c.wheelZ + 0.02 - g.position.z, torso = Math.max(0.16, lift);
+  flesh(g, sculpt("driver" + coat + hair + far.toFixed(2) + ":" + torso.toFixed(2), 0.017, () => [
     [coat, [-0.16, 0.04, 0], [0.16, 0.04, 0], 0.075, 0.075, 0.05],
-    [coat, [0, 0, 0], [0, -0.16, -0.01], 0.15, 0.16, 0.05, 0.8, 1.15],
+    [coat, [0, 0, 0], [0, -torso, -0.01], 0.15, 0.16, 0.05, 0.8, 1.15],
     [tan, [0, 0.09, 0], [0, 0.16, -0.01], 0.048, 0.048, 0.03],
     [tan, [0, 0.21, -0.015], [0, 0.25, -0.01], 0.07, 0.078, 0.03, 1.15],
     [hair, [0, 0.285, 0.012], [0, 0.235, 0.05], 0.079, 0.072, 0.01, 1.1],
@@ -66,7 +70,7 @@ function seam(shell, points, wide = 0.009, material = carParts.dark, up = 0.004)
 }
 function wheelArch(shell, x, R, z, arch) {
   // Dark liner, so the wheel sits in a real hollow.
-  const g = new T.CylinderGeometry(arch, arch, 0.3, 20, 1, true, -pi / 2, pi);
+  const g = new T.CylinderGeometry(arch, arch, 0.3, 20, 1, true, 0, pi);
   const m = model(shell, g, carParts.dark, x, R, z);
   m.rotation.set(0, 0, pi / 2);
 }

@@ -92,7 +92,7 @@ function hud() {
   }
   if (shopping) return shopHud(W,H);
   // Goal, top left.
-  const lines = taskLines();
+  const lines = s.jail ? null : taskLines();
   if (lines) {
     shade(lines[0], 30, 50, 17, ui.gold);
     shade(lines[1], 30, 82, 26, ui.cream);
@@ -110,7 +110,7 @@ function hud() {
     for (let i = 0; i < 3; i++)
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
-  if (!race) {
+  if (!race && !s.jail) {
     shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
@@ -158,7 +158,7 @@ function hud() {
     shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
-  prompts(W, H);
+  if (!s.jail) prompts(W, H);
   drawJail(W, H);
   drawBubble(W, H);
   if (clock < until || clock < boost) {
@@ -219,7 +219,7 @@ function newGame() {
   if (myCar) resetCars();
   selection=0;
   s = state();
-  shutCage(false);
+  restorePrison();
   finder.pick = finder.goal = null;
   roadside.reset();
   applyHelmet();

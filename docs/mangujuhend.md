@@ -58,7 +58,7 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 
 - **Saarekaart.** Otsi küla, poodi või vaatamisväärsust. Kohakaart näitab pilti, kaugust ja kirjeldust. Nupp Juhised joonistab teekonna ning ütleb pöörded, kilomeetrid ja aja autoga, rattaga ja jalgsi. Alumisest nurgast saab satelliidivaate.
 - **Külad ja teed.** Kaardil on 19 küla oma päris kohas, Suuremõisa loss, Pühalepa kirik, Reigi puidust Eiffeli torn, Kärdla lennujaam ja Orjaku sadam. Kassarisse viib tee üle tammi.
-- **Vangla.** Kui politsei tabab sind kahe või kolme tähega, lähed Kärdla vanglasse. Pooleli ülesande ajal piirdub politsei trahviga. Oota aeg ära, maksa 1-ga 30 € kautsjonit või hoia E-d ja saagi trellid läbi. Põgenejat otsib politsei kahe tähega.
+- **Vangla.** Kui politsei tabab sind kahe või kolme tähega, lähed Kärdla vanglasse. Pooleli ülesande ajal piirdub politsei trahviga. Oota aeg ära, maksa 1-ga 30 € kautsjonit või hoia E-d ja saagi trellid läbi. Põgenejat otsib politsei kahe tähega. Kui avad salvestuse vanglas, jätkub järelejäänud aeg. 2D-kaardil saad oodata või kautsjoni maksta.
 - **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja hoia auto kõrval E-d 2,5 sekundit. Juht maksab 35 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
 - **Läänetuule järel.** Viimases loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
