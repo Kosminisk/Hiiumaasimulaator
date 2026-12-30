@@ -90,6 +90,36 @@ function aimBottle({ g, head, bottle }) {
   poseUpper.set(0, 1, 0).lerp(bottleLips.normalize(), k).normalize();
   bottle.quaternion.setFromUnitVectors(poseSide.set(0, 1, 0), poseUpper).premultiply(bottle.parent.getWorldQuaternion(bottleTurn).invert());
 }
+// Blinking, and a head that follows the player. Call it once the body has its pose for this frame.
+const faceTurn = new T.Quaternion(), faceUp = new T.Vector3(0, 1, 0);
+let shutLids;
+function addLids(head, look) {
+  if (!shutLids) {
+    const pair = new T.Group();
+    for (const f of [-1, 1]) model(pair, round, 0xffffff, f * 0.034, 0.0165, 0.0932, 0.0156, 0.0106, 0.0112).rotation.y = f * 0.28;
+    compact(pair);
+    shutLids = pair.children[0].geometry;
+  }
+  const lids = new T.Mesh(shutLids, mat(new T.Color(look.tone ?? 0xc98f6b).multiplyScalar(0.62).getHex()));
+  lids.visible = false;
+  head.add(lids);
+  return lids;
+}
+function liveFace(p, d, dt) {
+  const asleep = p.move === "sleep" || (p.move === "lieDown" && moveDone(p));
+  // Everyone blinks at their own pace, and now and then twice.
+  const beat = (clock * 0.27 + p.phase * 1.7) % 1, twice = sin(Math.floor(clock * 0.27 + p.phase * 1.7) * 5.1) > 0.4;
+  p.lids.visible = asleep || beat < 0.035 || (twice && beat > 0.075 && beat < 0.105);
+  let want = 0;
+  if (d < 9 && !asleep && !["lieDown", "getUpBack", "drink"].includes(p.move)) {
+    const { x, y, z, w } = p.frame.quaternion, chest = p.g.rotation.y + Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
+    const gap = angleGap(Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z), chest);
+    // Nobody looks straight behind their own back.
+    if (Math.abs(gap) < 2) want = within(gap, 0.95);
+  }
+  p.glance = (p.glance || 0) + (want - (p.glance || 0)) * Math.min(1, dt * 5);
+  p.head.quaternion.premultiply(faceTurn.setFromAxisAngle(faceUp, p.glance));
+}
 // The hero as playMove wants it. Call it after animateHero, every frame, instead of the usual walk.
 // Set its move and pose to null first to start at once instead of blending from the last movement.
 // The get-up moves end, and the lie-down moves begin, standing at the hero's own position.

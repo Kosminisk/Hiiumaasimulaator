@@ -952,6 +952,16 @@ with sync_playwright() as pw:
                     const depth=o=>ray.intersectObject(o,true)[0].distance
                     if(depth(face)>depth(skin)-.001)stop('eyes inside the head')
                 }
+                // People blink and turn their heads to the player, and a sleeper keeps the eyes shut.
+                {
+                    const p=people.find(q=>!q.look.bottle&&!q.off&&!q.still),keep=[s.x,s.y,p.g.rotation.y,p.move];let shut=0
+                    ;[s.x,s.y]=[p.g.position.x+4,p.g.position.z]
+                    for(let i=0;i<600;i++){clock+=1/30;p.g.rotation.y=pi/2-.7;p.head.rotation.set(0,0,0);liveFace(p,4,1/30);shut+=p.lids.visible}
+                    if(shut<8||shut>90)stop('blinks '+shut)
+                    if(Math.abs(p.glance-.7)>.05)stop('looks past the player by '+p.glance)
+                    p.move='sleep';liveFace(p,4,1/30);if(!p.lids.visible)stop('sleeps with open eyes')
+                    ;[s.x,s.y,p.g.rotation.y,p.move]=keep
+                }
                 // The men wait, drink with the bottle hand near the mouth, stagger to the player and ask.
                 const real=structuredClone(s),b=beggars[1],rig=b.body,seen=new Set()
                 s.car=s.ride=s.scooter=false;s.foot=true
