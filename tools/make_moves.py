@@ -18,17 +18,24 @@ import numpy as np
 
 source = "https://huggingface.co/datasets/codepawl/cmu-mocap-glb/resolve/main/skeleton/{0}/{0}_skeleton.glb"
 rate = 15
-# name: clip, kind, shortest and longest loop in seconds (a walk is one double step), or start and end.
-# "mirrored" swaps left and right, since the bottle is in the right hand.
+# loop: shortest and longest loop in seconds, looked for inside `within`. A walk is one double step.
+# part: start and end in seconds of a movement that plays once. It starts or ends standing at the origin.
+# face: the second at which the person looks straight ahead. mirrored: swaps left and right.
+lying, chair = "113_08-lay-down-and-get-up", "114_05-sitting-in-chair"
 clips = {
-    "drunkWait": ("137_15-drunk-wait", "stand", 11, 16),
-    "drunkWalk": ("137_16-drunk-walk", "walk", 1, 2.6),
-    "drink": ("14_37-drink-soda", "once mirrored", 0, 4.2),
-    "wait": ("137_28-normal-wait", "stand", 7, 11),
-    "walk": ("35_01-walk", "walk", 0.8, 1.4),
+    "drunkWait": dict(clip="137_15-drunk-wait", loop=(11, 16)),
+    "drunkWalk": dict(clip="137_16-drunk-walk", loop=(1, 2.6), walk=True),
+    "drink": dict(clip="14_37-drink-soda", part=(0, 4.2), mirrored=True),
+    "wait": dict(clip="137_28-normal-wait", loop=(7, 11)),
+    "walk": dict(clip="35_01-walk", loop=(0.8, 1.4), walk=True),
+    "sleep": dict(clip=lying, loop=(2.5, 4), within=(5, 9.4), face=14.4),
+    "lieDown": dict(clip=lying, part=(0.4, 5), face=0.4),
+    "getUpBack": dict(clip=lying, part=(9.4, 14.6), face=14.6),
+    "getUpFront": dict(clip="139_16-get-up-from-ground", part=(1.4, 5.4), face=5.2),
+    "sit": dict(clip=chair, loop=(5, 9), within=(0, 10), face=3),
+    "sitDown": dict(clip=chair, part=(15.6, 18.6), face=15.6),
+    "standUp": dict(clip=chair, part=(18.8, 21), face=21),
 }
-
-
 joints = ("femur", "tibia", "foot", "humerus", "radius", "wrist")
 
 
@@ -89,9 +96,12 @@ def matrix(q):
 def quaternion(m):
     out = []
     for r in m:
-        w = np.sqrt(max(0, 1 + r[0, 0] + r[1, 1] + r[2, 2])) / 2
-        q = np.array([(r[2, 1] - r[1, 2]) / (4 * w), (r[0, 2] - r[2, 0]) / (4 * w), (r[1, 0] - r[0, 1]) / (4 * w), w])
-        out.append(-q if out and out[-1] @ q < 0 else q)
+        # The largest eigenvector of this matrix is the rotation, also for half turns.
+        a, b, c, d, e, f, g, h, i = r.ravel()
+        k = np.array([[a - e - i, b + d, c + g, h - f], [b + d, e - a - i, f + h, c - g],
+                      [c + g, f + h, i - a - e, d - b], [h - f, c - g, d - b, a + e + i]])
+        q = np.linalg.eigh(k)[1][:, 3]
+        out.append(-q if (out[-1] @ q if out else q[3]) < 0 else q)
     return np.array(out)
 
 
@@ -99,19 +109,23 @@ def unit(v):
     return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
-def convert(clip, kind, low, high, folder):
+def convert(folder, clip, loop=None, part=None, within=None, face=None, walk=False, mirrored=False, step=None):
     p, r = load(clip, folder)
-    if "mirrored" in kind:
-        kind, flip = kind.split()[0], np.array([-1.0, 1, 1])
+    if mirrored:
+        flip = np.array([-1.0, 1, 1])
         other = lambda name: {"l": "r", "r": "l"}[name[0]] + name[1:] if name[1:] in joints else name
         p, r = {other(k): v * flip for k, v in p.items()}, {other(k): v * np.outer(flip, flip) for k, v in r.items()}
     hips = (p["lfemur"] + p["rfemur"]) / 2
     n = len(hips)
     # Turn the clip so that it faces +z, with +x on the person's left.
-    if kind == "walk":
-        ahead = np.tile(hips[-1] - hips[0], (n, 1))
+    if walk:
+        a, b = step or (0, -1)
+        ahead = np.tile(hips[b] - hips[a], (n, 1))
     else:
-        ahead = np.tile(np.cross(p["lfemur"] - p["rfemur"], [0, 1, 0]).mean(0), (n, 1))
+        facing = np.cross(p["lfemur"] - p["rfemur"], [0, 1, 0])
+        if face is not None:
+            facing = facing[max(0, int(face * 60) - 10):int(face * 60) + 10]
+        ahead = np.tile(facing.mean(0), (n, 1))
     ahead[:, 1] = 0
     ahead = unit(ahead)
     up = np.tile([0.0, 1.0, 0.0], (n, 1))
@@ -120,9 +134,9 @@ def convert(clip, kind, low, high, folder):
     legs = np.linalg.norm(p["lfemur"] - p["ltibia"], axis=1).mean() + np.linalg.norm(p["ltibia"] - p["lfoot"], axis=1).mean()
     scale = 0.84 / legs
     travel = own(hips)[:, 2] * scale
-    speed = np.polyfit(np.arange(n) / 60, travel, 1)[0] if kind == "walk" else 0
-    middle = own(hips).mean(0) * [1, 0, 0 if kind == "walk" else 1]
-    base = lambda v: (own(v) - middle) * scale - np.outer(travel if kind == "walk" else np.zeros(n), [0, 0, 1])
+    speed = np.polyfit(np.arange(n) / 60, travel, 1)[0] if walk else 0
+    middle = own(hips).mean(0) * [1, 0, 0 if walk else 1]
+    base = lambda v: (own(v) - middle) * scale - np.outer(travel if walk else np.zeros(n), [0, 0, 1])
     ankles = [base(p[name]) for name in ("rfoot", "lfoot")]
     floor = np.percentile(np.concatenate([a[:, 1] for a in ankles]), 5) - 0.1
     lift = np.array([0, floor, 0])
@@ -133,52 +147,62 @@ def convert(clip, kind, low, high, folder):
     chest = np.stack([side, spine, np.cross(side, spine)], 2)
     inside = lambda v: np.einsum("nji,nj->ni", chest, own(v))
     head = np.transpose(chest, (0, 2, 1)) @ frame @ r["head"]
+    knees = [base(p[name]) - lift for name in ("rtibia", "ltibia")]
     parts = [base(hips) - lift, quaternion(chest), quaternion(head), *[a - lift for a in ankles]]
     for s in "rl":
         parts += [inside(unit(p[s + "radius"] - p[s + "humerus"])), inside(unit(p[s + "wrist"] - p[s + "radius"]))]
-    pose = np.concatenate(parts, 1)
+    pose = np.concatenate(parts + knees, 1)
+    flat = [0, 11, 14, 29, 32], [2, 13, 16, 31, 34]
 
-    if kind == "once":
-        a, b = int(low * 60), min(n, int(high * 60))
-        cut = pose[a:b]
+    if part:
+        a, b = int(part[0] * 60), min(n, int(part[1] * 60))
+        cut = pose[a:b].copy()
+        stands = cut[0] if cut[0, 1] > cut[-1, 1] else cut[-1]
+        for columns, origin in zip(flat, (stands[0], stands[2])):
+            cut[:, columns] -= origin
     else:
         # The best loop starts and ends in nearly the same pose, moving the same way.
         speeds = np.gradient(pose, axis=0) * 8
         feel = np.concatenate([pose, speeds], 1)
         # Someone waiting should stay near one spot, and someone walking must not stand still.
-        extra = lambda a, b: (np.ptp(pose[a:b, [0, 2]], axis=0).sum() * 8 if kind == "stand" else
+        extra = lambda a, b: (np.ptp(pose[a:b, [0, 2]], axis=0).sum() * 8 if not walk else
                               1e3 * (travel[b] - travel[a] < quick * (b - a) / 60))
+        low, high = loop
+        first, last = (int(t * 60) for t in within) if within else (0, n)
+        last = min(n, last)
         quick = 0.8 * np.percentile(travel[60:] - travel[:-60], 90)
-        best = min((np.abs(feel[a] - feel[b]).sum() + extra(a, b), a, b) for a in range(0, n - int(low * 60) - 1, 2)
-                   for b in range(a + int(low * 60), min(n - 1, a + int(high * 60)), 2))
-        _, a, b = best
+        best = min((np.abs(feel[a] - feel[b]).sum() + extra(a, b), a, b) for a in range(first, last - int(low * 60) - 1, 2)
+                   for b in range(a + int(low * 60), min(last - 1, a + int(high * 60)), 2))
+        _, a, b = step and (0, *step) or best
+        if walk and not step:
+            # People walk in curves, so do it again looking along the chosen step.
+            return convert(folder, clip, loop, walk=True, mirrored=mirrored, step=(a, b))
         cut = pose[a:b].copy()
         gap = pose[b] - pose[a]
         cut -= np.linspace(0, 1, len(cut), endpoint=False)[:, None] * gap
-        if kind == "stand":
-            cut[:, [0, 11, 14]] -= cut[:, 0].mean()
-            cut[:, [2, 13, 16]] -= cut[:, 2].mean()
-        if kind == "walk":
+        for columns, origin in zip(flat, (cut[:, 0].mean(), 0 if walk else cut[:, 2].mean())):
+            cut[:, columns] -= origin
+        if walk:
             speed = (travel[b] - travel[a]) / ((b - a) / 60)
             # Take out the steady pace only, and keep the small surges.
             surge = travel[a:b] - travel[a] - np.arange(b - a) / 60 * speed
-            for column in (2, 13, 16):
+            for column in flat[1]:
                 cut[:, column] += surge - surge.mean()
     seconds = len(cut) / 60
     count = max(2, round(seconds * rate))
-    picks = np.linspace(0, len(cut) - (kind == "once"), count, endpoint=kind == "once")
-    cut = np.concatenate([cut, cut[:1]]) if kind != "once" else cut
+    picks = np.linspace(0, len(cut) - bool(part), count, endpoint=bool(part))
+    cut = cut if part else np.concatenate([cut, cut[:1]])
     cut = np.stack([np.interp(picks, np.arange(len(cut)), cut[:, i]) for i in range(cut.shape[1])], 1)
     packed = np.clip(np.round(cut * 12000), -32767, 32767).astype("<i2").tobytes()
     print(clip, f"{seconds:.2f} s", count, "frames", f"{speed:.2f} m/s", len(packed), "bytes")
-    return {"seconds": round(seconds, 3), "frames": count, "loop": kind != "once", "speed": round(float(speed), 3),
+    return {"seconds": round(seconds, 3), "frames": count, "loop": not part, "speed": round(float(speed), 3),
             "data": base64.b64encode(packed).decode()}
 
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp())
     folder.mkdir(parents=True, exist_ok=True)
-    lines = [f"  {name}: {json.dumps(convert(*clip, folder))}," for name, clip in clips.items()]
+    lines = [f"  {name}: {json.dumps(convert(folder, **clip))}," for name, clip in clips.items()]
     text = "\n".join([
         "// Generated by tools/make_moves.py. Don't edit by hand.",
         "// The data used in this project was obtained from mocap.cs.cmu.edu.",

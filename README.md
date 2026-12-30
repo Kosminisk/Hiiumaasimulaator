@@ -16,7 +16,7 @@ Windowsi prooviversiooni leiad pärast kontrolli GitHub Actionsi vastava käivit
 
 Jalgsi liigud kaamera suhtes. Hoia **A** või **D** all, et liikuda küljele. Sprindiks hoia **Shift** all ja jäta peatumiseks paar meetrit.
 
-Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
+Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
 
 **27 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
 

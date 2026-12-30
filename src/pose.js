@@ -1,8 +1,9 @@
 // Plays the recorded movements of moves.js on the figures.
-// A pose is 29 numbers: hips 0–2, chest turn 3–6, head turn 7–10, right and left ankle 11–16,
-// then upper arm and forearm directions, right 17–22 and left 23–28, seen from the chest.
+// A pose is 35 numbers: hips 0–2, chest turn 3–6, head turn 7–10, right and left ankle 11–16,
+// then upper arm and forearm directions, right 17–22 and left 23–28, seen from the chest,
+// and the right and left knee 29–34.
 // Figures face +z. The hero and the pedestrians copied from the hero face -z, so they pass `away`.
-const poseSize = 29, askArm = new T.Quaternion().setFromEuler(new T.Euler(-0.75, 0, 0.09));
+const poseSize = 35, askArm = new T.Quaternion().setFromEuler(new T.Euler(-0.75, 0, 0.09));
 function moveFrames(move) {
   if (!move.values) {
     const bytes = Uint8Array.from(atob(move.data), (c) => c.charCodeAt(0));
@@ -22,6 +23,7 @@ function blendPose(a, b, k) {
   const near = [3, 7].map((i) => (a[i] * b[i] + a[i + 1] * b[i + 1] + a[i + 2] * b[i + 2] + a[i + 3] * b[i + 3] < 0 ? -1 : 1));
   return a.map((v, i) => v * (1 - k) + b[i] * k * (i > 2 && i < 7 ? near[0] : i > 6 && i < 11 ? near[1] : 1));
 }
+const poseX = [0, 11, 14, 29, 32], poseZ = [2, 13, 16, 31, 34];
 const moveDone = (rig) => !moves[rig.move].loop && rig.moveTime >= moves[rig.move].seconds;
 function playMove(rig, name, dt, pace = 1) {
   if (rig.move !== name) {
@@ -29,6 +31,13 @@ function playMove(rig, name, dt, pace = 1) {
     rig.fade = rig.pose ? 1 : 0;
     rig.move = name;
     rig.moveTime = moves[name].loop ? rig.phase || 0 : 0;
+    if (rig.before && rig.g) {
+      // Getting up or lying down moves the hips. Move the person along, so that the next movement starts there.
+      const next = movePose(name, rig.moveTime), x = rig.before[0] - next[0], z = rig.before[2] - next[2], turn = rig.g.rotation.y;
+      rig.g.position.x += x * cos(turn) + z * sin(turn);
+      rig.g.position.z += z * cos(turn) - x * sin(turn);
+      rig.before = rig.before.map((v, i) => (poseX.includes(i) ? v - x : poseZ.includes(i) ? v - z : v));
+    }
   }
   rig.moveTime += dt * pace;
   rig.fade = Math.max(0, rig.fade - dt / 0.35);
@@ -46,9 +55,19 @@ function setPose(rig, p) {
   poseInverse.copy(frame.matrix).invert();
   for (const { f, leg, shin, arm, fore } of limbs) {
     const left = f * s > 0 ? 1 : 0, a = 11 + left * 3, u = 17 + left * 6;
-    leg.rotation.y = 0;
-    poseUpper.set(p[a] * s, p[a + 1], p[a + 2] * s).applyMatrix4(poseInverse);
-    reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, s, poseUpper.toArray());
+    // The ankle goes exactly where it was, and the knee as near to its place as the leg allows.
+    poseFore.set(p[a] * s, p[a + 1], p[a + 2] * s).applyMatrix4(poseInverse).sub(leg.position);
+    poseHinge.set(p[a + 18] * s, p[a + 19], p[a + 20] * s).applyMatrix4(poseInverse).sub(leg.position);
+    const reach = Math.min(0.838, poseFore.length()), half = reach / 2;
+    poseFore.normalize();
+    poseHinge.addScaledVector(poseFore, -poseHinge.dot(poseFore));
+    // A straight leg leaves the knee open, so lean forward.
+    poseHinge.add(poseSide.set(0, 0, 0.02 * s).addScaledVector(poseFore, -poseSide.z * poseFore.z)).normalize();
+    poseUpper.copy(poseFore).multiplyScalar(half).addScaledVector(poseHinge, Math.sqrt(0.42 * 0.42 - half * half)).normalize();
+    poseHinge.crossVectors(poseHinge, poseFore).multiplyScalar(s).normalize();
+    poseUpper.negate();
+    leg.quaternion.setFromRotationMatrix(poseBasis.makeBasis(poseHinge, poseUpper, poseSide.crossVectors(poseHinge, poseUpper)));
+    shin.rotation.x = s * 2 * Math.acos(half / 0.42);
     poseUpper.set(p[u] * s, p[u + 1], p[u + 2] * s).normalize();
     poseFore.set(p[u + 3] * s, p[u + 4], p[u + 5] * s).normalize();
     // The elbow folds around one axis. A straight arm leaves it open, so lean towards the usual one.
@@ -59,3 +78,7 @@ function setPose(rig, p) {
     fore.rotation.x = s * -Math.acos(Math.max(-1, Math.min(1, -poseFore.dot(poseUpper))));
   }
 }
+// The hero as playMove wants it. Call it after animateHero, every frame, instead of the usual walk.
+// Set its move and pose to null first to start at once instead of blending from the last movement.
+// The get-up moves end, and the lie-down moves begin, standing at the hero's own position.
+const heroRig = () => (hero.userData.rig ??= { frame: hero, head: heroHead, limbs: hero.userData.limbs, away: true });

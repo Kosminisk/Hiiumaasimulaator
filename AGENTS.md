@@ -104,6 +104,7 @@ Search for these names, since line numbers move.
 | Cars | `e36`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js` |
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
 | Walking and running | `gait`, `walkHero` (steering), `strideHero` (legs, arms, hips) in `body.js`; `animateHero` picks between it, crouching and riding |
+| The men outside Selver | `beggars`, `restBeggar`, `updatePeople` in `town.js`; `rest` says how one sits or sleeps while nobody is near |
 | Looks of people | `heroLook` in `play.js`, `bodyGeo` in `sculpt.js`, `giverLooks` in `action.js` |
 | Shop, weapons, places | `goods`, `gadgets`, `sights`, `clearSpot` in `action.js` |
 | Missions | `storyDrives`, `sideDrives` in `missions.js`; `startDrive`, `updateMissions` in `play.js` |
@@ -129,7 +130,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A plane or boat:** give it a model that faces -z, a row in `craftRules` and an `addCraft` call in `makeCrafts`. `craft` is what the player steers and is never saved. While it is set, `update` calls `steerCraft` instead of walking, `craftKey` takes the keys, and `save` stores the last dry place. Use `insideFerry` for both directions of boat and ferry contact. Like story missions, active mail and net jobs continue after a police fine.
 - **A shop item, weapon or special place:** add an entry to `goods`, `gadgets` or `sights` in `action.js`. Saved games store `sights` by index, so add new ones at the end. Positions go through `clearSpot`, which moves them off roads and buildings.
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
-- **A recorded movement:** add a clip to `clips` in `tools/make_moves.py`, run it, then `playMove(person, "name", dt)` each frame. `person` returns what it needs. Keep the CMU credit at the top of `moves.js`.
+- **A recorded movement:** add a clip to `clips` in `tools/make_moves.py`, run it, then `playMove(person, "name", dt)` each frame. `person` returns what it needs, and `heroRig()` gives the same for the hero. `getUpBack` and `getUpFront` are ready for getting up after a fall. Keep the CMU credit at the top of `moves.js`.
 - **A spoken line:** write it as `Name • text`, give new speakers a voice in `cast` in `make_voices.py`, run `python3 tools/make_voices.py`, then `python3 tools/pack.py`. Lines without a clip stay silent.
 - **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab and 1–4. J and V are for the journal and its activities. Escape and comma open settings during play.
 
