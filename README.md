@@ -8,7 +8,9 @@ Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja 
 
 ## Arendus
 
-Mäng on ühes HTML-failis. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python -m http.server 8123 --bind 127.0.0.1` ning teises terminalis `python test_game.py` (Python Playwright ja Chromium).
+Mäng on ühes HTML-failis. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python test_game.py` (Python Playwright ja Chromium).
+
+Codexi ja Claude'i ühised tööreeglid on failis [AGENTS.md](AGENTS.md).
 
 ## Kaart
 
