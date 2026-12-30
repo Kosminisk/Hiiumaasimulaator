@@ -189,6 +189,39 @@
     <div class="keytips"><span><kbd>↑ ↓</kbd>Vali</span><span><kbd>← →</kbd>Muuda</span><span><kbd>Esc</kbd>Jätka</span></div>
   </footer>
 </dialog>
+<style>
+#start {
+  --ink:#101c29; --gold:#ffe184; --peach:#ff976e; --dim:#c2d1d6;
+  color:#fff9ed; border:0; margin:0; width:100vw; max-width:none; height:100dvh; max-height:none; padding:0;
+  background:linear-gradient(90deg,rgba(8,21,32,.93),rgba(8,21,32,.72) 30%,rgba(7,19,29,0) 66%),linear-gradient(0deg,#071421b8,transparent 34%);
+  font:600 clamp(15px,1.2vw,21px)/1.3 "Segoe UI",system-ui,sans-serif; user-select:none;
+}
+#start::backdrop {background:transparent}
+#start.flat {background:linear-gradient(120deg,#0b1f2e,#1d4458 70%,#c9785c)}
+#start[open] {display:flex;flex-direction:column;justify-content:center;gap:clamp(14px,3.4vh,36px);padding:5vh 5.5vw;overflow:auto}
+#start.behind {visibility:hidden}
+#start h1 {font:italic 1000 clamp(44px,min(9.4vw,17vh),168px)/.86 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.05em;margin:0 0 0 -.03em;text-shadow:0 .03em .16em #0009}
+#start h1 small {display:block;font:700 .2em/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.44em;color:var(--gold);margin:.8em 0 0 .2em}
+#start h1 b {color:var(--peach)}
+#start nav {display:grid;gap:5px;width:min(400px,86vw)}
+#start button {font:inherit;color:inherit;cursor:pointer;border:0;border-radius:4px;background:#142c3dc4;text-align:left;padding:.72em 1.1em;font-weight:700}
+#start button small {display:block;font-size:.74em;font-weight:600;color:var(--dim);margin-top:.15em}
+#start button:hover,#start button:focus {background:#fff7e6;color:var(--ink);box-shadow:inset 5px 0 var(--peach);outline:0}
+#start button:hover small,#start button:focus small {color:#5a6b75}
+#start p {margin:0;font-size:.82em;color:var(--dim)}
+#start [hidden] {display:none}
+@media(max-height:480px){#start h1 small{display:none}#start[open]{gap:10px;padding:2vh 5vw}#start button{padding:.42em .9em}#start p{display:none}}
+</style>
+<dialog id="start" aria-label="Avamenüü">
+  <h1>HIIUMAA<b>.</b><small>SIMULAATOR</small></h1>
+  <nav>
+    <button data-do="play"></button>
+    <button data-do="fresh">Uus mäng</button>
+    <button data-do="settings">Seaded</button>
+    <button data-do="quit">Välju</button>
+  </nav>
+  <p>↑ ↓ vali &nbsp;·&nbsp; Enter kinnita</p>
+</dialog>
 
   <script>
     console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
@@ -2562,7 +2595,7 @@ function useOrbitView() {
   return !firstPerson && !craft && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
 }
 function lookInputMode() {
-  if (!renderer || openingActive || mapOpen || book.open || phone || keysOpen || shop.open ||
+  if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open ||
       optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
@@ -19550,6 +19583,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["bloom", "Valguskuma", true, "Esituled, tänavalaternad ja päike heidavad pehmet kuma."],
       ["blur", "Liikumishägu", true, "Kiirel sõidul muutub teeäär kergelt uduseks. Lülita välja, kui eelistad teravat pilti."],
       ["opening", "Näita introt", true, "Mängi avamisel Hiiumaa avafilm. Säästlikus või 2D-vaates kuvatakse ainult pealkiri."],
+      ["menu", "Näita avamenüüd", true, "Mängu avamisel Jätka, Uus mäng ja Seaded. Välja lülitatuna algab mäng kohe."],
     ], [
       ["master", "Üldhelitugevus", 1, "Muuda kõigi mänguhelide tugevust korraga.", 0, 1],
       ["engine", "Mootor", 1, "Reguleeri mootori häält sõidu ajal.", 0, 1],
@@ -19626,7 +19660,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     presentView();
   }
   function enabled(id) {
-    if (tab === 1 || id === "opening") return true;
+    if (tab === 1 || id === "opening" || id === "menu") return true;
     return !!renderer && (!lite || !["reflections","fog","bloom","blur"].includes(id));
   }
   function select(index, scroll = false) {
@@ -21116,7 +21150,7 @@ function renderOpeningWorld(view, dawn, rave, t) {
   function aSceneExtras() {
     // The film stages duplicate these models; the real copies keep their saved positions.
     return [...gulls, ...beggars.map(b => b.body?.g), scene.getObjectByName("Metsareivi metskits"),
-      openingActors.planeSource.obj, openingActors.boatSource.obj];
+      openingActors?.planeSource.obj, openingActors?.boatSource.obj];
   }
 }
 
@@ -21250,6 +21284,100 @@ function stopOpeningSound() {
   bus.disconnect();
 }
 
+// Main menu, shown after the startup film. Game time stands still while it is open.
+const startPanel = document.getElementById("start");
+const { beginMenu, menuFrame, menuOpen } = (() => {
+  const item = (name) => startPanel.querySelector(`[data-do="${name}"]`);
+  let waiting = false, camera, sure = false;
+  // The Windows program has a window of its own to close, a browser tab does not.
+  const ownWindow = !!window.chrome?.webview;
+  const started = () => s.stage > 0 || s.story > 0 || s.seen.length > 1 || s.gems?.length > 0 || s.journal?.task > 0;
+  function beginMenu() {
+    waiting = prefs.menu;
+  }
+  function open() {
+    waiting = false;
+    const old = started(), play = item("play");
+    play.textContent = old ? "Jätka mängu" : "Alusta mängu";
+    if (old) {
+      const line = document.createElement("small");
+      line.textContent = `Lood ${s.story}/${storyDrives.length}  ·  ${s.money} €  ·  Kristallid ${s.gems?.length || 0}/${tokens.length}`;
+      play.append(line);
+    }
+    item("fresh").hidden = !old;
+    item("quit").hidden = !ownWindow;
+    startPanel.classList.toggle("flat", !renderer);
+    startPanel.showModal();
+    play.focus();
+  }
+  function close() {
+    startPanel.close();
+    // The game clock starts here, as it does right after the film.
+    pausedMillis = openingFade = performance.now();
+    keys = {};
+  }
+  function calm() {
+    sure = false;
+    item("fresh").textContent = "Uus mäng";
+  }
+  startPanel.onclick = (e) => {
+    const what = e.target.closest("button")?.dataset.do;
+    if (what !== "fresh") calm();
+    if (what === "play") close();
+    else if (what === "settings") {
+      labels("AVAMENÜÜ", "Tagasi ");
+      openOptions();
+    }
+    else if (what === "quit") { save(); window.close(); }
+    else if (what === "fresh") {
+      if (sure) { calm(); newGame(); close(); }
+      else {
+        sure = true;
+        item("fresh").textContent = "Kustutan vana mängu. Kindel?";
+      }
+    }
+  };
+  function labels(where, back) {
+    optionsPanel.querySelector(".brand span").textContent = where;
+    optionsPanel.querySelector(".resume").firstChild.data = back;
+  }
+  optionsPanel.addEventListener("close", () => labels("MÄNG PAUSIL", "Jätka mängu "));
+  startPanel.oncancel = (e) => e.preventDefault();
+  addEventListener("keydown", (e) => {
+    if (!startPanel.open || optionsPanel.open) return;
+    // The game must not hear these keys. A key still held from the film must not choose either.
+    e.stopImmediatePropagation();
+    if (e.repeat && e.key !== "Tab" && !e.key.startsWith("Arrow")) e.preventDefault();
+    const step = { ArrowDown: 1, s: 1, ArrowUp: -1, w: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const list = [...startPanel.querySelectorAll("button:not([hidden])")];
+    list[(list.indexOf(document.activeElement) + step + list.length) % list.length].focus();
+  }, true);
+  function menuFrame(ms) {
+    if (waiting) open();
+    if (!startPanel.open) return false;
+    startPanel.classList.toggle("behind", optionsPanel.open);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    if (renderer) {
+      // A slow evening circle around Kõpu lighthouse.
+      camera ??= new T.PerspectiveCamera(50, 1, 0.12, 1550);
+      camera.aspect = innerWidth / Math.max(1, innerHeight);
+      const turn = 2.75 + ms / 90000, x = tower.x + sin(turn) * 74, z = tower.z + cos(turn) * 74;
+      camera.position.set(x, Math.max(tower.base + 13, ground(x, z) + 7), z);
+      camera.lookAt(tower.x, tower.base + 9, tower.z);
+      // The tower stands to the right of the menu.
+      camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
+      camera.updateProjectionMatrix();
+      renderOpeningWorld(camera, true, false, ms / 1000);
+      drawOpeningFade(ms);
+    }
+    return true;
+  }
+  return { beginMenu, menuFrame, menuOpen: () => waiting || startPanel.open };
+})();
+
     Object.assign(s, bmwSave(s));
     setupWorld();
     if(renderer){wildlife.setup();setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
@@ -21258,10 +21386,12 @@ function stopOpeningSound() {
     restorePrison();
     applyHelmet();
     beginOpening();
+    beginMenu();
     let last = 0;
     function frame(ms) {
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
+      if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
       if (optionsPanel.open || workPanel) { requestAnimationFrame(frame); return; }
       clock = Math.max(last, (ms - pausedMillis) / 1000);
       const dt = Math.min(0.1, clock - last);

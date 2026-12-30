@@ -4,6 +4,8 @@
 
 Ava Windows x64 arvutis Hiiumaa.exe või tänapäevases brauseris Hiiumaa.html. Internetti pole vaja. EXE salvestab mängu kasutaja rakenduste andmekausta ja avab selle vaikimisi brauseris. Mänguseis salvestub brauserisse, kui brauser seda lubab. Faili asukoha või brauseri muutmisel võib mäng alata algusest.
 
+Avafilmi järel tuleb avamenüü: **Jätka mängu**, **Uus mäng** ja **Seaded**. Uus mäng küsib enne vana kustutamist kinnitust. Menüü saab välja lülitada seadetest, Graafika → Näita avamenüüd.
+
 3D-vaade vajab WebGL 2 tuge. Kui see puudub, avaneb 2D-kaart, kus saab läbida põhiülesande. Kasuta arvutit ja klaviatuuri.
 
 Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase Pompsudel see rattale kinnitada. Ainult rattasõit laeb akut.

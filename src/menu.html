@@ -1,0 +1,33 @@
+<style>
+#start {
+  --ink:#101c29; --gold:#ffe184; --peach:#ff976e; --dim:#c2d1d6;
+  color:#fff9ed; border:0; margin:0; width:100vw; max-width:none; height:100dvh; max-height:none; padding:0;
+  background:linear-gradient(90deg,rgba(8,21,32,.93),rgba(8,21,32,.72) 30%,rgba(7,19,29,0) 66%),linear-gradient(0deg,#071421b8,transparent 34%);
+  font:600 clamp(15px,1.2vw,21px)/1.3 "Segoe UI",system-ui,sans-serif; user-select:none;
+}
+#start::backdrop {background:transparent}
+#start.flat {background:linear-gradient(120deg,#0b1f2e,#1d4458 70%,#c9785c)}
+#start[open] {display:flex;flex-direction:column;justify-content:center;gap:clamp(14px,3.4vh,36px);padding:5vh 5.5vw;overflow:auto}
+#start.behind {visibility:hidden}
+#start h1 {font:italic 1000 clamp(44px,min(9.4vw,17vh),168px)/.86 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.05em;margin:0 0 0 -.03em;text-shadow:0 .03em .16em #0009}
+#start h1 small {display:block;font:700 .2em/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.44em;color:var(--gold);margin:.8em 0 0 .2em}
+#start h1 b {color:var(--peach)}
+#start nav {display:grid;gap:5px;width:min(400px,86vw)}
+#start button {font:inherit;color:inherit;cursor:pointer;border:0;border-radius:4px;background:#142c3dc4;text-align:left;padding:.72em 1.1em;font-weight:700}
+#start button small {display:block;font-size:.74em;font-weight:600;color:var(--dim);margin-top:.15em}
+#start button:hover,#start button:focus {background:#fff7e6;color:var(--ink);box-shadow:inset 5px 0 var(--peach);outline:0}
+#start button:hover small,#start button:focus small {color:#5a6b75}
+#start p {margin:0;font-size:.82em;color:var(--dim)}
+#start [hidden] {display:none}
+@media(max-height:480px){#start h1 small{display:none}#start[open]{gap:10px;padding:2vh 5vw}#start button{padding:.42em .9em}#start p{display:none}}
+</style>
+<dialog id="start" aria-label="Avamenüü">
+  <h1>HIIUMAA<b>.</b><small>SIMULAATOR</small></h1>
+  <nav>
+    <button data-do="play"></button>
+    <button data-do="fresh">Uus mäng</button>
+    <button data-do="settings">Seaded</button>
+    <button data-do="quit">Välju</button>
+  </nav>
+  <p>↑ ↓ vali &nbsp;·&nbsp; Enter kinnita</p>
+</dialog>
