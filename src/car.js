@@ -855,4 +855,5 @@ function updateCars(dt) {
     placeCar(t.car, px, pz, Math.atan2(dx * t.way, -dz * t.way), dt);
     turnWheels(t.car, t.speed * dt, 0);
   }
+  lampTick(dt);
 }

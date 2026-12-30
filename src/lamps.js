@@ -1,0 +1,93 @@
+// Working brake, reverse and indicator lights for every car, whatever its model.
+// The lamps are found from the red and amber glass of the finished body.
+const { lampTick, setLamps } = (() => {
+  let paints, plane;
+  function setup() {
+    const map = canvasTexture(64, 64, (g) => {
+      const glow = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+      glow.addColorStop(0, "rgba(255,255,255,1)");
+      glow.addColorStop(0.28, "rgba(255,255,255,.75)");
+      glow.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = glow;
+      g.fillRect(0, 0, 64, 64);
+    });
+    const make = (r, g, b) => new T.MeshBasicMaterial({ map, color: new T.Color(r, g, b), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    paints = { brake: make(3, 0.12, 0.08), back: make(1.7, 1.7, 1.55), turn: make(2.6, 0.95, 0.05) };
+    plane = new T.PlaneGeometry(1, 1);
+  }
+  const middle = new T.Vector3();
+  function lampsOf(car, material, front) {
+    // The middle and the outer face of the glass on the left and on the right.
+    const spots = [-1, 1].map(() => ({ x: 0, y: 0, z: 0, n: 0, end: 0 })), turn = car.matrixWorld.clone().invert();
+    car.traverse((m) => {
+      if (!m.isMesh || m.material !== material) return;
+      const at = m.geometry.attributes.position, here = turn.clone().multiply(m.matrixWorld);
+      for (let i = 0; i < at.count; i++) {
+        middle.fromBufferAttribute(at, i).applyMatrix4(here);
+        if (Math.abs(middle.x) < 0.3 || (front ? middle.z > -1.2 : middle.z < 1.2)) continue;
+        const one = spots[+(middle.x > 0)];
+        one.x += middle.x;
+        one.y += middle.y;
+        one.n++;
+        if (Math.abs(middle.z) > Math.abs(one.end)) one.end = middle.z;
+      }
+    });
+    return spots.map(({ x, y, n, end }) => (n ? [x / n, y / n, end + Math.sign(end) * 0.012] : null));
+  }
+  function build(car) {
+    if (!paints) setup();
+    car.updateMatrixWorld(true);
+    const set = { brake: [], back: [], left: [], right: [] }, shell = car.userData.shell;
+    const red = lampsOf(car, carParts.red, false), amber = lampsOf(car, carParts.amber, false), nose = lampsOf(car, carParts.amber, true);
+    const add = (list, paint, [x, y, z], w, h) => {
+      const m = model(shell, plane, paints[paint], x, y, z, w, h);
+      m.visible = m.castShadow = false;
+      m.renderOrder = 3;
+      list.push(m);
+    };
+    for (const i of [0, 1]) {
+      if (!red[i]) continue;
+      const side = [set.left, set.right][i], f = i ? 1 : -1, [x, y, z] = red[i];
+      add(set.brake, "brake", red[i], 0.5, 0.36);
+      add(set.back, "back", [x - f * 0.13, y - 0.03, z + 0.01], 0.24, 0.2);
+      add(side, "turn", amber[i] || [x + f * 0.09, y + 0.03, z + 0.012], 0.34, 0.26);
+      add(side, "turn", nose[i] || [x * 1.12, y - 0.04, -Math.abs(z) + 0.04], 0.32, 0.26);
+    }
+    return set;
+  }
+  function setLamps(car, brake, back, left, right) {
+    if (car.userData.kit?.bike || !car.userData.shell) return;
+    const set = (car.userData.lamps ??= build(car));
+    for (const m of set.brake) m.visible = brake;
+    for (const m of set.back) m.visible = back;
+    for (const m of set.left) m.visible = left;
+    for (const m of set.right) m.visible = right;
+  }
+  let side = 0, held = 0, last = null;
+  function lampTick(dt) {
+    if (last && last !== myCar) setLamps(last, false, false, false, false);
+    last = myCar;
+    const on = clock % 0.8 < 0.45;
+    if (!s.car) {
+      side = held = 0;
+      setLamps(myCar, false, false, false, false);
+    } else {
+      const go = +!!(keys.w || keys.arrowup), stop = +!!(keys.s || keys.arrowdown), speed = Math.abs(velocity);
+      // The indicator follows a slow, steady turn and ends when the wheel is straight again.
+      const turning = speed < 13 && Math.abs(steerNow) > 0.45 ? Math.sign(steerNow) : 0;
+      held = turning ? Math.min(0.5, held + dt) : Math.max(0, held - dt * 1.5);
+      if (turning && held > 0.18) side = turning;
+      else if (!held) side = 0;
+      const hazard = outOfFuel() || Math.abs(ride.stuck) > 1.5;
+      setLamps(myCar, !!keys[" "] || (stop && velocity > 0.4) || (go && velocity < -0.4) || (!go && !stop && speed < 0.1),
+        velocity < -0.2 && !!stop, on && (hazard || side < 0), on && (hazard || side > 0));
+    }
+    for (const t of traffic) {
+      if (!t.car.visible) continue;
+      const slower = t.speed < (t.lampSpeed ?? 0) - 0.01 || t.speed < 0.3, stuck = t.stall > clock && on;
+      t.lampSpeed = t.speed;
+      setLamps(t.car, slower, false, stuck, stuck);
+    }
+  }
+  return { lampTick, setLamps };
+})();
