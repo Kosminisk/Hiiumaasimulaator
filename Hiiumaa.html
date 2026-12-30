@@ -9878,7 +9878,7 @@ storyDrives.push(
     steps: [
       { text: "Roni Kõpu rõdule. Ava E-ga binokkel ja otsi merelt punast paati", to: 4, scopeBoat: true,
         say: "Majakavaht • Meretäht on leitud! Tule alla ja ütle, kus sa teda nägid." },
-      { text: "Mine alla ja teata leiust majakavahile", to: 4, foot: true, reportBoat: true,
+      { text: "Mine alla ja teata leiust majakavahile", to: 4, foot: true, stop: true, reportBoat: true,
         say: "Majakavaht • Sain suuna kätte. Saadan sadamasse teate, aitäh." },
     ],
   },
@@ -11630,6 +11630,7 @@ function driveTarget() {
   // Map position of the current step, or null when there is none.
   if (!drive) return null;
   const step = drive.steps[drive.step];
+  if (step.reportBoat) return giverSpot();
   if (step.take) {
     const car = findPlate(step.take);
     if (!car) return step.from;
