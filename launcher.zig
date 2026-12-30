@@ -14,6 +14,7 @@ const Class = extern struct {
 };
 const Placement = extern struct { length: u32 = @sizeOf(Placement), flags: u32 = 0, show: u32 = 0, min: [2]i32 = .{ 0, 0 }, max: [2]i32 = .{ 0, 0 }, normal: Rect = .{} };
 const Monitor = extern struct { size: u32 = @sizeOf(Monitor), monitor: Rect = .{}, work: Rect = .{}, flags: u32 = 0 };
+const Flash = extern struct { size: u32 = @sizeOf(Flash), hwnd: w.HWND, flags: u32 = 2, count: u32 = 3, timeout: u32 = 0 };
 extern "shell32" fn ShellExecuteW(?w.HWND, ?Str, Str, ?Str, ?Str, i32) callconv(api) usize;
 extern "user32" fn MessageBoxW(?w.HWND, Str, Str, u32) callconv(api) i32;
 extern "user32" fn RegisterClassExW(*const Class) callconv(api) u16;
@@ -24,6 +25,7 @@ extern "user32" fn DestroyWindow(w.HWND) callconv(api) i32;
 extern "user32" fn PostQuitMessage(i32) callconv(api) void;
 extern "user32" fn GetMessageW(*Message, ?w.HWND, u32, u32) callconv(api) i32;
 extern "user32" fn PostMessageW(?w.HWND, u32, usize, isize) callconv(api) i32;
+extern "user32" fn SendMessageTimeoutW(w.HWND, u32, usize, isize, u32, u32, *usize) callconv(api) isize;
 extern "user32" fn TranslateMessage(*const Message) callconv(api) i32;
 extern "user32" fn DispatchMessageW(*const Message) callconv(api) isize;
 extern "user32" fn GetClientRect(w.HWND, *Rect) callconv(api) i32;
@@ -45,7 +47,7 @@ extern "user32" fn AllowSetForegroundWindow(u32) callconv(api) i32;
 extern "user32" fn SetForegroundWindow(w.HWND) callconv(api) i32;
 extern "user32" fn IsIconic(w.HWND) callconv(api) i32;
 extern "user32" fn IsZoomed(w.HWND) callconv(api) i32;
-extern "user32" fn FlashWindow(w.HWND, i32) callconv(api) i32;
+extern "user32" fn FlashWindowEx(*const Flash) callconv(api) i32;
 extern "kernel32" fn CreateMutexW(?*anyopaque, i32, Str) callconv(api) ?w.HANDLE;
 extern "kernel32" fn ReleaseMutex(w.HANDLE) callconv(api) i32;
 extern "kernel32" fn WaitForSingleObject(w.HANDLE, u32) callconv(api) u32;
@@ -100,6 +102,7 @@ const activate_existing: u32 = 0x8001; // WM_APP + 1
 const bounds_file = "window.json";
 const WindowState = struct { bounds: Rect, maximized: bool = false };
 var normal_bounds: ?Rect = null;
+var normal_maximized = false;
 var window_dir: ?std.fs.Dir = null;
 
 fn environmentReady(_: *Object, result: i32, environment: ?*Object) callconv(api) i32 {
@@ -167,7 +170,7 @@ fn fit() void {
 // One launcher per app-data profile in this Windows session. Try the mutex
 // again if the first process exits before handing off its window.
 fn acquire(mutex: w.HANDLE, class: Str) !bool {
-    for (0..100) |_| {
+    for (0..50) |_| {
         switch (WaitForSingleObject(mutex, 80)) {
             0, 0x80 => return true, // WAIT_OBJECT_0 / WAIT_ABANDONED
             0x102 => {}, // WAIT_TIMEOUT
@@ -180,7 +183,9 @@ fn acquire(mutex: w.HANDLE, class: Str) !bool {
             // Windows can deny foreground stealing. Pass the shell's grant to
             // the first process when available; the first flashes if denied.
             _ = AllowSetForegroundWindow(owner);
-            if (PostMessageW(other, activate_existing, 0, 0) != 0) return false;
+            var accepted: usize = 0;
+            // Do not mistake a queued message to a closing window for a handoff.
+            if (SendMessageTimeoutW(other, activate_existing, 0, 0, 0x23, 80, &accepted) != 0 and accepted == 1) return false;
         }
     }
     return error.Instance;
@@ -226,8 +231,12 @@ fn sameBytes(dir: std.fs.Dir, name: []const u8, bytes: []const u8) !bool {
 fn fitsWorkArea(bounds: Rect, work: Rect) bool {
     const width = @as(i64, bounds.right) - bounds.left;
     const height = @as(i64, bounds.bottom) - bounds.top;
-    return width >= 320 and height >= 240 and bounds.left >= work.left and bounds.top >= work.top and
-        bounds.right <= work.right and bounds.bottom <= work.bottom;
+    // GetWindowRect includes invisible resize borders, especially at high DPI.
+    // Keep snap-to-edge positions while still rejecting genuinely offscreen windows.
+    const inset: i64 = 32;
+    return width >= 320 and height >= 240 and
+        @as(i64, bounds.left) >= @as(i64, work.left) - inset and @as(i64, bounds.top) >= @as(i64, work.top) - inset and
+        @as(i64, bounds.right) <= @as(i64, work.right) + inset and @as(i64, bounds.bottom) <= @as(i64, work.bottom) + inset;
 }
 
 fn validBounds(bounds: Rect) bool {
@@ -258,9 +267,7 @@ fn saveWindow(hwnd: w.HWND) void {
     rememberBounds(hwnd);
     const bounds = normal_bounds orelse return;
     const memory = std.heap.page_allocator;
-    var placement = Placement{};
-    if (GetWindowLongPtrW(hwnd, -16) & frame == 0) placement = before else _ = GetWindowPlacement(hwnd, &placement);
-    const settings = WindowState{ .bounds = bounds, .maximized = placement.show == 3 or placement.flags & 2 != 0 };
+    const settings = WindowState{ .bounds = bounds, .maximized = normal_maximized };
     const json = std.json.stringifyAlloc(memory, settings, .{}) catch return;
     defer memory.free(json);
     _ = writeIfChanged(dir, bounds_file, json) catch return;
@@ -271,6 +278,10 @@ fn windowEvent(hwnd: w.HWND, message: u32, wparam: usize, lparam: isize) callcon
         0x0003 => rememberBounds(hwnd), // Moved.
         0x0005 => { // Resized.
             fit();
+            // Ignore minimization and the transient borderless fullscreen size.
+            if (GetWindowLongPtrW(hwnd, -16) & frame != 0) {
+                if (wparam == 2) normal_maximized = true else if (wparam == 0) normal_maximized = false;
+            }
             rememberBounds(hwnd);
         },
         0x0010 => { // Closing.
@@ -286,7 +297,8 @@ fn windowEvent(hwnd: w.HWND, message: u32, wparam: usize, lparam: isize) callcon
         },
         activate_existing => {
             if (IsIconic(hwnd) != 0) _ = ShowWindow(hwnd, 9); // SW_RESTORE
-            if (SetForegroundWindow(hwnd) == 0) _ = FlashWindow(hwnd, 1);
+            if (SetForegroundWindow(hwnd) == 0) _ = FlashWindowEx(&.{ .hwnd = hwnd });
+            return 1;
         },
         0x0007 => if (controller) |c| { // Focused: give the keyboard to the game.
             _ = call(c, 12, .{@as(i32, 0)});
@@ -343,7 +355,8 @@ fn launch() !void {
     const bounds = if (settings) |saved| saved.bounds else Rect{ .left = usual, .top = usual, .right = usual + 1280, .bottom = usual + 760 };
     window = CreateWindowExW(0, class_name_w.ptr, wide("Hiiumaa simulaator"), 0x02CF0000, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, null, null, instance, null) orelse return error.Window;
     rememberBounds(window);
-    _ = ShowWindow(window, if (settings != null and !settings.?.maximized) 1 else 3);
+    normal_maximized = if (settings) |saved| saved.maximized else true;
+    _ = ShowWindow(window, if (normal_maximized) 3 else 1);
     startView(memory, dir) catch inBrowser();
     var message: Message = undefined;
     while (GetMessageW(&message, null, 0, 0) > 0) {
@@ -383,6 +396,7 @@ test "HTML is unchanged unless its bytes differ" {
 test "saved bounds accept a negative-coordinate monitor but reject corrupted or offscreen rectangles" {
     const work = Rect{ .left = -1920, .top = 0, .right = 0, .bottom = 1040 };
     try std.testing.expect(fitsWorkArea(.{ .left = -1800, .top = 70, .right = -600, .bottom = 900 }, work));
+    try std.testing.expect(fitsWorkArea(.{ .left = -1932, .top = -12, .right = -950, .bottom = 1052 }, work));
     try std.testing.expect(!fitsWorkArea(.{ .left = -1800, .top = 70, .right = 50, .bottom = 900 }, work));
     try std.testing.expect(!fitsWorkArea(.{ .left = 900, .right = 600, .bottom = 900 }, work));
     try std.testing.expect(!fitsWorkArea(.{ .left = -200, .right = 0, .bottom = 900 }, work));
