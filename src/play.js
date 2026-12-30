@@ -381,12 +381,12 @@ function updatePolice(dt) {
 function sirenSound(level) {
   if (!level && !siren) return;
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     if (!siren) {
       const tone = audioCtx.createOscillator(), gain = audioCtx.createGain();
       tone.type = "triangle";
       gain.gain.value = 0;
-      tone.connect(gain).connect(audioCtx.destination);
+      tone.connect(gain).connect(audioGroups.effects);
       tone.start();
       siren = { tone, gain };
     }

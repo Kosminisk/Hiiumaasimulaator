@@ -23,6 +23,22 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        # The pause dialog owns the keyboard and leaves movement and game time alone.
+        page.keyboard.press("Escape")
+        assert page.evaluate("optionsPanel.open")
+        paused = page.evaluate("[clock,s.x,s.y,s.money]")
+        page.keyboard.press("w")
+        page.keyboard.press("2")
+        page.locator('[data-option="engine"] input').press("ArrowLeft")
+        assert page.evaluate("prefs.engine===.95 && audioLevels.engine===.95 && prefs.master===1")
+        assert page.evaluate("[clock,s.x,s.y,s.money]") == paused
+        assert page.evaluate("JSON.parse(localStorage.hiiuSettings).engine===.95")
+        page.locator("#options .reset").click()
+        assert page.evaluate("prefs.engine===.95")
+        page.locator("#options .reset").click()
+        assert page.evaluate("prefs.engine===1")
+        page.keyboard.press("Escape")
+        assert page.evaluate("!optionsPanel.open && !keys.w")
         if "disable" not in mode:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")

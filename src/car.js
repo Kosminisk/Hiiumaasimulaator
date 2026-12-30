@@ -664,7 +664,7 @@ function engineSound() {
     return;
   }
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     if (!engine) {
       const gain = audioCtx.createGain(),
         filter = audioCtx.createBiquadFilter(),
@@ -677,7 +677,7 @@ function engineSound() {
         });
       gain.gain.value = 0;
       filter.type = "lowpass";
-      filter.connect(gain).connect(audioCtx.destination);
+      filter.connect(gain).connect(audioGroups.engine);
       engine = { gain, filter, notes };
     }
     // Five gears: the note climbs, then drops on each change.

@@ -1,0 +1,250 @@
+// Device preferences are separate from save files and journal backups.
+const optionsPanel = document.getElementById("options");
+let pausedMillis = 0;
+const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoice } = (() => {
+  const panel = optionsPanel, list = panel.querySelector(".choices"),
+    note = panel.querySelector(".note"), tabs = [...panel.querySelectorAll("nav button")];
+  const groups = [
+    [
+      ["quality", "Pildi kvaliteet", 0, "Automaatne režiim valib arvutile sobiva kvaliteedi. Säästlik režiim vähendab varje ja peegeldusi.", ["Automaatne","Detailne","Säästlik"]],
+      ["brightness", "Heledus", 1, "Muuda mängupildi heledust. Menüüd ja tekstid jäävad sama heledaks.", .7, 1.3],
+      ["weather", "Ilm", 0, "Vaheta ilma kohe või lase sellel saare kella järgi muutuda. Mängus teeb sama klahv Y.", ["Automaatne","Vihm","Selge"]],
+      ["reflections", "Merepeegeldused", true, "Ranniku lähedal peegelduvad vees laevad, kivid ja puud."],
+      ["fog", "Ruumiline udu", true, "Puude vahelt läbi udu paistvad päikesekiired muudavad maastiku sügavamaks."],
+      ["bloom", "Valguskuma", true, "Esituled, tänavalaternad ja päike heidavad pehmet kuma."],
+      ["blur", "Liikumishägu", true, "Kiirel sõidul muutub teeäär kergelt uduseks. Lülita välja, kui eelistad teravat pilti."],
+    ], [
+      ["master", "Üldhelitugevus", 1, "Muuda kõigi mänguhelide tugevust korraga.", 0, 1],
+      ["engine", "Mootor", 1, "Reguleeri mootori häält sõidu ajal.", 0, 1],
+      ["effects", "Heliefektid", 1, "Kell, sireen ja muud tegevuste helid.", 0, 1],
+      ["speech", "Kõne tugevus", 1, "Muuda tegelaste kõne helitugevust. Subtiitrid jäävad nähtavale.", 0, 1],
+      ["voices", "Tegelaste hääled", true, "Lülita tegelaste kõne sisse või välja. Mängus teeb sama klahv K."],
+    ], [
+      ["steering", "Rooli tundlikkus", 1, "Suurem väärtus muudab sõidukiga pööramise kiiremaks. Jalgsi liikumine ei muutu.", .7, 1.3],
+      ["invert", "Vaheta vasak ja parem", false, "Vaheta sõidukit juhtides A ja D ning nooleklahvide suunad."],
+      ["distance", "Kaamera kaugus", 1, "Too kaamera lähemale või vii kaugemale. Seina ees liigub see ise lähemale.", .8, 1.35],
+      ["follow", "Kaamera jälgimiskiirus", 1, "Suurem väärtus pöörab kaamera kiiremini liikumise suunda.", .65, 1.5],
+    ],
+  ];
+  const prefs = {}, all = groups.flat();
+  let stored;
+  try { stored = JSON.parse(localStorage.hiiuSettings); } catch {}
+  for (const [id,,initial,,min,max] of all) {
+    const value = stored?.[id];
+    if (typeof initial === "boolean") prefs[id] = typeof value === "boolean" ? value : initial;
+    else if (Array.isArray(min)) prefs[id] = Number.isInteger(value) && min[value] ? value : initial;
+    else prefs[id] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : initial;
+  }
+  let tab = 0, selected = 0, began = 0, autoLite = false, confirming = false;
+  function savePrefs() {
+    try {
+      localStorage.hiiuSettings = JSON.stringify(prefs);
+      note.textContent = "✓  Salvestatud";
+    } catch { note.textContent = "Kehtib kuni mängu sulgemiseni"; }
+  }
+  function setQualityChoice(n) {
+    if (n && slowFrames >= 0) autoLite = lite;
+    prefs.quality = n;
+    if (!renderer) return;
+    slowFrames = n || autoLite ? -1 : 0;
+    const low = n ? n === 2 : autoLite;
+    if (low !== lite) quality(low);
+  }
+  function mixSound() {
+    applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech);
+  }
+  function setupOptions() {
+    prefs.voices = !voiceOff;
+    autoLite = lite;
+    // setupWorld installs its resize handler before this one.
+    addEventListener("resize", () => { if (panel.open) preview("resize"); });
+    setQualityChoice(prefs.quality);
+    mixSound();
+  }
+  function preview(id) {
+    if (!renderer) return;
+    if (id === "quality" || id === "weather" || !id) {
+      setWeatherMode(prefs.weather);
+      atmosphereTick(0);
+    }
+    if (id === "distance" || !id) {
+      animatePlayer(0);
+      scene.userData.sky?.position.copy(camera.position);
+    }
+    updateLook();
+    reflectSea();
+    present();
+  }
+  function enabled(id) {
+    if (tab === 1) return true;
+    return !!renderer && (!lite || !["reflections","fog","bloom","blur"].includes(id));
+  }
+  function select(index, scroll = false) {
+    selected = index;
+    Array.from(list.children).forEach((row,i) => row.classList.toggle("selected", i === index));
+    const [id,title,,text] = groups[tab][index];
+    panel.querySelector("aside strong").textContent = title;
+    panel.querySelector("aside div").textContent = enabled(id) ? text : renderer ?
+      "Vali detailne pildikvaliteet, et seda efekti kasutada." : "Selle seade jaoks on vaja 3D-vaadet.";
+    if (scroll) list.children[index].scrollIntoView({ block:"nearest" });
+  }
+  const reset = panel.querySelector(".reset");
+  function cancelReset() {
+    confirming = false;
+    reset.textContent = "↺  Taasta algseaded";
+  }
+  function change(index, direction, value) {
+    const [id,,,,min,max] = groups[tab][index];
+    if (!enabled(id)) return;
+    cancelReset();
+    if (Array.isArray(min)) prefs[id] = (prefs[id] + direction + min.length) % min.length;
+    else if (typeof prefs[id] === "boolean") prefs[id] = !prefs[id];
+    else prefs[id] = value ?? Math.min(max, Math.max(min, Math.round(prefs[id]*100 + direction*5)/100));
+    if (id === "quality") setQualityChoice(prefs.quality);
+    if (id === "voices" && prefs.voices === voiceOff) toggleVoice();
+    if (tab === 1) mixSound();
+    else if (tab === 0 || id === "distance") preview(id);
+    savePrefs();
+    refresh();
+  }
+  function refresh() {
+    groups[tab].forEach(([id,,,,min], i) => {
+      const row = list.children[i], value = prefs[id], disabled = !enabled(id);
+      row.classList.toggle("locked",disabled);
+      row.querySelectorAll("input,button").forEach(el => el.disabled = disabled);
+      if (Array.isArray(min)) {
+        const button = row.querySelector(".value");
+        button.textContent = min[value];
+        button.setAttribute("aria-label", groups[tab][i][1] + ", " + min[value]);
+      } else if (typeof value === "boolean") row.querySelector(".switch").setAttribute("aria-checked", String(value && !disabled));
+      else {
+        row.querySelector("input").value = value;
+        row.querySelector("output").textContent = Math.round(value * 100) + "%";
+      }
+    });
+    select(selected);
+  }
+  function showTab(i) {
+    tab = i;
+    if (!renderer) note.textContent = i === 1 ? "" : "Vajab 3D-vaadet";
+    selected = 0;
+    cancelReset();
+    tabs.forEach((button,j) => button.setAttribute("aria-pressed", String(j === tab)));
+    list.replaceChildren();
+    groups[i].forEach(([id,title,initial,,min,max], index) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.dataset.option = id;
+      const label = document.createElement("span"), controls = document.createElement("div");
+      label.textContent = title;
+      controls.className = "adjust";
+      row.append(label,controls);
+      const button = (text, name, type, step) => {
+        const b = document.createElement("button");
+        b.className = type;
+        b.setAttribute("aria-label",name);
+        b.textContent = text;
+        b.onclick = () => change(index,step);
+        controls.append(b);
+        return b;
+      };
+      if (Array.isArray(min)) {
+        button("‹",title + ", eelmine","prev",-1);
+        button("",title,"value",1);
+        button("›",title + ", järgmine","next",1);
+      } else if (typeof initial === "boolean") {
+        button("",title,"switch",1).setAttribute("role","switch");
+      } else {
+        const range = document.createElement("input");
+        Object.assign(range,{type:"range",min,max,step:.05});
+        range.setAttribute("aria-label",title);
+        range.oninput = () => change(index,0,range.valueAsNumber);
+        controls.append(range,document.createElement("output"));
+      }
+      row.onpointerenter = () => select(index);
+      row.addEventListener("focusin", () => select(index));
+      row.onclick = e => {
+        select(index);
+        if (!e.target.closest("button,input") && typeof min !== "number") change(index,1);
+      };
+      list.append(row);
+    });
+    list.scrollTop = 0;
+    refresh();
+  }
+  function openOptions() {
+    if (panel.open) return;
+    began = performance.now();
+    keys = {};
+    quiet();
+    note.textContent = "";
+    prefs.voices = !voiceOff;
+    if (!prefs.quality) autoLite = lite;
+    canvas.style.visibility = renderer ? "hidden" : "";
+    panel.showModal();
+    showTab(renderer ? 0 : 1);
+    panel.focus({preventScroll:true});
+  }
+  function resume() {
+    if (!panel.open) return;
+    const delta = performance.now() - began;
+    pausedMillis += delta;
+    if (race) race.start += delta;
+    panel.close();
+    canvas.style.visibility = "";
+    keys = {};
+  }
+  function optionsKey(e) {
+    if (panel.open) {
+      const k = e.key;
+      if (k === "Tab") return true;
+      if (k === "Enter" && e.target === panel) {
+        e.preventDefault();
+        if (!e.repeat) change(selected,1);
+        return true;
+      }
+      if (k === "Escape" || k === ",") { e.preventDefault(); if (!e.repeat) resume(); }
+      else if (k === "ArrowDown" || k === "ArrowUp") {
+        e.preventDefault();
+        select((selected + (k === "ArrowDown" ? 1 : -1) + list.children.length) % list.children.length,true);
+        list.children[selected].querySelector("input,button:not(.prev)")?.focus({preventScroll:true});
+      } else if (k === "ArrowLeft" || k === "ArrowRight") {
+        e.preventDefault();
+        change(selected,k === "ArrowLeft" ? -1 : 1);
+      } else if (k === "1" || k === "2" || k === "3") showTab(+k-1);
+      return true;
+    }
+    // A held movement key must be pressed again after closing the menu.
+    if (e.repeat && !keys[e.key.toLowerCase()] && /^(w|a|s|d|e|shift| |arrow(up|down|left|right))$/i.test(e.key) && !mapOpen) return true;
+    if (intro || shop.open || shopping || (mapOpen && renderer)) return false;
+    if (e.key !== "Escape" && e.key !== ",") return false;
+    e.preventDefault();
+    if (!e.repeat) {
+      if (keysOpen || phone) keysOpen = phone = false;
+      else openOptions();
+    }
+    return true;
+  }
+  tabs.forEach((button,i) => button.onclick = () => showTab(i));
+  panel.oncancel = e => { e.preventDefault(); resume(); };
+  panel.addEventListener("pointerdown", e => {
+    if (e.target === panel) panel.focus({preventScroll:true});
+  });
+  panel.querySelector(".resume").onclick = resume;
+  reset.onclick = () => {
+    if (!confirming) {
+      confirming = true;
+      reset.textContent = "Taasta kõik seaded?";
+      return;
+    }
+    for (const [id,,initial] of all) prefs[id] = initial;
+    if (voiceOff) toggleVoice();
+    setQualityChoice(0);
+    mixSound();
+    preview();
+    cancelReset();
+    refresh();
+    savePrefs();
+  };
+  return { prefs,savePrefs,openOptions,setupOptions,optionsKey,setQualityChoice };
+})();

@@ -8,7 +8,7 @@ Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…
 
 ![Rattur Kärdla Selveri ees](docs/Hiiumaa.png)
 
-**Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **Tab** näitab teisi klahve.
+**Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **Esc** peatab mängu ja avab seaded. **Tab** näitab teisi klahve.
 
 **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 

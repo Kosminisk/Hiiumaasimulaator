@@ -30,6 +30,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 
 | File | What it is |
 |---|---|
+| `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
 | `game.html` | Source: data, rules, quest, input, 2D map |
 | `scooter.js`, `scooter-model.js` | Kärdla shop, garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and album mode switch |
@@ -116,7 +117,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A shop item, weapon or special place:** add an entry to `goods`, `gadgets` or `sights` in `action.js`. Saved games store `sights` by index, so add new ones at the end. Positions go through `clearSpot`, which moves them off roads and buildings.
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
 - **A spoken line:** write it as `Name • text`, give new speakers a voice in `cast` in `make_voices.py`, run `python3 tools/make_voices.py`, then `python3 tools/pack.py`. Lines without a clip stay silent.
-- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab and 1–4. J and V are for the journal and its activities.
+- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab and 1–4. J and V are for the journal and its activities. Escape and comma open settings during play.
 
 ## Agreed limits
 

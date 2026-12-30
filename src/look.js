@@ -579,7 +579,7 @@ function makeSeaReflection(sea, uniforms) {
   return () => {
     const eye = camera.position,
       coastDistance = sample(shoreGap, eye.x, eye.z);
-    uniforms.seaStrength.value = lite || eye.y <= level + 0.1
+    uniforms.seaStrength.value = lite || !prefs.reflections || eye.y <= level + 0.1
       ? 0 : 1 - smooth(38, 65, coastDistance);
     if (!uniforms.seaStrength.value) {
       last = -Infinity;
@@ -1691,6 +1691,7 @@ function makePost() {
       {
         src: { value: null },
         glow: { value: null },
+        bloom: { value: false },
         sunSpot: { value: new T.Vector3() },
         extra: { value: 1 },
         time: windTime,
@@ -1755,7 +1756,7 @@ function makePost() {
         return mix(c,mist,clamp(mass*weight*.27,0.,.26))
           +lightTint*(lit*weight*(.11+.56*forward));
       }
-      uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra;void main(){
+      uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra;uniform bool bloom;void main(){
         vec3 c=texture2D(src,vUv).rgb;
         if(extra>.5){
           vec3 p=atPoint(vUv);
@@ -1776,9 +1777,9 @@ function makePost() {
             c/=samples;
           }
           if(length(p)<65.)c*=contact(p,seed*.78);
-          c=scatter(c,p,seed);
-          c+=texture2D(glow,vUv).rgb*(.23+.065*rain);
-          if(sunSpot.z>0.){vec2 d=(sunSpot.xy-vUv)/20.;vec2 p=vUv;vec3 ray=vec3(0.);
+          if(density>0.)c=scatter(c,p,seed);
+          if(bloom)c+=texture2D(glow,vUv).rgb*(.23+.065*rain);
+          if(bloom && sunSpot.z>0.){vec2 d=(sunSpot.xy-vUv)/20.;vec2 p=vUv;vec3 ray=vec3(0.);
             for(int i=0;i<20;i++){p+=d;ray+=texture2D(glow,p).rgb*(1.-float(i)/20.);}
             c+=ray*vec3(1.,.8,.5)*.03*sunSpot.z;}}
         vec2 q=vUv-.5;c*=1.-dot(q,q)*.62;
@@ -1806,9 +1807,11 @@ function resizePost(w, h) {
   glowB.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
 }
 function present() {
+  renderer.toneMappingExposure = 0.95 * prefs.brightness;
   renderer.setRenderTarget(frameTarget);
   renderer.render(scene, camera);
   const { bright, blur, final } = passes;
+  const bloom = !lite && prefs.bloom;
   final.uniforms.depths.value = frameTarget.depthTexture;
   if (!lite) {
     const u = final.uniforms, sun = scene.userData.sun;
@@ -1816,15 +1819,18 @@ function present() {
     u.sunDepth.value = sun.shadow.map?.texture;
     u.shadowView.value.copy(sun.shadow.matrix);
     u.lightTint.value.copy(sun.color).multiplyScalar(sun.intensity * .24);
-    u.density.value = scene.fog.density;
+    // Keep the distance fade that hides scenery culling even without volumetric fog.
+    u.density.value = prefs.fog ? scene.fog.density : 0;
     // Unproject relative to the camera for precise contact shadows.
     u.fromClip.value.copy(camera.matrixWorld).setPosition(0, 0, 0)
       .multiply(camera.projectionMatrixInverse);
     u.previous.value.copy(clipFromWorld);
     clipFromWorld.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const continuous = lastView && lastView.distanceTo(camera.position) < 3;
-    u.shutter.value = continuous && s.car ? .38 * smooth(10, 28, Math.abs(velocity)) : 0;
+    u.shutter.value = prefs.blur && continuous && s.car ? .38 * smooth(10, 28, Math.abs(velocity)) : 0;
     lastView = (lastView || new T.Vector3()).copy(camera.position);
+  }
+  if (bloom) {
     bright.uniforms.src.value = frameTarget.texture;
     bright.draw(glowA);
     for (const spread of [1, 2.2]) {
@@ -1845,7 +1851,8 @@ function present() {
     );
   }
   final.uniforms.src.value = frameTarget.texture;
-  final.uniforms.glow.value = glowA.texture;
+  final.uniforms.bloom.value = bloom;
+  final.uniforms.glow.value = bloom ? glowA.texture : null;
   final.uniforms.extra.value = lite ? 0 : 1;
   final.draw(null);
 }

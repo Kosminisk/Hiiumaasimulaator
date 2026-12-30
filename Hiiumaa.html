@@ -76,6 +76,119 @@
 </style>
 <dialog id="book" aria-label="Hiiumaa reisipäevik"></dialog>
 
+  <style>
+#options {
+  --ink:#101c29; --gold:#ffe184; --peach:#ff976e; --dim:#c2d1d6;
+  color:#fff9ed; border:none; margin:0; width:100vw; max-width:none;
+  height:100dvh; max-height:none; padding:0;
+  background:linear-gradient(90deg,rgba(8,21,32,.98),rgba(8,21,32,.94) 27%,rgba(9,24,34,.79) 43%,rgba(7,19,29,.1) 76%),
+    linear-gradient(0deg,#071421d9,transparent 45%,#02122045);
+  font:500 clamp(14px,1.14vw,20px)/1.3 "Segoe UI",system-ui,sans-serif;
+  user-select:none;
+}
+#options::backdrop {background:transparent}
+#options[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.4vh,30px);padding:4.7vh 5vw 3.8vh}
+#options button {cursor:pointer;color:inherit;font:inherit;border:0;background:none;padding:0}
+#options :focus-visible {outline:3px solid var(--gold);outline-offset:3px}
+#options header,#options footer,#options nav,#options .brand,#options .row,#options .adjust,#options .keytips {display:flex;align-items:center}
+#options header,#options footer,#options .row {justify-content:space-between}
+#options .brand {gap:13px;font-size:.81em;font-weight:800;letter-spacing:.21em}
+#options .brand span {font-weight:600;letter-spacing:.13em;color:var(--dim);border-left:1px solid #ffffff50;padding-left:17px}
+#options .brand svg {width:3.3em;height:3.3em}
+#options .resume {background:var(--gold);color:var(--ink);font-weight:800;padding:.76em 1.45em;border-radius:4px;box-shadow:0 6px 26px #01101c29}
+#options .resume:hover {background:#fff1b7}
+#options .resume b {margin-left:1em;font-size:1.15em}
+#options main {display:flex;flex-direction:column;justify-content:center;min-height:0;width:min(47vw,780px);min-width:min(495px,90vw)}
+#options h1 {font:italic 1000 clamp(42px,min(7.7vw,10vh),122px)/1 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.052em;margin:0 0 .24em -.035em;text-transform:uppercase}
+#options h1 span {color:var(--peach)}
+#options nav {gap:2em;border-bottom:1px solid #d5faff45;margin-bottom:1em}
+#options nav button {display:flex;align-items:center;gap:.45em;font-size:1.03em;padding:.6em 0 .8em;color:var(--dim);font-weight:700;position:relative}
+#options nav svg {width:1.24em;height:1.24em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#options nav button[aria-pressed=true],#options nav button:hover {color:var(--gold)}
+#options nav button[aria-pressed=true]::after {content:"";position:absolute;inset:auto 0 -2px;height:4px;background:linear-gradient(90deg,var(--gold),var(--peach))}
+#options .choices {display:grid;gap:4px;overflow:auto;scrollbar-color:#ffc278 #122834;min-height:0;overscroll-behavior:contain}
+#options .row {min-height:clamp(41px,6.15vh,70px);border-radius:4px;padding:0 .9em 0 1.15em;background:#142c3dbf;gap:.6em;cursor:pointer;font-weight:600}
+#options .row.selected {background:#fff7e6;color:var(--ink);box-shadow:inset 5px 0 var(--peach)}
+#options .row.locked {opacity:.55;cursor:default}
+#options .adjust {gap:.6em;justify-content:flex-end;color:var(--gold)}
+#options .selected .adjust {color:#95411f}
+#options .adjust button {min-width:1.8em;height:1.8em;font-size:1.16em;font-weight:800;border-radius:4px}
+#options .adjust button:hover {background:#a991762f}
+#options button.value {font-size:.96em;min-width:7.3em;font-weight:700}
+#options .adjust input {width:clamp(88px,11vw,195px);height:22px;cursor:pointer;accent-color:var(--gold);margin:0}
+#options .selected input {accent-color:#c0552a}
+#options output {font-size:.93em;font-weight:700;min-width:3.35em;text-align:right;font-variant-numeric:tabular-nums}
+#options .switch {width:2.55em;height:1.35em!important;background:#75868d!important;border-radius:2em!important;position:relative;font-size:1em!important}
+#options .switch::after {content:"";position:absolute;inset:.19em auto auto .2em;width:.97em;height:.97em;border-radius:50%;background:white}
+#options .switch[aria-checked=true] {background:var(--gold)!important}
+#options .switch[aria-checked=true]::after {left:1.38em;background:var(--ink)}
+#options .selected .switch[aria-checked=true] {background:#ff9968!important}
+#options aside {position:absolute;right:5vw;bottom:15vh;width:min(29vw,420px);text-shadow:0 2px 6px #000;line-height:1.45}
+#options aside strong {display:block;font-weight:800;font-size:1.35em;margin-bottom:.3em;color:var(--gold)}
+#options footer {padding-top:1.2em;border-top:1px solid #fff4;font-size:.89em;font-weight:600}
+#options .keytips {gap:1.7em}
+#options kbd {font:700 .95em system-ui;border:1px solid #ffeecd8c;border-radius:4px;padding:.1em .43em;margin-right:.45em;color:#fff4d8}
+#options .reset {color:var(--dim);padding:.5em 0}
+#options .reset:hover {color:var(--gold)}
+#options .note {font-size:.91em;color:#ffe4a3}
+@media(max-width:850px),(max-height:600px){
+ #options[open]{gap:9px;padding:3vh 4vw;background:linear-gradient(90deg,#091c2bf7,#0b2233eb 55%,#0b1c2a94)}
+ #options main{width:min(610px,92vw);min-width:0;justify-content:flex-start}
+ #options aside,#options .keytips,#options .brand span{display:none}
+ #options h1{font-size:clamp(30px,7vh,54px);margin-bottom:0}
+ #options .row{min-height:41px;padding:0 .6em}
+ #options .resume{padding:.51em .9em}
+ #options nav{gap:1.2em;margin-bottom:8px}
+ #options footer{padding-top:.2em}
+ #options .brand svg{width:2.7em;height:2.7em}
+}
+@media(max-width:490px){
+ #options nav{justify-content:space-between;gap:.3em}
+ #options nav button{font-size:.93em}
+ #options .adjust{gap:.15em}
+ #options .row{font-size:.94em;min-height:48px}
+ #options .note{max-width:48%;text-align:right}
+ #options .resume b{margin-left:.3em}
+ #options[open]{background:#091c2bef}
+ #options aside{display:block;position:static;width:auto;min-height:4.6em;font-size:.92em;grid-row:3}
+ #options[open]{grid-template-rows:auto minmax(0,1fr) auto auto}
+}
+@media(max-height:460px){
+ #options h1,#options aside{display:none}
+ #options[open]{grid-template-rows:auto minmax(0,1fr) auto}
+ #options nav button{padding:.25em 0 .45em}
+}
+</style>
+<dialog id="options" aria-label="Mängu seaded">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#ffe799"/><stop offset="1" stop-color="#ff745b"/></linearGradient></defs>
+        <path fill="url(#sunset)" d="M2 29a22 22 0 1 1 44 0H2zm1 3h42l-2 4H5zm5 7h32l-4 3H12z"/>
+        <path fill="#0b1e2c" d="M17 33l4-16h6l4 16zm2-18v-2l5-4 5 4v2zm2 0h2v4h-2zm4 0h2v4h-2z"/>
+        <path d="M20 24h8" stroke="#ffe8b7" stroke-width="2.6"/>
+      </svg>
+      HIIUMAA <span>MÄNG PAUSIL</span>
+    </div>
+    <button class="resume">Jätka mängu <b aria-hidden="true">▶</b></button>
+  </header>
+  <main>
+    <h1>Seaded<span>.</span></h1>
+    <nav aria-label="Seadete rühmad">
+      <button><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M7 21h10"/></svg>Graafika</button>
+      <button><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Heli</button>
+      <button><svg viewBox="0 0 24 24"><path d="M8 6h8c4 0 5 4 6 11q0 5-6-1H8q-6 6-6 1C3 10 4 6 8 6Z M6 11h4m-2-2v4m7-2h.3m2-2h.3"/></svg>Juhtimine</button>
+    </nav>
+    <div class="choices"></div>
+  </main>
+  <aside><strong></strong><div></div></aside>
+  <footer>
+    <button class="reset">↺ &nbsp; Taasta algseaded</button>
+    <div class="note" role="status"></div>
+    <div class="keytips"><span><kbd>↑ ↓</kbd>Vali</span><span><kbd>← →</kbd>Muuda</span><span><kbd>Esc</kbd>Jätka</span></div>
+  </footer>
+</dialog>
+
   <script>
     console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
@@ -1260,7 +1373,8 @@ THE SOFTWARE.
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
-      const turn = u, gas = -v;
+      const turn = mapOpen || s.foot || s.ride ? u : u * prefs.steering * (prefs.invert ? -1 : 1),
+        gas = -v;
       if (!mapOpen) {
         if (turn || gas || keys[" "]) route = [];
         if (!route.length && s.car) {
@@ -1540,7 +1654,7 @@ THE SOFTWARE.
       );
       box(1125, 714, 290, 1, "#57787c");
       [
-        "WASD / nooled   Liigu",
+        "WASD   Liigu      Esc   Seaded",
         "Klõps kaardil   Sõida kohale",
         "E   Suhtle     B   Ratas / ratsu",
       ].forEach((a, i) => txt(a, 1127, 754 + i * 33, 17, paper));
@@ -1564,7 +1678,7 @@ THE SOFTWARE.
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
-      if (mapKey(e)) return;
+      if (optionsKey(e) || mapKey(e)) return;
       if (s.jail && jailKey(k, e)) return;
       if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
@@ -1588,8 +1702,8 @@ THE SOFTWARE.
       if (e.repeat) return;
       if (k === "y" && renderer) cycleWeather();
       if (k === "q" && renderer) {
-        slowFrames = -1;
-        quality(!lite);
+        setQualityChoice(lite ? 1 : 2);
+        savePrefs();
         say(lite ? "Säästlik graafika" : "Detailne graafika");
       }
       if (renderer && k === "tab") {
@@ -1613,7 +1727,11 @@ THE SOFTWARE.
         if (startStory()) openMission(spot, plan);
         else say("Mine kollase tärniga tegelase juurde. P avab telefoni.");
       }
-      if (k === "k") say(toggleVoice() ? "Hääled sees" : "Hääled väljas");
+      if (k === "k") {
+        prefs.voices = toggleVoice();
+        savePrefs();
+        say(prefs.voices ? "Hääled sees" : "Hääled väljas");
+      }
       if (k === "t") raceKey();
       if (race && ["e", " ", "b"].includes(k)) return;
       if (k === "m" || k === "escape") {
@@ -1886,7 +2004,7 @@ function player() {
 let cameraHeight = null;
 function animatePlayer(dt) {
   camYaw +=
-    Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6));
+    Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6 * prefs.follow));
   const floor = ground(s.x, s.y);
   avatar.position.set(s.x, floor + 0.08 + hop, s.y);
   const kit = rideKit();
@@ -1902,6 +2020,7 @@ function animatePlayer(dt) {
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
+  distance *= prefs.distance;
   for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
       distance = d;
@@ -1918,7 +2037,7 @@ function animatePlayer(dt) {
     cx,
     cameraHeight === null || Math.abs(height - cameraHeight) > 12
       ? height
-      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9),
+      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow),
     cz,
   );
   cameraHeight = camera.position.y;
@@ -1937,7 +2056,7 @@ function animatePlayer(dt) {
 }
 function bell() {
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     const a = audioCtx;
     for (let t of [a.currentTime, a.currentTime + 0.12]) {
       const o = a.createOscillator(),
@@ -1945,7 +2064,7 @@ function bell() {
       o.frequency.value = 1260;
       g.gain.setValueAtTime(0.065, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
-      o.connect(g).connect(a.destination);
+      o.connect(g).connect(audioGroups.effects);
       o.start(t);
       o.stop(t + 0.5);
     }
@@ -3206,7 +3325,7 @@ function makeSeaReflection(sea, uniforms) {
   return () => {
     const eye = camera.position,
       coastDistance = sample(shoreGap, eye.x, eye.z);
-    uniforms.seaStrength.value = lite || eye.y <= level + 0.1
+    uniforms.seaStrength.value = lite || !prefs.reflections || eye.y <= level + 0.1
       ? 0 : 1 - smooth(38, 65, coastDistance);
     if (!uniforms.seaStrength.value) {
       last = -Infinity;
@@ -4318,6 +4437,7 @@ function makePost() {
       {
         src: { value: null },
         glow: { value: null },
+        bloom: { value: false },
         sunSpot: { value: new T.Vector3() },
         extra: { value: 1 },
         time: windTime,
@@ -4382,7 +4502,7 @@ function makePost() {
         return mix(c,mist,clamp(mass*weight*.27,0.,.26))
           +lightTint*(lit*weight*(.11+.56*forward));
       }
-      uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra;void main(){
+      uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra;uniform bool bloom;void main(){
         vec3 c=texture2D(src,vUv).rgb;
         if(extra>.5){
           vec3 p=atPoint(vUv);
@@ -4403,9 +4523,9 @@ function makePost() {
             c/=samples;
           }
           if(length(p)<65.)c*=contact(p,seed*.78);
-          c=scatter(c,p,seed);
-          c+=texture2D(glow,vUv).rgb*(.23+.065*rain);
-          if(sunSpot.z>0.){vec2 d=(sunSpot.xy-vUv)/20.;vec2 p=vUv;vec3 ray=vec3(0.);
+          if(density>0.)c=scatter(c,p,seed);
+          if(bloom)c+=texture2D(glow,vUv).rgb*(.23+.065*rain);
+          if(bloom && sunSpot.z>0.){vec2 d=(sunSpot.xy-vUv)/20.;vec2 p=vUv;vec3 ray=vec3(0.);
             for(int i=0;i<20;i++){p+=d;ray+=texture2D(glow,p).rgb*(1.-float(i)/20.);}
             c+=ray*vec3(1.,.8,.5)*.03*sunSpot.z;}}
         vec2 q=vUv-.5;c*=1.-dot(q,q)*.62;
@@ -4433,9 +4553,11 @@ function resizePost(w, h) {
   glowB.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
 }
 function present() {
+  renderer.toneMappingExposure = 0.95 * prefs.brightness;
   renderer.setRenderTarget(frameTarget);
   renderer.render(scene, camera);
   const { bright, blur, final } = passes;
+  const bloom = !lite && prefs.bloom;
   final.uniforms.depths.value = frameTarget.depthTexture;
   if (!lite) {
     const u = final.uniforms, sun = scene.userData.sun;
@@ -4443,15 +4565,18 @@ function present() {
     u.sunDepth.value = sun.shadow.map?.texture;
     u.shadowView.value.copy(sun.shadow.matrix);
     u.lightTint.value.copy(sun.color).multiplyScalar(sun.intensity * .24);
-    u.density.value = scene.fog.density;
+    // Keep the distance fade that hides scenery culling even without volumetric fog.
+    u.density.value = prefs.fog ? scene.fog.density : 0;
     // Unproject relative to the camera for precise contact shadows.
     u.fromClip.value.copy(camera.matrixWorld).setPosition(0, 0, 0)
       .multiply(camera.projectionMatrixInverse);
     u.previous.value.copy(clipFromWorld);
     clipFromWorld.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const continuous = lastView && lastView.distanceTo(camera.position) < 3;
-    u.shutter.value = continuous && s.car ? .38 * smooth(10, 28, Math.abs(velocity)) : 0;
+    u.shutter.value = prefs.blur && continuous && s.car ? .38 * smooth(10, 28, Math.abs(velocity)) : 0;
     lastView = (lastView || new T.Vector3()).copy(camera.position);
+  }
+  if (bloom) {
     bright.uniforms.src.value = frameTarget.texture;
     bright.draw(glowA);
     for (const spread of [1, 2.2]) {
@@ -4472,7 +4597,8 @@ function present() {
     );
   }
   final.uniforms.src.value = frameTarget.texture;
-  final.uniforms.glow.value = glowA.texture;
+  final.uniforms.bloom.value = bloom;
+  final.uniforms.glow.value = bloom ? glowA.texture : null;
   final.uniforms.extra.value = lite ? 0 : 1;
   final.draw(null);
 }
@@ -6657,7 +6783,7 @@ function engineSound() {
     return;
   }
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     if (!engine) {
       const gain = audioCtx.createGain(),
         filter = audioCtx.createBiquadFilter(),
@@ -6670,7 +6796,7 @@ function engineSound() {
         });
       gain.gain.value = 0;
       filter.type = "lowpass";
-      filter.connect(gain).connect(audioCtx.destination);
+      filter.connect(gain).connect(audioGroups.engine);
       engine = { gain, filter, notes };
     }
     // Five gears: the note climbs, then drops on each change.
@@ -7988,12 +8114,12 @@ function updatePolice(dt) {
 function sirenSound(level) {
   if (!level && !siren) return;
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     if (!siren) {
       const tone = audioCtx.createOscillator(), gain = audioCtx.createGain();
       tone.type = "triangle";
       gain.gain.value = 0;
-      tone.connect(gain).connect(audioCtx.destination);
+      tone.connect(gain).connect(audioGroups.effects);
       tone.start();
       siren = { tone, gain };
     }
@@ -8492,14 +8618,14 @@ function punch() {
 }
 function gadgetSound(kind) {
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
     o.type = kind === "potato" ? "square" : "sine";
     o.frequency.setValueAtTime(kind === "potato" ? 150 : 620, t);
     o.frequency.exponentialRampToValueAtTime(kind === "potato" ? 40 : 240, t + 0.14);
     g.gain.setValueAtTime(kind === "water" ? 0.02 : 0.07, t);
     g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
-    o.connect(g).connect(audioCtx.destination);
+    o.connect(g).connect(audioGroups.effects);
     o.start();
     o.stop(t + 0.2);
   } catch {}
@@ -8799,7 +8925,7 @@ function updateSights(dt) {
 function raveBeat(level) {
   if (!level || voiceOff || navigator.userActivation?.hasBeenActive === false) return;
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     const t = audioCtx.currentTime, step = Math.round(clock / 0.476) % 8;
     const note = (type, from, to, gain, wait, length) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -8808,7 +8934,7 @@ function raveBeat(level) {
       o.frequency.exponentialRampToValueAtTime(to, t + wait + length);
       g.gain.setValueAtTime(gain * level, t + wait);
       g.gain.exponentialRampToValueAtTime(0.0004, t + wait + length);
-      o.connect(g).connect(audioCtx.destination);
+      o.connect(g).connect(audioGroups.effects);
       o.start(t + wait);
       o.stop(t + wait + length + 0.02);
     };
@@ -9433,7 +9559,7 @@ function driveScooter(turn,gas,dt) {
 function animateScooters(dt) {
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
-  const tilt=spec ? ((keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0))*Math.min(.4,Math.abs(velocity)*.018):0;
+  const tilt=spec ? ((keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0))*(prefs.invert?-1:1)*Math.min(.4,Math.abs(velocity)*.018):0;
   scooterLean+=(tilt-scooterLean)*Math.min(1,dt*8);
   if(spec) avatar.rotation.z=scooterLean;
   for(let i=0;i<mounts.length;i++){
@@ -9574,7 +9700,7 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
-    shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
   }
@@ -9669,7 +9795,7 @@ function sheet(x, y, w, h) {
   box(x, y, w, h, "rgba(12,21,25,.94)", 18);
 }
 function drawKeys(W, H) {
-  const keyList = [["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
+  const keyList = [["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
   const w = 480, h = 62 + keyList.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
   keyList.forEach(([key, text], i) => {
@@ -10568,6 +10694,39 @@ const voiceClips = {
     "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",
 };
 
+// Mix the existing sound envelopes through one shared set of gain nodes.
+// Settings can change before the player makes the first sound.
+const audioLevels = { master: 1, engine: 1, effects: 1, speech: 1 };
+let audioGroups = null, audioEnabled = false;
+function applyVolume(master, engineVolume, effects, speech) {
+  Object.assign(audioLevels, { master, engine: engineVolume, effects, speech });
+  if (audioGroups)
+    for (const group in audioLevels) audioGroups[group].gain.value = audioLevels[group];
+}
+function enableGameAudio(e) {
+  if (!e.isTrusted) return;
+  audioEnabled = true;
+  if (audioCtx?.state === "suspended") audioCtx.resume().catch(() => {});
+}
+addEventListener("keydown", enableGameAudio, true);
+addEventListener("pointerdown", enableGameAudio, true);
+function startAudio() {
+  if (audioGroups) return true;
+  if (!audioEnabled && !navigator.userActivation?.hasBeenActive) return false;
+  audioCtx ??= new AudioContext();
+  const master = audioCtx.createGain();
+  master.gain.value = audioLevels.master;
+  master.connect(audioCtx.destination);
+  audioGroups = { master };
+  for (const group of ["engine", "effects", "speech"]) {
+    const node = audioCtx.createGain();
+    node.gain.value = audioLevels[group];
+    node.connect(master);
+    audioGroups[group] = node;
+  }
+  return true;
+}
+
 // Character voices. The clips come from voices.js, which make_voices.py generates.
 // A line without a clip simply stays silent.
 let voiceOff = false, voiceNow = null, voiceTurn = 0;
@@ -10600,9 +10759,10 @@ async function speak(text, aside = false) {
     if (!Object.hasOwn(voiceClips, key) || navigator.userActivation?.hasBeenActive === false) return;
     const now = performance.now();
     if (aside && (voiceNow || now - (voiceHeard[key] ?? -1e9) < 25000)) return;
+    if (!startAudio()) return;
     hushVoice();
     voiceHeard[key] = now;
-    const turn = voiceTurn, source = (voiceNow = (audioCtx ??= new AudioContext()).createBufferSource());
+    const turn = voiceTurn, source = (voiceNow = audioCtx.createBufferSource());
     if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     try {
       const raw = () => Uint8Array.from(atob(voiceClips[key]), (c) => c.charCodeAt(0)).buffer;
@@ -10614,7 +10774,7 @@ async function speak(text, aside = false) {
     if (turn !== voiceTurn) return;
     const volume = audioCtx.createGain();
     volume.gain.value = aside ? 0.35 : 0.6;
-    source.connect(volume).connect(audioCtx.destination);
+    source.connect(volume).connect(audioGroups.speech);
     source.onended = () => {
       if (voiceNow === source) voiceNow = null;
     };
@@ -12905,20 +13065,24 @@ function setupTraffic() {
   trafficTick(0);
 }
 
-// One long island summer day takes ten minutes of riding. Only elapsed time is
-// stored; the forecast, stars and tides of light regenerate from it on reload.
+// One long island summer day takes ten minutes of riding. The forecast, stars
+// and tides of light regenerate from elapsed time on reload.
 const rainAmount = { value: 0 }, wetness = { value: 0 };
-const { setupAtmosphere, atmosphereTick, islandTime, cycleWeather } = (() => {
+const { setupAtmosphere, atmosphereTick, islandTime, setWeatherMode, cycleWeather } = (() => {
   const smooth = T.MathUtils.smoothstep;
   const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / 25) % 24;
   let seed = 8917;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let weather = "Selge",
     update;
-  let weatherMode = 0, front = 0;
+  let front = 0;
+  function setWeatherMode(mode) {
+    prefs.weather = mode === 1 || mode === 2 ? mode : 0;
+  }
   function cycleWeather() {
-    weatherMode = (weatherMode + 1) % 3;
-    say(["Ilm muutub automaatselt", "Vihmane ilm", "Selge ilm"][weatherMode]);
+    setWeatherMode((prefs.weather + 1) % 3);
+    savePrefs();
+    say(["Ilm muutub automaatselt", "Vihmane ilm", "Selge ilm"][prefs.weather]);
   }
   function islandTime() {
     const min = Math.floor(hour() * 60);
@@ -13277,6 +13441,7 @@ const { setupAtmosphere, atmosphereTick, islandTime, cycleWeather } = (() => {
       const daylight = smooth(h, 3.8, 6.8) * (1 - smooth(h, 19.5, 22.5));
       const dusk = 4 * daylight * (1 - daylight);
       const forecast = (1 - Math.cos(t * 0.038)) * 0.5;
+      const weatherMode = prefs.weather;
       const target = weatherMode === 1 ? 1 : weatherMode === 2 ? 0 : forecast;
       const approach = (value, goal) =>
         dt ? value + T.MathUtils.clamp(goal - value, -dt, dt) : goal;
@@ -13327,17 +13492,270 @@ const { setupAtmosphere, atmosphereTick, islandTime, cycleWeather } = (() => {
   function atmosphereTick(dt) {
     update?.(dt);
   }
-  return { setupAtmosphere, atmosphereTick, islandTime, cycleWeather };
+  return { setupAtmosphere, atmosphereTick, islandTime, setWeatherMode, cycleWeather };
+})();
+
+// Device preferences are separate from save files and journal backups.
+const optionsPanel = document.getElementById("options");
+let pausedMillis = 0;
+const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoice } = (() => {
+  const panel = optionsPanel, list = panel.querySelector(".choices"),
+    note = panel.querySelector(".note"), tabs = [...panel.querySelectorAll("nav button")];
+  const groups = [
+    [
+      ["quality", "Pildi kvaliteet", 0, "Automaatne režiim valib arvutile sobiva kvaliteedi. Säästlik režiim vähendab varje ja peegeldusi.", ["Automaatne","Detailne","Säästlik"]],
+      ["brightness", "Heledus", 1, "Muuda mängupildi heledust. Menüüd ja tekstid jäävad sama heledaks.", .7, 1.3],
+      ["weather", "Ilm", 0, "Vaheta ilma kohe või lase sellel saare kella järgi muutuda. Mängus teeb sama klahv Y.", ["Automaatne","Vihm","Selge"]],
+      ["reflections", "Merepeegeldused", true, "Ranniku lähedal peegelduvad vees laevad, kivid ja puud."],
+      ["fog", "Ruumiline udu", true, "Puude vahelt läbi udu paistvad päikesekiired muudavad maastiku sügavamaks."],
+      ["bloom", "Valguskuma", true, "Esituled, tänavalaternad ja päike heidavad pehmet kuma."],
+      ["blur", "Liikumishägu", true, "Kiirel sõidul muutub teeäär kergelt uduseks. Lülita välja, kui eelistad teravat pilti."],
+    ], [
+      ["master", "Üldhelitugevus", 1, "Muuda kõigi mänguhelide tugevust korraga.", 0, 1],
+      ["engine", "Mootor", 1, "Reguleeri mootori häält sõidu ajal.", 0, 1],
+      ["effects", "Heliefektid", 1, "Kell, sireen ja muud tegevuste helid.", 0, 1],
+      ["speech", "Kõne tugevus", 1, "Muuda tegelaste kõne helitugevust. Subtiitrid jäävad nähtavale.", 0, 1],
+      ["voices", "Tegelaste hääled", true, "Lülita tegelaste kõne sisse või välja. Mängus teeb sama klahv K."],
+    ], [
+      ["steering", "Rooli tundlikkus", 1, "Suurem väärtus muudab sõidukiga pööramise kiiremaks. Jalgsi liikumine ei muutu.", .7, 1.3],
+      ["invert", "Vaheta vasak ja parem", false, "Vaheta sõidukit juhtides A ja D ning nooleklahvide suunad."],
+      ["distance", "Kaamera kaugus", 1, "Too kaamera lähemale või vii kaugemale. Seina ees liigub see ise lähemale.", .8, 1.35],
+      ["follow", "Kaamera jälgimiskiirus", 1, "Suurem väärtus pöörab kaamera kiiremini liikumise suunda.", .65, 1.5],
+    ],
+  ];
+  const prefs = {}, all = groups.flat();
+  let stored;
+  try { stored = JSON.parse(localStorage.hiiuSettings); } catch {}
+  for (const [id,,initial,,min,max] of all) {
+    const value = stored?.[id];
+    if (typeof initial === "boolean") prefs[id] = typeof value === "boolean" ? value : initial;
+    else if (Array.isArray(min)) prefs[id] = Number.isInteger(value) && min[value] ? value : initial;
+    else prefs[id] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : initial;
+  }
+  let tab = 0, selected = 0, began = 0, autoLite = false, confirming = false;
+  function savePrefs() {
+    try {
+      localStorage.hiiuSettings = JSON.stringify(prefs);
+      note.textContent = "✓  Salvestatud";
+    } catch { note.textContent = "Kehtib kuni mängu sulgemiseni"; }
+  }
+  function setQualityChoice(n) {
+    if (n && slowFrames >= 0) autoLite = lite;
+    prefs.quality = n;
+    if (!renderer) return;
+    slowFrames = n || autoLite ? -1 : 0;
+    const low = n ? n === 2 : autoLite;
+    if (low !== lite) quality(low);
+  }
+  function mixSound() {
+    applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech);
+  }
+  function setupOptions() {
+    prefs.voices = !voiceOff;
+    autoLite = lite;
+    // setupWorld installs its resize handler before this one.
+    addEventListener("resize", () => { if (panel.open) preview("resize"); });
+    setQualityChoice(prefs.quality);
+    mixSound();
+  }
+  function preview(id) {
+    if (!renderer) return;
+    if (id === "quality" || id === "weather" || !id) {
+      setWeatherMode(prefs.weather);
+      atmosphereTick(0);
+    }
+    if (id === "distance" || !id) {
+      animatePlayer(0);
+      scene.userData.sky?.position.copy(camera.position);
+    }
+    updateLook();
+    reflectSea();
+    present();
+  }
+  function enabled(id) {
+    if (tab === 1) return true;
+    return !!renderer && (!lite || !["reflections","fog","bloom","blur"].includes(id));
+  }
+  function select(index, scroll = false) {
+    selected = index;
+    Array.from(list.children).forEach((row,i) => row.classList.toggle("selected", i === index));
+    const [id,title,,text] = groups[tab][index];
+    panel.querySelector("aside strong").textContent = title;
+    panel.querySelector("aside div").textContent = enabled(id) ? text : renderer ?
+      "Vali detailne pildikvaliteet, et seda efekti kasutada." : "Selle seade jaoks on vaja 3D-vaadet.";
+    if (scroll) list.children[index].scrollIntoView({ block:"nearest" });
+  }
+  const reset = panel.querySelector(".reset");
+  function cancelReset() {
+    confirming = false;
+    reset.textContent = "↺  Taasta algseaded";
+  }
+  function change(index, direction, value) {
+    const [id,,,,min,max] = groups[tab][index];
+    if (!enabled(id)) return;
+    cancelReset();
+    if (Array.isArray(min)) prefs[id] = (prefs[id] + direction + min.length) % min.length;
+    else if (typeof prefs[id] === "boolean") prefs[id] = !prefs[id];
+    else prefs[id] = value ?? Math.min(max, Math.max(min, Math.round(prefs[id]*100 + direction*5)/100));
+    if (id === "quality") setQualityChoice(prefs.quality);
+    if (id === "voices" && prefs.voices === voiceOff) toggleVoice();
+    if (tab === 1) mixSound();
+    else if (tab === 0 || id === "distance") preview(id);
+    savePrefs();
+    refresh();
+  }
+  function refresh() {
+    groups[tab].forEach(([id,,,,min], i) => {
+      const row = list.children[i], value = prefs[id], disabled = !enabled(id);
+      row.classList.toggle("locked",disabled);
+      row.querySelectorAll("input,button").forEach(el => el.disabled = disabled);
+      if (Array.isArray(min)) {
+        const button = row.querySelector(".value");
+        button.textContent = min[value];
+        button.setAttribute("aria-label", groups[tab][i][1] + ", " + min[value]);
+      } else if (typeof value === "boolean") row.querySelector(".switch").setAttribute("aria-checked", String(value && !disabled));
+      else {
+        row.querySelector("input").value = value;
+        row.querySelector("output").textContent = Math.round(value * 100) + "%";
+      }
+    });
+    select(selected);
+  }
+  function showTab(i) {
+    tab = i;
+    if (!renderer) note.textContent = i === 1 ? "" : "Vajab 3D-vaadet";
+    selected = 0;
+    cancelReset();
+    tabs.forEach((button,j) => button.setAttribute("aria-pressed", String(j === tab)));
+    list.replaceChildren();
+    groups[i].forEach(([id,title,initial,,min,max], index) => {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.dataset.option = id;
+      const label = document.createElement("span"), controls = document.createElement("div");
+      label.textContent = title;
+      controls.className = "adjust";
+      row.append(label,controls);
+      const button = (text, name, type, step) => {
+        const b = document.createElement("button");
+        b.className = type;
+        b.setAttribute("aria-label",name);
+        b.textContent = text;
+        b.onclick = () => change(index,step);
+        controls.append(b);
+        return b;
+      };
+      if (Array.isArray(min)) {
+        button("‹",title + ", eelmine","prev",-1);
+        button("",title,"value",1);
+        button("›",title + ", järgmine","next",1);
+      } else if (typeof initial === "boolean") {
+        button("",title,"switch",1).setAttribute("role","switch");
+      } else {
+        const range = document.createElement("input");
+        Object.assign(range,{type:"range",min,max,step:.05});
+        range.setAttribute("aria-label",title);
+        range.oninput = () => change(index,0,range.valueAsNumber);
+        controls.append(range,document.createElement("output"));
+      }
+      row.onpointerenter = () => select(index);
+      row.addEventListener("focusin", () => select(index));
+      row.onclick = e => {
+        select(index);
+        if (!e.target.closest("button,input") && typeof min !== "number") change(index,1);
+      };
+      list.append(row);
+    });
+    list.scrollTop = 0;
+    refresh();
+  }
+  function openOptions() {
+    if (panel.open) return;
+    began = performance.now();
+    keys = {};
+    quiet();
+    note.textContent = "";
+    prefs.voices = !voiceOff;
+    if (!prefs.quality) autoLite = lite;
+    canvas.style.visibility = renderer ? "hidden" : "";
+    panel.showModal();
+    showTab(renderer ? 0 : 1);
+    panel.focus({preventScroll:true});
+  }
+  function resume() {
+    if (!panel.open) return;
+    const delta = performance.now() - began;
+    pausedMillis += delta;
+    if (race) race.start += delta;
+    panel.close();
+    canvas.style.visibility = "";
+    keys = {};
+  }
+  function optionsKey(e) {
+    if (panel.open) {
+      const k = e.key;
+      if (k === "Tab") return true;
+      if (k === "Enter" && e.target === panel) {
+        e.preventDefault();
+        if (!e.repeat) change(selected,1);
+        return true;
+      }
+      if (k === "Escape" || k === ",") { e.preventDefault(); if (!e.repeat) resume(); }
+      else if (k === "ArrowDown" || k === "ArrowUp") {
+        e.preventDefault();
+        select((selected + (k === "ArrowDown" ? 1 : -1) + list.children.length) % list.children.length,true);
+        list.children[selected].querySelector("input,button:not(.prev)")?.focus({preventScroll:true});
+      } else if (k === "ArrowLeft" || k === "ArrowRight") {
+        e.preventDefault();
+        change(selected,k === "ArrowLeft" ? -1 : 1);
+      } else if (k === "1" || k === "2" || k === "3") showTab(+k-1);
+      return true;
+    }
+    // A held movement key must be pressed again after closing the menu.
+    if (e.repeat && !keys[e.key.toLowerCase()] && /^(w|a|s|d|e|shift| |arrow(up|down|left|right))$/i.test(e.key) && !mapOpen) return true;
+    if (intro || shop.open || shopping || (mapOpen && renderer)) return false;
+    if (e.key !== "Escape" && e.key !== ",") return false;
+    e.preventDefault();
+    if (!e.repeat) {
+      if (keysOpen || phone) keysOpen = phone = false;
+      else openOptions();
+    }
+    return true;
+  }
+  tabs.forEach((button,i) => button.onclick = () => showTab(i));
+  panel.oncancel = e => { e.preventDefault(); resume(); };
+  panel.addEventListener("pointerdown", e => {
+    if (e.target === panel) panel.focus({preventScroll:true});
+  });
+  panel.querySelector(".resume").onclick = resume;
+  reset.onclick = () => {
+    if (!confirming) {
+      confirming = true;
+      reset.textContent = "Taasta kõik seaded?";
+      return;
+    }
+    for (const [id,,initial] of all) prefs[id] = initial;
+    if (voiceOff) toggleVoice();
+    setQualityChoice(0);
+    mixSound();
+    preview();
+    cancelReset();
+    refresh();
+    savePrefs();
+  };
+  return { prefs,savePrefs,openOptions,setupOptions,optionsKey,setQualityChoice };
 })();
 
     setupWorld();
     if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();}
     if (!renderer) s.scooter = s.car = s.foot = false;
+    setupOptions();
     restorePrison();
     applyHelmet();
     let last = 0;
     function frame(ms) {
-      clock = ms / 1000;
+      if (optionsPanel.open) { requestAnimationFrame(frame); return; }
+      clock = Math.max(last, (ms - pausedMillis) / 1000);
       const dt = Math.min(0.1, clock - last);
       last = clock;
       if (mission() && !document.hidden && (!book.open || activeRound)) {

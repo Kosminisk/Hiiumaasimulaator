@@ -1,17 +1,21 @@
-// One long island summer day takes ten minutes of riding. Only elapsed time is
-// stored; the forecast, stars and tides of light regenerate from it on reload.
+// One long island summer day takes ten minutes of riding. The forecast, stars
+// and tides of light regenerate from elapsed time on reload.
 const rainAmount = { value: 0 }, wetness = { value: 0 };
-const { setupAtmosphere, atmosphereTick, islandTime, cycleWeather } = (() => {
+const { setupAtmosphere, atmosphereTick, islandTime, setWeatherMode, cycleWeather } = (() => {
   const smooth = T.MathUtils.smoothstep;
   const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / 25) % 24;
   let seed = 8917;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let weather = "Selge",
     update;
-  let weatherMode = 0, front = 0;
+  let front = 0;
+  function setWeatherMode(mode) {
+    prefs.weather = mode === 1 || mode === 2 ? mode : 0;
+  }
   function cycleWeather() {
-    weatherMode = (weatherMode + 1) % 3;
-    say(["Ilm muutub automaatselt", "Vihmane ilm", "Selge ilm"][weatherMode]);
+    setWeatherMode((prefs.weather + 1) % 3);
+    savePrefs();
+    say(["Ilm muutub automaatselt", "Vihmane ilm", "Selge ilm"][prefs.weather]);
   }
   function islandTime() {
     const min = Math.floor(hour() * 60);
@@ -370,6 +374,7 @@ const { setupAtmosphere, atmosphereTick, islandTime, cycleWeather } = (() => {
       const daylight = smooth(h, 3.8, 6.8) * (1 - smooth(h, 19.5, 22.5));
       const dusk = 4 * daylight * (1 - daylight);
       const forecast = (1 - Math.cos(t * 0.038)) * 0.5;
+      const weatherMode = prefs.weather;
       const target = weatherMode === 1 ? 1 : weatherMode === 2 ? 0 : forecast;
       const approach = (value, goal) =>
         dt ? value + T.MathUtils.clamp(goal - value, -dt, dt) : goal;
@@ -420,5 +425,5 @@ const { setupAtmosphere, atmosphereTick, islandTime, cycleWeather } = (() => {
   function atmosphereTick(dt) {
     update?.(dt);
   }
-  return { setupAtmosphere, atmosphereTick, islandTime, cycleWeather };
+  return { setupAtmosphere, atmosphereTick, islandTime, setWeatherMode, cycleWeather };
 })();
