@@ -11,7 +11,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | Klahv | Tegevus 3D-vaates |
 | --- | --- |
 | W ja S | Edasi ja tagasi. Tagurdamiseks hoia S või ↓ all. Auto pidurdab esmalt hoo maha. Vabasta käsipidur. Tagurdamisel ilmub kiiruse kõrvale R. |
-| A ja D | Pööra vasakule ja paremale |
+| A ja D | Pööra vasakule ja paremale. Jalgsi liigud kaamera suhtes: A ja D viivad küljele, S kaamera poole ning vaade keerab rahulikult järele |
 | Shift | Jookse, vänta kiiremini või anna täisgaasi |
 | G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |

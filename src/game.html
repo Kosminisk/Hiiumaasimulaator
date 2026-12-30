@@ -1196,6 +1196,10 @@
           driveScooter(turn, gas, dt);
           u = Math.sin(yaw) * velocity;
           v = -Math.cos(yaw) * velocity;
+        } else if (!route.length && onOwnFeet()) {
+          walkHero(turn, gas, dt);
+          u = Math.sin(yaw) * velocity;
+          v = -Math.cos(yaw) * velocity;
         } else if (!route.length) {
           yaw += turn * dt * 2.35;
           const aim =
