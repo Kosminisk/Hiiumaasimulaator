@@ -1,37 +1,110 @@
-# Hiiumaa simulaator 3D
+<p align="center"><img src="docs/pildid/banner.jpg" alt="Hiiumaa simulaator: punane BMW Kõpu tuletorni all" width="100%"></p>
 
-Avasta Hiiumaad ratta, hobuse või autoga. Alusta Kärdla Selveri juurest, päästa poe külmikud ja proovi Heltermaa sprinti. Autoga saad hüpata ka teeäärsetelt rampidelt.
+<h1 align="center">Hiiumaa simulaator 3D</h1>
 
-[Laadi alla brauserimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html) · [Windows x64](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe) · [Mängujuhend](docs/mangujuhend.md)
+<p align="center"><b>Avatud maailma mäng Hiiumaast. Sõida, lenda, ratsuta ja päästa Selveri külmikud.</b></p>
 
-Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…**. Ava salvestatud `Hiiumaa.html` arvutis. Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
+<p align="center">
+<a href="https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe"><b>Laadi alla Windowsile</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html"><b>Laadi alla brauserimäng</b></a> &nbsp;·&nbsp;
+<a href="docs/mangujuhend.md"><b>Mängujuhend</b></a>
+</p>
 
-![Rattur Kärdla Selveri ees](docs/Hiiumaa.png)
+<table>
+<tr>
+<td width="50%"><img src="docs/pildid/heltermaa.jpg" alt="Punane BMW HIIUMAA sildi juures"><br><b>Tere tulemast saarele</b></td>
+<td width="50%"><img src="docs/pildid/kopu.jpg" alt="Tegelane Kõpu tuletorni rõdul"><br><b>Roni Kõpu tuletorni otsa</b></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/pildid/lennuk.jpg" alt="Lennuk Kohuke ranna kohal"><br><b>Lenda õhuposti</b></td>
+<td width="50%"><img src="docs/pildid/paat.jpg" alt="Mootorpaat Orjaku sadamas"><br><b>Too võrgud merelt</b></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/pildid/kaina.jpg" alt="Ratsanik Käina talli ees"><br><b>Ratsuta Käinast läbi</b></td>
+<td width="50%"><img src="docs/pildid/selver.jpg" alt="Vello ja Kalju Kärdla Selveri ees"><br><b>Kohtu Selveri meestega</b></td>
+</tr>
+</table>
 
-**Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **Esc** peatab mängu ja avab seaded. **Tab** näitab teisi klahve.
+Kõik pildid on tehtud mängus.
 
-Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
+## Alusta siit
 
-**Facebook.** Vajuta **P → 0** ja loe gruppi „Hiiumaa heaks“. Kui sõidad öösel rolleriga, võid hommikul enda kohta kaebust lugeda. Postitused on väljamõeldud ja jäävad mängu sisse.
+1. **Windows:** laadi alla `Hiiumaa.exe` ja ava see. **Brauser:** tee lingil paremklõps, vali **Salvesta link nimega…** ja ava salvestatud `Hiiumaa.html`.
+2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
+3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
 
-**Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**, et auto korda teha.
+Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
+
+## Mida saarel teha
+
+| | |
+|---|---|
+| **27 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad ja peotuled Keskväljakul |
+| **19 küla** | Päris rannajoon ja teed, tuletornid, sadamad ja kaart koos teejuhistega |
+| **Sõidukid** | BMW E36, E46, E60 ja E92, Opel Omega, Volkswagen Passat, rollerid, mootorrattad, ratas ja hobune |
+| **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
+| **Politsei ja vangla** | Tagaotsimistärnid, põgenemine, kautsjon ja saag trellide jaoks |
+| **Elus saar** | Öö ja päev, vihm ja udu, põdrad teel, Metsareiv ja Facebooki grupp „Hiiumaa heaks“ |
+
+<p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
+
+## Klahvid
+
+| Klahv | Tegevus | Klahv | Tegevus |
+|---|---|---|---|
+| **W A S D** | Liigu | **M** | Saarekaart |
+| **Shift** | Jookse või täisgaas | **P** | Telefon ja tööd |
+| **Tühik** | Hüppa, autos käsipidur | **N** | Alusta lugu |
+| **G** | Sisse ja välja, redelile | **R** | Sõida ise kohale |
+| **E** | Räägi, osta, tegutse | **F1** | Esimese isiku vaade |
+| **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
+
+**Tab** näitab mängus kõiki klahve.
+
+## Rohkem infot
+
+<details>
+<summary><b>Lood ja tööotsad</b></summary>
 
 **27 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.
 
+Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue katse.
+
+</details>
+
+<details>
+<summary><b>Autod, liikumine ja teed</b></summary>
+
 Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külgedele ning **S** kaamera poole. Sprindiks hoia **Shift** all ja jäta peatumiseks paar meetrit. **F1** vahetab vaadet. Esimeses isikus saad ringi vaadata hiire paremat nuppu all hoides ja lohistades. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
 
 **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
-Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue katse.
+**Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**, et auto korda teha.
+
+</details>
+
+<details>
+<summary><b>Lennuk, paadid ja Kõpu tuletorn</b></summary>
 
 Kärdla lennurajalt saab **G**-ga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga tood merelt välja neli võrku. **M** näitab kaardil sõidukeid ja töö sihtkohti. **G** ilmub paadis siis, kui saad turvaliselt kaldale astuda.
 
 Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdule, vaata ringi ja hüppa **tühikuga** langevarjuga alla.
 
+</details>
+
+<details>
+<summary><b>Kaart, politsei, ilm ja inimesed</b></summary>
+
 **M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 30 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
+
+Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
+
+**Facebook.** Vajuta **P → 0** ja loe gruppi „Hiiumaa heaks“. Kui sõidad öösel rolleriga, võid hommikul enda kohta kaebust lugeda. Postitused on väljamõeldud ja jäävad mängu sisse.
+
+</details>
 
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)
