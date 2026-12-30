@@ -27,7 +27,9 @@ Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja 
 
 ## Arendus
 
-Muuda lähtefaile `game.html` ja `world.js`. Käsk `python3 pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis `THREE-LICENSE` ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python -m http.server 8123 --bind 127.0.0.1` ning teises terminalis `python test_game.py` (Python Playwright ja Chromium).
+Muuda lähtefaile `game.html` ja `world.js`. Käsk `python3 pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis `THREE-LICENSE` ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python3 test_game.py` (Python Playwright ja Chromium).
+
+Codexi ja Claude'i ühised tööreeglid on failis [AGENTS.md](AGENTS.md).
 
 ## Kaart
 

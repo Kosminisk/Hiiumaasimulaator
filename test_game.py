@@ -1,10 +1,23 @@
-"""Run against the local server described in README.md."""
+"""Play through the packed game in 3D and in the 2D fallback."""
+import os
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
 
-url = "http://127.0.0.1:8123/Hiiumaa.html"
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+root = os.path.dirname(os.path.abspath(__file__))
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=root))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
 with sync_playwright() as pw:
     for mode in ("--enable-unsafe-swiftshader", "--disable-webgl"):
-        browser = pw.chromium.launch(executable_path="/usr/bin/chromium", args=[mode])
+        browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=[mode])
         page = browser.new_page(viewport={"width": 960, "height": 627})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
