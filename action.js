@@ -16,7 +16,7 @@ function clearSpot(x, z, gap = 5, room = 1) {
 // ---- Jump ----
 let hop = 0, hopSpeed = 0;
 function jump() {
-  if (s.car || hop > 0 || mapOpen || intro) return;
+  if (s.car || s.scooter || hop > 0 || mapOpen || intro) return;
   hopSpeed = s.foot ? 5 : s.ride ? 5.6 : 4.4;
   hop = 0.001;
   route = [];
@@ -142,7 +142,7 @@ function gadgetModel(kind) {
   return g;
 }
 function drawGadget() {
-  // L walks through what you own, then puts it away.
+  // I walks through what you own, then puts it away.
   if (!s.arms.length) return say("Relvad on kaardil märgitud: ✦");
   if (!s.foot || s.car) return say("Relva saad võtta jalgsi.");
   const next = s.arms.indexOf(armed) + 1;
@@ -256,7 +256,7 @@ function updateGadgets(dt) {
     if (dist(x, z) < 2.4 && !race) {
       s.arms.push(kind);
       if (kind === "potato") s.ammo += 6;
-      banner = { top: name, low: "L võtab välja, Z laseb", until: clock + 5 };
+      banner = { top: name, low: "I võtab välja, Z laseb", until: clock + 5 };
       bell();
       save();
     }
@@ -569,6 +569,7 @@ function openMission(spot, plan) {
     break;
   }
   s.foot = true;
+  s.scooter = s.ride = false;
   route = [];
   velocity = 0;
   keys = {};

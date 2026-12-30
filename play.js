@@ -69,6 +69,7 @@ function animateHero(dt) {
 }
 function mountBike() {
   if (s.car || race) return;
+  s.scooter = false;
   s.foot = false;
   velocity = 0;
   route = [];
@@ -127,6 +128,7 @@ function takeCar(found) {
     const planned = drive?.steps[drive.step].take === car.userData.look[1];
     if (!planned && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
   }
+  s.scooter = false;
   s.car = true;
   s.foot = false;
   s.ride = false;
@@ -635,6 +637,7 @@ function driveSave(g) {
   // Open-world part of a restored backup. Older backups do not have these fields.
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
   return {
+    ...scooterSave(g), scooter: false,
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: count(g.money, 3, 1e6),

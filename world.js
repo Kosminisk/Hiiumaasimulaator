@@ -182,6 +182,7 @@ function player() {
   model(bike, cube, navy, 0, 1.24, -0.6, 0.78, 0.03, 0.03);
   model(bike, cube, scarlet, 0, 0.88, 0.32, 0.06, 0.07, 0.03);
   for (const f of [-1, 1]) pedals.push([f, model(bike, cube, navy, 0, 0, 0, 0.1, 0.025, 0.09)]);
+  pedalParts.push(...bike.children);
 }
 let cameraHeight = null;
 function animatePlayer(dt) {
@@ -194,7 +195,7 @@ function animatePlayer(dt) {
   if (s.car && kit) {
     avatar.position.copy(myCar.position);
     avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
-  } else avatar.rotation.set(0, -camYaw, 0);
+  } else avatar.rotation.set(0, -camYaw, 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
   animateHero(dt);
@@ -357,6 +358,7 @@ function renderWorld(dt) {
   sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
   animatePlayer(dt);
   poseHands(dt);
+  animateScooters(dt);
   updateCars(dt);
   updatePeople(dt);
   trafficTick(dt);

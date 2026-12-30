@@ -255,11 +255,12 @@ function twoWheeler(colour, plate, kind, k) {
 // ---- The rider ----
 const saddles = {
   horse: { seat: [1.62, 0.04], feet: [0.33, 0.93, -0.08], hands: [0.09, 1.72, -0.4], lean: 0.03, splay: 0.2 },
+  shopScooter: { seat: [1.1, 0.2], feet: [0.17, 0.39, -0.25], hands: [0.35, 1.25, -0.57], lean: 0.12 },
   cycle: { seat: [1.12, 0.17], hands: [0.35, 1.26, -0.56], lean: 0.5 },
 };
 function rideKit() {
   if (s.car) return myCar.userData.kit?.bike ? myCar.userData.kit : null;
-  return s.foot ? null : s.ride ? saddles.horse : saddles.cycle;
+  return s.foot ? null : ridingScooter() ? saddles.shopScooter : s.ride ? saddles.horse : saddles.cycle;
 }
 function reachFor(root, joint, a, b, bend, target) {
   // Two bones towards a target in the figure's own space. bend is the way the joint folds.
