@@ -143,11 +143,11 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
-    shade(craft ? "P  telefon    M  kaart    Tab  klahvid    Esc  seaded" : classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    shade(craft ? "P  telefon    M  kaart    Tab  klahvid    Esc  seaded" : classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "F1  vaade    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
   }
-  // Minimap, bottom left. It turns with the camera.
+  // Keep the minimap facing the movement heading, even when looking around.
   const y = H - mini.h - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
   ctx.save();
   ctx.beginPath();
@@ -252,7 +252,7 @@ function sheet(x, y, w, h) {
   box(x, y, w, h, "rgba(12,21,25,.94)", 18);
 }
 function drawKeys(W, H) {
-  const keyList = [["Ä", "Kärdla autopood"], ["F1 / U", "Silme läbi / hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
+  const keyList = [["Ä", "Kärdla autopood"], ["F1", "Esimene / kolmas isik"], ["Parem hiir", "Hoia ja lohista ringivaatamiseks"], ["U", "Hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
   const row = Math.min(34, (H - 84) / keyList.length);
   const w = 520, h = 62 + keyList.length * row, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);

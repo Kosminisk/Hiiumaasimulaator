@@ -79,7 +79,7 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 <details>
 <summary><b>Autod, liikumine ja teed</b></summary>
 
-Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külgedele ning **S** kaamera poole. Sprindiks hoia **Shift** all ja jäta peatumiseks paar meetrit. **F1** vahetab vaadet. Esimeses isikus saad ringi vaadata hiire paremat nuppu all hoides ja lohistades. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
+Jalgsi liigud klaviatuuriga. **A** ja **D** viivad külgedele ning **S** tagasi. Sprindiks hoia **Shift** all ja jäta peatumiseks paar meetrit. **F1** vahetab vaadet. Mõlemas 3D-vaates saad ringi vaadata, kui hoiad hiire paremat nuppu all ja lohistad. Kolmandas isikus saad kaameraga teha täisringi: nurk jääb pärast nupu vabastamist paika ning tegelane või sõiduk ei pööra kaasa. Vaate vahetamine **F1**-ga nullib nurga. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
 
 **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
