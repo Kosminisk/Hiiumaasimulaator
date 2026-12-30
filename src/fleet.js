@@ -2,6 +2,22 @@
 // A vehicle is saved as [colour, plate, kind]; without a kind it is the BMW from car.js.
 // top: speed limit in m/s, pull: acceleration, base: wheelbase, tone: engine note.
 const fleet = {
+  e36: { name: "BMW E36", top: 36, pull: 5.2, base: 2.7, tone: 1, wheel: .315, roof: 1.37 },
+  e46: { name: "BMW E46", top: 41, pull: 6.4, base: 2.725, tone: 1.04, wheel: .318, roof: 1.37 },
+  e60: { name: "BMW E60", top: 45, pull: 7.1, base: 2.888, tone: .92, wheel: .339, roof: 1.47 },
+  e92: { name: "BMW E92", top: 48, pull: 8.3, base: 2.76, tone: 1.14, wheel: .329, roof: 1.395 },
+  omega: {
+    name: "Opel Omega", top: 35, pull: 5.1, base: 2.73, tone: .84, wheel: .316,
+    L: 2.395, W: .893, belt: .92, nose: .763, tail: .918, roof: 1.455,
+    axles: [-1.4, 1.33], cab: [-1.07, -.35, .968, 1.71],
+    glass: [[.067, .453], [.495, .793], [.825, .933]],
+  },
+  passat: {
+    name: "Volkswagen Passat", top: 37, pull: 5.5, base: 2.703, tone: .77, wheel: .314,
+    L: 2.345, W: .875, belt: .95, nose: .798, tail: .96, roof: 1.5,
+    axles: [-1.39, 1.313], cab: [-1.195, -.48, 1.82, 2.165],
+    glass: [[.064, .397], [.44, .727], [.759, .95]],
+  },
   sedan: { name: "Žiguli", top: 31, pull: 6.4, base: 2.42, tone: 0.85, wheel: 0.29, L: 2.02, W: 0.8, belt: 0.86, nose: 0.8, tail: 0.84, roof: 1.4, axles: [-1.24, 1.18], cab: [-0.72, -0.3, 0.86, 1.22], glass: [[0.06, 0.4], [0.45, 0.76], [0.81, 0.94]], square: 1 },
   hatch: { name: "Väikeauto", top: 33, pull: 7.2, base: 2.36, tone: 1.1, wheel: 0.28, L: 1.78, W: 0.81, belt: 0.9, nose: 0.72, tail: 0.9, roof: 1.45, axles: [-1.14, 1.2], cab: [-1.02, -0.3, 1.2, 1.62], glass: [[0.1, 0.5], [0.55, 0.86]] },
   van: { name: "Kaubik", top: 30, pull: 5.6, base: 2.95, tone: 0.65, wheel: 0.33, L: 2.38, W: 0.92, belt: 1.05, nose: 0.9, tail: 1.05, roof: 2.02, axles: [-1.5, 1.42], cab: [-1.72, -0.98, 2.24, 2.36], glass: [[0.06, 0.27]], blind: true },
@@ -25,7 +41,8 @@ const fleetSpots = [
 function vehicle([colour, plate, kind]) {
   const spec = Object.hasOwn(fleet, kind || "") ? fleet[kind] : null;
   if (!spec) return e36(colour, plate);
-  const car = spec.bike ? twoWheeler(colour, plate, kind, spec) : plainCar(colour, plate, spec);
+  const build = { e36, e46: coupe46, e60: sedan60, e92: coupe92 }[kind];
+  const car = build ? build(colour, plate) : spec.bike ? twoWheeler(colour, plate, kind, spec) : plainCar(colour, plate, spec);
   car.userData.look = [colour, plate, kind];
   car.userData.kit = spec;
   return car;
@@ -244,11 +261,33 @@ function plainCar(colour, plate, k) {
     }
   }
   model(shell, rounded(W * 0.82, 0.15, 0.03, 0.03), P.dark, 0, deck(-L) - 0.14, -L - (k.square ? 0.065 : 0.1));
-  for (let i = -5; i <= 5; i++) model(shell, cube, P.chrome, i * W * 0.07, deck(-L) - 0.14, -L - (k.square ? 0.09 : 0.122), 0.012, 0.11, 0.012);
+  if (k === fleet.passat || k === fleet.omega) {
+    const y = deck(-L) - .14, z = -L - .136;
+    for (const j of [-1,0,1]) model(shell, cube, P.chrome, 0, y + j*.053, z+.012, W*.8, .009, .008);
+    const badge = (x1,y1,x2,y2) => bone(shell, P.chrome, [x1,y+y1,z-.012], [x2,y+y2,z-.012], .008);
+    model(shell, round, P.dark, 0, y, z, .074, .074, .01);
+    model(shell, new T.TorusGeometry(.064,.008,6,24), P.chrome, 0, y, z-.012);
+    if (k === fleet.passat) {
+      // Variant roof rails and vertical tail lamps.
+      for (const f of [-1,1]) {
+        badge(f*.032,.05,0,.002);
+        badge(f*.057,.02,f*.026,-.047);
+        badge(f*.026,-.047,0,-.013);
+        bone(shell,P.trim,[f*.56,1.56,-.21],[f*.56,1.56,1.7],.022);
+        for (const a of [-.21,1.7]) bone(shell,P.trim,[f*.56,1.47,a],[f*.56,1.56,a],.021);
+        model(shell, rounded(.144,.28,.05,.035), P.red, f*.69, .739, L+.041);
+      }
+    } else {
+      badge(-.104,.018,.014,.006);
+      badge(.014,.006,-.014,-.006);
+      badge(-.014,-.006,.104,-.018);
+      model(shell, rounded(.95,.075,.026,.015), P.red, 0, .736, L+.104);
+    }
+  } else for (let i = -5; i <= 5; i++) model(shell, cube, P.chrome, i * W * 0.07, deck(-L) - 0.14, -L - (k.square ? 0.09 : 0.122), 0.012, 0.11, 0.012);
   compact(shell);
   shell.children.forEach((m) => m.isMesh && (m.material.side = T.DoubleSide));
   plateMesh(shell, plate, sill + 0.17, -L - 0.152, pi);
-  plateMesh(shell, plate, sill + (k.blind ? 0.45 : 0.17), L + (k.blind ? 0.075 : 0.152), 0);
+  plateMesh(shell, plate, sill + (k.blind ? 0.45 : 0.17), L + (k.blind ? 0.114 : 0.152), 0);
   const wheels = axles.flatMap((z) => [-1, 1].map((f) => {
     const steer = new T.Group();
     steer.position.set(f * (W - 0.11), R, z);

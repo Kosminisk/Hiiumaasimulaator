@@ -1,0 +1,241 @@
+"""Drive story 7 using actual keys, with deterministic ticks between inputs."""
+import os
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+def test_tour():
+    game = Path(__file__).resolve().parents[1] / "Hiiumaa.html"
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(
+            executable_path=os.environ.get("CHROMIUM"),
+            args=["--enable-unsafe-swiftshader"],
+        )
+        page = browser.new_page(viewport={"width": 800, "height": 500})
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        # No GPU frames or intervening physics ticks between G and R. Serve
+        # the packed file unchanged, with an origin that supports local saves.
+        page.add_init_script("window.requestAnimationFrame = () => 0")
+        url = "http://localhost/Hiiumaa.html"
+        page.route(url, lambda request: request.fulfill(path=game, content_type="text/html"))
+        page.goto(url, timeout=120000)
+        ev, press = page.evaluate, page.keyboard.press
+        assert ev("!!renderer && !mapOpen"), errors
+        ev("""() => {
+            window.advanceTour = (frames, follow = false) => {
+                for (let i = 0; i < frames; i++) {
+                    clock += 1/60
+                    for (let n = 0; n < 3; n++) update(1/180)
+                    updateCars(1/60)
+                    updateMissions(1/60)
+                    updateGps()
+                    if (follow && !route.length) break
+                }
+            }
+            // Arrive in the player's own car, which will park near Liis's
+            // wagon on starting the mission. No teleporting after this point.
+            s.story = 6
+            s.car = true
+            ;[s.x, s.y] = giverSpot()
+            yaw = camYaw = -pi/2
+            updateCars(1/60)
+        }""")
+        before = ev("s.money")
+        press("n")
+        assert ev("intro?.name === 'Liis' && drive?.step === 0")
+        ev("introCamera(1)")
+        press("Space")
+        assert ev("!intro && s.foot && !s.car")
+        press("g")
+        press("r")
+        assert ev("s.car && myCar.userData.look[1] === '001 HII' && !stars")
+        assert ev("route.length && Math.hypot(route[0][0]-places[4][0],route[0][1]-places[4][1]) < 9"), (
+            "Immediate R after G must lead to Kõpu, not back to the parked car"
+        )
+        ev("advanceTour(40)")
+        assert ev("drive?.step === 1 && dist(...surfAt) > 2")
+        # Manual input cancels navigation and must move the wagon on its own.
+        page.keyboard.down("w")
+        ev("advanceTour(100)")
+        page.keyboard.up("w")
+        assert ev("!route.length && velocity > 1")
+        press("r")
+        ev("advanceTour(2100, true)")
+        assert ev("drive?.step === 2 && dist(...places[4]) < 9")
+        press("r")
+        ev("advanceTour(2100, true)")
+        assert ev("!drive && s.story === 7 && dist(...places[8]) < 9 && !stars")
+        assert ev("s.money - storyDrives[6].pay") >= before
+
+        press("F1")
+        ev("animatePlayer(.1)")
+        assert ev("useEyeView() && !!cockpit && camera.position.distanceTo(myCar.position) < 2")
+        press("g")
+        assert ev("s.foot && !s.car")
+        stand = ev("animatePlayer(.1); camera.position.y")
+        page.keyboard.down("u")
+        lowered = ev("animatePlayer(.1); camera.position.y")
+        assert ev("isCrouching()") and lowered < stand - 0.15
+        page.keyboard.up("u")
+        assert abs(ev("animatePlayer(.1); camera.position.y") - stand) < 0.02
+        press("F1")
+        assert ev("!useEyeView()")
+
+        ev("""() => {
+            const names = cops.map(c => c.car.userData.kit.name)
+            if (!names.includes("Škoda Superb Combi") || !names.includes("Mercedes-Benz Vito"))
+                throw Error("Unexpected patrol models: " + names)
+            for (const {car, lights} of cops) {
+                if (!car.userData.police || car.parent !== scene || car.userData.wheels.length !== 4)
+                    throw Error("Invalid patrol vehicle rig")
+                if (lights.length !== 2 || lights[0].material === lights[1].material ||
+                    lights.some(light => !car.getObjectById(light.id)))
+                    throw Error("Patrol lights must have independent circuits attached to the car")
+                turnWheels(car, .5, .06)
+                if (car.userData.wheels.some(({wheel}) => !Number.isFinite(wheel.rotation.x)))
+                    throw Error("Invalid wheel rotation")
+            }
+        }""")
+        page.keyboard.down("w")
+        ev("""() => {
+            if (!ramps.length) throw Error("No ramps")
+            for (const r of ramps) {
+                const h = r.heading
+                const along = () => (s.x-r.x)*sin(h) - (s.y-r.z)*cos(h)
+                const across = () => (s.x-r.x)*cos(h) + (s.y-r.z)*sin(h)
+                function start(u, v, heading, mode) {
+                    s.x = r.x + u*sin(h) + v*cos(h)
+                    s.y = r.z - u*cos(h) + v*sin(h)
+                    yaw = camYaw = heading
+                    s.car = mode === "car"
+                    s.foot = mode === "foot"
+                    s.ride = mode === "horse"
+                    s.scooter = mode === "scooter"
+                    s.chosen = 0
+                    hop = hopSpeed = 0
+                    velocity = s.car ? 15 : 0
+                    resetCarMotion()
+                    if (s.car) updateCars(1/60)
+                    animatePlayer(1/60)
+                }
+                function tick() {
+                    for (let n = 0; n < 3; n++) update(1/180)
+                    updateHop(1/60)
+                    if (s.car) updateCars(1/60)
+                    animatePlayer(1/60)
+                }
+                start(8, 0, h + pi, "car")
+                for (let i=0; i<35; i++) {
+                    tick()
+                    if (along() < 4) throw Error("Drove through ramp rear")
+                }
+                for (const side of [-1, 1]) {
+                    start(0, side*5, h - side*pi/2, "car")
+                    for (let i=0; i<35; i++) {
+                        tick()
+                        if (side*across() < 1.8) throw Error("Drove through ramp side")
+                    }
+                }
+                for (const mode of ["foot", "horse", "bike", "scooter", "car"]) {
+                    start(-7, 0, h, mode)
+                    let peak = 0, lifted = false
+                    for (let i=0; i<240 && along()<7; i++) {
+                        tick()
+                        const height = (s.car ? myCar : avatar).position.y - ground(s.x,s.y)
+                        if (Math.abs(along()) < .5 && height > .7) lifted = true
+                        if (along() > 4) peak = Math.max(peak, height)
+                    }
+                    if (!lifted || peak < 1.4 || along()<7)
+                        throw Error(mode + " failed ramp " + [r.x, along(), lifted, peak])
+                }
+            }
+        }""")
+        page.keyboard.up("w")
+
+        # Restore the base fleet before the shopping trip. Only the starting
+        # locations and balance are staged. All selections go through the UI.
+        ev("""() => {
+            newGame()
+            s.foot = true
+            ;[s.x, s.y] = clothingStop
+            window.shirt = () => hero.children.find(m => m.userData.part === "torso").geometry
+        }""")
+        assert ev("shirt() === fittingGeometry('torso', 0)")
+        press("e")
+        press("ArrowRight")
+        assert ev("wardrobeOpen && fitting.index === 1 && s.outfit === 0")
+        press("Escape")
+        assert ev("!wardrobeOpen && shirt() === fittingGeometry('torso', 0)")
+        press("y")
+        press("ArrowRight")
+        press("Enter")
+        assert ev("s.outfit === 1 && s.money === 1 && shirt() === fittingGeometry('torso', 1)")
+        press("e")
+        press("ArrowRight")
+        press("Enter")
+        assert ev("wardrobeOpen && s.outfit === 1 && s.outfits.length === 2 && s.money === 1")
+        press("Escape")
+        for arrow, outfit in [("ArrowLeft", 0), ("ArrowRight", 1)]:
+            press("y")
+            press(arrow)
+            press("Enter")
+            assert ev("[s.outfit, s.money]") == [outfit, 1]
+        assert ev("wardrobeSave(JSON.parse(localStorage.hiiu1))") == {"outfits": [0, 1], "outfit": 1}
+
+        ev("([s.x, s.y] = dealer)")
+        # Quote is the physical Ä key on an Estonian layout.
+        press("'")
+        press("Enter")
+        assert ev("bmwOpen && !s.car && !s.bmws.length && s.money === 1")
+        press("Escape")
+        models = ev("bmwShop.map(({kind, plate, price}) => [kind, plate, price])")
+        assert sorted(row[0] for row in models) == ["e36", "e46", "e60", "e92", "omega", "passat"]
+        assert len({row[1] for row in models}) == 6
+        balance = sum(row[2] for row in models)
+        ev("money => s.money = money", balance)
+        wheelbases = set()
+        for index, (kind, plate, price) in enumerate(models):
+            press("'")
+            if index:
+                press("ArrowRight")
+            assert ev("bmwOpen && bmwStudio.at") == index and ev("bmwOpen")
+            press("Enter")
+            balance -= price
+            assert ev("[s.car, s.money, s.carLook[1], s.carLook[2]]") == [True, balance, plate, kind]
+            assert ev("""!bmwOpen && !stars && ownedAuto(myCar) && myCar.parent === scene &&
+                       myCar.userData.wheels.length === 4 && myCar.userData.kit === fleet[s.carLook[2]]""")
+            wheelbases.add(ev("""() => {
+                const z = myCar.userData.wheels.map(({steer, wheel}) => (steer || wheel).position.z)
+                return Math.round((Math.max(...z) - Math.min(...z)) * 1000)
+            }"""))
+            page.keyboard.down("w")
+            ev("advanceTour(18)")
+            page.keyboard.up("w")
+            assert ev("velocity > 0 && dist(...s.carAt) < .1 && s.y > dealer[1] + 2"), kind
+            page.keyboard.down("s")
+            ev("advanceTour(32)")
+            page.keyboard.up("s")
+            assert ev("velocity < 0 && nearBMW()"), kind
+        assert len(wheelbases) == 6, wheelbases
+        press("'")
+        press("ArrowRight")
+        press("Enter")
+        assert ev("s.car && s.carLook[2] === 'e36' && s.money === 0 && s.bmws.length === 6")
+        assert ev("bmwSave(JSON.parse(localStorage.hiiu1)).bmws") == [row[0] for row in models]
+        assert ev("JSON.parse(localStorage.hiiu1).outfit === 1")
+        assert ev("scene.children.filter(m => bmwShop.some(a => a.plate === m.userData.look?.[1])).length") == 1
+        ev("newGame()")
+        assert ev("""!s.bmws.length && !s.outfit && s.outfits.length === 1 &&
+                     shirt() === fittingGeometry('torso', 0) && myCar.userData.look[1] === '036 HIU' &&
+                     !bmwShop.some(a => findPlate(a.plate)) &&
+                     !scene.children.some(m => bmwShop.some(a => a.plate === m.userData.look?.[1]))""")
+        assert ev("JSON.parse(localStorage.hiiu1).bmws.length === 0")
+        assert not errors, errors
+        browser.close()
+        print("OK: Ristna–Kõpu–Ristna, immediate G+R, F1/U, patrol vehicles, ramps, Samaaria and car sales")
+
+
+if __name__ == "__main__":
+    test_tour()

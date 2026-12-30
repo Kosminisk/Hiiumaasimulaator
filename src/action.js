@@ -276,12 +276,53 @@ const sights = [
 // Wooden jump ramps beside straight pieces of road: x, z and heading are set in makeSights.
 const ramps = [];
 const sightParts = {};
-function rampHeight(x, z, heading) {
+// Project into the same local axes as the plank mesh. Turning on the
+// platform must never make the surface disappear from under the player.
+function rampAt(x, z) {
+  return ramps.find(r => {
+    const dx = x - r.x, dz = z - r.z;
+    return Math.abs(dx * r.fx + dz * r.fz) <= 4 && Math.abs(dz * r.fx - dx * r.fz) <= 1.8;
+  });
+}
+function rampHeight(x, z) {
+  const r = rampAt(x, z);
+  return r ? (4 + (x - r.x) * r.fx + (z - r.z) * r.fz) * 1.7 / 8 : 0;
+}
+function rampPitch(x, z, heading) {
+  const r = rampAt(x, z);
+  return r ? Math.atan(r.grade * cos(heading - r.heading)) : 0;
+}
+// Test the whole movement segment against the three closed faces, including
+// long GPS edges. The low end is open, and leaving the deck is always legal.
+function rampBlocks(x, z, a, b, margin = 0) {
   for (const r of ramps) {
-    const dx = x - r.x, dz = z - r.z, u = dx * sin(r.heading) - dz * cos(r.heading), v = dx * cos(r.heading) + dz * sin(r.heading);
-    if (Math.abs(v) < 1.9 && u > -4 && u < 4 && cos(heading - r.heading) > 0.5) return ((u + 4) / 8) * 1.7;
+    if (Math.min(x,a) > r.x + 7 || Math.max(x,a) < r.x - 7 ||
+        Math.min(z,b) > r.z + 7 || Math.max(z,b) < r.z - 7) continue;
+    const u = (x - r.x) * r.fx + (z - r.z) * r.fz,
+      v = (z - r.z) * r.fx - (x - r.x) * r.fz,
+      du = (a - x) * r.fx + (b - z) * r.fz,
+      dv = (b - z) * r.fx - (a - x) * r.fz;
+    if (u >= 4 && du < 0 && u + du <= 4 + margin &&
+        Math.abs(v + dv * Math.max(0, (4 + margin - u) / du)) <= 1.8 + margin) return true;
+    if (Math.abs(v) >= 1.8 && v * dv < 0 && Math.abs(v) - Math.abs(dv) <= 1.8 + margin) {
+      const along = u + du * Math.max(0, (Math.abs(v) - 1.8 - margin) / Math.abs(dv));
+      if (along >= -4 && along <= 4 + margin) return true;
+    }
   }
-  return 0;
+  return false;
+}
+let lastDeck = 0, deckX, deckZ;
+function rampDeckLift(dt) {
+  const lift = s.car ? 0 : rampHeight(s.x, s.y);
+  if (!s.car && lastDeck > 0 && !lift && dt > 0 && Math.hypot(s.x - deckX, s.y - deckZ) < 4) {
+    // Preserve height and uphill velocity when a rider goes over the lip.
+    if (!hop) hopSpeed = Math.max(0, Math.min(8, velocity * rampPitch(deckX, deckZ, yaw)));
+    hop += lastDeck;
+  }
+  lastDeck = lift;
+  deckX = s.x;
+  deckZ = s.y;
+  return lift;
 }
 function pickSights() {
   // Runs before the trees are planted, so that nothing grows in the way.
@@ -297,7 +338,10 @@ function pickSights() {
         return inside(p, q) && !blocked(p, q) && offRoad(p, q) > 5.5;
       });
       if (!open) continue;
-      ramps.push({ x: u, z: v, heading });
+      const fx = sin(heading), fz = -cos(heading);
+      const low = ground(u - 4 * fx, v - 4 * fz);
+      const high = ground(u + 4 * fx, v + 4 * fz) + 1.7;
+      ramps.push({ x: u, z: v, heading, fx, fz, low, high, grade: (high - low) / 8 });
       break;
     }
   }
@@ -428,14 +472,31 @@ function makeSights() {
   for (const f of [-4.6, 0, 4.6]) bone(sign, 0x5b412c, [f, 0, -0.1], [f, 3, -0.1], 0.11);
   put(sign);
   obstacles.push([hx, hz, 6.6, 0.8]);
-  for (const { x: u, z: v, heading } of ramps) {
+  for (const { x: u, z: v, heading, low, high, grade } of ramps) {
     const g = new T.Group();
     g.position.set(u, ground(u, v), v);
     g.rotation.y = -heading;
     scene.add(g);
-    model(g, cube, wood, 0, 0.8, 0, 3.6, 0.12, 8.2).rotation.x = Math.atan2(1.7, 8);
-    for (const f of [-1.6, 0, 1.6]) for (const [d, h] of [[-3.8, 1.6], [-1.3, 1.1], [1.2, 0.5]]) model(g, cube, 0x5b412c, f, h / 2, d, 0.14, h, 0.14);
-    model(g, cube, 0xf2c14e, 0, 1.72, -4.05, 3.6, 0.16, 0.08);
+    const deck = new T.Group(), length = Math.hypot(high - low, 8);
+    deck.position.y = (high + low) / 2 - g.position.y;
+    deck.rotation.x = Math.atan(grade);
+    g.add(deck);
+    model(deck, cube, wood, 0, -0.06, 0, 3.6, 0.12, length);
+    for (const side of [-1, 1]) {
+      model(deck, cube, 0xffc634, side * 1.72, 0.005, 0, 0.14, 0.01, length);
+      for (const z of [-2, 0, 2])
+        model(deck, cube, 0xffefbf, side * 0.57, 0.006, z, 1.45, 0.012, 0.23).rotation.y = -side * 0.63;
+      for (let i = 0; i < 8; i++) {
+        const height = 0.22 * (i + 1);
+        model(g, cube, 0x68472f, side * 1.7, deck.position.y + (i - 3.5) * grade - height / 2,
+          3.5 - i, 0.14, height, 1);
+      }
+    }
+    const top = high - g.position.y;
+    model(g, cube, 0x513927, 0, top - 0.96, -3.9, 3.6, 1.88, 0.18);
+    model(g, cube, 0x222528, 0, top - 0.36, -4, 3.6, 0.56, 0.04);
+    for (let i = -3; i <= 3; i++)
+      model(g, cube, 0xffc634, i * 0.5, top - 0.36, -4.025, 0.23, 0.53, 0.02).rotation.z = 0.48;
     put(g);
   }
   // Pick-ups, hand-held copies and a pool of projectiles.
@@ -530,6 +591,11 @@ const giverLooks = {
   Rein: { coat: 0x24455c, cap: 0x1c2b3a, beard: 0x6e5b47 },
   Leida: { coat: 0x2d5f73, cap: 0x20303c, hair: 0xb7b0a4 },
   Liis: { coat: 0xe07a3a, hair: 0xd0a85c, tone: 0xb97f58, long: true, slim: true, top: "tank", shorts: true, legs: 0x4f76a8, glasses: true },
+  Mari: { coat: 0x785385, hair: 0x8a5f33, legs: 0x4a4038, long: true, slim: true, badge: true },
+  Metsaülem: { coat: 0x476841, cap: 0x46532f, beard: 0x6e4a2c, legs: 0x433d2e },
+  Aadu: { coat: 0x9c5e33, cap: 0x6b5b40, beard: 0x9c9385, hair: 0x9c9385, legs: 0x35507a },
+  Majakavaht: { coat: 0xe0a12d, cap: 0x20303c, beard: 0xb7b0a4, hair: 0xb7b0a4, legs: 0x20303c },
+  Uudo: { ...beggars.find((b) => b.name === "Uudo").look, bottle: false },
 };
 function placeGiver() {
   // The person who gives the next story waits at the start and waves you over.
@@ -540,6 +606,11 @@ function placeGiver() {
     if (giverMan) giverMan.off = true;
     return;
   }
+  showGiver(name, spot);
+  const wave = dist(...spot) < 45 && dist(...spot) > 4;
+  giverMan.arms[1].arm.rotation.z = wave ? 2.5 + sin(clock * 7) * 0.25 : 0;
+}
+function showGiver(name, spot) {
   if (giverMan?.called !== name) {
     if (giverMan) {
       scene.remove(giverMan.g);
@@ -551,13 +622,16 @@ function placeGiver() {
   giverMan.off = false;
   [giverMan.x, giverMan.z] = spot;
   giverMan.g.position.set(spot[0], ground(...spot), spot[1]);
-  const wave = dist(...spot) < 45 && dist(...spot) > 4;
-  giverMan.arms[1].arm.rotation.z = wave ? 2.5 + sin(clock * 7) * 0.25 : 0;
 }
 function openMission(spot, plan) {
   // Stand face to face, then cut between three cameras while the giver talks.
   s.car && leaveCar();
   const [name, line] = plan.offer.split(" • ");
+  // A retry can start before placeGiver has run since the last mission.
+  showGiver(name, spot);
+  giverMan.g.visible = true;
+  giverMan.push = null;
+  giverMan.g.rotation.x = 0;
   const parts = line.match(/[^.!?…]+[.!?…]+/g) || [line];
   let angle = Math.atan2(s.x - spot[0], s.y - spot[1]);
   for (const turn of [0, 0.6, -0.6, 1.3, -1.3, 2.2, 3.1]) {

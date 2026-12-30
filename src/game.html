@@ -928,6 +928,7 @@
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
+      bmws: [], outfits: [0], outfit: 0,
       arms: [],
       ammo: 0,
       jail: 0,
@@ -1130,7 +1131,7 @@
           let [a, b] = n === end ? [x, y] : point(n);
           const price =
             cost + (Math.hypot(u - a, v - b) / unit) * (local || onRoad[n] ? 1 : 2.7);
-          if (price >= costs[n]) continue;
+          if (price >= costs[n] || rampBlocks(u, v, a, b, 0.95)) continue;
           if (
             obstacles.some(([ox, oz, w, d]) => {
               const minX = ox - w,
@@ -1169,14 +1170,14 @@
     }
     function routeSpeed() {
       if (mapOpen) return s.ride ? 150 : 96;
-      if (s.foot) return 9;
+      if (s.foot) return isCrouching() ? 2 : 9;
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
       return clock < boost ? 36 : s.ride ? 30 : 24;
     }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
-      if (renderer && (mapOpen || intro || shop.open)) return;
+      if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
@@ -1195,7 +1196,7 @@
           yaw += turn * dt * 2.35;
           const aim =
             gas *
-            (s.foot ? (keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : keys.shift ? 21 : 14);
+            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : keys.shift ? 21 : 14);
           velocity += (aim - velocity) * (1 - Math.exp(-dt * 6));
           if (Math.abs(velocity) < 0.03) velocity = 0;
           u = Math.sin(yaw) * velocity;
@@ -1226,7 +1227,8 @@
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
       const caught = blocked(s.x, s.y);
-      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b));
+      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b)) &&
+        !rampBlocks(s.x, s.y, a, b, s.car ? 0.95 : 0.25);
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.
         const side = Math.abs(x - s.x) > step * 0.25 && free(x, s.y),
@@ -1485,6 +1487,12 @@
         return;
       }
       if (mapKey(e)) return;
+      if (bmwKey(e) || wardrobeKey(e)) return;
+      if (renderer && k === "f1") {
+        e.preventDefault();
+        if (!e.repeat) toggleFirstPerson();
+        return;
+      }
       if (s.jail && jailKey(k, e)) return;
       if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
@@ -1546,6 +1554,7 @@
       if (k === "h") bell();
       if (k === "x") route = [];
 
+      if (k === "e" && atWork()) return;
       if (k === "e" && roadside.near()) return;
       if (k === "e" && shopUse()) return;
       if (k === "e" || (k === " " && !renderer)) act();
@@ -1559,7 +1568,7 @@
     window.onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {
-      if (shopping) return;
+      if (shopping || bmwOpen || wardrobeOpen || e.button !== 0) return;
       const r = canvas.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1440) / r.width,
         y = ((e.clientY - r.top) * 940) / r.height;
@@ -1608,8 +1617,9 @@
       else go(x, y - 45);
     };
     /* SCRIPTS */
+    Object.assign(s, bmwSave(s));
     setupWorld();
-    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();}
+    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
     if (!renderer) s.scooter = s.car = s.foot = false;
     applyHelmet();
     let last = 0;

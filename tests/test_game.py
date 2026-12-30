@@ -257,6 +257,7 @@ with sync_playwright() as pw:
                 // Precollect crystals so pickup routes cannot add money to the mission payout.
                 s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
+                if(storyDrives.length<25||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
                 for(const plan of storyDrives){
                     if(s.car)leaveCar()
                     const spot=giverSpot(),before=s.money
@@ -289,7 +290,28 @@ with sync_playwright() as pw:
                             if(stars<step.stars)throw Error('stars')
                             clearPolice()
                         }
-                        velocity=0;updateMissions(.02)
+                        if(step.cycle){
+                            if(s.car)leaveCar()
+                            s.ride=false;mountBike()
+                        }
+                        if(step.foot){
+                            if(s.car)leaveCar()
+                            s.scooter=s.ride=false;s.foot=true
+                        }
+                        if(step.plate&&(!s.car||myCar.userData.look[1]!==step.plate))throw Error('Wrong car '+step.text)
+                        if(step.speed){
+                            velocity=0;updateMissions(.02)
+                            if(drive?.steps[drive.step]!==step)throw Error('Stopped at speed gate')
+                        }
+                        velocity=(step.speed||0)/3.6
+                        if(step.work){
+                            updateMissions(.02)
+                            if(drive?.steps[drive.step]!==step)throw Error('Work without E')
+                            keys.e=true
+                            for(let t=0;t<step.work*10+2&&drive?.steps[drive.step]===step;t++)updateMissions(.1)
+                            keys.e=false
+                            if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
+                        }else updateMissions(.02)
                     }
                     if(drive||s.money!==before+plan.pay)throw Error('Unfinished: '+plan.title)
                     clearPolice()

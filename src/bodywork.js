@@ -66,7 +66,7 @@ function seam(shell, points, wide = 0.009, material = carParts.dark, up = 0.004)
 }
 function wheelArch(shell, x, R, z, arch) {
   // Dark liner, so the wheel sits in a real hollow.
-  const g = new T.CylinderGeometry(arch, arch, 0.3, 20, 1, true, -pi / 2, pi);
+  const g = new T.CylinderGeometry(arch, arch, 0.3, 20, 1, true, 0, pi);
   const m = model(shell, g, carParts.dark, x, R, z);
   m.rotation.set(0, 0, pi / 2);
 }

@@ -189,19 +189,31 @@ function animatePlayer(dt) {
   camYaw +=
     Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6));
   const floor = ground(s.x, s.y);
-  avatar.position.set(s.x, floor + 0.08 + hop, s.y);
+  const deck = rampDeckLift(dt);
+  avatar.position.set(s.x, floor + deck + 0.08 + hop, s.y);
   const kit = rideKit();
   avatar.visible = !s.car || !!kit;
   if (s.car && kit) {
     avatar.position.copy(myCar.position);
     avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
-  } else avatar.rotation.set(0, -camYaw, 0, "YXZ");
+  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -camYaw, 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
   animateHero(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
+  const eye = useEyeView();
+  const lens = (eye ? 76 : 57) + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 0);
+  if (Math.abs(lens - camera.fov) > 0.1) {
+    camera.fov += (lens - camera.fov) * Math.min(1, dt * 4);
+    camera.updateProjectionMatrix();
+  }
+  if (eye) {
+    cameraHeight = null;
+    positionEyes(dt);
+    return;
+  }
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
   for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
@@ -213,7 +225,7 @@ function animatePlayer(dt) {
     rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
   // Follow the deck on the way up so leaving the ramp does not jerk the camera.
-  const lift = s.car ? ride.air + (ride.ramp || 0) : 0;
+  const lift = s.car ? ride.air + (ride.ramp || 0) : deck + hop;
   const height = Math.max(floor + lift + rise, ground(cx, cz) + 0.9);
   camera.position.set(
     cx,
@@ -230,11 +242,6 @@ function animatePlayer(dt) {
     (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3),
     az,
   );
-  const lens = 57 + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 0);
-  if (Math.abs(lens - camera.fov) > 0.1) {
-    camera.fov += (lens - camera.fov) * Math.min(1, dt * 4);
-    camera.updateProjectionMatrix();
-  }
 }
 function bell() {
   try {
@@ -347,6 +354,8 @@ function quality(low) {
   resize();
 }
 function renderWorld(dt) {
+  if (bmwOpen) return drawBMW();
+  if (wardrobeOpen) return drawWardrobe();
   if (dt > 0.055 && slowFrames >= 0 && ++slowFrames === 12) {
     quality(true);
     slowFrames = -1;
@@ -368,6 +377,8 @@ function renderWorld(dt) {
   trafficTick(dt);
   roadside.tick(dt);
   updateMissions(dt);
+  updateStoryProps();
+  updateSquare(dt);
   updateAction(dt);
   updatePrison(dt);
   introCamera(dt);
@@ -387,7 +398,7 @@ function renderWorld(dt) {
       (lite ? 120 : 260) + b.radius;
   }
   atmosphereTick(dt);
-  present();
+  presentView();
   hud();
 }
 const onRoad = new Uint8Array(40000);
@@ -522,6 +533,7 @@ function setupWorld() {
   makeSky();
   makeSurfaces();
   town();
+  setupSquare();
   makeCars();
   pickSights();
   makeTerrain();
