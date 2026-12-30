@@ -1388,6 +1388,10 @@ THE SOFTWARE.
           driveScooter(turn, gas, dt);
           u = Math.sin(yaw) * velocity;
           v = -Math.cos(yaw) * velocity;
+        } else if (!route.length && onOwnFeet()) {
+          walkHero(turn, gas, dt);
+          u = Math.sin(yaw) * velocity;
+          v = -Math.cos(yaw) * velocity;
         } else if (!route.length) {
           yaw += turn * dt * 2.35;
           const aim =
@@ -2019,7 +2023,7 @@ function player() {
 let cameraHeight = null;
 function animatePlayer(dt) {
   camYaw +=
-    Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6 * prefs.follow));
+    Math.atan2(sin(lookYaw() - camYaw), cos(lookYaw() - camYaw)) * (1 - Math.exp(-dt * 6 * prefs.follow));
   const floor = ground(s.x, s.y);
   const deck = rampDeckLift(dt);
   avatar.position.set(s.x, floor + deck + 0.08 + hop, s.y);
@@ -2028,7 +2032,7 @@ function animatePlayer(dt) {
   if (s.car && kit) {
     avatar.position.copy(myCar.position);
     avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
-  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -camYaw, 0, "YXZ");
+  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -heroYaw(dt), 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
   animateHero(dt);
@@ -9439,6 +9443,143 @@ const { setupSigns, updateSigns } = (() => {
   return { setupSigns, updateSigns };
 })();
 
+// How the hero moves on foot: weight, turning, and feet that stay where they were put down.
+// Steering is relative to the camera, which then swings round slowly behind the hero.
+// First person keeps the older steering, where A and D turn the view.
+const gait = {
+  yaw: null, view: 0, shown: 0, turn: 0, // steering
+  x: 0, z: 0, speed: 0, push: 0, phase: 0, // measured movement
+  sink: 0, sinkSpeed: 0, slope: 0, wasUp: false, // hips
+  feet: [-1, 1].map((f) => ({ f, held: false, q: 1, at: [f * 0.1, 0], from: [f * 0.1, 0], y: 0 })), // at: world when held, else sideways and forward
+};
+const angleGap = (a, b) => Math.atan2(sin(a - b), cos(a - b));
+const within = (v, limit) => Math.max(-limit, Math.min(limit, v));
+const onOwnFeet = () => !!renderer && !craft && s.foot && !s.car && !s.scooter && !firstPerson;
+
+function walkHero(turn, gas, dt) {
+  // Anything else that turned the hero, such as a mission or a punch, also turns the camera.
+  if (gait.yaw !== yaw) gait.view = yaw;
+  const top = isCrouching() ? 2 : keys.shift ? 9 : 4.5, grip = hop > 0 ? 0.25 : 1;
+  let aim = 0, spinRate = 0;
+  if (turn || gas) {
+    const gap = angleGap(gait.view + Math.atan2(turn, gas), yaw);
+    // The faster you run, the wider the turn. A sharp one costs speed first.
+    spinRate = within(gap * 11, (12 / (1 + Math.abs(velocity) * 0.13)) * grip);
+    yaw += Math.abs(spinRate * dt) > Math.abs(gap) ? gap : spinRate * dt;
+    aim = top * Math.max(0.2, cos(gap));
+  }
+  // Walking pace comes at once, a sprint takes about a second to build.
+  const rate = (aim > velocity ? (velocity < 4.4 ? 15 : 6.5) : aim ? 13 : 18) * grip;
+  velocity += within(aim - velocity, rate * dt);
+  gait.turn += (spinRate - gait.turn) * Math.min(1, dt * 9);
+  gait.view += sin(yaw - gait.view) * 1.6 * Math.min(1, velocity / 3) * dt;
+  gait.yaw = yaw;
+}
+// What the camera follows, and where the hero's chest points.
+const lookYaw = () => (onOwnFeet() && gait.yaw === yaw ? gait.view : yaw);
+function heroYaw(dt) {
+  if (!onOwnFeet()) return (gait.shown = camYaw);
+  return (gait.shown += angleGap(yaw, gait.shown) * (1 - Math.exp(-dt * 18)));
+}
+
+let heroShade;
+const footPoint = new T.Vector3(), heroInverse = new T.Matrix4();
+function strideHero(dt) {
+  const g = gait, floorAt = (x, z) => ground(x, z) + rampHeight(x, z);
+  const facing = g.shown, fx = sin(facing), fz = -cos(facing), base = avatar.position.y;
+  const world = ([side, ahead]) => [s.x + cos(facing) * side + fx * ahead, s.y + sin(facing) * side + fz * ahead];
+  const own = (x, z) => { const a = x - s.x, b = z - s.y; return [a * cos(facing) + b * sin(facing), a * fx + b * fz]; };
+  // The soft shadow stays on the ground during a jump.
+  heroShade ??= avatar.children.find((m) => m.geometry?.type === "PlaneGeometry");
+  if (heroShade) heroShade.position.y = 0.025 - hop;
+  // Legs follow the distance really covered, so they stop at a wall.
+  const moved = Math.hypot(s.x - g.x, s.y - g.z), jumped = moved > Math.max(1.5, dt * 25);
+  [g.x, g.z] = [s.x, s.y];
+  if (jumped) for (const foot of g.feet) Object.assign(foot, { held: false, q: 1, at: [foot.f * 0.1, 0], from: [foot.f * 0.1, 0] });
+  if (dt > 0) {
+    const before = g.speed, now = jumped ? 0 : moved / dt;
+    g.speed += (now - before) * Math.min(1, dt * 14);
+    g.push += (within((g.speed - before) / dt, 14) - g.push) * Math.min(1, dt * 8);
+  }
+  const v = Math.min(g.speed, 10), walking = v > 0.4, up = hop > 0.03;
+  const cycle = 1.2 + 0.27 * v, duty = Math.min(0.62, 0.95 / cycle), half = (cycle * duty) / 2, apart = 0.1 - Math.min(0.045, v * 0.007);
+  if (walking && !up) g.phase = (g.phase + (dt * v) / cycle) % 1;
+  // Landing: the knees take the fall.
+  if (g.wasUp && !up) g.sinkSpeed -= Math.min(4.2, Math.max(0, -hopSpeed) * 0.6);
+  g.wasUp = up;
+  for (let left = Math.min(dt, 0.1); left > 0; left -= 0.01) {
+    g.sinkSpeed += (-190 * g.sink - 19 * g.sinkSpeed) * Math.min(0.01, left);
+    g.sink = Math.max(-0.34, g.sink + g.sinkSpeed * Math.min(0.01, left));
+  }
+
+  const ankles = [];
+  let low = 0;
+  g.feet.forEach((foot, i) => {
+    const p = (g.phase + i * 0.5) % 1, other = g.feet[1 - i];
+    const release = () => { foot.from = own(...foot.at); foot.held = false; foot.q = 0; };
+    const plant = (spot) => { foot.at = world(spot); foot.held = true; foot.q = 1; };
+    let spot, lift = 0;
+    if (up) {
+      // One knee forward, the other leg trailing; both reach for the ground on the way down.
+      if (foot.held) release();
+      const tuck = Math.min(1, hop / 0.45);
+      foot.q = 1;
+      spot = [foot.f * 0.1, (foot.f < 0 ? 0.3 : -0.26) * tuck];
+      spot = spot.map((n, k) => foot.from[k] + (n - foot.from[k]) * Math.min(1, dt * 12));
+      foot.from = spot;
+      lift = (foot.f < 0 ? 0.36 : 0.2) * tuck;
+    } else if (walking) {
+      if (p < duty) {
+        if (!foot.held) plant([foot.f * apart, half * (1 - (2 * p) / duty)]);
+        spot = own(...foot.at);
+        if (Math.hypot(spot[0] - foot.f * apart, spot[1]) > 0.74) { release(); plant([foot.f * apart, half * (1 - (2 * p) / duty)]); spot = own(...foot.at); }
+      } else {
+        if (foot.held) release();
+        const q = (p - duty) / (1 - duty), e = q * q * (3 - 2 * q);
+        spot = [foot.from[0] + (foot.f * apart - foot.from[0]) * e, foot.from[1] + (half - foot.from[1]) * e];
+        lift = sin(Math.min(1, q * 1.08) ** 0.75 * pi) * (0.07 + v * 0.034);
+      }
+    } else {
+      // Standing: shift one foot at a time when it is too far from its place.
+      const rest = [foot.f * 0.115, foot.f * 0.05];
+      if (foot.held) {
+        spot = own(...foot.at);
+        if (Math.hypot(spot[0] - rest[0], spot[1] - rest[1]) > 0.17 && other.held) release();
+      }
+      if (!foot.held) {
+        foot.q = Math.min(1, foot.q + dt / 0.24);
+        const e = foot.q * foot.q * (3 - 2 * foot.q);
+        spot = foot.from.map((n, k) => n + (rest[k] - n) * e);
+        lift = sin(foot.q * pi) * 0.09;
+        if (foot.q === 1) plant(rest);
+      }
+    }
+    const [x, z] = world(spot), under = floorAt(x, z) - (base - 0.08 - hop);
+    // A cliff or a wall edge is not a step.
+    const step = within(under, 0.45);
+    foot.y += (step - foot.y) * Math.min(1, dt * 16);
+    if (foot.held) low = Math.min(low, foot.y);
+    // The heel comes off the ground behind the body.
+    ankles.push([spot[0], (up ? 0.02 : foot.y) + 0.02 + lift + Math.max(0, -spot[1] - 0.08) * 0.3, -spot[1]]);
+  });
+  g.slope += (low - g.slope) * Math.min(1, dt * 10);
+
+  const run = Math.min(1, v / 9), bob = walking && !up ? -cos((g.phase - duty / 2) * pi * 4) * (0.01 + run * 0.03) : 0;
+  const lean = within(v * 0.013 + g.push * 0.013, 0.3), roll = within(g.turn * v * 0.011, 0.24);
+  hero.position.set(0, -0.095 - run * 0.045 + bob + g.slope + g.sink + sin(clock * 1.7) * 0.003, 0);
+  hero.rotation.set(-lean + g.sink * 0.9, sin(g.phase * pi * 2) * 0.09 * Math.min(1, v / 4), -roll, "YXZ");
+  heroHead.rotation.set(lean * 0.75 - g.sink * 0.5, within(-g.turn * 0.07, 0.4), roll * 0.6);
+  hero.updateMatrix();
+  heroInverse.copy(hero.matrix).invert();
+  hero.userData.limbs.forEach(({ f, leg, shin, arm, fore }, i) => {
+    footPoint.set(...ankles[i]).applyMatrix4(heroInverse);
+    reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, footPoint.toArray());
+    const swing = -cos((g.phase + i * 0.5 - 0.06) * pi * 2) * Math.min(1, v / 1.5) * (0.24 + run * 0.6);
+    arm.rotation.set(up ? 0.5 : swing + run * 0.05 + sin(clock * 1.7 + i) * 0.015, 0, f * (0.09 + run * 0.09 + (up ? 0.55 : 0) - g.sink * 1.2));
+    fore.rotation.x = up ? 0.7 : 0.12 + Math.min(1.25, v * v * 0.018) + Math.max(0, swing) * 0.35;
+  });
+}
+
 // Open-world play: walking, borrowing cars, police, driving missions and the phone.
 // ---- On foot ----
 let hero, strideTime = 0;
@@ -9491,13 +9632,19 @@ function animateHero(dt) {
   for (const h of helmets) h.visible = !!kit;
   if (kit || !hero.visible || intro) crouchAmount = 0;
   else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
-  if (kit) return seatHero(kit);
-  hero.rotation.x = heroHead.rotation.x = hero.position.z = 0;
+  if (kit) {
+    hero.rotation.y = hero.rotation.z = heroHead.rotation.y = heroHead.rotation.z = 0;
+    return seatHero(kit);
+  }
+  hero.rotation.set(0, 0, 0);
+  heroHead.rotation.set(0, 0, 0);
+  hero.position.z = 0;
   for (const { f, leg, arm } of hero.userData.limbs) {
     leg.rotation.z = 0;
     arm.rotation.z = f * 0.08;
   }
   if (!hero.visible) return;
+  if (s.foot && crouchAmount < 0.001) return strideHero(dt);
   const moving = route.length ? 9 : Math.abs(velocity);
   strideTime += dt * (moving ? 3.4 + moving * 0.95 : 0);
   const reach = Math.min(1, moving / 6) * 0.8;
