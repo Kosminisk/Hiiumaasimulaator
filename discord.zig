@@ -9,7 +9,6 @@ const application_id = "";
 pub const available = validId(application_id);
 
 extern "kernel32" fn SetNamedPipeHandleState(win.HANDLE, *const u32, ?*const u32, ?*const u32) callconv(call) i32;
-extern "kernel32" fn PeekNamedPipe(win.HANDLE, ?*anyopaque, u32, ?*u32, *u32, ?*u32) callconv(call) i32;
 
 pub var presence = std.atomic.Value(bool).init(false);
 var stopping = std.atomic.Value(bool).init(false);
@@ -98,13 +97,13 @@ fn serve(pipe: win.HANDLE, since: i64) void {
     const deadline = std.time.milliTimestamp() + 3000;
     while (active()) {
         if (!shown and std.time.milliTimestamp() > deadline) return;
-        var ready: u32 = 0;
-        if (PeekNamedPipe(pipe, null, 0, null, &ready, null) == 0) return;
-        if (ready != 0 and used < data.len) {
+        // The byte pipe is in PIPE_NOWAIT mode. Avoid PeekNamedPipe, which can
+        // block on synchronous handles even in non-wait mode.
+        if (used < data.len) {
             var n: u32 = 0;
-            const size = @min(ready, data.len - used);
-            if (win.kernel32.ReadFile(pipe, data[used..].ptr, @intCast(size), &n, null) == 0 or n == 0) return;
-            used += n;
+            if (win.kernel32.ReadFile(pipe, data[used..].ptr, @intCast(data.len - used), &n, null) != 0) {
+                used += n;
+            } else if (win.kernel32.GetLastError() != .NO_DATA) return;
         }
         var offset: usize = 0;
         while (used - offset >= 8) {
