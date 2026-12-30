@@ -1,6 +1,6 @@
 ## What changed
 
-## Sections of Hiiumaa.html touched
+## Files and sections touched
 
 ## How it was tested
 
