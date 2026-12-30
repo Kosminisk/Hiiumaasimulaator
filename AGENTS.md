@@ -180,7 +180,7 @@ The test starts its own web server and plays the quest in 3D and in 2D. It tests
 
 ## Automatic game releases
 
-The publishing jobs use the stable GitHub repository ID so transfers do not disable them. For a tagged release add Estonian notes under `docs/releases/vX.Y.Z.md`, test and build the game, then push the matching version tag when authorized. `release.yml` verifies that the EXE embeds the HTML before attaching both and SHA256SUMS.txt.
+The publishing jobs use the stable GitHub repository ID so transfers do not disable them. For a tagged release add Estonian notes under `docs/releases/vX.Y.Z.md`, test and build the game, then push the matching version tag when authorized. `release.yml` verifies that the EXE embeds the HTML before attaching both, the bundled WebView2 licence, SHA256SUMS.txt and Hiiumaa-vX.Y.Z.zip. The ZIP contains the downloads and their checksums. The separate checksum file also covers the ZIP. Existing releases (including drafts) only receive missing files. Run `python tests/test_release_workflow.py` to test publishing offline with Bash, jq and sha256sum.
 
 The owner enabled automatic publishing in `.github/workflows/check.yml` for `maidla63/Hiiumaasimulaator`. Keep work in draft until ready. After the read-only game tests, the separate publish job can push the tested merge and an EXE-only commit to main for same-repository, non-draft game PRs by Kosminisk, nfinity2 and maidla63. It also checks the EXE on main pushes. Workflow, launcher and other out-of-scope changes need manual review. If the branch or base moves, rerun checks on an up-to-date PR. Do not force-push.
 
