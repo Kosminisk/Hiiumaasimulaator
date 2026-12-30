@@ -23,6 +23,22 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        # The pause dialog owns the keyboard and leaves movement and game time alone.
+        page.keyboard.press("Escape")
+        assert page.evaluate("optionsPanel.open")
+        paused = page.evaluate("[clock,s.x,s.y,s.money]")
+        page.keyboard.press("w")
+        page.keyboard.press("2")
+        page.locator('[data-option="engine"] input').press("ArrowLeft")
+        assert page.evaluate("prefs.engine===.95 && audioLevels.engine===.95 && prefs.master===1")
+        assert page.evaluate("[clock,s.x,s.y,s.money]") == paused
+        assert page.evaluate("JSON.parse(localStorage.hiiuSettings).engine===.95")
+        page.locator("#options .reset").click()
+        assert page.evaluate("prefs.engine===.95")
+        page.locator("#options .reset").click()
+        assert page.evaluate("prefs.engine===1")
+        page.keyboard.press("Escape")
+        assert page.evaluate("!optionsPanel.open && !keys.w")
         if "disable" not in mode:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")
@@ -57,6 +73,19 @@ with sync_playwright() as pw:
             assert page.evaluate("!classicMode")
             page.wait_for_function("renderer.info.render.frame > 1")
             print("Draw stats", page.evaluate("renderer.info.render"))
+            # Manual weather must leave wet roads, then return to the forecast.
+            page.keyboard.press("y")
+            assert page.evaluate("() => {atmosphereTick(0);return rainAmount.value===1 && wetness.value===1}")
+            page.keyboard.press("y")
+            assert page.evaluate("() => {atmosphereTick(0);return !rainAmount.value && wetness.value>0.5}")
+            page.keyboard.press("y")
+            assert page.evaluate("""() => {
+                const t=s.islandSeconds
+                s.islandSeconds=82;atmosphereTick(0)
+                const rain=rainAmount.value
+                s.islandSeconds=t;wetness.value=0;atmosphereTick(0)
+                return rain>.95 && !renderer.getContext().getError()
+            }""")
             page.keyboard.press("m")
             assert page.evaluate("mapOpen")
             page.evaluate("""() => {
@@ -566,6 +595,7 @@ with sync_playwright() as pw:
                 const slot=traffic[0],borrowed=slot.car
                 takeCar({car:borrowed,x:borrowed.position.x,z:borrowed.position.z,kind:'traffic',extra:slot})
                 if(!pendingTraffic.has(slot))throw Error('Missing replacement')
+                if(pendingTraffic.get(slot)!==clock+25)throw Error('Traffic must use game time')
                 newGame()
                 if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')

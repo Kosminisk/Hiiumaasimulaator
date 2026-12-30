@@ -195,7 +195,7 @@ function player() {
 let cameraHeight = null;
 function animatePlayer(dt) {
   camYaw +=
-    Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6));
+    Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6 * prefs.follow));
   const floor = ground(s.x, s.y);
   const deck = rampDeckLift(dt);
   avatar.position.set(s.x, floor + deck + 0.08 + hop, s.y);
@@ -223,6 +223,7 @@ function animatePlayer(dt) {
     return;
   }
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
+  distance *= prefs.distance;
   for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
       distance = d;
@@ -239,7 +240,7 @@ function animatePlayer(dt) {
     cx,
     cameraHeight === null || Math.abs(height - cameraHeight) > 12
       ? height
-      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9),
+      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow),
     cz,
   );
   cameraHeight = camera.position.y;
@@ -253,7 +254,7 @@ function animatePlayer(dt) {
 }
 function bell() {
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     const a = audioCtx;
     for (let t of [a.currentTime, a.currentTime + 0.12]) {
       const o = a.createOscillator(),
@@ -261,7 +262,7 @@ function bell() {
       o.frequency.value = 1260;
       g.gain.setValueAtTime(0.065, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
-      o.connect(g).connect(a.destination);
+      o.connect(g).connect(audioGroups.effects);
       o.start(t);
       o.stop(t + 0.5);
     }
@@ -413,6 +414,7 @@ function renderWorld(dt) {
       (lite ? 120 : 260) + b.radius;
   }
   atmosphereTick(dt);
+  reflectSea();
   presentView();
   hud();
 }
@@ -558,6 +560,7 @@ function setupWorld() {
   bake();
   makeMeadow();
   makeWater();
+  makeShore();
   makeGulls();
   makeBeggars();
   crystals();

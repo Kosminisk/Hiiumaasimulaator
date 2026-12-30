@@ -407,7 +407,6 @@ function resetCars() {
   const cars = [myCar, ...parked, ...traffic.map((t) => t.car)];
   const byPlate = new Map(cars.map((car) => [car.userData.look[1], car]));
   for (const car of [...parked]) unpark(car);
-  for (const timer of pendingTraffic.values()) clearTimeout(timer);
   pendingTraffic.clear();
   traffic.length = 0;
   for (const car of cars) {
@@ -672,7 +671,7 @@ function engineSound() {
     return;
   }
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     if (!engine) {
       const gain = audioCtx.createGain(),
         filter = audioCtx.createBiquadFilter(),
@@ -685,7 +684,7 @@ function engineSound() {
         });
       gain.gain.value = 0;
       filter.type = "lowpass";
-      filter.connect(gain).connect(audioCtx.destination);
+      filter.connect(gain).connect(audioGroups.engine);
       engine = { gain, filter, notes };
     }
     // Five gears: the note climbs, then drops on each change.
@@ -699,6 +698,7 @@ function engineSound() {
 }
 let lastSpot = null;
 function updateCars(dt) {
+  for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
   vehicleTick(dt);
   engineSound();

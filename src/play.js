@@ -176,7 +176,8 @@ function takeCar(found) {
 }
 const pendingTraffic = new Map();
 function scheduleTraffic(slot) {
-  pendingTraffic.set(slot, setTimeout(() => refillTraffic(slot), 25000));
+  // Deadlines use the game clock so opening settings also pauses traffic.
+  pendingTraffic.set(slot, clock + 25);
 }
 function refillTraffic(slot) {
   pendingTraffic.delete(slot);
@@ -391,12 +392,12 @@ function updatePolice(dt) {
 function sirenSound(level) {
   if (!level && !siren) return;
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     if (!siren) {
       const tone = audioCtx.createOscillator(), gain = audioCtx.createGain();
       tone.type = "triangle";
       gain.gain.value = 0;
-      tone.connect(gain).connect(audioCtx.destination);
+      tone.connect(gain).connect(audioGroups.effects);
       tone.start();
       siren = { tone, gain };
     }
