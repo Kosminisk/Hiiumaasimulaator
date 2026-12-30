@@ -55,7 +55,12 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     optionsPanel.querySelector(".brand span").textContent = where;
     optionsPanel.querySelector(".resume").firstChild.data = back;
   }
-  optionsPanel.addEventListener("close", () => labels("MÄNG PAUSIL", "Jätka mängu "));
+  optionsPanel.addEventListener("close", () => {
+    labels("MÄNG PAUSIL", "Jätka mängu ");
+    // Show the menu at once. A hidden button cannot take the next key.
+    startPanel.classList.remove("behind");
+    if (startPanel.open) item("settings").focus();
+  });
   startPanel.oncancel = (e) => e.preventDefault();
   addEventListener("keydown", (e) => {
     if (!startPanel.open || optionsPanel.open) return;
