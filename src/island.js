@@ -2,6 +2,14 @@
 let classicMode = location.hash === "#classic";
 function storyRange() { return s.story === 0 ? 13 : 5; }
 
+// The garage building moves off the road when town() lays out the village.
+// Both the phone and J use the same painted service bays at its actual doors.
+const garageStop = [];
+function inGarageBay() {
+  const [x,z] = garageStop;
+  return Math.abs(s.x-x) <= 3.8 && Math.abs(s.y-z) <= 2.7;
+}
+
 function islandKey(k) {
   if (race || !renderer) return;
   phone = false;
@@ -9,8 +17,10 @@ function islandKey(k) {
     roadside.track();
     return;
   }
+  if (k !== "j") return;
+  if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
   if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et tellida mootori täiustus.");
-  if (Math.abs(velocity) > 1 || route.length) return say("Peatu enne mootori tuunimist.");
+  if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne mootori tuunimist.");
   if (s.money < 30) return say("Mootori täiustus maksab 30 €.");
   if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
   s.money -= 30;

@@ -562,7 +562,23 @@ with sync_playwright() as pw:
                     keys={};roadside.tick(9)
                 }
                 s.foot=false;s.car=true
-                for(let i=0;i<5;i++)islandKey('j')
+                // Both the J key and phone workshop must use the marked garage bays.
+                const shopApp=()=>{
+                    phone=true
+                    const [u,v]=appSpot(phoneApps().findIndex(([key])=>key==='j'))
+                    if(!phoneClick(u+24,v+24)||phone)throw Error('Workshop app')
+                }
+                ;[s.x,s.y]=places[2];velocity=ride.side=ride.air=0;route=[]
+                islandKey('j');shopApp()
+                if(s.tune||s.money!==funds+350)throw Error('Tuned outside garage')
+                const bay=atlas().find(p=>p.name==='Pompsude garaaž')
+                if(!bay || blocked(...bay.at))throw Error('Garage inaccessible')
+                ;[s.x,s.y]=bay.at;velocity=3
+                islandKey('j');velocity=0
+                if(s.tune||s.money!==funds+350)throw Error('Tuned while moving')
+                shopApp()
+                if(s.tune!==1||s.money!==funds+320)throw Error('Workshop app in garage')
+                for(let i=0;i<4;i++)islandKey('j')
                 if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
                 s.car=false
                 // No building or parked car stands on the asphalt.
@@ -667,9 +683,10 @@ with sync_playwright() as pw:
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
                     if(kind==='moto'){
                         const saved={x:s.x,y:s.y,tune:s.tune},cash=s.money
-                        ;[s.x,s.y]=carStart;s.tune=0;s.money=100;velocity=0
+                        ;[s.x,s.y]=garageStop;s.tune=0;s.money=100;velocity=0
                         islandKey('j')
                         if(s.money!==100)throw Error('Car upgrade charged on a bike')
+                        ;[s.x,s.y]=carStart
                         s.money=cash;s.tune=4
                         for(const shift of [false,true]){
                             velocity=0;keys={shift}

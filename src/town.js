@@ -248,7 +248,14 @@ function landmarkBuilding(i, x, b, label) {
     fixed(trunk, 0xe9e7df, x - 7.6, 4, front + 1.2, 0.05, 8, 0.05);
     [0x2a6fb5, 0x1d1d1f, 0xf0efe9].forEach((col, k) => block(col, x - 6.75, 7.65 - k * 0.32, front + 1.2, 1.6, 0.32, 0.03));
   } else if (i === 2) {
-    // Bike workshop: brick, two rolling doors and a wooden sign.
+    // Place the marked tuning bays directly in front of the two rolling doors.
+    garageStop[0] = x - 3.1;
+    garageStop[1] = front + 3.5;
+    const [gx, gz] = garageStop;
+    pavements.push([gx, gz, 3.8, 2.7]);
+    fixed(cube, 0x686966, gx, 0.01, gz, 7.6, 0.04, 5.4, 0, surfaces.concrete);
+    for (const dx of [-3.75, 0, 3.75]) block(0xffcb45, gx + dx, 0.038, gz, 0.1, 0.016, 5.4);
+    block(0xffcb45, gx, 0.038, gz - 2.65, 7.6, 0.016, 0.1);
     house(x, b, 16, 8, 3.9, 0xb5644a, "brick", 0x54595c, "metal");
     for (const dx of [-5, -1.2]) {
       fixed(cube, 0x6c777c, x + dx, 1.5, front + 0.05, 3, 3, 0.12, pi / 2 - pi / 2, surfaces.metal);
@@ -256,7 +263,7 @@ function landmarkBuilding(i, x, b, label) {
     }
     doorAt(x + 2.6, front, 1.05, 2.2, 0x2f5a4e);
     windowAt(x + 5.6, 1.9, front, 2.6, 1.5, 0x2f5a4e, 3);
-    board(x, 3.65, front + 0.16, 7, 0.75, lettering("POMPSUD · RATTAD", "#2f5a4e", "#f3e7c4"), 0.12);
+    board(x, 3.65, front + 0.16, 7, 0.75, lettering("POMPSUDE GARAAŽ", "#2f5a4e", "#f3e7c4"), 0.12);
     const tyre = new T.TorusGeometry(0.33, 0.1, 8, 20);
     for (let k = 0; k < 5; k++) {
       const m = model(scene, tyre, mat(0x202224), x + 7.4, 0.12 + k * 0.2, front + 0.75);

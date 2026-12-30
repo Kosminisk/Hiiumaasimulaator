@@ -5783,7 +5783,14 @@ function landmarkBuilding(i, x, b, label) {
     fixed(trunk, 0xe9e7df, x - 7.6, 4, front + 1.2, 0.05, 8, 0.05);
     [0x2a6fb5, 0x1d1d1f, 0xf0efe9].forEach((col, k) => block(col, x - 6.75, 7.65 - k * 0.32, front + 1.2, 1.6, 0.32, 0.03));
   } else if (i === 2) {
-    // Bike workshop: brick, two rolling doors and a wooden sign.
+    // Place the marked tuning bays directly in front of the two rolling doors.
+    garageStop[0] = x - 3.1;
+    garageStop[1] = front + 3.5;
+    const [gx, gz] = garageStop;
+    pavements.push([gx, gz, 3.8, 2.7]);
+    fixed(cube, 0x686966, gx, 0.01, gz, 7.6, 0.04, 5.4, 0, surfaces.concrete);
+    for (const dx of [-3.75, 0, 3.75]) block(0xffcb45, gx + dx, 0.038, gz, 0.1, 0.016, 5.4);
+    block(0xffcb45, gx, 0.038, gz - 2.65, 7.6, 0.016, 0.1);
     house(x, b, 16, 8, 3.9, 0xb5644a, "brick", 0x54595c, "metal");
     for (const dx of [-5, -1.2]) {
       fixed(cube, 0x6c777c, x + dx, 1.5, front + 0.05, 3, 3, 0.12, pi / 2 - pi / 2, surfaces.metal);
@@ -5791,7 +5798,7 @@ function landmarkBuilding(i, x, b, label) {
     }
     doorAt(x + 2.6, front, 1.05, 2.2, 0x2f5a4e);
     windowAt(x + 5.6, 1.9, front, 2.6, 1.5, 0x2f5a4e, 3);
-    board(x, 3.65, front + 0.16, 7, 0.75, lettering("POMPSUD · RATTAD", "#2f5a4e", "#f3e7c4"), 0.12);
+    board(x, 3.65, front + 0.16, 7, 0.75, lettering("POMPSUDE GARAAŽ", "#2f5a4e", "#f3e7c4"), 0.12);
     const tyre = new T.TorusGeometry(0.33, 0.1, 8, 20);
     for (let k = 0; k < 5; k++) {
       const m = model(scene, tyre, mat(0x202224), x + 7.4, 0.12 + k * 0.2, front + 0.75);
@@ -12226,6 +12233,14 @@ function phoneClick(px, py) {
 let classicMode = location.hash === "#classic";
 function storyRange() { return s.story === 0 ? 13 : 5; }
 
+// The garage building moves off the road when town() lays out the village.
+// Both the phone and J use the same painted service bays at its actual doors.
+const garageStop = [];
+function inGarageBay() {
+  const [x,z] = garageStop;
+  return Math.abs(s.x-x) <= 3.8 && Math.abs(s.y-z) <= 2.7;
+}
+
 function islandKey(k) {
   if (race || !renderer) return;
   phone = false;
@@ -12233,8 +12248,10 @@ function islandKey(k) {
     roadside.track();
     return;
   }
+  if (k !== "j") return;
+  if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
   if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et tellida mootori täiustus.");
-  if (Math.abs(velocity) > 1 || route.length) return say("Peatu enne mootori tuunimist.");
+  if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne mootori tuunimist.");
   if (s.money < 30) return say("Mootori täiustus maksab 30 €.");
   if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
   s.money -= 30;
@@ -13128,6 +13145,8 @@ function prompts(W, H) {
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? ["S", "Tagurda või pööra kõrvale"] : ["W", "Sõida edasi või pööra kõrvale"]);
+  if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay() && (s.tune || 0) < 4)
+    rows.push(["J", "Tuuni mootorit • 30 €"]);
   if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
@@ -13158,7 +13177,7 @@ function sheet(x, y, w, h) {
   box(x, y, w, h, "rgba(12,21,25,.94)", 18);
 }
 function drawKeys(W, H) {
-  const keyList = [["Ä", "Kärdla autopood"], ["F1 / U", "Silme läbi / hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
+  const keyList = [["Ä", "Kärdla autopood"], ["F1 / U", "Silme läbi / hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
   const row = Math.min(34, (H - 84) / keyList.length);
   const w = 520, h = 62 + keyList.length * row, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
@@ -13279,6 +13298,7 @@ function atlas() {
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "BMW, Opel Omega ja Volkswagen Passat • Ä", "#264bb0", "Ä");
+    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J • 30 €", "#2f5a4e", "J");
     add("Rolleripood", dealer, "Poed", "Viis rolleri mudelit ja oma garaaž", "#25a58f", "O");
     add("Kärdla vangla", [jailhouse[0], jailhouse[1] + 20], "Teenus", "Siia satub, kes politsei eest liiga kaugele jookseb", "#4b5960", "V", { eye: [...jailhouse, 40, 15] });
     for (const one of landmarks) add(one.name, one.at, one.kind === "Transport" ? "Transport" : "Vaatamist", one.note, one.kind === "Transport" ? "#2f7fa5" : "#8a5fb0", one.icon, { near: true });
