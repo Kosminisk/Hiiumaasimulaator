@@ -90,7 +90,7 @@ function aimBottle({ g, head, bottle }) {
   poseUpper.set(0, 1, 0).lerp(bottleLips.normalize(), k).normalize();
   bottle.quaternion.setFromUnitVectors(poseSide.set(0, 1, 0), poseUpper).premultiply(bottle.parent.getWorldQuaternion(bottleTurn).invert());
 }
-// Blinking, and a head that follows the player. Call it once the body has its pose for this frame.
+// Blinking, a mouth that moves with the voice, and a head that follows the player. Call it once the body has its pose for this frame.
 const faceTurn = new T.Quaternion(), faceUp = new T.Vector3(0, 1, 0);
 let shutLids;
 function addLids(head, look) {
@@ -102,17 +102,23 @@ function addLids(head, look) {
   }
   const lids = new T.Mesh(shutLids, mat(new T.Color(look.tone ?? 0xc98f6b).multiplyScalar(0.62).getHex()));
   lids.visible = false;
+  // The inside of an open mouth, drawn only while a line is heard.
+  const mouth = model(head, round, 0x2b0f0d, 0, -0.0555, 0.0985, 0.019, 0.004, 0.0085);
+  mouth.visible = false;
   head.add(lids);
-  return lids;
+  return { lids, mouth };
 }
 function liveFace(p, d, dt) {
   const asleep = p.move === "sleep" || (p.move === "lieDown" && moveDone(p));
   // Everyone blinks at their own pace, and now and then twice.
-  const beat = (clock * 0.27 + p.phase * 1.7) % 1, twice = sin(Math.floor(clock * 0.27 + p.phase * 1.7) * 5.1) > 0.4;
+  const beat = (clock * 0.27 + (p.blink ?? p.phase) * 1.7) % 1, twice = sin(Math.floor(clock * 0.27 + (p.blink ?? p.phase) * 1.7) * 5.1) > 0.4;
   p.lids.visible = asleep || beat < 0.035 || (twice && beat > 0.075 && beat < 0.105);
+  p.open = (p.open || 0) + ((voiceWho === p ? voiceLevel() : 0) - (p.open || 0)) * Math.min(1, dt * 22);
+  p.mouth.visible = p.open > 0.06;
+  p.mouth.scale.y = 0.003 + p.open * 0.009;
   let want = 0;
   if (d < 9 && !asleep && !["lieDown", "getUpBack", "drink"].includes(p.move)) {
-    const { x, y, z, w } = p.frame.quaternion, chest = p.g.rotation.y + Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
+    const { x, y, z, w } = p.frame.quaternion, chest = p.g.rotation.y + (p.away ? pi : 0) + Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
     const gap = angleGap(Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z), chest);
     // Nobody looks straight behind their own back.
     if (Math.abs(gap) < 2) want = within(gap, 0.95);
