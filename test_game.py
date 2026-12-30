@@ -45,6 +45,23 @@ with sync_playwright() as pw:
                 keys={};velocity=0
                 if(race || !s.best)throw Error('Finish failed')
                 s.x=754;s.y=270
+                // The car: get in, drive, get out. Riding a car must not charge the battery.
+                s.x=s.carAt[0];s.y=s.carAt[1]
+                toggleCar()
+                if(!s.car)throw Error('car')
+                yaw=Math.PI;keys.w=true
+                for(let i=0;i<60;i++)update(.02)
+                if(velocity<5||s.power)throw Error('drive '+velocity)
+                keys={};toggleCar()
+                if(s.car||Math.hypot(s.x-s.carAt[0],s.y-s.carAt[1])>4)throw Error('exit')
+                // A man outside the shop takes one euro and never more than you have.
+                const man=beggars[0],before=s.money
+                s.x=man.body.g.position.x+1;s.y=man.body.g.position.z+1
+                act()
+                if(s.money!==before-1)throw Error('coin')
+                s.money=0;act()
+                if(s.money!==0||s.stage!==0)throw Error('empty pocket')
+                s.x=754;s.y=270
                 quality(true)
             }""")
         result = page.evaluate("""() => {

@@ -13,7 +13,7 @@ let renderer,
   wide = false,
   audioCtx;
 const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(57, 1, 0.08, 360);
+  camera = new T.PerspectiveCamera(57, 1, 0.12, 620);
 const bike = new T.Group(),
   mount = new T.Group(),
   avatar = new T.Group();
@@ -22,17 +22,16 @@ const clusters = [],
   tokens = [],
   pedals = [],
   legs = [],
-  wheels = [],
-  clouds = [];
+  wheels = [];
 const cube = new T.BoxGeometry(),
-  round = new T.SphereGeometry(1, 10, 7);
-const trunk = new T.CylinderGeometry(1, 1, 1, 9),
+  round = new T.SphereGeometry(1, 20, 14);
+const trunk = new T.CylinderGeometry(1, 1, 1, 14),
   cone = new T.ConeGeometry(1, 1, 8);
 const mats = new Map(),
   tmp = new T.Object3D(),
   batches = new Map();
 function mat(color) {
-  if (!mats.has(color)) mats.set(color, new T.MeshLambertMaterial({ color }));
+  if (!mats.has(color)) mats.set(color, new T.MeshStandardMaterial({ color, roughness: 0.75 }));
   return mats.get(color);
 }
 function model(parent, geo, color, x, y, z, w = 1, h = 1, d = 1) {
@@ -43,18 +42,30 @@ function model(parent, geo, color, x, y, z, w = 1, h = 1, d = 1) {
   return obj;
 }
 // Batch repeated scenery by region to keep the number of draw calls low.
-function fixed(geo, color, x, y, z, w, h, d, rot = 0) {
-  const key = geo.id + ":" + Math.floor(x / 60) + ":" + Math.floor(z / 60);
-  if (!batches.has(key)) batches.set(key, { geo, instances: [] });
-  tmp.position.set(x, y, z);
+function fixed(
+  geo,
+  color,
+  x,
+  y,
+  z,
+  w,
+  h,
+  d,
+  rot = 0,
+  material = mat(0xffffff),
+) {
+  const key =
+    geo.id + ":" + material.id + ":" + Math.floor(x / 60) + ":" + Math.floor(z / 60);
+  if (!batches.has(key)) batches.set(key, { geo, material, instances: [] });
+  tmp.position.set(x, y + ground(x, z), z);
   tmp.rotation.set(0, rot, 0);
   tmp.scale.set(w, h, d);
   tmp.updateMatrix();
   batches.get(key).instances.push([tmp.matrix.clone(), new T.Color(color)]);
 }
 function bake() {
-  for (const { geo, instances } of batches.values()) {
-    let obj = new T.InstancedMesh(geo, mat(0xffffff), instances.length);
+  for (const { geo, material, instances } of batches.values()) {
+    let obj = new T.InstancedMesh(geo, material, instances.length);
     instances.forEach(([m, color], i) => {
       obj.setMatrixAt(i, m);
       obj.setColorAt(i, color);
@@ -66,93 +77,10 @@ function bake() {
   batches.clear();
 }
 const block = (...a) => fixed(cube, ...a);
-function shadow(x, z, r, d = r) {
-  fixed(trunk, 0x67934c, x, 0.018, z, r, 0.026, d);
-}
 function blocked(x, z) {
   return obstacles.some(
     ([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d,
   );
-}
-function island() {
-  scene.background = new T.Color(0xffefd2);
-  scene.fog = new T.FogExp2(0xfff1d8, 0.0095);
-  const sky = model(
-    scene,
-    new T.SphereGeometry(295, 36, 22),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader:
-        "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 dir;void main(){
- vec3 n=normalize(dir);float h=smoothstep(-.04,.52,n.y);
- vec3 col=mix(vec3(1.,.945,.83),vec3(.23,.71,.96),sqrt(h));
- float sun=max(dot(n,normalize(vec3(.48,.32,-1.))),0.);
- gl_FragColor=vec4(col+vec3(1.,.8,.39)*(pow(sun,60.)*.43+smoothstep(.998,.9985,sun)),1.);}`,
-    }),
-    0,
-    0,
-    0,
-  );
-  scene.userData.sky = sky;
-  scene.add(new T.HemisphereLight(0xfff8ed, 0xb3c5bf, 1.95));
-  const sun = new T.DirectionalLight(0xffedc4, 2.1);
-  sun.position.set(-45, 80, 40);
-  scene.add(sun);
-  scene.userData.sun = sun;
-  const shape = new T.Shape(coast.map(([x, z]) => new T.Vector2(x, -z)));
-  const ground = model(
-    scene,
-    new T.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false }),
-    0x93c960,
-    0,
-    -1,
-    0,
-  );
-  ground.rotation.x = -pi / 2;
-  const turf = document.createElement("canvas");
-  turf.width = turf.height = 512;
-  const grass = turf.getContext("2d");
-  grass.fillStyle = "white";
-  grass.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 1300; i++) {
-    grass.fillStyle = i % 2 ? "#4a90452e" : "#ffb23533";
-    grass.fillRect(512 * rnd(), 512 * rnd(), rnd() * 6 + 2, 2);
-  }
-  const tex = new T.CanvasTexture(turf);
-  tex.wrapS = tex.wrapT = T.RepeatWrapping;
-  tex.repeat.set(0.05, 0.05);
-  ground.material.map = tex;
-  model(scene, cube, 0x169eb9, 550, -1, 450, 2000, 1, 1800);
-  for (let i = 0; i < 2400; i++) {
-    let x = rnd() * 1150,
-      z = rnd() * 900;
-    if (!inside(x, z))
-      block(0x84e8dc, x, -0.49, z, rnd() * 7 + 0.6, 0.025, 0.18);
-  }
-  for (let i = 1; i < coast.length; i++) {
-    const [a, b] = coast[i - 1],
-      [x, z] = coast[i];
-    block(
-      0xf5d58b,
-      (a + x) / 2,
-      -0.25,
-      (b + z) / 2,
-      Math.hypot(x - a, z - b) + 1,
-      0.54,
-      3,
-      Math.atan2(b - z, x - a),
-    );
-  }
-  for (let i = 0; i < 105; i++) {
-    const cloud = new T.Group();
-    scene.add(cloud);
-    cloud.position.set(rnd() * 1100, 24 + rnd() * 23, rnd() * 850);
-    for (let j = 0; j < 5; j++)
-      model(cloud, round, 0xfffcf6, j * 4, rnd() * 3, 0, 6, 2 + rnd() * 3, 5);
-    clouds.push(cloud);
-  }
 }
 const segments = [];
 for (const road of roads)
@@ -161,68 +89,25 @@ for (const road of roads)
       [a, b] = road[i];
     segments.push([x, z, a - x, b - z, Math.hypot(a - x, b - z)]);
   }
-function highways() {
-  for (let road of roads)
-    for (let i = 1; i < road.length; i++) {
-      const [x, z] = road[i - 1],
-        [a, b] = road[i],
-        dx = a - x,
-        dz = b - z,
-        L = Math.hypot(dx, dz),
-        angle = Math.atan2(dx, dz);
-      for (let [w, y, col] of [
-        [7.6, 0.035, 0xdbc493],
-        [6, 0.055, 0x647180],
-      ]) {
-        block(col, x + dx / 2, y, z + dz / 2, w, 0.035, L, angle);
-        fixed(trunk, col, x, y, z, w / 2, 0.035, w / 2);
-      }
-      for (let j = 2; j < L; j += 5) {
-        const X = x + (dx * j) / L,
-          Z = z + (dz * j) / L;
-        block(0xfff5cc, X, 0.08, Z, 0.14, 0.02, 2, angle);
-        if (j % 20 === 2) {
-          for (let side of [-3.6, 3.6]) {
-            block(
-              0xfff9dc,
-              X + (side * dz) / L,
-              0.47,
-              Z - (side * dx) / L,
-              0.13,
-              0.9,
-              0.13,
-            );
-            block(
-              0x354153,
-              X + (side * dz) / L,
-              0.72,
-              Z - (side * dx) / L,
-              0.15,
-              0.18,
-              0.15,
-            );
-          }
-        }
-        if (j % 30 === 12 && inside(X, Z) && !blocked(X, Z)) {
-          const coin = model(
-            scene,
-            new T.OctahedronGeometry(0.56),
-            new T.MeshBasicMaterial({ color: 0xffbc18 }),
-            X,
-            1,
-            Z,
-          );
-          model(
-            coin,
-            new T.TorusGeometry(0.68, 0.055, 6, 20),
-            0xffe959,
-            0,
-            0,
-            0,
-          );
-          tokens.push(coin);
-        }
-      }
+// Coins float over the middle of the road.
+function crystals() {
+  const gem = new T.OctahedronGeometry(0.4),
+    ring = new T.TorusGeometry(0.56, 0.035, 8, 28),
+    gold = new T.MeshStandardMaterial({
+      color: 0xffb21e,
+      emissive: 0xc46a00,
+      emissiveIntensity: 0.55,
+      roughness: 0.18,
+      metalness: 0.7,
+    });
+  for (const [x, z, dx, dz, L] of segments)
+    for (let j = 12; j < L; j += 30) {
+      const X = x + (dx * j) / L,
+        Z = z + (dz * j) / L;
+      if (!inside(X, Z) || blocked(X, Z)) continue;
+      const coin = model(scene, gem, gold, X, 1, Z);
+      model(coin, ring, gold, 0, 0, 0);
+      tokens.push(coin);
     }
 }
 function nearRoad(x, z, r) {
@@ -231,143 +116,9 @@ function nearRoad(x, z, r) {
     return (x - a - u * t) ** 2 + (z - b - v * t) ** 2 < r * r;
   });
 }
-function woods() {
-  for (let i = 0; i < 53000; i++) {
-    const x = rnd() * 1080,
-      z = rnd() * 840;
-    if (
-      !inside(x, z) ||
-      nearRoad(x, z, 5) ||
-      places.some(([a, b]) => (x - a) ** 2 + (z - b) ** 2 < 310)
-    )
-      continue;
-    if (i < 22000) {
-      let h = 2.7 + rnd() * 5;
-      shadow(x + 0.5, z - 0.2, h * 0.33, h * 0.24);
-      fixed(trunk, 0x774735, x, h * 0.23, z, 0.22, h * 0.46, 0.22);
-      if (i % 4) {
-        fixed(cone, 0x187052, x, h * 0.53, z, h * 0.29, h * 0.68, h * 0.29);
-        fixed(
-          cone,
-          i % 3 ? 0x31854f : 0x469849,
-          x,
-          h * 0.78,
-          z,
-          h * 0.22,
-          h * 0.59,
-          h * 0.22,
-        );
-      } else
-        fixed(round, 0x71a439, x, h * 0.62, z, h * 0.32, h * 0.39, h * 0.32);
-    } else {
-      fixed(cone, i % 7 ? 0x659e3c : 0xffcf39, x, 0.21, z, 0.17, 0.48, 0.17);
-    }
-  }
-}
-function sign(x, y, z, label, w, color) {
-  const tex = document.createElement("canvas");
-  tex.width = 768;
-  tex.height = 128;
-  const g = tex.getContext("2d");
-  g.fillStyle = color;
-  g.fillRect(0, 0, 768, 128);
-  g.font = "900 89px Arial";
-  g.fillStyle = "white";
-  g.textAlign = "center";
-  g.fillText(label, 384, 96, 725);
-  const map = new T.CanvasTexture(tex);
-  map.colorSpace = T.SRGBColorSpace;
-  model(
-    scene,
-    new T.PlaneGeometry(w, 1.35),
-    new T.MeshBasicMaterial({ map }),
-    x,
-    y,
-    z,
-  );
-}
 const navy = 0x203049,
-  skin = 0xffb076,
-  scarlet = 0xe52f37;
-function local(x, z, col) {
-  shadow(x, z, 0.56);
-  for (let a of [-0.16, 0.16]) {
-    block(navy, x + a, 0.43, z, 0.24, 0.8, 0.29);
-    block(0x49332c, x + a, 0.13, z + 0.06, 0.25, 0.19, 0.4);
-    block(skin, x + a * 2.4, 1, z, 0.17, 0.56, 0.21);
-  }
-  block(col, x, 1.14, z, 0.67, 0.76, 0.39);
-  block(0xffffff, x + 0.14, 1.31, z + 0.2, 0.19, 0.1, 0.02);
-  fixed(round, skin, x, 1.8, z, 0.32, 0.38, 0.31);
-  for (let a of [-0.12, 0.12])
-    fixed(round, navy, x + a, 1.83, z + 0.286, 0.036, 0.047, 0.03);
-  fixed(trunk, col, x, 2.09, z, 0.34, 0.19, 0.34);
-  block(col, x, 2, z + 0.27, 0.53, 0.06, 0.36);
-}
-function town() {
-  places.forEach(([x, z, label], i) => {
-    const b = z - 10;
-    if (i === 7) x += 11;
-    if ([4, 5, 8].includes(i)) {
-      obstacles.push([x, b, 3, 3]);
-      const tower = new T.CylinderGeometry(1.35, 2.8, 14, 12);
-      fixed(tower, 0xfffaeb, x, 7, b, 1, 1, 1);
-      for (let j of [6, 11])
-        fixed(trunk, scarlet, x, j, b, 3 - j * 0.1, 1.5, 3 - j * 0.1);
-      fixed(trunk, navy, x, 14, b, 2.3, 0.5, 2.3);
-      fixed(trunk, 0xffcd48, x, 15, b, 1.5, 1.6, 1.5);
-      fixed(cone, scarlet, x, 16.75, b, 2.25, 2, 2.25);
-    } else {
-      obstacles.push([x, b, 8.7, 4.7]);
-      block(i === 3 ? 0x9f4333 : 0xffecd0, x, 2.65, b, 16, 5.3, 8);
-      block(navy, x, 0.4, b, 16.1, 0.8, 8.1);
-      block(i === 0 ? scarlet : 0x305369, x, 5, b, 16.6, 1.6, 8.6);
-      block(0x245370, x, 2, b + 4.05, 15.8, 3.9, 0.15);
-      for (let j = -7; j <= 7; j += 2) {
-        block(0x71bed1, x + j, 2.15, b + 4.18, 1.84, 3.65, 0.12);
-        block(0xacf1ed, x + j, 3.5, b + 4.25, 1.8, 0.32, 0.06);
-      }
-      block(navy, x, 1.72, b + 4.31, 2.6, 3.44, 0.2);
-      for (let j of [-0.58, 0.58])
-        block(0x42778a, x + j, 1.65, b + 4.43, 1, 3, 0.1);
-      sign(
-        x,
-        5,
-        b + 4.32,
-        i === 0 ? "S E L V E R" : label.toUpperCase(),
-        i === 1 ? 13 : 8,
-        i === 0 ? "#d72433" : "#204457",
-      );
-    }
-    local(x + 2, z - 3, i === 0 ? scarlet : 0x236f88);
-    if (i === 2) local(x + 3.4, z - 3, 0x954887);
-    if (i === 3)
-      for (let j of [-6, -3]) {
-        const h = new T.Group();
-        scene.add(h);
-        h.position.set(x + j, 0.1, z);
-        h.rotation.y = 1.1;
-        horseModel(h, false);
-      }
-    for (let j of [-1, 1])
-      for (let n = 0; n < 3; n++) {
-        let a = x + j * (13 + n * 8),
-          d = b + 2 + rnd() * 4;
-        if (
-          !inside(a, d) ||
-          nearRoad(a, d, 7) ||
-          places.some(([u, v]) => Math.hypot(a - u, d - v) < 11)
-        )
-          continue;
-        block([0xe5ac4e, 0xfff3d9, 0x699ea1][n], a, 1.7, d, 6, 3.4, 5);
-        fixed(cone, 0xa94232, a, 4.55, d, 5, 2.8, 4.5, pi / 4);
-        block(0x825c50, a + 1.5, 5, d, 0.65, 2.5, 0.65);
-        for (let dx of [-1.6, 1.6])
-          block(0x437087, a + dx, 1.85, d + 2.55, 1.2, 1.4, 0.15);
-        obstacles.push([a, d, 3.6, 3.1]);
-      }
-  });
-}
+  skin = 0xd09a78,
+  scarlet = 0xb3202b;
 function rod(parent, col, a, b, r) {
   const v = new T.Vector3(...a),
     w = new T.Vector3(...b);
@@ -377,14 +128,14 @@ function rod(parent, col, a, b, r) {
   return m;
 }
 function horseModel(g, moving) {
-  const brown = 0x9f4e2c;
+  const brown = 0x5a3320;
   model(g, round, brown, 0, 1.14, 0, 0.49, 0.5, 1.01);
   rod(g, brown, [0, 1.1, -0.63], [0, 2, -1], 0.29);
   model(g, round, brown, 0, 1.96, -1.23, 0.26, 0.29, 0.49);
-  model(g, round, 0x552f28, 0, 1.91, -1.56, 0.23, 0.21, 0.23);
+  model(g, round, 0x2e1c15, 0, 1.91, -1.56, 0.23, 0.21, 0.23);
   rod(g, navy, [0, 1.27, -0.41], [0, 2.1, -0.87], 0.16);
   rod(g, navy, [0, 1.31, 0.84], [0, 0.49, 1.3], 0.125);
-  model(g, cube, 0x733125, 0, 1.5, 0, 0.89, 0.24, 0.71);
+  model(g, cube, 0x3b2219, 0, 1.5, 0, 0.89, 0.24, 0.71);
   for (let f of [-1, 1]) {
     model(g, cone, brown, 0.14 * f, 2.25, -1, 0.09, 0.32, 0.11);
     model(g, round, navy, 0.23 * f, 2.04, -1.3, 0.05, 0.05, 0.05);
@@ -401,8 +152,9 @@ function horseModel(g, moving) {
 function player() {
   scene.add(avatar);
   avatar.add(bike, mount);
+  contact(avatar, 0.7, 2.2, 0.55);
   horseModel(mount, true);
-  const frame = 0xff412a;
+  const frame = 0xb5231a;
   for (let z of [-0.76, 0.76]) {
     const wheel = new T.Group();
     wheel.position.set(0, 0.46, z);
@@ -410,15 +162,15 @@ function player() {
     wheels.push(wheel);
     model(
       wheel,
-      new T.TorusGeometry(0.405, 0.055, 8, 32),
+      new T.TorusGeometry(0.425, 0.026, 10, 48),
       navy,
       0,
       0,
       0,
     ).rotation.y = pi / 2;
-    for (let i = 0; i < 8; i++)
-      model(wheel, cube, 0xf4f5ea, 0, 0, 0, 0.016, 0.8, 0.016).rotation.x =
-        (i * pi) / 8;
+    for (let i = 0; i < 14; i++)
+      model(wheel, cube, 0xb9bdc0, 0, 0, 0, 0.004, 0.82, 0.004).rotation.x =
+        (i * pi) / 14;
   }
   for (let [a, b] of [
     [
@@ -446,34 +198,47 @@ function player() {
       [1.25, -0.6],
     ],
   ])
-    rod(bike, frame, [0, ...a], [0, ...b], 0.045);
-  model(bike, cube, navy, 0, 1.05, 0.17, 0.34, 0.1, 0.4);
-  model(bike, cube, navy, 0, 1.24, -0.6, 0.95, 0.07, 0.07);
-  model(bike, cube, scarlet, 0, 0.97, 0.74, 0.18, 0.1, 0.09);
+    rod(bike, frame, [0, ...a], [0, ...b], 0.021);
+  model(bike, cube, navy, 0, 1.04, 0.17, 0.15, 0.06, 0.28);
+  model(bike, cube, navy, 0, 1.24, -0.6, 0.78, 0.03, 0.03);
+  model(bike, cube, scarlet, 0, 0.88, 0.32, 0.06, 0.07, 0.03);
   for (let g of [bike, mount]) {
     const riding = g === mount,
       body = new T.Group();
     g.add(body);
     body.position.set(0, riding ? 1.69 : 1.09, riding ? 0 : 0.14);
-    model(body, round, 0x147698, 0, 0.32, -0.09, 0.34, 0.46, 0.27).rotation.x =
-      -0.3;
-    model(body, cube, 0xff842e, 0, 0.37, 0.17, 0.49, 0.56, 0.26).rotation.x =
-      -0.28;
-    model(body, cube, 0xffd456, 0, 0.32, 0.335, 0.4, 0.18, 0.06).rotation.x =
-      -0.28;
-    model(body, round, skin, 0, 0.91, -0.25, 0.25, 0.3, 0.25);
-    model(body, round, navy, 0, 0.93, -0.16, 0.245, 0.24, 0.21);
-    model(body, round, 0xffbf17, 0, 1.09, -0.26, 0.305, 0.212, 0.33);
+    // Jacket, small backpack and helmet in human proportions.
+    bone(body, 0x1d566b, [0, 0.03, 0.03], [0, 0.42, -0.17], 0.15);
+    bone(body, 0x1d566b, [-0.1, 0.45, -0.18], [0.1, 0.45, -0.18], 0.1);
+    const pack = model(
+      body,
+      rounded(0.27, 0.4, 0.11, 0.07),
+      0xb8561c,
+      0,
+      0.33,
+      0.05,
+    );
+    pack.rotation.x = -0.48;
+    model(body, rounded(0.2, 0.15, 0.05, 0.03), 0x8e3f14, 0, 0.27, 0.15)
+      .rotation.x = -0.48;
+    model(body, rounded(0.2, 0.012, 0.006, 0.005), 0xe8e4d2, 0, 0.42, 0.075)
+      .rotation.x = -0.48;
+    bone(body, skin, [0, 0.52, -0.2], [0, 0.6, -0.24], 0.055);
+    model(body, round, skin, 0, 0.69, -0.27, 0.088, 0.115, 0.1);
+    model(body, round, 0x4a3022, 0, 0.7, -0.245, 0.092, 0.1, 0.095);
+    model(body, round, 0xe0a516, 0, 0.765, -0.27, 0.115, 0.085, 0.15);
     for (let f of [-1, 1]) {
-      model(body, round, navy, 0.105 * f, 1.25, -0.26, 0.044, 0.061, 0.16);
-      rod(
+      for (const x of [0.022, 0.066])
+        model(body, round, navy, x * f, 0.835 - x * 0.35, -0.265, 0.009, 0.02, 0.1);
+      bone(
         body,
-        0x176084,
-        [f * 0.23, 0.56, -0.15],
-        [f * 0.37, 0.3, -0.45],
-        0.106,
+        0x1d566b,
+        [f * 0.18, 0.45, -0.18],
+        [f * 0.27, 0.27, -0.42],
+        0.052,
       );
-      rod(body, skin, [f * 0.37, 0.3, -0.45], [f * 0.41, 0.16, -0.74], 0.077);
+      bone(body, 0x1d566b, [f * 0.27, 0.27, -0.42], [f * 0.35, 0.17, -0.68], 0.042);
+      model(body, round, 0x2a2d31, f * 0.36, 0.165, -0.73, 0.04, 0.035, 0.055);
       if (riding) {
         rod(body, navy, [f * 0.17, 0, 0], [f * 0.52, -0.65, -0.14], 0.13);
         model(body, cube, navy, 0.52 * f, -0.72, -0.21, 0.2, 0.17, 0.36);
@@ -483,39 +248,27 @@ function player() {
         const foot = model(
           g,
           cube,
-          0xfff5d9,
-          f * 0.19,
+          0xd8d3c4,
+          f * 0.12,
           0,
           0,
-          0.19,
-          0.135,
-          0.32,
+          0.09,
+          0.075,
+          0.26,
         );
         pedals.push([f, thigh, shin, foot]);
       }
     }
   }
-  const shade = model(
-    avatar,
-    trunk,
-    new T.MeshBasicMaterial({
-      color: 0x172b32,
-      transparent: true,
-      opacity: 0.27,
-    }),
-    0,
-    0.114,
-    0,
-    0.61,
-    0.006,
-    1.32,
-  );
 }
+let cameraHeight = null;
 function animatePlayer(dt) {
   camYaw +=
     Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6));
-  avatar.position.set(s.x, 0.08, s.y);
+  const floor = ground(s.x, s.y);
+  avatar.position.set(s.x, floor + 0.08, s.y);
   avatar.rotation.y = -camYaw;
+  avatar.visible = !s.car;
   bike.visible = !s.ride;
   mount.visible = s.ride;
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
@@ -523,7 +276,7 @@ function animatePlayer(dt) {
   for (let [f, thigh, shin, foot] of pedals) {
     const y = 0.48 + cos(spin) * f * 0.19,
       z = sin(spin) * f * 0.19;
-    foot.position.set(0.19 * f, y, z);
+    foot.position.set(0.12 * f, y, z);
     let dy = y - 1.11,
       dz = z - 0.14,
       L = Math.hypot(dy, dz),
@@ -534,28 +287,42 @@ function animatePlayer(dt) {
       [thigh, 1.11, 0.14],
       [shin, y, z],
     ]) {
-      obj.position.set(0.19 * f, (ky + a) / 2, (kz + b) / 2);
-      obj.scale.set(0.105, Math.hypot(ky - a, kz - b), 0.105);
+      obj.position.set(0.12 * f, (ky + a) / 2, (kz + b) / 2);
+      obj.scale.set(0.068, Math.hypot(ky - a, kz - b), 0.105);
       obj.rotation.x = Math.atan2(kz - b, ky - a);
     }
   }
-  let distance = wide ? 12 : 5.7;
+  let distance = (wide ? 12 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
   for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
       distance = d;
       break;
     }
+  const cx = s.x - sin(camYaw) * distance,
+    cz = s.y + cos(camYaw) * distance,
+    rise = (wide ? 8 : s.car ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
+  // Stay above the ground behind the player when riding downhill.
+  const height = Math.max(floor + rise, ground(cx, cz) + 0.9);
   camera.position.set(
-    s.x - sin(camYaw) * distance,
-    (wide ? 8 : 2.86) + (s.ride ? 0.75 : 0),
-    s.y + cos(camYaw) * distance,
+    cx,
+    cameraHeight === null || Math.abs(height - cameraHeight) > 12
+      ? height
+      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9),
+    cz,
   );
+  cameraHeight = camera.position.y;
+  const ax = s.x + sin(camYaw) * 5,
+    az = s.y - cos(camYaw) * 5;
   camera.lookAt(
-    s.x + sin(camYaw) * 5,
-    wide ? 1.2 : 1.04,
-    s.y - cos(camYaw) * 5,
+    ax,
+    (floor + ground(ax, az)) / 2 + (wide ? 1.2 : s.car ? 0.85 : 1.3),
+    az,
   );
-  scene.userData.sky.position.copy(camera.position);
+  const lens = 57 + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 0);
+  if (Math.abs(lens - camera.fov) > 0.1) {
+    camera.fov += (lens - camera.fov) * Math.min(1, dt * 4);
+    camera.updateProjectionMatrix();
+  }
 }
 function bell() {
   try {
@@ -582,6 +349,7 @@ function collect() {
       !s.gems.includes(i)
     ) {
       s.gems.push(i);
+      s.money++;
       bell();
       if (s.gems.length % 5 === 0) say("Viis kristalli! Kiirendus 10 s");
       if (s.gems.length % 5 === 0) boost = clock + 10;
@@ -640,6 +408,7 @@ function resize() {
     ? Math.min(0.85, 900 / innerWidth)
     : Math.min(1.5, devicePixelRatio, 1680 / innerWidth);
   renderer.setSize(innerWidth * scale, innerHeight * scale, false);
+  resizePost(renderer.domElement.width, renderer.domElement.height);
   hudWidth = Math.max(1280, 850 * aspect);
   hudHeight = hudWidth / aspect;
 }
@@ -734,6 +503,10 @@ function hud() {
   if (race) {
     dot(...circuit[race.next], 12, gold);
   }
+  if (!s.car) {
+    dot(s.carAt[0], s.carAt[1], 8, paper);
+    dot(s.carAt[0], s.carAt[1], 6, red);
+  }
   ctx.translate(s.x, s.y);
   ctx.rotate(camYaw);
   const arrow = [
@@ -748,7 +521,8 @@ function hud() {
   ctx.restore();
   box(X - 93, 242, 186, 44, dark, 14);
   txt("M   Saarekaart", X, 271, 19, cream, "center");
-  box(W - 273, H - 91, 245, 62, dark, 18);
+  box(W - 373, H - 91, 345, 62, dark, 18);
+  txt("€  " + s.money, W - 352, H - 52, 20, cream);
   txt(
     "◆  " + (s.gems?.length || 0) + " / " + tokens.length,
     W - 252,
@@ -759,8 +533,22 @@ function hud() {
   txt("⚑  " + s.seen.length + " / 10", W - 132, H - 52, 20, mint);
   box(28, H - 91, 420, 62, dark, 18);
   txt("WASD   Sõit     Shift   Sprint     C   Vaade", 48, H - 52, 19, cream);
-  const n = nearest();
-  if (n >= 0 && !race) {
+  if (s.car) {
+    box(W - 208, H - 178, 180, 74, dark, 18);
+    txt(Math.round(Math.abs(velocity) * 3.6), W - 98, H - 128, 38, cream, "right", 900);
+    txt("km/h", W - 90, H - 128, 17, mint);
+  } else if (!race && dist(s.carAt[0], s.carAt[1]) < 5) {
+    box(28, H - 162, 264, 58, dark, 18);
+    txt("G   Istu BMW rooli", 48, H - 126, 19, gold);
+  }
+  drawBubble(W, H);
+  const n = nearest(),
+    b = nearBeggar();
+  if (b) {
+    box(W / 2 - 203, H - 174, 406, 74, dark, 21);
+    txt(b.name, W / 2, H - 145, 19, cream, "center");
+    txt("E   Anna 1 €", W / 2, H - 116, 21, gold, "center");
+  } else if (n >= 0 && !race) {
     box(W / 2 - 203, H - 174, 406, 74, dark, 21);
     txt(
       places[n][3] + "  ·  " + places[n][2],
@@ -795,7 +583,9 @@ const scarletCSS = "#fa493d";
 function quality(low) {
   lite = low;
   renderer.shadowMap.enabled = !lite;
-  scene.fog.density = lite ? 0.016 : 0.0095;
+  scene.fog.density = lite ? 0.0062 : 0.0042;
+  for (const m of [grassMesh, flowerMesh])
+    m.geometry.instanceCount = m.userData.count * (lite ? 0.25 : 1);
   resize();
 }
 function renderWorld(dt) {
@@ -804,27 +594,32 @@ function renderWorld(dt) {
     slowFrames = -1;
   }
   raceUpdate();
-  const sun = scene.userData.sun;
-  sun.position.set(s.x - 53, 71, s.y + 32);
-  sun.target.position.set(s.x, 0, s.y);
+  // Move the shadow area in whole steps so shadow edges do not shimmer.
+  const sun = scene.userData.sun,
+    grid = 4,
+    sx = Math.round((s.x + sin(camYaw) * 14) / grid) * grid,
+    sz = Math.round((s.y - cos(camYaw) * 14) / grid) * grid,
+    sy = Math.round(ground(sx, sz));
+  sun.target.position.set(sx, sy, sz);
+  sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
   animatePlayer(dt);
-  for (let cloud of clouds) {
-    cloud.position.x += dt * 0.48;
-    cloud.visible = dist(cloud.position.x, cloud.position.z) < 135;
-  }
+  updateCars(dt);
+  updatePeople(dt);
+  updateLook();
   tokens.forEach((m, i) => {
     m.visible =
       dist(m.position.x, m.position.z) < 110 && !race && !s.gems?.includes(i);
     m.rotation.y = clock * 2;
-    m.position.y = 1.1 + 0.2 * sin(clock * 3 + i);
+    m.position.y =
+      ground(m.position.x, m.position.z) + 1.15 + 0.12 * sin(clock * 3 + i);
   });
   for (let obj of clusters) {
     const b = obj.boundingSphere;
     obj.visible =
       Math.hypot(s.x - b.center.x, s.y - b.center.z) <
-      (lite ? 92 : 151) + b.radius;
+      (lite ? 120 : 260) + b.radius;
   }
-  renderer.render(scene, camera);
+  present();
   hud();
 }
 const onRoad = new Uint8Array(40000);
@@ -842,7 +637,7 @@ function buildRace() {
     const gate = new T.Group();
     scene.add(gate);
     gates.push(gate);
-    gate.position.set(x, 0, z);
+    gate.position.set(x, ground(x, z), z);
     const [a, b] = circuit[Math.max(0, i - 1)];
     gate.rotation.y = Math.atan2(x - a, z - b);
     for (let side of [-1, 1]) {
@@ -877,6 +672,7 @@ function raceKey() {
     say("Stardiks vajuta Selveri juures T");
     return;
   }
+  leaveCar();
   route = [];
   yaw = camYaw = Math.atan2(109, -21);
   velocity = 0;
@@ -913,30 +709,23 @@ function raceUpdate() {
 function lighting() {
   const sun = scene.userData.sun;
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {
-    left: -33,
-    right: 33,
-    bottom: -33,
-    top: 33,
+    left: -42,
+    right: 42,
+    bottom: -42,
+    top: 42,
     near: 1,
-    far: 180,
+    far: 190,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = 0.035;
-  sun.shadow.bias = -0.0003;
-  scene.add(sun.target);
+  sun.shadow.normalBias = 0.045;
+  sun.shadow.bias = -0.0004;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFShadowMap;
-  scene.traverse((m) => {
-    if (!m.isMesh) return;
-    m.receiveShadow = true;
-    m.castShadow =
-      m.isInstancedMesh ||
-      m.parent === bike ||
-      m.parent === mount ||
-      m.parent?.parent === bike ||
-      m.parent?.parent === mount;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  for (const m of clusters) m.castShadow = m.receiveShadow = true;
+  avatar.traverse((m) => {
+    if (m.isMesh) m.castShadow = m.receiveShadow = true;
   });
 }
 
@@ -954,13 +743,25 @@ function setupWorld() {
     antialias: true,
   });
   canvas.before(surface);
-  island();
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.95;
+  makeHeights();
+  makeSky();
+  makeSurfaces();
   town();
-  highways();
-  woods();
+  makeCars();
+  makeTerrain();
+  makeRoads();
+  makeTrees();
   bake();
+  makeMeadow();
+  makeWater();
+  makeGulls();
+  makeBeggars();
+  crystals();
   player();
   buildRace();
+  makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {
     if (!safe[k]) continue;
@@ -977,4 +778,3 @@ function setupWorld() {
   window.addEventListener("resize", resize);
   toggleMap();
 }
-setupWorld();

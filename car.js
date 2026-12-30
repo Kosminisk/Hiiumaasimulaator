@@ -1,0 +1,550 @@
+// The BMW E36 coupé: model, driving, parked cars and light traffic.
+function compact(group) {
+  // Merge parts that share a material, so one model needs only a few draw calls.
+  group.updateMatrixWorld(true);
+  const inverse = group.matrixWorld.clone().invert(),
+    sets = new Map(),
+    old = [];
+  group.traverse((m) => {
+    if (!m.isMesh || m.material.map) return;
+    let geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    geo.applyMatrix4(m.matrixWorld.clone().premultiply(inverse));
+    for (const name of Object.keys(geo.attributes))
+      if (name !== "position" && name !== "normal") geo.deleteAttribute(name);
+    if (!sets.has(m.material)) sets.set(m.material, []);
+    sets.get(m.material).push(geo);
+    old.push(m);
+  });
+  old.forEach((m) => m.parent.remove(m));
+  for (const [material, parts] of sets) {
+    const m = new T.Mesh(join(parts), material);
+    m.castShadow = true;
+    group.add(m);
+  }
+}
+let contactMap;
+function contact(parent, w, d, strength) {
+  // Soft dark patch where something touches the ground; sun shadows alone look floaty.
+  contactMap ??= canvasTexture(128, 128, (g) => {
+    const fade = g.createRadialGradient(64, 64, 8, 64, 64, 64);
+    fade.addColorStop(0, "rgba(0,0,0,1)");
+    fade.addColorStop(0.55, "rgba(0,0,0,.75)");
+    fade.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 128, 128);
+  });
+  const m = model(
+    parent,
+    new T.PlaneGeometry(w, d),
+    new T.MeshBasicMaterial({ map: contactMap, transparent: true, opacity: strength, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    0,
+    0.025,
+    0,
+  );
+  m.rotation.x = -pi / 2;
+  return m;
+}
+function patchMesh(parent, material, nu, nv, fn) {
+  // A smooth surface from a function; both sides are drawn.
+  const pos = [],
+    idx = [];
+  for (let j = 0; j <= nv; j++)
+    for (let i = 0; i <= nu; i++) {
+      pos.push(...fn(i / nu, j / nv));
+      if (i && j) {
+        const k = j * (nu + 1) + i;
+        idx.push(k - nu - 2, k - nu - 1, k - 1, k - 1, k - nu - 1, k);
+      }
+    }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  // Turn normals away from the middle of the car.
+  const p = geo.attributes.position,
+    n = geo.attributes.normal;
+  let sum = 0;
+  for (let i = 0; i < p.count; i++)
+    sum += p.getX(i) * n.getX(i) + (p.getY(i) - 0.6) * n.getY(i) + p.getZ(i) * n.getZ(i) * 0.4;
+  if (sum < 0) {
+    geo.setIndex(idx.reverse());
+    geo.computeVertexNormals();
+  }
+  const m = new T.Mesh(geo, material);
+  parent.add(m);
+  return m;
+}
+function rounded(w, h, d, r) {
+  const shape = new T.Shape(),
+    a = w / 2 - r,
+    b = h / 2 - r;
+  shape.absarc(a, b, r, 0, pi / 2);
+  shape.absarc(-a, b, r, pi / 2, pi);
+  shape.absarc(-a, -b, r, pi, pi * 1.5);
+  shape.absarc(a, -b, r, pi * 1.5, pi * 2);
+  const g = new T.ExtrudeGeometry(shape, { depth: d, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 5 });
+  g.translate(0, 0, -d / 2);
+  return g;
+}
+let carParts;
+function carMaterials() {
+  const make = (color, roughness, metalness = 0, extra = {}) =>
+    new T.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+  carParts = {
+    glass: make(0x0c1215, 0.05, 0.4, { envMapIntensity: 1.6 }),
+    trim: make(0x17181a, 0.65),
+    dark: make(0x08090a, 0.95),
+    chrome: make(0xd8dadc, 0.16, 1),
+    alloy: make(0xb9bdc1, 0.3, 0.85),
+    tyre: make(0x17171a, 0.92),
+    amber: make(0xd9780f, 0.2, 0, { emissive: 0x6b2c00, emissiveIntensity: 0.5 }),
+    red: make(0x8d0c10, 0.2, 0, { emissive: 0xa00808, emissiveIntensity: 0.55 }),
+    lamp: make(0xf5f3ea, 0.1, 0.1, { emissive: 0xfff0cf, emissiveIntensity: 1.5 }),
+    white: make(0xeceae2, 0.4),
+    blue: make(0x2a6fb5, 0.4),
+  };
+}
+const AXLES = [-1.36, 1.34];
+function e36(colour, plate) {
+  // Real proportions: 4.43 m long, 1.71 m wide, 1.37 m high, 2.70 m wheelbase.
+  const car = new T.Group(),
+    shell = new T.Group();
+  car.add(shell);
+  const P = carParts;
+  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.42, metalness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.05, envMapIntensity: 0.85 });
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const curve = (points, z) => {
+    for (let i = 1; i < points.length; i++)
+      if (z <= points[i][0]) {
+        // Hermite curve through the points, so the bonnet has no ripples.
+        const [a, u] = points[i - 1],
+          [b, v] = points[i],
+          L = b - a,
+          t = Math.max(0, (z - a) / L),
+          slope = (k) => {
+            const p = points[Math.max(0, k - 1)],
+              q = points[Math.min(points.length - 1, k + 1)];
+            return ((q[1] - p[1]) / (q[0] - p[0])) * L;
+          };
+        const t2 = t * t,
+          t3 = t2 * t;
+        return (
+          (2 * t3 - 3 * t2 + 1) * u +
+          (t3 - 2 * t2 + t) * slope(i - 1) +
+          (3 * t2 - 2 * t3) * v +
+          (t3 - t2) * slope(i)
+        );
+      }
+    return points.at(-1)[1];
+  };
+  const wide = (z) => 0.85 - 0.13 * smooth(1.35, 2.35, -z) - 0.1 * smooth(1.45, 2.4, z);
+  const shoulder = (z) => curve([[-2.19, 0.715], [-1.6, 0.8], [-0.8, 0.88], [0.4, 0.905], [1.5, 0.92], [2.19, 0.885]], z);
+  const top = (z) => curve([[-2.19, 0.745], [-1.6, 0.86], [-0.8, 0.945], [0.4, 0.95], [1.5, 0.965], [2.19, 0.935]], z);
+  const under = (z) => {
+    let y = 0.2 + 0.1 * smooth(1.75, 2.1, z);
+    for (const a of AXLES) {
+      const d = Math.abs(z - a);
+      if (d < 0.375) y = Math.max(y, 0.31 + Math.sqrt(0.375 ** 2 - d * d));
+    }
+    return y;
+  };
+  // Side section from sill to shoulder, with a crease at the door handles.
+  const flank = (z, y) => {
+    const t = (y - 0.2) / (shoulder(z) - 0.2);
+    const bulge = AXLES.reduce((n, a) => n + 0.018 * Math.exp(-(((z - a) / 0.42) ** 2)), 0);
+    return wide(z) * (0.955 + 0.045 * smooth(0, 0.38, t) - 0.03 * smooth(0.72, 1, t)) + bulge * (1 - t * 0.6);
+  };
+  const LEN = 2.19,
+    stations = [];
+  for (let i = 0; i <= 62; i++) stations.push(-LEN + (i / 62) * LEN * 2);
+  for (const a of AXLES)
+    for (let i = 0; i <= 14; i++) stations.push(a - 0.375 * cos((i / 14) * pi));
+  stations.sort((a, b) => a - b);
+  const zAt = (u) => stations[Math.round(u * (stations.length - 1))];
+  const count = stations.length - 1;
+  for (const f of [-1, 1])
+    patchMesh(shell, paint, count, 12, (u, v) => {
+      const z = zAt(u),
+        hi = shoulder(z),
+        y = Math.max(lerp(0.2, hi, v), Math.min(under(z), hi));
+      return [f * flank(z, y), y, z];
+    });
+  // Bonnet, cowl and boot lid as one crowned surface with two soft ridges.
+  patchMesh(shell, paint, count, 24, (u, v) => {
+    const z = zAt(u),
+      x = v * 2 - 1,
+      a = Math.abs(x),
+      edge = flank(z, shoulder(z));
+    const rise = Math.sqrt(Math.max(0, 1 - a ** 5));
+    const ridge = z < -0.7 ? 0.012 * Math.exp(-(((a - 0.45) / 0.1) ** 2)) : 0;
+    return [x * edge, lerp(shoulder(z), top(z), rise) + (1 - a * a) * 0.018 + ridge, z];
+  });
+  for (const end of [-1, 1])
+    patchMesh(shell, paint, 14, 8, (u, v) => {
+      const z = end * LEN,
+        x = u * 2 - 1,
+        hi = shoulder(z) + (top(z) - shoulder(z)) * Math.sqrt(1 - Math.abs(x) ** 5) + (1 - x * x) * 0.018,
+        y = lerp(end > 0 ? 0.3 : 0.22, hi, v);
+      return [x * flank(z, Math.min(y, shoulder(z))), y, z + end * (1 - x * x) * 0.075];
+    });
+  model(shell, cube, P.dark, 0, 0.45, 0, 1.12, 0.46, 4.1);
+  model(shell, cube, P.dark, 0, 0.24, 0, 1.5, 0.08, 1.9);
+
+  // Cabin. Every side line runs from the belt up to the roof, like the real pillars.
+  const belt = (t) => lerp(-0.8, 1.56, t),
+    roofZ = (t) => lerp(-0.14, 0.93, t);
+  const cabin = (f, t, h, out = 0) => {
+    const z = lerp(belt(t), roofZ(t), h),
+      bw = Math.min(flank(belt(t), 0.9) - 0.075, 0.76) - 0.035 * smooth(0.75, 1, t),
+      rw = 0.545 - 0.02 * t;
+    const x = lerp(bw, rw, h) + 0.03 * sin(h * pi) + out;
+    return [f * x, lerp(0.915, 1.318, h), z];
+  };
+  const strip = (material, a, b, lo, hi, out) => {
+    for (const f of [-1, 1])
+      patchMesh(shell, material, 8, 8, (u, v) => cabin(f, lerp(a, b, u), lerp(lo, hi, v), out));
+  };
+  strip(P.glass, 0, 1, 0, 1, 0);
+  strip(paint, 0, 0.05, 0, 1, 0.008);
+  strip(paint, 0.79, 1, 0, 1, 0.008);
+  strip(paint, 0, 1, 0.94, 1, 0.008);
+  strip(P.trim, 0.5, 0.535, 0, 0.95, 0.006);
+  strip(P.trim, 0.04, 0.81, 0, 0.055, 0.009);
+  strip(P.trim, 0.04, 0.81, 0.915, 0.945, 0.01);
+  const pane = (t, bow, material, x0, x1, lo, hi, lift = 0) =>
+    patchMesh(shell, material, 16, 8, (u, v) => {
+      const h = lerp(lo, hi, v),
+        [w, y, z] = cabin(1, t, h),
+        x = lerp(x0, x1, u);
+      return [x * w, y + lift + (1 - x * x) * 0.03 * h, z + bow * (1 - x * x) * (1 - h * 0.45)];
+    });
+  pane(0, -0.12, P.glass, -1, 1, 0, 1);
+  pane(1, 0.11, P.glass, -1, 1, 0, 1);
+  for (const [t, bow] of [[0, -0.12], [1, 0.11]]) {
+    pane(t, bow, paint, -1, -0.91, 0, 1, 0.006);
+    pane(t, bow, paint, 0.91, 1, 0, 1, 0.006);
+    pane(t, bow, P.trim, -0.92, 0.92, 0, 0.07, 0.006);
+  }
+  patchMesh(shell, paint, 16, 12, (u, v) => {
+    const t = u,
+      x = v * 2 - 1,
+      [w, y, z] = cabin(1, t, 1, 0.008);
+    const bow = lerp(-0.12, 0.11, t) * 0.55;
+    return [x * w, y + (1 - x * x) * 0.03 + 0.022 * sin(t * pi) + 0.004, z + bow * (1 - x * x)];
+  });
+  model(shell, rounded(0.5, 0.42, 0.006, 0.05), P.glass, 0, 1.374, 0.16).rotation.x = pi / 2;
+
+  // Bumpers with the dark rubbing strip that E36 models wear.
+  const bumper = (end, y0, y1, out, material) =>
+    patchMesh(shell, material, 30, 6, (u, v) => {
+      // The strip wraps around the corners to the wheel arches.
+      const a = (u * 2 - 1) * 1.22,
+        side = Math.max(0, Math.abs(a) - 1),
+        x = Math.max(-1, Math.min(1, a)),
+        z = end * (LEN - side * 1.6),
+        w = flank(z, lerp(y0, y1, v)) + out * (0.4 + 0.6 * sin(v * pi));
+      return [x * w, lerp(y0, y1, v), z + end * ((1 - x * x) * 0.09 + out * (0.5 + 0.5 * sin(v * pi))) * (side ? 0.6 : 1)];
+    });
+  for (const end of [-1, 1]) {
+    bumper(end, end > 0 ? 0.29 : 0.2, 0.55, 0.045, paint);
+    bumper(end, 0.42, 0.48, 0.062, P.trim);
+  }
+  for (const f of [-1, 1]) {
+    patchMesh(shell, P.trim, 20, 2, (u, v) => {
+      const z = lerp(-0.94, 0.93, u),
+        y = lerp(0.475, 0.53, v);
+      return [f * (flank(z, y) + 0.011), y, z];
+    });
+    patchMesh(shell, P.trim, 20, 2, (u, v) => {
+      const z = lerp(-0.97, 0.95, u),
+        y = lerp(0.19, 0.25, v);
+      return [f * (flank(z, y) + 0.014), y, z];
+    });
+    // Door gaps, handle and mirror.
+    for (const [z0, lean] of [[-0.73, 0], [0.56, 0.04]])
+      patchMesh(shell, P.dark, 1, 10, (u, v) => {
+        const y = lerp(0.27, 0.9, v),
+          z = z0 + u * 0.011 + lean * v;
+        return [f * (flank(z, y) + 0.003), y, z];
+      });
+    model(shell, rounded(0.2, 0.036, 0.02, 0.016), paint, f * (flank(0.4, 0.78) + 0.012), 0.78, 0.4).rotation.y = pi / 2;
+    const mirror = model(shell, rounded(0.2, 0.125, 0.09, 0.045), paint, f * 0.9, 0.99, -0.53);
+    mirror.rotation.y = f * -0.15;
+    model(shell, cube, P.trim, f * 0.79, 0.945, -0.52, 0.09, 0.035, 0.07);
+    model(shell, rounded(0.17, 0.095, 0.004, 0.035), P.chrome, f * 0.9, 0.99, -0.472);
+    // Twin round lamps behind one flat lens, amber indicator at the corner.
+    const slope = (x) => -(LEN + 0.075 * (1 - (x / 0.72) ** 2)) - 0.012;
+    model(shell, rounded(0.36, 0.135, 0.03, 0.02), P.dark, f * 0.395, 0.645, slope(0.395) + 0.006).rotation.y = f * -0.1;
+    for (const x of [0.305, 0.485]) {
+      const ring = model(shell, trunk, P.chrome, f * x, 0.645, slope(x) - 0.004, 0.062, 0.02, 0.062);
+      ring.rotation.x = pi / 2;
+      model(shell, round, P.lamp, f * x, 0.645, slope(x) - 0.012, 0.05, 0.05, 0.016);
+    }
+    model(shell, rounded(0.125, 0.13, 0.03, 0.02), P.amber, f * 0.652, 0.643, slope(0.66) + 0.022).rotation.y = f * -0.38;
+    // Kidney grille.
+    model(shell, rounded(0.185, 0.13, 0.03, 0.045), P.chrome, f * 0.102, 0.65, slope(0.1) - 0.004);
+    model(shell, rounded(0.15, 0.097, 0.03, 0.032), P.dark, f * 0.102, 0.65, slope(0.1) - 0.01);
+    for (let k = -3; k <= 3; k++)
+      model(shell, cube, P.trim, f * 0.102 + k * 0.021, 0.65, slope(0.1) - 0.032, 0.007, 0.09, 0.014);
+    model(shell, rounded(0.17, 0.075, 0.03, 0.03), P.white, f * 0.5, 0.31, -2.272).rotation.y = f * -0.13;
+    // L-shaped tail lights: red with an amber and clear upper corner.
+    const tail = (x) => LEN + 0.075 * (1 - (x / 0.76) ** 2) + 0.004;
+    model(shell, rounded(0.36, 0.155, 0.03, 0.02), P.red, f * 0.5, 0.755, tail(0.5)).rotation.y = f * 0.13;
+    model(shell, rounded(0.2, 0.058, 0.03, 0.012), P.amber, f * 0.57, 0.8, tail(0.57) + 0.008).rotation.y = f * 0.15;
+    model(shell, rounded(0.11, 0.055, 0.03, 0.012), P.white, f * 0.39, 0.8, tail(0.39) + 0.008).rotation.y = f * 0.1;
+    const pipe = model(shell, trunk, P.chrome, -0.45 + f * 0.045, 0.285, 2.24, 0.032, 0.16, 0.032);
+    pipe.rotation.x = pi / 2;
+    // Wipers.
+    rod(shell, P.trim, [f * 0.33 - 0.1, 0.965, -0.93], [f * 0.33 + 0.24, 1.01, -0.83], 0.008);
+  }
+  model(shell, rounded(0.86, 0.12, 0.03, 0.03), P.dark, 0, 0.31, -2.315);
+  const badge = (x, y, z, tilt) => {
+    const b = new T.Group();
+    b.position.set(x, y, z);
+    b.rotation.x = tilt;
+    shell.add(b);
+    model(b, trunk, P.chrome, 0, 0, 0, 0.041, 0.008, 0.041);
+    model(b, trunk, P.trim, 0, 0.002, 0, 0.037, 0.008, 0.037);
+    for (let k = 0; k < 4; k++) {
+      const g = new T.CylinderGeometry(0.024, 0.024, 0.008, 8, 1, false, (k * pi) / 2, pi / 2);
+      model(b, g, k % 2 ? P.white : P.blue, 0, 0.004, 0);
+    }
+  };
+  badge(0, 0.792, -2.16, -0.4);
+  badge(0, 0.9, 2.268, pi / 2);
+  compact(shell);
+  // Paint and glass panels are single sheets, so draw both faces.
+  shell.children.forEach((m) => {
+    if (m.isMesh) m.material.side = T.DoubleSide;
+  });
+  const plateMap = canvasTexture(256, 56, (g) => {
+    g.fillStyle = "#f4f3ec";
+    g.fillRect(0, 0, 256, 56);
+    g.fillStyle = "#1f4f9c";
+    g.fillRect(0, 0, 26, 56);
+    g.fillStyle = "#fff";
+    g.font = "700 15px Arial";
+    g.fillText("EST", 1, 48, 24);
+    g.fillStyle = "#17181a";
+    g.font = "700 46px Arial";
+    g.textAlign = "center";
+    g.fillText(plate, 143, 45, 215);
+  });
+  const plateMaterial = new T.MeshStandardMaterial({ map: plateMap, roughness: 0.5 });
+  const flat = new T.PlaneGeometry(0.52, 0.112);
+  model(shell, flat, plateMaterial, 0, 0.43, -2.355).rotation.y = pi;
+  model(shell, flat, plateMaterial, 0, 0.7, 2.282);
+
+  // Five double-spoke alloy wheels.
+  const wheelSet = AXLES.flatMap((z) =>
+    [-1, 1].map((f) => {
+      const steer = new T.Group(),
+        wheel = new T.Group();
+      steer.position.set(f * 0.735, 0.31, z);
+      car.add(steer);
+      steer.add(wheel);
+      const tyre = new T.LatheGeometry(
+        [[0.2, -0.1], [0.285, -0.105], [0.307, -0.08], [0.31, 0], [0.307, 0.08], [0.285, 0.105], [0.2, 0.1]].map(([r, y]) => new T.Vector2(r, y)),
+        36,
+      );
+      model(wheel, tyre, P.tyre, 0, 0, 0).rotation.z = pi / 2;
+      const rim = new T.LatheGeometry(
+        [[0.175, -0.07], [0.208, 0.05], [0.219, 0.1], [0.206, 0.101], [0.196, 0.06]].map(([r, y]) => new T.Vector2(r, y * f * -1)),
+        36,
+      );
+      model(wheel, rim, P.alloy, 0, 0, 0).rotation.z = pi / 2;
+      const disc = model(wheel, trunk, P.dark, f * 0.01, 0, 0, 0.19, 0.03, 0.19);
+      disc.rotation.z = pi / 2;
+      for (let k = 0; k < 5; k++)
+        for (const j of [-0.11, 0.11]) {
+          const a = (k / 5) * pi * 2 + j;
+          rod(wheel, P.alloy, [f * 0.075, sin(a) * 0.03, cos(a) * 0.03], [f * 0.088, sin(a - j * 0.3) * 0.205, cos(a - j * 0.3) * 0.205], 0.0135);
+        }
+      const hub = model(wheel, trunk, P.alloy, f * 0.08, 0, 0, 0.05, 0.03, 0.05);
+      hub.rotation.z = pi / 2;
+      compact(wheel);
+      wheel.children.forEach((m) => {
+    if (m.isMesh) m.material.side = T.DoubleSide;
+  });
+      return { steer: z < 0 ? steer : null, wheel };
+    }),
+  );
+  contact(car, 2.15, 4.9, 0.85);
+  car.userData = { wheels: wheelSet, shell };
+  scene.add(car);
+  return car;
+}
+const carStart = [773.6, 247.8, 0];
+let myCar,
+  engine,
+  steerNow = 0;
+const parked = [],
+  traffic = [];
+function makeCars() {
+  carMaterials();
+  myCar = e36(0x8c0b14, "036 HIU");
+  // Estoril blue, Boston green and arctic silver outside the shop and at the harbour.
+  for (const [colour, plate, x, z, a] of [
+    [0x123c86, "318 BMW", 764.4, 247.6, pi],
+    [0x0b4a45, "325 KRD", 767.5, 247.9, 0],
+    [0xb4b9bd, "320 HEL", 977, 483.5, 1.9],
+  ]) {
+    const car = e36(colour, plate);
+    car.position.set(x, ground(x, z) + 0.07, z);
+    car.rotation.y = -a;
+    obstacles.push([x, z, a % pi ? 2.1 : 1.05, a % pi ? 1.4 : 2.2]);
+    parked.push(car);
+  }
+  // A few cars keep to the right-hand lane of the main road.
+  const path = smoothRoads[0],
+    total = path.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0), 0);
+  [0x20242b, 0xd8d6cc, 0xc7a01b].forEach((colour, i) => {
+    traffic.push({ car: e36(colour, ["777 EST", "101 KDL", "246 KPU"][i]), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
+  });
+}
+function along(path, d) {
+  for (let i = 1; i < path.length; i++) {
+    const [x, z] = path[i - 1],
+      [a, b] = path[i],
+      L = Math.hypot(a - x, b - z);
+    if (d <= L) return [x + ((a - x) * d) / L, z + ((b - z) * d) / L, (a - x) / L, (b - z) / L];
+    d -= L;
+  }
+  const [x, z] = path.at(-1);
+  return [x, z, 0, 1];
+}
+function placeCar(car, x, z, heading, dt = 1) {
+  // Tilt with the slope under the axles.
+  const fx = sin(heading),
+    fz = -cos(heading),
+    a = ground(x + fx * 1.35, z + fz * 1.35),
+    b = ground(x - fx * 1.35, z - fz * 1.35),
+    lift = offRoad(x, z) < 3.4 || paved(x, z) ? 0.075 : 0.02;
+  car.position.set(x, (a + b) / 2 + lift, z);
+  car.rotation.order = "YXZ";
+  car.rotation.y = -heading;
+  car.rotation.x += (Math.atan2(a - b, 2.7) - car.rotation.x) * Math.min(1, dt * 8);
+}
+function turnWheels(car, travel, angle) {
+  for (const { steer, wheel } of car.userData.wheels) {
+    wheel.rotation.x -= travel / 0.31;
+    if (steer) steer.rotation.y = -angle;
+  }
+}
+function toggleCar() {
+  if (!renderer || mapOpen || race) return;
+  if (s.car) {
+    leaveCar();
+    say("Auto on pargitud  •  G   Istu sisse");
+    return;
+  }
+  if (dist(s.carAt[0], s.carAt[1]) > 5) {
+    say("BMW ootab kaardil punase täpi juures");
+    return;
+  }
+  s.car = true;
+  s.ride = false;
+  route = [];
+  velocity = 0;
+  [s.x, s.y] = s.carAt;
+  yaw = camYaw = s.carAt[2];
+  say("BMW E36  •  W gaas, S pidur, Shift täisgaas");
+  save();
+}
+function leaveCar() {
+  if (!s.car) return;
+  s.car = false;
+  s.carAt = [s.x, s.y, yaw];
+  velocity = 0;
+  route = [];
+  for (const side of [-1.9, 1.9, 3]) {
+    const x = s.x + cos(yaw) * side,
+      z = s.y + sin(yaw) * side;
+    if (inside(x, z) && !blocked(x, z)) {
+      s.x = x;
+      s.y = z;
+      break;
+    }
+  }
+  save();
+}
+function driveCar(turn, gas, dt) {
+  // Slow build-up, strong brakes, and grass that eats speed.
+  const rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
+    limit = (keys.shift ? 50 : 34) * (rough ? 0.42 : 1),
+    aim = gas > 0 ? limit : gas < 0 ? (velocity > 0.5 ? 0 : -8) : 0,
+    rate = gas < 0 && velocity > 0.5 ? 2.6 : gas ? (rough && velocity > limit ? 2.4 : 0.55) : 0.4;
+  velocity += (aim - velocity) * (1 - Math.exp(-dt * rate));
+  if (Math.abs(velocity) < 0.05) velocity = 0;
+  steerNow += (turn - steerNow) * Math.min(1, dt * 6);
+  const grip = Math.min(1, Math.abs(velocity) / 7) / (1 + Math.abs(velocity) * 0.028);
+  yaw += steerNow * Math.sign(velocity) * grip * 1.75 * dt;
+}
+function engineSound() {
+  if (!s.car) {
+    engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
+    return;
+  }
+  try {
+    audioCtx ??= new AudioContext();
+    if (!engine) {
+      const gain = audioCtx.createGain(),
+        filter = audioCtx.createBiquadFilter(),
+        notes = [1, 1.5, 0.5].map((k) => {
+          const o = audioCtx.createOscillator();
+          o.type = "sawtooth";
+          o.connect(filter);
+          o.start();
+          return [o, k];
+        });
+      gain.gain.value = 0;
+      filter.type = "lowpass";
+      filter.connect(gain).connect(audioCtx.destination);
+      engine = { gain, filter, notes };
+    }
+    // Five gears: the note climbs, then drops on each change.
+    const v = Math.abs(velocity) / 10,
+      rev = 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72;
+    for (const [o, k] of engine.notes)
+      o.frequency.setTargetAtTime((52 + rev * 120) * k, audioCtx.currentTime, 0.05);
+    engine.filter.frequency.value = 260 + rev * 900;
+    engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
+  } catch {}
+}
+let lastSpot = null;
+function updateCars(dt) {
+  engineSound();
+  if (s.car) {
+    const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
+    placeCar(myCar, s.x, s.y, yaw, dt);
+    turnWheels(myCar, moved, steerNow * 0.5);
+    // Body roll in corners.
+    const lean = steerNow * Math.min(1, Math.abs(velocity) / 25) * 0.045;
+    myCar.userData.shell.rotation.z += (lean - myCar.userData.shell.rotation.z) * Math.min(1, dt * 5);
+    s.carAt = [s.x, s.y, yaw];
+  } else placeCar(myCar, ...s.carAt, dt);
+  lastSpot = [s.x, s.y];
+  myCar.visible = s.car || dist(s.carAt[0], s.carAt[1]) < 260;
+  for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200;
+  for (const t of traffic) {
+    const [x, z, dx, dz] = along(smoothRoads[0], t.at),
+      px = x - dz * 1.6 * t.way,
+      pz = z + dx * 1.6 * t.way;
+    // Brake for the player or another car in the way.
+    const ahead = (a, b) => {
+      const u = (a - px) * dx * t.way + (b - pz) * dz * t.way,
+        v = Math.abs((a - px) * dz - (b - pz) * dx);
+      return u > 0 && u < 13 && v < 2.4;
+    };
+    const stop = ahead(s.x, s.y) || (!s.car && ahead(s.carAt[0], s.carAt[1]));
+    t.speed += ((stop ? 0 : 15) - t.speed) * Math.min(1, dt * (stop ? 4 : 0.7));
+    t.at += t.speed * t.way * dt;
+    if (t.at < 12 || t.at > t.total - 12) {
+      t.way *= -1;
+      t.at = Math.max(12, Math.min(t.total - 12, t.at));
+    }
+    t.car.visible = dist(px, pz) < 220;
+    placeCar(t.car, px, pz, Math.atan2(dx * t.way, -dz * t.way), dt);
+    turnWheels(t.car, t.speed * dt, 0);
+  }
+}

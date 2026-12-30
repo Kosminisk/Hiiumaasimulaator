@@ -900,6 +900,10 @@
       ride: false,
       seen: [],
       distance: 0,
+      money: 3,
+      given: 0,
+      car: false,
+      carAt: [773.6, 247.8, 0],
     });
     let s = state(),
       keys = {},
@@ -942,7 +946,12 @@
       until = clock + 5;
     }
     function act() {
-      bell();
+      const b = nearBeggar();
+      if (b) {
+        giveCoin(b);
+        return;
+      }
+      if (!s.car) bell();
       route = [];
       velocity = 0;
       let i = nearest();
@@ -962,7 +971,10 @@
           ][s.stage],
         );
         s.stage++;
+        if (s.stage === 5) s.money += 10;
         if (s.stage === 3) s.ride = false;
+      } else if (i === 3 && s.car) {
+        say("Aadu • Autoga talli ei tule!");
       } else if (i === 3) {
         s.ride = !s.ride;
         say(s.ride ? "Aadu • Hoia lakast kinni!" : "Aadu • Head väntamist!");
@@ -1095,7 +1107,11 @@
         const turn = u,
           gas = -v;
         if (turn || gas) route = [];
-        if (!route.length) {
+        if (!route.length && s.car) {
+          driveCar(turn, gas, dt);
+          u = Math.sin(yaw) * velocity;
+          v = -Math.cos(yaw) * velocity;
+        } else if (!route.length) {
           yaw += turn * dt * 2.35;
           const aim =
             gas * (s.ride ? 24 : clock < boost ? 32 : keys.shift ? 21 : 14);
@@ -1151,7 +1167,7 @@
       s.distance += step;
       spin += step * 1.45;
       collect();
-      if (s.stage === 3 && !s.ride) {
+      if (s.stage === 3 && !s.ride && !s.car) {
         s.power = Math.min(100, s.power + step / 8);
         if (s.power >= 100) {
           s.stage = 4;
@@ -1388,12 +1404,14 @@
       if (k === "c") wide = !wide;
       if (k === "r") navigate();
       if (k === "f") fullscreen();
+      if (k === "g") toggleCar();
       if (k === "h") bell();
       if (k === "x") route = [];
 
       if (k === "e" || k === " ") act();
       if (k === "b") {
-        if (s.seen.includes(3)) s.ride = !s.ride;
+        if (s.car) say("Väljumiseks vajuta G.");
+        else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");
       }
     };
@@ -1430,7 +1448,7 @@
       reset = false;
       if (x > 1100) {
         if (y >= 490 && y <= 545) act();
-        else if (y >= 750 && y < 850 && s.seen.includes(3)) s.ride = !s.ride;
+        else if (y >= 750 && y < 850 && s.seen.includes(3) && !s.car) s.ride = !s.ride;
         return;
       }
       const hit = places.find(
@@ -1444,6 +1462,10 @@
       if (route.length && renderer) toggleMap();
     };
     /* WORLD */
+    /* LOOK */
+    /* TOWN */
+    /* CAR */
+    setupWorld();
     let last = 0;
     function frame(ms) {
       clock = ms / 1000;

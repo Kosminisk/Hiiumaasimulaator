@@ -1,0 +1,529 @@
+// Buildings, townspeople and the men outside Selver who ask for change.
+const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
+function paved(x, z) {
+  return (
+    Math.abs(x - lot[0]) < lot[2] + 0.4 && Math.abs(z - lot[1]) < lot[3] + 0.4
+  );
+}
+const gable = (() => {
+  // Unit roof: ridge along x, one wide, one deep, one high.
+  const g = new T.CylinderGeometry(0.5, 0.5, 1, 3, 1).toNonIndexed();
+  const a = [-0.5, 0, 0.5], b = [0.5, 0, 0.5], c = [0.5, 0, -0.5], d = [-0.5, 0, -0.5], e = [-0.5, 1, 0], f = [0.5, 1, 0];
+  const p = [a, b, f, a, f, e, c, d, e, c, e, f, b, c, f, d, a, e, a, d, c, a, c, b].flat();
+  g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+  g.deleteAttribute("uv");
+  g.computeVertexNormals();
+  return g;
+})();
+let glassMaterial, paneMaterial, lampMaterial;
+function windowAt(x, y, z, w, h, frame = 0xf1eee4, bars = 1) {
+  // A window on a wall that faces the road.
+  block(frame, x, y, z, w + 0.22, h + 0.22, 0.12);
+  fixed(cube, 0xffffff, x, y, z + 0.03, w, h, 0.09, 0, paneMaterial);
+  for (let i = 1; i <= bars; i++)
+    block(frame, x - w / 2 + (w * i) / (bars + 1), y, z + 0.06, 0.06, h, 0.06);
+  block(frame, x, y + h * 0.18, z + 0.06, w, 0.05, 0.06);
+  block(0xc9c5b8, x, y - h / 2 - 0.14, z + 0.09, w + 0.34, 0.07, 0.24);
+}
+function doorAt(x, z, w, h, col) {
+  block(0xeae6da, x, h / 2, z, w + 0.24, h + 0.14, 0.12);
+  fixed(cube, col, x, h / 2, z + 0.04, w, h, 0.1, 0, surfaces.planks);
+  block(0x3a3a3a, x + w * 0.36, h * 0.47, z + 0.12, 0.05, 0.16, 0.06);
+  fixed(cube, 0xb5b2a8, x, 0.07, z + 0.55, w + 0.7, 0.14, 1.1, 0, surfaces.concrete);
+}
+function house(x, z, w, d, h, wall, look, roof, roofLook = "tiles") {
+  fixed(cube, 0x9a968c, x, 0.2, z, w + 0.14, 0.44, d + 0.14, 0, surfaces.concrete);
+  fixed(cube, wall, x, h / 2 + 0.2, z, w, h, d, 0, surfaces[look]);
+  // The gable wall and a slightly larger roof above it.
+  fixed(gable, wall, x, h + 0.2, z, w, d * 0.42, d, 0, surfaces[look]);
+  fixed(gable, roof, x, h + 0.32, z, w + 0.9, d * 0.42 + 0.12, d + 1.1, 0, surfaces[roofLook]);
+  for (const side of [-1, 1]) {
+    fixed(cube, 0xf1eee4, x + (side * w) / 2, h / 2 + 0.2, z + d / 2, 0.18, h, 0.18);
+    block(0x5b5d5e, x + side * (w / 2 - 0.25), h / 2, z + d / 2 + 0.14, 0.09, h, 0.09);
+  }
+  block(0x5b5d5e, x, h + 0.22, z + d / 2 + 0.6, w + 0.9, 0.11, 0.13);
+}
+function shelfPicture() {
+  return canvasTexture(1024, 256, (g) => {
+    g.fillStyle = "#d8d5ca";
+    g.fillRect(0, 0, 1024, 256);
+    const colours = ["#b5302b", "#d99a26", "#3d6f39", "#26547e", "#e3ddcb", "#6d3b67", "#d8662c", "#8fb7c3"];
+    for (let row = 0; row < 4; row++) {
+      const y = 12 + row * 62;
+      for (let x = 4; x < 1020; ) {
+        const colour = colours[Math.floor(lrnd() * 8)],
+          w = 8 + lrnd() * 13,
+          h = 28 + lrnd() * 20,
+          n = 2 + Math.floor(lrnd() * 5);
+        for (let i = 0; i < n && x < 1020; i++, x += w + 1) {
+          g.fillStyle = colour;
+          g.fillRect(x, y + 50 - h, w, h);
+          g.fillStyle = "rgba(255,255,255,.55)";
+          g.fillRect(x + 2, y + 50 - h * 0.65, w - 4, h * 0.25);
+        }
+      }
+      g.fillStyle = "#77756e";
+      g.fillRect(0, y + 50, 1024, 5);
+      g.fillStyle = "#f3efe0";
+      for (let x = 10; x < 1000; x += 46) g.fillRect(x, y + 51, 20, 8);
+    }
+  });
+}
+function board(x, y, z, w, h, paint, glow = 0.25, turn = 0) {
+  const map = canvasTexture(1024, Math.max(64, Math.round((1024 * h) / w)), paint);
+  const obj = model(
+    scene,
+    new T.PlaneGeometry(w, h),
+    new T.MeshStandardMaterial({ map, roughness: 0.6, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: glow }),
+    x,
+    y,
+    z,
+  );
+  obj.rotation.y = turn;
+  return obj;
+}
+function lettering(label, back, fore = "#fff") {
+  return (g, w, h) => {
+    g.fillStyle = back;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = fore;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `900 ${h * 0.68}px Arial`;
+    g.fillText(label, w / 2, h * 0.54, w * 0.92);
+  };
+}
+function supermarket(x, b) {
+  const front = b + 4;
+  // Hollow shop: walls, roof, lit shelves and glass, so the inside has real depth.
+  fixed(cube, 0xb9b6ad, x, 0.06, b, 16, 0.16, 8, 0, surfaces.concrete);
+  fixed(cube, 0xd5d2c8, x, 2.6, b - 3.9, 16, 5.2, 0.24, 0, surfaces.metal);
+  for (const side of [-1, 1])
+    fixed(cube, 0xd5d2c8, x + side * 7.9, 2.6, b, 0.24, 5.2, 8, 0, surfaces.metal);
+  block(0xe9e6dc, x, 3.75, b, 15.7, 0.1, 7.8);
+  fixed(cube, 0x4d4f50, x, 5.45, b, 16.3, 0.3, 8.3, 0, surfaces.concrete);
+  const goods = new T.MeshStandardMaterial({ map: shelfPicture(), roughness: 0.7, emissive: 0xfff1dd, emissiveIntensity: 0.34 });
+  goods.emissiveMap = goods.map;
+  model(scene, new T.PlaneGeometry(15.4, 2.9), goods, x, 1.6, b - 3.7);
+  for (const dx of [-6, -3.6, 3.4, 5.8]) {
+    const shelf = model(scene, new T.BoxGeometry(1.1, 1.75, 4.4), goods, x + dx, 1, b - 0.7);
+    shelf.receiveShadow = false;
+  }
+  for (const dx of [-1.6, 1.2]) {
+    block(0x58595b, x + dx, 0.55, b + 1.6, 0.75, 0.95, 1.9);
+    block(scarlet, x + dx, 1.06, b + 1.6, 0.8, 0.08, 1.95);
+    block(0x1f2225, x + dx, 1.35, b + 1.1, 0.42, 0.32, 0.08);
+  }
+  for (let i = -3; i <= 3; i++)
+    fixed(cube, 0xffffff, x + i * 2.1, 3.66, b, 0.22, 0.06, 6.6, 0, lampMaterial);
+  // Cladding, fascia and entrance canopy.
+  fixed(cube, 0x8f9394, x, 4.5, front - 0.05, 16.1, 1.7, 0.35, 0, surfaces.metal);
+  block(0xb91824, x, 4.45, front + 0.16, 16.3, 1.3, 0.16);
+  board(x, 4.45, front + 0.27, 16.3, 1.3, lettering("SELVER", "#c41f2b"), 0.22);
+  fixed(cube, 0x3c3f41, x, 3.45, front + 0.95, 4.6, 0.2, 2, 0, surfaces.metal);
+  fixed(cube, 0xffffff, x, 3.33, front + 0.95, 3.8, 0.04, 0.2, 0, lampMaterial);
+  for (const side of [-1, 1]) {
+    fixed(trunk, 0x55585a, x + side * 2.1, 1.7, front + 1.75, 0.07, 3.4, 0.07);
+    fixed(cube, 0x9d9a92, x + side * 4.7, 0.28, front, 6.5, 0.56, 0.3, 0, surfaces.concrete);
+    fixed(cube, 0x26292b, x + side * 1.45, 1.75, front + 0.02, 0.1, 3.5, 0.16);
+  }
+  for (let j = -8; j <= 8; j += 1.6)
+    if (Math.abs(j) > 1.5) block(0x2c2f31, x + j, 2.05, front + 0.02, 0.09, 3.1, 0.14);
+  block(0x2c2f31, x, 2.85, front + 0.02, 15.8, 0.09, 0.14);
+  model(scene, new T.PlaneGeometry(15.7, 3.5), glassMaterial, x, 1.85, front).castShadow = false;
+  block(0x33373a, x, 2.5, front + 0.03, 2.8, 0.14, 0.16);
+  block(0x33373a, x, 1.25, front + 0.03, 0.07, 2.5, 0.12);
+  // Offers in the windows, opening hours by the door.
+  const offer = (line1, price, tone) => (g, w, h) => {
+    g.fillStyle = tone;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = "#fff";
+    g.textAlign = "center";
+    g.font = `800 ${w * 0.15}px Arial`;
+    g.fillText(line1, w / 2, h * 0.24, w * 0.9);
+    g.font = `900 ${w * 0.36}px Arial`;
+    g.fillText(price, w / 2, h * 0.68, w * 0.92);
+  };
+  board(x - 6.4, 1.75, front + 0.1, 1.15, 1.5, offer("KOHUKE", "0,59", "#c8202c"), 0.12);
+  board(x - 3.2, 1.75, front + 0.1, 1.15, 1.5, offer("HAPUKOOR", "1,29", "#d08a1d"), 0.12);
+  board(x + 6.4, 1.75, front + 0.1, 1.15, 1.5, offer("RÄIM KG", "3,49", "#1f5b7d"), 0.12);
+  board(x + 1.75, 1.6, front + 0.12, 0.42, 0.6, offer("AVATUD", "8–22", "#2f3437"), 0.12);
+  // Pavement, trolleys, bins and bollards.
+  fixed(cube, 0xa5a29a, x, 0.05, front + 0.95, 17, 0.12, 1.7, 0, surfaces.concrete);
+  for (let i = 0; i < 6; i++) {
+    const tx = x - 7.6 + i * 0.3,
+      tz = front + 0.9;
+    for (const y of [0.55, 0.78, 1])
+      for (const side of [-0.27, 0.27])
+        block(0xb9bdc0, tx, y, tz + side, 0.72, 0.025, 0.025);
+    for (const end of [-0.34, 0.34]) block(0xb9bdc0, tx + end, 0.77, tz, 0.025, 0.46, 0.54);
+    block(scarlet, tx - 0.42, 1.06, tz, 0.05, 0.05, 0.56);
+    for (const end of [-0.28, 0.28]) block(0x26292b, tx + end, 0.17, tz + 0.2, 0.09, 0.13, 0.04);
+  }
+  for (const dx of [-3.1, 3]) {
+    fixed(trunk, 0x3d4346, x + dx, 0.5, front + 0.7, 0.25, 0.9, 0.25);
+    fixed(trunk, 0x1d2022, x + dx, 0.98, front + 0.7, 0.27, 0.08, 0.27);
+  }
+  // Car park with painted bays.
+  const [px, pz, pw, pd] = lot;
+  fixed(cube, 0x4b4d50, px, 0.03, pz, pw * 2, 0.08, pd * 2, 0, surfaces.concrete);
+  for (let i = 0; i <= 5; i++)
+    block(0xe6e3d8, px - pw + 0.5 + i * 3.05, 0.08, pz - 1.3, 0.1, 0.02, 5.4);
+  fixed(cube, 0x9d9a92, px, 0.1, pz - pd, pw * 2, 0.22, 0.24, 0, surfaces.concrete);
+  streetLamp(px - pw + 0.2, pz - pd - 0.3);
+  streetLamp(px + pw - 0.2, pz - pd - 0.3);
+}
+function streetLamp(x, z) {
+  fixed(trunk, 0x6f7476, x, 2.6, z, 0.07, 5.2, 0.07);
+  block(0x6f7476, x, 5.2, z + 0.45, 0.08, 0.08, 1);
+  fixed(cube, 0xffffff, x, 5.14, z + 0.9, 0.2, 0.05, 0.4, 0, lampMaterial);
+}
+function bench(x, z) {
+  for (const j of [0, 0.16, 0.32])
+    fixed(cube, 0x8a5a35, x, 0.47, z + j - 0.16, 1.9, 0.05, 0.13, 0, surfaces.planks);
+  for (const j of [0.7, 0.88])
+    fixed(cube, 0x8a5a35, x, j, z - 0.26, 1.9, 0.13, 0.05, 0, surfaces.planks);
+  for (const j of [-0.75, 0.75]) {
+    block(0x33373a, x + j, 0.24, z, 0.07, 0.46, 0.4);
+    block(0x33373a, x + j, 0.68, z - 0.3, 0.07, 0.6, 0.06);
+  }
+}
+function lighthouse(x, b, i) {
+  const wall = i === 4 ? 0xe9e4d8 : i === 5 ? 0xf2efe6 : 0xb23a30;
+  obstacles.push([x, b, 3, 3]);
+  if (i === 4) {
+    // Kõpu is a massive square tower with buttresses.
+    for (const [w, h] of [[5.4, 3.2], [4.4, 8.4], [3.5, 13]])
+      fixed(cube, wall, x, h / 2, b, w, h, w, 0, surfaces.plaster);
+    windowAt(x, 9.7, b + 1.76, 0.6, 0.9);
+    doorAt(x, b + 2.7, 1.1, 2.1, 0x5a3d28);
+  } else {
+    fixed(new T.CylinderGeometry(1.35, 2.5, 13, 28), wall, x, 6.5, b, 1, 1, 1, 0, surfaces.plaster);
+    for (const y of [4, 7.5, 10.6]) {
+      const r = 2.5 - (y / 13) * 1.15;
+      fixed(new T.CylinderGeometry(r - 0.08, r + 0.05, 1.3, 28), i === 5 ? 0xb23a30 : 0xf2efe6, x, y, b, 1.02, 1, 1.02, 0, surfaces.plaster);
+    }
+    doorAt(x, b + 2.46, 1, 2.1, 0x5a3d28);
+  }
+  fixed(trunk, 0x33373a, x, 13.1, b, 2.1, 0.22, 2.1);
+  for (let k = 0; k < 14; k++) {
+    const a = (k / 14) * 6.283;
+    block(0x33373a, x + cos(a) * 1.95, 13.65, b + sin(a) * 1.95, 0.05, 1, 0.05);
+  }
+  const ring = model(scene, new T.TorusGeometry(1.95, 0.04, 6, 32), mat(0x33373a), x, 14.15, b);
+  ring.rotation.x = pi / 2;
+  fixed(trunk, 0xffffff, x, 14.2, b, 0.55, 1.5, 0.55, 0, lampMaterial);
+  model(scene, new T.CylinderGeometry(1.15, 1.15, 1.8, 14, 1, true), glassMaterial, x, 14.1, b);
+  fixed(new T.ConeGeometry(1.5, 1.2, 20), 0x8f2d26, x, 15.55, b, 1, 1, 1);
+  fixed(round, 0x33373a, x, 16.3, b, 0.18, 0.18, 0.18);
+}
+function landmarkBuilding(i, x, b, label) {
+  const front = b + 4;
+  obstacles.push([x, b, 8.7, 4.7]);
+  if (i === 0) return supermarket(x, b);
+  if (i === 1) {
+    // School: two plastered storeys with rows of tall windows.
+    house(x, b, 16, 8, 6.4, 0xe3c784, "plaster", 0x6e3a2d);
+    for (const y of [1.9, 5])
+      for (const dx of [-6.6, -4.4, -2.2, 2.2, 4.4, 6.6]) windowAt(x + dx, y, front, 1.25, 1.75);
+    windowAt(x, 5, front, 1.6, 1.75);
+    doorAt(x, front + 0.05, 1.7, 2.6, 0x4d2f22);
+    board(x, 3.5, front + 0.14, 6.2, 0.62, lettering("KÄRDLA PÕHIKOOL", "#31493c", "#f3eedd"), 0.1);
+    fixed(trunk, 0xe9e7df, x - 7.6, 4, front + 1.2, 0.05, 8, 0.05);
+    [0x2a6fb5, 0x1d1d1f, 0xf0efe9].forEach((col, k) => block(col, x - 6.75, 7.65 - k * 0.32, front + 1.2, 1.6, 0.32, 0.03));
+  } else if (i === 2) {
+    // Bike workshop: brick, two rolling doors and a wooden sign.
+    house(x, b, 16, 8, 3.9, 0xb5644a, "brick", 0x54595c, "metal");
+    for (const dx of [-5, -1.2]) {
+      fixed(cube, 0x6c777c, x + dx, 1.5, front + 0.05, 3, 3, 0.12, pi / 2 - pi / 2, surfaces.metal);
+      block(0x2f3335, x + dx, 3.06, front + 0.1, 3.2, 0.14, 0.16);
+    }
+    doorAt(x + 2.6, front, 1.05, 2.2, 0x2f5a4e);
+    windowAt(x + 5.6, 1.9, front, 2.6, 1.5, 0x2f5a4e, 3);
+    board(x, 3.65, front + 0.16, 7, 0.75, lettering("POMPSUD · RATTAD", "#2f5a4e", "#f3e7c4"), 0.12);
+    const tyre = new T.TorusGeometry(0.33, 0.1, 8, 20);
+    for (let k = 0; k < 5; k++) {
+      const m = model(scene, tyre, mat(0x202224), x + 7.4, 0.12 + k * 0.2, front + 0.75);
+      m.rotation.x = pi / 2;
+    }
+  } else if (i === 3) {
+    house(x, b, 16, 8, 3.6, 0x9d4130, "planks", 0x5a5f61, "metal");
+    fixed(cube, 0x6f2d22, x - 3, 1.6, front + 0.05, 3.4, 3.2, 0.12, 0, surfaces.planks);
+    for (const dx of [-4.65, -3, -1.35]) block(0xf1eee4, x + dx, 1.6, front + 0.13, 0.12, 3.2, 0.06);
+    for (const dx of [2, 4.4, 6.6]) windowAt(x + dx, 2.1, front, 1.1, 1);
+    board(x + 1, 3.55, front + 0.16, 5, 0.62, lettering("KÄINA TALL", "#f1ead6", "#6f2d22"), 0.1);
+    for (const [dx, dz, y] of [[-6.8, 1.5, 0.5], [-5.5, 1.6, 0.5], [-6.2, 1.5, 1.45]]) {
+      const bale = model(scene, new T.CylinderGeometry(0.55, 0.55, 1.05, 18), surfaces.straw, x + dx, y, front + dz);
+      bale.rotation.x = pi / 2;
+      bale.castShadow = true;
+    }
+    for (let k = 0; k < 7; k++) {
+      fixed(trunk, 0x7d5b3c, x - 17 + k * 1.4, 0.6, front + 5, 0.07, 1.3, 0.07);
+      if (k) for (const y of [0.55, 1]) fixed(cube, 0x8a6847, x - 17.7 + k * 1.4, y, front + 5, 1.4, 0.1, 0.06, 0, surfaces.planks);
+    }
+  } else if (i === 6 || i === 7) {
+    // Harbour terminal with a wide waiting-room window.
+    house(x, b, 16, 8, 4, 0xe8e6de, "planks", 0x2f4d61, "metal");
+    for (const dx of [-5.8, -2.9, 2.9, 5.8]) windowAt(x + dx, 2.1, front, 2.3, 1.9, 0x2f4d61, 2);
+    doorAt(x, front, 1.6, 2.5, 0x2f4d61);
+    board(x, 3.75, front + 0.16, 7.4, 0.8, lettering(label.toUpperCase() + " SADAM", "#1f4860"), 0.16);
+    const buoy = new T.TorusGeometry(0.34, 0.09, 10, 24);
+    model(scene, buoy, mat(0xd8542a), x + 1.55, 1.7, front + 0.2);
+    bench(x - 4.4, front + 1);
+  } else {
+    // Forest cabin.
+    house(x, b, 16, 8, 3.4, 0x8a6442, "planks", 0x4c5a3a, "metal");
+    for (const dx of [-5, 5]) windowAt(x + dx, 2, front, 1.8, 1.4, 0xe9e1cd, 2);
+    doorAt(x, front, 1.2, 2.2, 0x4a3323);
+    board(x, 3.2, front + 0.16, 5, 0.6, lettering("METSKOND", "#3d4a2c", "#f0e6c8"), 0.1);
+    for (let k = 0; k < 24; k++) {
+      const log = model(scene, trunk, mat([0x9b7650, 0x86643f][k % 2]), x - 8.4 + (k % 8) * 0.3 - 0.3, 0.2 + Math.floor(k / 8) * 0.27, front + 0.6, 0.14, 0.9, 0.14);
+      log.rotation.x = pi / 2;
+    }
+  }
+}
+function town() {
+  paneMaterial = new T.MeshStandardMaterial({ color: 0x1b262b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5 });
+  glassMaterial = new T.MeshStandardMaterial({ color: 0xa9c4c6, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.2, envMapIntensity: 1.6, side: T.DoubleSide, depthWrite: false });
+  lampMaterial = new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.7, 1.35) });
+  surfaces.straw = new T.MeshStandardMaterial({ color: 0xc9a24e, roughness: 1 });
+  const homes = [
+    [0xd9a94e, "planks", 0x7a3b2b],
+    [0xe6e0cf, "plaster", 0x54412f],
+    [0x5f7f78, "planks", 0x3f4548],
+  ];
+  places.forEach(([x, z, label], i) => {
+    const b = z - 10;
+    if (i === 7) x += 11;
+    if ([4, 5, 8].includes(i)) lighthouse(x, b, i);
+    else landmarkBuilding(i, x, b, label);
+    local(x + 2, z - 3, i === 0 ? scarlet : 0x2c5a68, i);
+    if (i === 2) local(x + 3.4, z - 3, 0x6b3f62, 11);
+    if (i === 3)
+      for (let j of [-6, -3]) {
+        const h = new T.Group();
+        scene.add(h);
+        h.position.set(x + j, 0.05, z - 4.3);
+        h.rotation.y = 1.1;
+        horseModel(h, false);
+      }
+    for (let j of [-1, 1])
+      for (let n = 0; n < 3; n++) {
+        let a = x + j * (14 + n * 9),
+          d = b + 1 + rnd() * 3;
+        if (
+          !inside(a, d) ||
+          sample(shoreGap, a, d) < 9 ||
+          offRoad(a, d) < 8 ||
+          (i === 0 && j === 1 && n < 2) ||
+          places.some(([u, v]) => Math.hypot(a - u, d - v) < 12)
+        )
+          continue;
+        const [wall, look, roof] = homes[(n + i) % 3];
+        house(a, d, 6.6, 5.4, 2.9, wall, look, roof, n === 2 ? "metal" : "tiles");
+        fixed(cube, 0x8d5040, a + 1.6, 5.3, d - 0.4, 0.62, 1.7, 0.62, 0, surfaces.brick);
+        for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.7, 1.15, 1.25);
+        doorAt(a - 0.45, d + 2.72, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][n]);
+        obstacles.push([a, d, 3.9, 3.3]);
+      }
+  });
+  bench(beggars[0].x + 0.4, beggars[0].z - 0.9);
+}
+
+// ---- People ----
+const people = [];
+const capsule = new T.CapsuleGeometry(1, 1, 5, 12);
+function bone(parent, col, a, b, r) {
+  const v = new T.Vector3(...a),
+    w = new T.Vector3(...b);
+  const m = model(parent, capsule, col, 0, 0, 0, r, v.distanceTo(w) / 2.2, r);
+  m.position.lerpVectors(v, w, 0.5);
+  m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), w.sub(v).normalize());
+  return m;
+}
+function person(x, z, look) {
+  const g = new T.Group();
+  scene.add(g);
+  g.position.set(x, ground(x, z), z);
+  const { coat, legs: trousers = 0x2b3340, hair = 0x4a3424, tone = 0xc98f6b, cap, beard, worn, badge } = look;
+  const still = new T.Group();
+  g.add(still);
+  for (const f of [-1, 1]) {
+    bone(still, trousers, [f * 0.1, 0.92, 0], [f * 0.13, 0.5, 0.03], 0.088);
+    bone(still, trousers, [f * 0.13, 0.5, 0.03], [f * 0.14, 0.1, -0.02], 0.068);
+    model(still, round, worn ? 0x3a2f27 : 0x1f1d1c, f * 0.145, 0.06, 0.05, 0.062, 0.062, 0.15);
+  }
+  model(still, round, trousers, 0, 0.95, 0, 0.185, 0.14, 0.135);
+  model(still, round, coat, 0, 1.2, 0, 0.205, 0.31, 0.142);
+  model(still, round, coat, 0, 1.38, -0.005, 0.225, 0.125, 0.125);
+  model(still, capsule, coat, 0, 0.98, 0, 0.19, 0.075, 0.142);
+  bone(still, tone, [0, 1.46, 0], [0, 1.57, 0.01], 0.06);
+  const head = new T.Group();
+  head.position.set(0, 1.66, 0.015);
+  g.add(head);
+  model(head, round, tone, 0, 0, 0, 0.098, 0.128, 0.112);
+  model(head, round, tone, 0, -0.055, 0.03, 0.07, 0.07, 0.075);
+  model(head, round, worn ? 0xb55b48 : tone, 0, -0.012, 0.11, 0.013, 0.024, 0.02);
+  model(head, round, hair, 0, 0.037, -0.022, 0.106, 0.108, 0.108);
+  for (const f of [-1, 1]) {
+    model(head, round, 0xf2eee6, f * 0.037, 0.02, 0.098, 0.016, 0.011, 0.011);
+    model(head, round, 0x2a221d, f * 0.037, 0.019, 0.107, 0.007, 0.008, 0.005);
+    model(head, cube, hair, f * 0.038, 0.045, 0.106, 0.036, 0.008, 0.012);
+    model(head, round, tone, f * 0.099, -0.005, 0, 0.013, 0.027, 0.02);
+  }
+  model(head, cube, 0x8d4a40, 0, -0.06, 0.103, 0.042, 0.007, 0.006);
+  if (beard) {
+    model(head, round, beard, 0, -0.092, 0.043, 0.076, 0.062, 0.067);
+    model(head, round, beard, 0, -0.045, 0.106, 0.036, 0.01, 0.011);
+  }
+  if (cap) {
+    model(head, round, cap, 0, 0.082, -0.008, 0.112, 0.075, 0.118);
+    if (!worn) model(head, cube, cap, 0, 0.07, 0.13, 0.14, 0.014, 0.1);
+    else model(head, trunk, cap, 0, 0.066, -0.004, 0.115, 0.035, 0.12);
+  }
+  if (badge) model(still, cube, 0xf2efe6, 0.09, 1.31, 0.128, 0.08, 0.035, 0.012);
+  model(still, cube, 0x23262b, 0, 1.17, 0.141, 0.012, 0.36, 0.01);
+  const arms = [-1, 1].map((f) => {
+    const arm = new T.Group();
+    arm.position.set(f * 0.215, 1.4, 0);
+    g.add(arm);
+    bone(arm, coat, [0, 0, 0], [f * 0.035, -0.29, 0], 0.06);
+    const fore = new T.Group();
+    fore.position.set(f * 0.035, -0.29, 0);
+    arm.add(fore);
+    bone(fore, coat, [0, 0, 0], [0, -0.21, 0.04], 0.05);
+    model(fore, round, tone, 0, -0.28, 0.055, 0.036, 0.055, 0.033);
+    compact(fore);
+    return { arm, fore };
+  });
+  if (look.bottle) {
+    const hand = arms[0].fore;
+    const glass = new T.MeshStandardMaterial({ color: 0x3c5a26, roughness: 0.1, metalness: 0.1 });
+    model(hand, trunk, glass, 0, -0.3, 0.13, 0.036, 0.19, 0.036);
+    model(hand, trunk, glass, 0, -0.16, 0.13, 0.014, 0.1, 0.014);
+    model(hand, trunk, 0xe8dfc6, 0, -0.31, 0.13, 0.0375, 0.08, 0.0375);
+  }
+  compact(still);
+  compact(head);
+  contact(g, 0.95, 0.8, 0.6);
+  const one = { g, head, arms, x, z, look, phase: lrnd() * 6 };
+  people.push(one);
+  return one;
+}
+function local(x, z, coat, i) {
+  const looks = [
+    { cap: 0xb3202b, badge: true },
+    { hair: 0x8a5f33, legs: 0x4a4038 },
+    { cap: 0x2a2d30, beard: 0x5d432e },
+    { cap: 0x6b5b40, beard: 0x9c9385, hair: 0x9c9385 },
+    { cap: 0x20303c, hair: 0x7d7468 },
+    { cap: 0x20303c, beard: 0xb7b0a4, hair: 0xb7b0a4 },
+    { cap: 0xe8e4d8, hair: 0xa8783f },
+    { cap: 0x1c2b3a, beard: 0x6e5b47 },
+    { hair: 0xd0a85c, tone: 0xb97f58 },
+    { cap: 0x46532f, beard: 0x6e4a2c },
+  ];
+  person(x, z, { coat, ...(looks[i] || { hair: 0x6b3a22, beard: 0x6b3a22 }) });
+}
+
+// ---- Men asking for change outside Selver ----
+const beggars = [
+  {
+    x: 762.6, z: 253.4, name: "Vello",
+    look: { coat: 0x4d4a35, legs: 0x3a3630, hair: 0x7c7263, beard: 0x8d8475, cap: 0x3b2f2b, tone: 0xbd7d62, worn: true, bottle: true },
+    ask: ["Kuule, sul paar senti ei oleks?", "Bussiraha on puudu… aus sõna!", "Üks euro, sõber. Ainult üks."],
+  },
+  {
+    x: 765.2, z: 254.2, name: "Kalju",
+    look: { coat: 0x33475a, legs: 0x4a4335, hair: 0x4a3b2e, beard: 0x5b4636, tone: 0xc08568, worn: true, bottle: true },
+    ask: ["Tere-tere! Leiba tahaks osta.", "Leib… noh, vedel leib.", "Ega sul eurot üle ei ole?"],
+  },
+  {
+    x: 745.2, z: 253.6, name: "Uudo",
+    look: { coat: 0x6a3a32, legs: 0x2f3133, hair: 0x9b9487, cap: 0x55603f, tone: 0xc48a6c, worn: true, bottle: true },
+    ask: ["Noormees, anna taara jaoks raha!", "Praam läks ära, raha ka läks…", "Ma maksan esmaspäeval tagasi!"],
+  },
+];
+let bubble = null;
+function nearBeggar() {
+  if (!renderer || mapOpen || race || s.car) return null;
+  return beggars.find((b) => b.body && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
+}
+function giveCoin(b) {
+  route = [];
+  velocity = 0;
+  if (s.money < 1) {
+    say(b.name + " • Pole hullu, mul ka ei ole.");
+    return;
+  }
+  s.money--;
+  s.given++;
+  b.thanks = clock + 6;
+  const thanks = ["Oled kuldne inimene!", "Terviseks! Ma mõtlen, aitäh.", "Kõpu tuletornist näeb Rootsit. Peaaegu.", "Lauluga maksan: oi, Hiiumaa…"];
+  b.line = thanks[s.given % thanks.length];
+  say(b.name + " sai 1 €  •  Sul on " + s.money + " €");
+  save();
+}
+function updatePeople(dt) {
+  bubble = null;
+  for (const p of people) {
+    const d = dist(p.g.position.x, p.g.position.z);
+    p.g.visible = d < (lite ? 45 : 80);
+    if (!p.g.visible) continue;
+    p.head.rotation.x = sin(clock * 0.9 + p.phase) * 0.05;
+    const turn = Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z);
+    if (d < 9) {
+      const gap = turn - p.g.rotation.y;
+      p.g.rotation.y += Math.atan2(sin(gap), cos(gap)) * Math.min(1, dt * 3);
+    }
+    if (!p.look.bottle)
+      p.arms.forEach(({ arm }, i) => (arm.rotation.x = sin(clock + p.phase + i * 2) * 0.05));
+  }
+  for (const b of beggars) {
+    const { g, arms, head, phase } = b.body;
+    if (!g.visible) continue;
+    // Sway, take a sip now and then, and shuffle towards someone close by.
+    g.rotation.z = sin(clock * 1.1 + phase) * 0.055;
+    g.rotation.x = 0.05 + sin(clock * 0.8 + phase * 2) * 0.04;
+    const d = dist(g.position.x, g.position.z),
+      asks = d < 8 && !race;
+    const home = Math.hypot(g.position.x - b.x, g.position.z - b.z);
+    let step = [0, 0];
+    if (asks && d > 2.2 && home < 1.6 && !s.car)
+      step = [(s.x - g.position.x) / d, (s.y - g.position.z) / d];
+    else if (!asks && home > 0.1)
+      step = [(b.x - g.position.x) / home, (b.z - g.position.z) / home];
+    g.position.x += step[0] * dt * 0.7;
+    g.position.z += step[1] * dt * 0.7;
+    g.position.y = ground(g.position.x, g.position.z) + 0.06;
+    const sip = !asks && sin(clock * 0.37 + phase) > 0.8 ? 1 : 0;
+    const ease = Math.min(1, dt * 4);
+    const [left, right] = arms;
+    left.arm.rotation.x += (-0.35 - sip * 0.75 - left.arm.rotation.x) * ease;
+    left.fore.rotation.x += (-0.7 - sip * 1.35 - left.fore.rotation.x) * ease;
+    right.arm.rotation.x += ((asks ? -0.75 : 0.05) - right.arm.rotation.x) * ease;
+    right.fore.rotation.x += ((asks ? -0.75 : -0.2) - right.fore.rotation.x) * ease;
+    head.rotation.z = sin(clock * 0.7 + phase) * 0.12;
+    if (asks && (!bubble || d < bubble.d))
+      bubble = {
+        d,
+        at: new T.Vector3(g.position.x, g.position.y + 2.02, g.position.z),
+        text: clock < (b.thanks || 0) ? b.line : b.ask[Math.floor(clock / 4 + phase) % b.ask.length],
+      };
+  }
+}
+function drawBubble(W, H) {
+  if (!bubble) return;
+  const p = bubble.at.clone().project(camera);
+  if (p.z > 1 || Math.abs(p.x) > 0.95) return;
+  ctx.font = "700 19px Arial";
+  const w = ctx.measureText(bubble.text).width + 34,
+    x = Math.max(w / 2 + 12, Math.min(W - w / 2 - 12, ((p.x + 1) / 2) * W)),
+    y = Math.max(190, ((1 - p.y) / 2) * H - 26);
+  box(x - w / 2, y - 24, w, 42, "#fff9e9", 13);
+  line([[x - 8, y + 17], [x + 8, y + 17], [x, y + 29]], "#fff9e9", 0, true);
+  txt(bubble.text, x, y + 4, 19, ink, "center");
+}
+function makeBeggars() {
+  for (const b of beggars) b.body = person(b.x, b.z, b.look);
+}
