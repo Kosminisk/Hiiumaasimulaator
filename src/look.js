@@ -511,6 +511,90 @@ function makeTerrain() {
       });
     }
 }
+// Reproject the last mirrored view between captures so camera motion stays smooth.
+let reflectSea;
+function makeSeaReflection(sea, uniforms) {
+  const mirror = new T.PerspectiveCamera(),
+    forward = new T.Vector3(),
+    plane = new T.Plane(),
+    clip = new T.Vector4(),
+    corner = new T.Vector4(),
+    level = sea.position.y;
+  let target, sky, last = -Infinity;
+  return () => {
+    const eye = camera.position,
+      coastDistance = sample(shoreGap, eye.x, eye.z);
+    uniforms.seaStrength.value = lite || eye.y <= level + 0.1
+      ? 0 : 1 - smooth(38, 65, coastDistance);
+    if (!uniforms.seaStrength.value) {
+      last = -Infinity;
+      return;
+    }
+    const now = performance.now();
+    if (now - last < 1000 / 24) return;
+    const { width, height } = renderer.domElement,
+      scale = Math.min(0.5, 640 / width, 512 / height),
+      w = Math.max(1, Math.round(width * scale)),
+      h = Math.max(1, Math.round(height * scale));
+    if (!target) {
+      target = new T.WebGLRenderTarget(w, h);
+      uniforms.seaImage.value = target.texture;
+    }
+    target.setSize(w, h);
+    mirror.position.copy(eye);
+    mirror.position.y = 2 * level - eye.y;
+    camera.getWorldDirection(forward);
+    forward.y *= -1;
+    mirror.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    mirror.up.y *= -1;
+    mirror.lookAt(forward.add(mirror.position));
+    mirror.updateMatrixWorld();
+    // Leave room for wave displacement around the viewport edges.
+    const projection = mirror.projectionMatrix.copy(camera.projectionMatrix),
+      p = projection.elements;
+    p[0] *= 0.9;
+    p[5] *= 0.9;
+    mirror.projectionMatrixInverse.copy(projection).invert();
+    uniforms.seaProjection.value.multiplyMatrices(projection, mirror.matrixWorldInverse);
+
+    // Oblique near plane at the waterline cuts away the seabed and submerged hulls.
+    plane.normal.set(0, 1, 0);
+    plane.constant = -level;
+    plane.applyMatrix4(mirror.matrixWorldInverse);
+    clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    corner.set(Math.sign(clip.x), Math.sign(clip.y), 1, 1)
+      .applyMatrix4(mirror.projectionMatrixInverse);
+    const span = clip.dot(corner);
+    if (span <= 0.001) {
+      uniforms.seaStrength.value = 0;
+      return;
+    }
+    clip.multiplyScalar(2 / span);
+    p[2] = clip.x;
+    p[6] = clip.y;
+    p[10] = clip.z + 1;
+    p[14] = clip.w;
+    mirror.projectionMatrixInverse.copy(projection).invert();
+
+    // Keep the atmosphere centred on this eye. Reuse the main view's shadows.
+    sky ??= scene.children.find((m) => m.material?.uniforms?.clouds);
+    const previous = renderer.getRenderTarget(),
+      shadows = renderer.shadowMap.autoUpdate;
+    try {
+      sea.visible = false;
+      sky?.position.copy(mirror.position);
+      renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(target);
+      renderer.render(scene, mirror);
+      last = now;
+    } finally {
+      renderer.setRenderTarget(previous);
+      renderer.shadowMap.autoUpdate = shadows;
+      sky?.position.copy(eye);
+      sea.visible = true;
+    }
+  };
+}
 function makeWater() {
   const ripples = dataTexture(256, (u, v) => {
     const e = 1 / 256,
@@ -528,24 +612,51 @@ function makeWater() {
     metalness: 0.1,
     envMapIntensity: 1.1,
   });
+  const reflection = {
+    seaImage: { value: null },
+    seaProjection: { value: new T.Matrix4() },
+    seaStrength: { value: 0 },
+  };
   material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, reflection);
     sh.uniforms.ripples = { value: ripples };
     sh.uniforms.time = windTime;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vSea;")
+      .replace("#include <common>", "#include <common>\nvarying vec2 vSea; varying vec4 seaUV; uniform mat4 seaProjection;")
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvSea=(modelMatrix*vec4(position,1.)).xz;",
+        `#include <begin_vertex>
+        vec4 surface=modelMatrix*vec4(position,1.);
+        vSea=surface.xz;
+        seaUV=seaProjection*surface;`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform sampler2D ripples;uniform float time;varying vec2 vSea;",
+        `#include <common>
+        uniform sampler2D ripples,seaImage;
+        uniform float time,seaStrength;
+        varying vec2 vSea;
+        varying vec4 seaUV;`,
       )
       .replace(
         "#include <normal_fragment_maps>",
         `vec2 w=texture2D(ripples,vSea*.043+time*vec2(.011,.007)).xy+texture2D(ripples,vSea*.13-time*vec2(.013,.02)).xy-1.;
         normal=normalize(normal+(viewMatrix*vec4(w.x,0.,w.y,0.)).xyz*.55);`,
+      )
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+        if(seaStrength>0. && seaUV.w>0.){
+          vec2 uv=seaUV.xy/seaUV.w*.5+.5;
+          uv+=w*vec2(.024,.043);
+          vec2 edge=min(uv,1.-uv);
+          float blend=seaStrength*smoothstep(0.,.04,min(edge.x,edge.y));
+          float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+          float fresnel=.055+.86*pow(1.-facing,5.);
+          reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,
+            texture2D(seaImage,uv).rgb*fresnel,blend);
+        }`,
       );
   };
   const sea = new T.Mesh(new T.PlaneGeometry(3000, 3000), material);
@@ -553,6 +664,7 @@ function makeWater() {
   sea.position.set(550, SEA + 0.03, 450);
   sea.receiveShadow = true;
   scene.add(sea);
+  reflectSea = makeSeaReflection(sea, reflection);
 }
 
 // ---- Roads that follow the hills ----

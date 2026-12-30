@@ -386,6 +386,7 @@ function renderWorld(dt) {
       (lite ? 120 : 260) + b.radius;
   }
   atmosphereTick(dt);
+  reflectSea();
   present();
   hud();
 }
