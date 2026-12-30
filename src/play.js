@@ -149,7 +149,8 @@ function takeCar(found) {
 }
 const pendingTraffic = new Map();
 function scheduleTraffic(slot) {
-  pendingTraffic.set(slot, setTimeout(() => refillTraffic(slot), 25000));
+  // Deadlines use the game clock so opening settings also pauses traffic.
+  pendingTraffic.set(slot, clock + 25);
 }
 function refillTraffic(slot) {
   pendingTraffic.delete(slot);

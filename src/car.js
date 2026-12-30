@@ -406,7 +406,6 @@ function resetCars() {
   const cars = [myCar, ...parked, ...traffic.map((t) => t.car)];
   const byPlate = new Map(cars.map((car) => [car.userData.look[1], car]));
   for (const car of [...parked]) unpark(car);
-  for (const timer of pendingTraffic.values()) clearTimeout(timer);
   pendingTraffic.clear();
   traffic.length = 0;
   for (const car of cars) {
@@ -691,6 +690,7 @@ function engineSound() {
 }
 let lastSpot = null;
 function updateCars(dt) {
+  for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
   vehicleTick(dt);
   engineSound();

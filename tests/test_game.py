@@ -573,6 +573,7 @@ with sync_playwright() as pw:
                 const slot=traffic[0],borrowed=slot.car
                 takeCar({car:borrowed,x:borrowed.position.x,z:borrowed.position.z,kind:'traffic',extra:slot})
                 if(!pendingTraffic.has(slot))throw Error('Missing replacement')
+                if(pendingTraffic.get(slot)!==clock+25)throw Error('Traffic must use game time')
                 newGame()
                 if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
