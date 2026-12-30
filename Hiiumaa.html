@@ -5253,11 +5253,12 @@ function tyreSmoke(dt) {
     p.age += dt;
     if (sliding && p.age > 0.9 && Math.random() < dt * 9) {
       const f = Math.random() < 0.5 ? -0.7 : 0.7, x = s.x - sin(yaw) * 1.3 + cos(yaw) * f, z = s.y + cos(yaw) * 1.3 + sin(yaw) * f;
-      p.m.position.set(x, ground(x, z) + 0.2, z);
+      p.m.position.set(x, ground(x, z) + 0.45, z);
       p.age = 0;
     }
     p.m.visible = p.age < 0.9;
-    p.m.position.y += dt * 0.7;
+    // Lift the centre by the growing radius so the road never cuts off the fade.
+    if (p.age > 0) p.m.position.y += dt * 1.3;
     p.m.scale.setScalar(0.7 + p.age * 2.6);
     p.m.material.opacity = Math.max(0, 0.42 - p.age * 0.47);
   }

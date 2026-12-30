@@ -52,6 +52,8 @@ Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korr
 
 ## Mida saarel teha
 
+Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka teepinna lähedal.
+
 3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja praamid sõidavad merel. Ilm muutub ning kümne minutiga möödub saarel ööpäev. Öösel tasub vaadata Tahkuna majakat.
 
 - **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja hoia auto kõrval E-d 2,5 sekundit. Juht maksab 35 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
