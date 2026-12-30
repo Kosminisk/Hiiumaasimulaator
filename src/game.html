@@ -571,12 +571,20 @@
     const land = new Path2D();
     for (let p of coast) land.lineTo(...p);
     land.closePath();
+    // Causeways carry the Kassari road over shallow water. Pairs of ends, 7 units to each side.
+    const dams = new Path2D();
+    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]]) {
+      const L = Math.hypot(a - x, b - z), u = ((a - x) / L) * 7, v = ((b - z) / L) * 7;
+      dams.moveTo(x - u - v, z - v + u);
+      for (const p of [[a + u - v, b + v + u], [a + u + v, b + v - u], [x - u + v, z - v - u]]) dams.lineTo(...p);
+      dams.closePath();
+    }
     const bg = document.createElement("canvas");
     bg.width = 2200;
     bg.height = 1880;
     ctx = bg.getContext("2d");
     function inside(x, y) {
-      return ctxMap.isPointInPath(land, x, y);
+      return ctxMap.isPointInPath(land, x, y) || ctxMap.isPointInPath(dams, x, y);
     }
     const ctxMap = document.createElement("canvas").getContext("2d");
     let seed = 456;
@@ -644,6 +652,18 @@
         [610, 477],
         [749, 427],
       ],
+      // Smaller roads. Add new ones at the end, because crystals are numbered along the roads.
+      [[863, 279], [870, 328], [893, 394], [912, 448], [918, 504]], // Palade, Suuremõisa
+      [[490, 318.7], [488, 288], [472, 268], [456, 256]], // Kõrgessaare
+      [[133, 366], [110, 381], [92, 383]], // Kalana
+      [[621, 170], [655, 150], [674, 122]], // Lehtma
+      [[985, 490], [1022, 512], [1044, 539]], // Sarve
+      [[680, 642], [694, 672], [688, 700], [641, 714.5]], // Jausa
+      [[610, 477], [650, 502], [704, 577]], // Männamaa
+      [[602, 787], [565, 808], [520, 812]], // Harju coast south of Emmaste
+      [[842, 275], [842, 262]], // Airport
+      [[749, 427], [812, 411], [893, 394]], // Prison
+      [[745, 563.5], [745, 590], [749, 613], [764, 621], [779, 637], [802, 645], [830, 626], [850, 612], [866, 594], [873, 580], [866, 556], [866, 518.7]], // Kassari
     ];
     function pine() {
       box(-1, 0, 3, 7, "#785744");
@@ -910,6 +930,7 @@
       story: 0,
       arms: [],
       ammo: 0,
+      jail: 0,
       drift: 0,
       spots: [],
       jobs: 0,
@@ -1021,7 +1042,7 @@
     for (let k = 0; k < safe.length; k++) {
       const x = (k % 220) * 5,
         y = Math.floor(k / 220) * 5;
-      safe[k] = inside(x, y) && !ctxMap.isPointInStroke(land, x, y);
+      safe[k] = ctxMap.isPointInPath(dams, x, y) || (inside(x, y) && !ctxMap.isPointInStroke(land, x, y));
     }
     function go(x, y) {
       route = [];
@@ -1462,6 +1483,8 @@
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
+      if (mapKey(e)) return;
+      if (s.jail && jailKey(k, e)) return;
       if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
         e.preventDefault();

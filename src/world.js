@@ -369,6 +369,7 @@ function renderWorld(dt) {
   roadside.tick(dt);
   updateMissions(dt);
   updateAction(dt);
+  updatePrison(dt);
   introCamera(dt);
   updateGps();
   updateLook();

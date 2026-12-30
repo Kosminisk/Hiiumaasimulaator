@@ -46,7 +46,11 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `phone.js` | Source: phone in the hand and its screen |
 | `missions.js` | Source: story missions and side jobs. Data only |
 | `play.js` | Source: walking, taking cars, police, mission logic, GPS, phone |
-| `hud.js` | Source: screen texts, minimap, island map |
+| `bodywork.js` | Source: car details shared by all cars: interior, driver, glass, panel gaps, alloy wheels |
+| `atlas.js` | Source: villages, landmarks, airport, road numbers. Positions are real coordinates |
+| `prison.js` | Source: the prison, serving time, bail and escape |
+| `hud.js` | Source: screen texts and minimap |
+| `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
 | `story.js`, `journal.js`, `journal.html` | Source: journal campaign, the main story after the first quest |
 | `arcade.js`, `puzzles.js`, `tables.js` | Source: the 11 minigames |
 | `voice.js` | Source: plays the character voices |
@@ -91,7 +95,10 @@ Search for these names, since line numbers move.
 | Shop, weapons, places | `goods`, `gadgets`, `sights`, `clearSpot` in `action.js` |
 | Missions | `storyDrives`, `sideDrives` in `missions.js`; `startDrive`, `updateMissions` in `play.js` |
 | Journal campaign | `logbook` in `story.js`; `progress`, `mission`, `brief`, `validateAlbum` in `journal.js` |
-| Screen and map | `hud`, `prompts`, `paintMap`, `drawIsland` in `hud.js` |
+| Screen | `hud`, `prompts` in `hud.js` |
+| Island map | `paintMap`, `drawIsland`, `atlas`, `mapTap`, `directions`, `placePicture` in `maps.js` |
+| Villages, landmarks | `villages`, `landmarks`, `makeVillages`, `plot` in `atlas.js` |
+| Prison | `makePrison`, `sendToJail`, `jailKey`, `updatePrison` in `prison.js` |
 
 All files are packed into one script, so they share one set of names. Search all of them before you add a new top-level name.
 
@@ -102,6 +109,8 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A story mission:** add an object to the end of `storyDrives` in `missions.js`. The comment at the top of the file lists every step option. Never reorder the list, because saved games store how many are done. The test plays every mission by itself, checks that each target can be reached, and checks the pay.
 - **A side job:** add an entry to `sideDrives`, then a key for it in `phoneKey` and an icon in `phoneApps` in `phone.js`.
 - **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them.
+- **A road:** add it to the end of `roads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to `dams`. The test checks that new roads are dry and free.
+- **A village or landmark:** add a row to `villages` or `landmarks` in `atlas.js` with x = (longitude - 22) * 1000 and z = (59.12 - latitude) * 1930. The map, the search and the name sign pick it up. `landmarks` are unpacked in order in `makeVillages`. Don't copy map data from other services.
 - **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. The test drives every kind and counts all vehicles.
 - **A shop item, weapon or special place:** add an entry to `goods`, `gadgets` or `sights` in `action.js`. Saved games store `sights` by index, so add new ones at the end. Positions go through `clearSpot`, which moves them off roads and buildings.
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.

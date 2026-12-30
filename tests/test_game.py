@@ -307,6 +307,40 @@ with sync_playwright() as pw:
                     if(s.money!==expected||JSON.parse(localStorage.hiiu1).money!==expected)throw Error('Debt')
                     if(validateAlbum({version:1,game:{...s}}).money!==expected)throw Error('Debt backup')
                 }
+                // Two or more stars also lead to prison. Bail, time and the saw all open the cell.
+                const openGate=[jailhouse[0],jailhouse[1]+20]
+                if(!(s.jail>0)||dist(...myCell)>1)throw Error('Not in the cell')
+                if(validateAlbum({version:1,game:{...s}}).jail!==Math.floor(s.jail))throw Error('Jail backup')
+                s.money=bail-1;jailKey('1',{})
+                if(!s.jail)throw Error('Bail without money')
+                s.money=bail+4;jailKey('1',{})
+                if(s.jail||s.money!==4||dist(...openGate)>1||!open(s.x,s.y))throw Error('Bail')
+                go(...places[0])
+                if(!route.length)throw Error('No way home from prison')
+                route=[]
+                sendToJail(2)
+                for(let n=0;n<900&&s.jail;n++)updatePrison(.1)
+                if(s.jail||stars||dist(...openGate)>1)throw Error('Sentence')
+                sendToJail(2);keys={e:true}
+                for(let n=0;n<80&&s.jail;n++)updatePrison(.1)
+                keys={}
+                if(s.jail||stars!==2)throw Error('Escape from prison')
+                // Walk out through the cage and the gate, which slide open.
+                clearPolice();s.foot=true;s.car=false;yaw=camYaw=Math.PI;keys={w:true}
+                for(let n=0;n<1500&&s.y<openGate[1];n++)update(.02)
+                keys={};velocity=0
+                if(s.y<openGate[1])throw Error('Stuck in the yard '+s.x+','+s.y)
+                // Every place on the map can be found, reached and measured.
+                for(const p of atlas()){
+                    finder.text=p.name
+                    if(!results().some(q=>q.name===p.name))throw Error('Search '+p.name)
+                    [s.x,s.y]=[754,270]
+                    routeTo(p)
+                    if(!(directions()?.total>0)&&dist(...p.at)>8)throw Error('Directions '+p.name)
+                }
+                finder.text='';waypoint=gps=finder.goal=finder.pick=null
+                for(const [i,road] of smoothRoads.entries())if(i>4)for(const [x,z] of road)
+                    if(!open(x,z))throw Error('New road '+i+' '+x+','+z)
                 // Map clicks land where they are drawn at any zoom, and the way is found.
                 Object.assign(view,{zoom:3,x:700,y:300})
                 const {k,cx,cy}=mapFrame(),[u,v]=toLand(cx+(754-700)*k,cy+(258-300)*k)

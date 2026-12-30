@@ -26,7 +26,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
 | N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
 | P | Ava telefon ja vali töö klahvidega 1–4 |
-| M | Ava saarekaart. Klõps kohanimel või kaardil märgib sihi. Rull suumib, lohistamine liigutab kaarti. |
+| M | Ava saarekaart. Klõps kohal avab selle kaardi, klõps tühjal kohal märgib sihi. Kaldkriips / avab otsingu. Rull suumib, lohistamine liigutab kaarti. |
 | R ja X | Sõida sihini automaatselt või peatu |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
 | C ja Q | Vaheta kaamerat või graafika kvaliteeti |
@@ -56,6 +56,9 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 
 3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja praamid sõidavad merel. Ilm muutub ning kümne minutiga möödub saarel ööpäev. Öösel tasub vaadata Tahkuna majakat.
 
+- **Saarekaart.** Otsi küla, poodi või vaatamisväärsust. Kohakaart näitab pilti, kaugust ja kirjeldust. Nupp Juhised joonistab teekonna ning ütleb pöörded, kilomeetrid ja aja autoga, rattaga ja jalgsi. Alumisest nurgast saab satelliidivaate.
+- **Külad ja teed.** Kaardil on 19 küla oma päris kohas, Suuremõisa loss, Pühalepa kirik, Reigi puidust Eiffeli torn, Kärdla lennujaam ja Orjaku sadam. Kassarisse viib tee üle tammi.
+- **Vangla.** Kui politsei tabab sind kahe või kolme tähega, lähed Kärdla vanglasse. Pooleli ülesande ajal piirdub politsei trahviga. Oota aeg ära, maksa 1-ga 30 € kautsjonit või hoia E-d ja saagi trellid läbi. Põgenejat otsib politsei kahe tähega.
 - **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja hoia auto kõrval E-d 2,5 sekundit. Juht maksab 35 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
 - **Läänetuule järel.** Viimases loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 

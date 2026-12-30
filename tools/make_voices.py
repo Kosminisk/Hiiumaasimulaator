@@ -23,6 +23,7 @@ here = Path(__file__).resolve().parents[1] / "src"
 # speaker: (espeak variant, pitch 0-99, words per minute, TartuNLP speaker, TartuNLP speed)
 cast = {
     "Joonas": ("m3", 58, 165, "tambet", 1.0),
+    "Valvur": ("m7", 22, 140, "kalev", 0.95),
     "Mari": ("f2", 62, 150, "mari", 1.0),
     "Sass": ("m7", 38, 160, "kalev", 1.0),
     "Volli": ("m1", 28, 140, "albert", 0.95),
@@ -56,7 +57,7 @@ def collect():
     lines = {}
     game, town = read("game.html"), read("town.js")
     places = re.findall(r'\[\d+, \d+, "([^"]+)", "[^"]+", "[^"]+"\]', game)
-    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("play.js"), read("action.js")])
+    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("play.js"), read("action.js"), read("prison.js")])
     for text, speaker in unnamed.items():
         if text in sources:
             lines[text] = speaker

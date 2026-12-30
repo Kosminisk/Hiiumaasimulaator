@@ -69,16 +69,19 @@ function plainCar(colour, plate, k) {
   const car = new T.Group(), shell = new T.Group(), P = carParts;
   car.add(shell);
   scene.add(car);
-  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.45, metalness: 0.12, clearcoat: 0.7, clearcoatRoughness: 0.08, envMapIntensity: 0.85 });
+  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.38, metalness: 0.26, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1 });
+  detailMaterials();
   const mix = (a, b, t) => a + (b - a) * t, { L, W, belt, wheel: R, axles, cab } = k, arch = R + 0.07, sill = R * 0.72;
   const soft = k.square ? 0.05 : 0.13;
   const wide = (z) => W - soft * smooth(L * 0.62, L, -z) - soft * 0.7 * smooth(L * 0.68, L, z);
-  const deck = (z) => mix(mix(k.nose, belt, smooth(-L, cab[0], z)), k.tail, smooth(cab[3] - 0.1, L, z));
+  // The bonnet and boot curve down over the last few centimetres instead of ending in a sharp edge.
+  const roll = k.square ? 0.025 : k.blind || k.bed ? 0.05 : 0.075;
+  const deck = (z) => mix(mix(k.nose, belt, smooth(-L, cab[0], z)), k.tail, smooth(cab[3] - 0.1, L, z)) - (k.bed && z > 0 ? 0 : roll * smooth(L - 0.32, L, Math.abs(z)) ** 2);
   const under = (z) => axles.reduce((y, a) => (Math.abs(z - a) < arch ? Math.max(y, R + Math.sqrt(arch * arch - (z - a) ** 2)) : y), sill);
   const flank = (z, y) => {
     const t = Math.max(0, (y - sill) / (belt - sill));
     const flare = axles.reduce((n, a) => n + (k.bed ? 0.045 : 0.02) * Math.exp(-(((z - a) / (arch * 1.05)) ** 2)), 0);
-    return wide(z) * (0.95 + 0.05 * smooth(0, 0.4, t) - 0.035 * smooth(0.75, 1, t)) + flare * (1 - t * 0.6);
+    return wide(z) * (0.95 + 0.05 * smooth(0, 0.4, t) - 0.035 * smooth(0.75, 1, t) + 0.008 * Math.exp(-(((t - 0.72) / 0.05) ** 2))) + flare * (1 - t * 0.6);
   };
   const stations = Array.from({ length: 49 }, (_, i) => -L + (i / 48) * L * 2);
   for (const a of axles) for (let i = 0; i <= 14; i++) stations.push(a - arch * cos((i / 14) * pi));
@@ -97,17 +100,30 @@ function plainCar(colour, plate, k) {
   });
   if (k.bed) {
     model(shell, cube, P.dark, 0, 0.75, (cab[3] + L) / 2, W * 1.66, 0.03, L - cab[3] - 0.2);
-    for (const f of [-1, 1]) bone(shell, P.trim, [f * 0.68, belt, cab[3] + 0.12], [f * 0.6, k.roof + 0.03, cab[3] + 0.1], 0.03);
-    bone(shell, P.trim, [-0.6, k.roof + 0.03, cab[3] + 0.1], [0.6, k.roof + 0.03, cab[3] + 0.1], 0.03);
+    for (const f of [-1, 1]) bone(shell, P.trim, [f * 0.68, belt, cab[3] + 0.12], [f * 0.52, k.roof - 0.05, cab[3] + 0.1], 0.03);
+    bone(shell, P.trim, [-0.52, k.roof - 0.05, cab[3] + 0.1], [0.52, k.roof - 0.05, cab[3] + 0.1], 0.03);
   }
   for (const end of [-1, 1]) {
     patchMesh(shell, paint, 14, 6, (u, v) => {
       const x = u * 2 - 1, z = end * L, y = mix(sill + 0.04, deck(z) - 0.03 + 0.03 * Math.sqrt(1 - x ** 6) + (1 - x * x) * 0.022, v);
-      return [x * flank(z, Math.min(y, deck(z) - 0.03)), y, z + end * (1 - x * x) * 0.06];
+      return [x * flank(z, Math.min(y, deck(z) - 0.03)), y, z + end * ((1 - x * x) * 0.06 + (k.square ? 0.012 : 0.045) * sin(v * pi))];
     });
-    // Bumper.
-    const bar = model(shell, rounded(W * 2.02, 0.15, 0.13, 0.05), k.square ? P.chrome : P.trim, 0, sill + 0.17, end * (L + 0.07));
-    bar.castShadow = false;
+    // Bumper: a chrome or black bar on older shapes, a painted one that wraps the corners on the hatchback.
+    const wrapBar = (y0, y1, out, material) => patchMesh(shell, material, 30, 6, (u, v) => {
+      const q = (u * 2 - 1) * 1.2, turn = Math.max(0, Math.abs(q) - 1), x = Math.max(-1, Math.min(1, q)), swell = out * (0.35 + 0.65 * sin(v * pi));
+      const z = end * (L - turn * 1.5), y = mix(y0, y1, v);
+      return [x * (flank(z, y) + swell), y, z + end * ((1 - x * x) * 0.06 + swell) * (turn ? 0.7 : 1)];
+    });
+    const low = sill + 0.02;
+    wrapBar(low, low + 0.27, k.square ? 0.05 : 0.075, k.square || k.bed ? P.chrome : k.blind ? P.trim : paint);
+    if (!k.square) wrapBar(low + 0.1, low + 0.16, 0.088, P.trim);
+    if (end < 0) {
+      model(shell, rounded(W * 0.95, 0.075, 0.03, 0.025), P.dark, 0, low + 0.045, -L - 0.115);
+      if (!k.square) for (const f of [-1, 1]) {
+        model(shell, rounded(0.17, 0.08, 0.03, 0.035), P.dark, f * W * 0.72, low + 0.055, -L - 0.095);
+        model(shell, round, P.lamp, f * W * 0.72, low + 0.055, -L - 0.115, 0.036, 0.036, 0.014);
+      }
+    }
   }
   model(shell, cube, P.dark, 0, sill + 0.2, 0, W * 1.35, 0.34, L * 1.86);
   // Cabin: side line t runs front to back, h from belt to roof.
@@ -118,32 +134,105 @@ function plainCar(colour, plate, k) {
   const strip = (material, a, b, lo, hi, out) => {
     for (const f of [-1, 1]) patchMesh(shell, material, 8, 8, (u, v) => side(f, mix(a, b, u), mix(lo, hi, v), out));
   };
-  strip(paint, 0, 1, 0, 1, 0);
-  for (const [a, b] of k.glass) {
-    strip(P.trim, a - 0.012, b + 0.012, 0.04, 0.93, 0.004);
-    strip(P.glass, a, b, 0.08, 0.89, 0.009);
+  // Painted pillars with real openings between them, then rubber and glass.
+  let from = 0;
+  for (const [a, b] of [...k.glass, [1, 1]]) {
+    strip(paint, from, a, 0, 1, 0);
+    from = b;
+    if (a === 1) break;
+    strip(paint, a, b, 0, 0.08, 0);
+    strip(paint, a, b, 0.9, 1, 0);
+    strip(P.trim, a - 0.014, a + 0.012, 0.05, 0.93, 0.005);
+    strip(P.trim, b - 0.012, b + 0.014, 0.05, 0.93, 0.005);
+    strip(k.square ? P.chrome : P.trim, a, b, 0.05, 0.1, 0.007);
+    strip(P.trim, a, b, 0.88, 0.93, 0.005);
+    strip(clearGlass, a, b, 0.08, 0.9, -0.004);
   }
   for (const [t, bow] of [[0, -0.1], [1, 0.07]]) {
-    const pane = (material, edge, lo, hi, out) => patchMesh(shell, material, 14, 8, (u, v) => {
-      const h = mix(lo, hi, v), [w, y, z] = side(1, t, h), x = (u * 2 - 1) * edge;
+    const pane = (material, edge, lo, hi, out, from = -edge) => patchMesh(shell, material, 14, 8, (u, v) => {
+      const h = mix(lo, hi, v), [w, y, z] = side(1, t, h), x = mix(from, edge, u);
       return [x * w, y + out * 0.4, z + (bow + Math.sign(bow) * out) * (1 - x * x) + Math.sign(bow) * out];
     });
-    pane(paint, 1, 0, 1, 0);
-    if (t && k.blind) for (const f of [-1, 1]) model(shell, rounded(0.52, 0.5, 0.01, 0.05), P.glass, f * 0.37, 1.55, cab[3] + 0.06);
-    else pane(P.glass, 0.9, 0.08, 0.93, 0.012);
+    if (t && k.blind) {
+      // Two rear doors with small windows, hinges and a handle.
+      pane(paint, 1, 0, 1, 0);
+      for (const f of [-1, 1]) {
+        model(shell, rounded(0.52, 0.5, 0.01, 0.05), P.trim, f * 0.37, 1.55, cab[3] + 0.055);
+        model(shell, rounded(0.47, 0.45, 0.01, 0.04), P.glass, f * 0.37, 1.55, cab[3] + 0.063);
+        model(shell, cube, P.trim, f * W * 0.84, 1.15, cab[3] + 0.05, 0.05, 0.09, 0.04);
+      }
+      model(shell, cube, P.dark, 0, 1.3, cab[3] + 0.062, 0.012, 1.15, 0.02);
+      model(shell, rounded(0.05, 0.2, 0.03, 0.015), P.trim, 0.07, 1.2, cab[3] + 0.075);
+      continue;
+    }
+    pane(paint, 1, 0, 1, 0, 0.9);
+    pane(paint, -0.9, 0, 1, 0, -1);
+    pane(paint, 0.9, 0, 0.06, 0);
+    pane(paint, 0.9, 0.94, 1, 0);
+    pane(P.trim, 0.92, 0.04, 0.09, 0.006);
+    pane(P.trim, 0.92, 0.92, 0.96, 0.006);
+    for (const f of [-1, 1]) pane(P.trim, f * 0.92, 0.05, 0.95, 0.006, f * 0.885);
+    pane(clearGlass, 0.9, 0.06, 0.95, 0.002);
   }
   patchMesh(shell, paint, 14, 12, (u, v) => {
     const x = v * 2 - 1, [w, y, z] = side(1, u, 1);
     return [x * w, y + 0.05 * Math.sqrt(Math.max(0, 1 - x ** 4)) * Math.sqrt(sin(Math.max(0.02, Math.min(0.98, u)) * pi)), z + mix(-0.1, 0.07, u) * (1 - x * x)];
   });
+  const room = { belt, roof: k.roof, dash: cab[0] + (k.blind ? 0.42 : 0.24), w: W * 0.8, back: k.blind ? 0.1 : cab[3] - 0.16 };
+  room.front = room.dash + 0.82;
+  room.rear = k.blind || k.bed ? null : room.front + 0.74;
+  carInterior(shell, room);
+  if (k.blind) model(shell, cube, P.trim, 0, (belt + k.roof) / 2, room.front + 0.3, W * 1.62, k.roof - belt - 0.08, 0.03);
+  const skinAt = (a, z) => [a * flank(z, deck(z)), deck(z) - 0.03 + 0.03 * Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 6)) + (1 - a * a) * 0.022, z];
+  const run = (n, fn) => Array.from({ length: n + 1 }, (_, i) => skinAt(...fn(i / n)));
+  const hood = cab[0] - 0.05, boot = cab[3] + 0.09;
+  seam(shell, run(16, (q) => [mix(-0.88, 0.88, q), -L + 0.13]));
+  for (const f of [-1, 1]) {
+    seam(shell, run(14, (q) => [f * 0.88, mix(-L + 0.13, hood, q)]));
+    if (!k.bed && !k.blind && L - boot > 0.3) seam(shell, run(10, (q) => [f * 0.87, mix(boot, L - 0.03, q)]));
+    bone(shell, P.trim, [f * W * 0.38 - 0.08, belt + 0.035, cab[0] - 0.12], [f * W * 0.38 + 0.3, belt + 0.075, cab[0] - 0.03], 0.008);
+    for (const z of axles) {
+      wheelArch(shell, f * (W - 0.17), R, z, arch - 0.004);
+      // Rolled edge around the arch; the pickup wears wide black ones.
+      const lip = model(shell, new T.TorusGeometry(arch, k.bed ? 0.035 : 0.014, 6, 24, pi), k.bed ? P.trim : paint, f * (flank(z, R + arch) - (k.bed ? 0.005 : 0.012)), R, z);
+      lip.rotation.y = pi / 2;
+    }
+    patchMesh(shell, k.square ? P.chrome : P.trim, 20, 2, (u, v) => {
+      const z = mix(axles[0] + arch + 0.03, axles[1] - arch - 0.03, u), y = sill + (belt - sill) * 0.42 + v * (k.square ? 0.02 : 0.055);
+      return [f * (flank(z, y) + 0.01), y, z];
+    });
+    patchMesh(shell, P.trim, 20, 2, (u, v) => {
+      const z = mix(axles[0] + arch, axles[1] - arch, u), y = sill - 0.02 + v * 0.07;
+      return [f * (flank(z, y) + 0.012), y, z];
+    });
+    if (k.bed) model(shell, rounded(0.09, 0.05, 1.3, 0.02), P.chrome, f * (W + 0.03), sill - 0.02, -0.1);
+  }
+  const pipe = model(shell, trunk, P.chrome, -W * 0.6, sill + 0.02, L + 0.03, 0.028, 0.16, 0.028);
+  pipe.rotation.x = pi / 2;
+  bone(shell, P.trim, [W * 0.75, belt, cab[0] - 0.1], [W * 0.72, belt + 0.62, cab[0] + 0.2], 0.005);
   for (const f of [-1, 1]) {
     const lampY = deck(-L) - 0.14, tailY = deck(L) - 0.18, x = W * 0.72;
     if (k.square) {
       model(shell, rounded(0.42, 0.19, 0.03, 0.03), P.chrome, f * (x - 0.06), lampY, -L - 0.035);
       for (const d of [-0.09, 0.09]) model(shell, round, P.lamp, f * (x - 0.06) + d, lampY, -L - 0.055, 0.075, 0.075, 0.025);
-    } else model(shell, rounded(0.32, 0.18, 0.05, 0.07), P.lamp, f * x, lampY, -L - 0.01).rotation.y = f * -0.25;
-    model(shell, rounded(0.08, 0.14, 0.03, 0.02), P.amber, f * (W * 0.98 - 0.045), lampY, -L + 0.01).rotation.y = f * -0.5;
+    } else {
+      // Dark housing, chrome bowl and bulb behind a clear cover.
+      const unit = new T.Group();
+      shell.add(unit);
+      unit.position.set(f * (x - 0.075), lampY, -L - 0.028);
+      unit.rotation.y = f * 0.24;
+      model(unit, rounded(0.37, 0.2, 0.04, 0.07), P.dark, 0, 0, 0.012);
+      model(unit, round, P.chrome, f * -0.05, 0, -0.012, 0.085, 0.085, 0.025);
+      model(unit, round, P.lamp, f * -0.05, 0, -0.03, 0.05, 0.05, 0.018);
+      model(unit, round, P.chrome, f * 0.09, 0, -0.012, 0.055, 0.055, 0.02);
+      model(unit, rounded(0.37, 0.2, 0.012, 0.07), cabinTone.lens, 0, 0, -0.045);
+    }
+    model(shell, rounded(0.08, 0.14, 0.03, 0.02), P.amber, f * (W * 0.98 - (k.square ? 0.075 : 0.085)), lampY, -L + (k.square ? 0.005 : 0.02)).rotation.y = f * -0.6;
     model(shell, rounded(k.blind || k.bed ? 0.13 : 0.3, k.blind || k.bed ? 0.32 : 0.15, 0.03, 0.02), P.red, f * (W * (k.blind || k.bed ? 0.87 : 0.74)), tailY, L + 0.028).rotation.y = f * 0.12;
+    // Indicator and reversing light share the red cluster.
+    if (k.blind || k.bed) for (const [d, tone] of [[0.09, P.amber], [-0.1, P.white]]) model(shell, rounded(0.1, 0.07, 0.03, 0.012), tone, f * W * 0.87, tailY + d, L + 0.036).rotation.y = f * 0.12;
+    else for (const [d, tone] of [[0.09, P.amber], [-0.09, P.white]]) model(shell, rounded(0.075, 0.11, 0.03, 0.012), tone, f * (W * 0.74 + d), tailY, L + 0.036).rotation.y = f * 0.12;
+    model(shell, rounded(0.14, k.blind ? 0.22 : 0.1, 0.005, 0.03), P.chrome, f * (W + 0.1), belt + 0.1, cab[0] + 0.343);
     model(shell, rounded(0.17, k.blind ? 0.26 : 0.13, 0.07, 0.04), k.square ? P.chrome : P.trim, f * (W + 0.1), belt + 0.1, cab[0] + 0.3);
     for (const [a, b] of k.glass.slice(0, 2)) {
       const z0 = mix(cab[0], cab[3], b);
@@ -154,8 +243,8 @@ function plainCar(colour, plate, k) {
       });
     }
   }
-  model(shell, rounded(W * 0.82, 0.15, 0.03, 0.03), P.dark, 0, deck(-L) - 0.14, -L - 0.065);
-  for (let i = -5; i <= 5; i++) model(shell, cube, P.chrome, i * W * 0.07, deck(-L) - 0.14, -L - 0.09, 0.012, 0.11, 0.012);
+  model(shell, rounded(W * 0.82, 0.15, 0.03, 0.03), P.dark, 0, deck(-L) - 0.14, -L - (k.square ? 0.065 : 0.1));
+  for (let i = -5; i <= 5; i++) model(shell, cube, P.chrome, i * W * 0.07, deck(-L) - 0.14, -L - (k.square ? 0.09 : 0.122), 0.012, 0.11, 0.012);
   compact(shell);
   shell.children.forEach((m) => m.isMesh && (m.material.side = T.DoubleSide));
   plateMesh(shell, plate, sill + 0.17, -L - 0.152, pi);
@@ -164,10 +253,10 @@ function plainCar(colour, plate, k) {
     const steer = new T.Group();
     steer.position.set(f * (W - 0.11), R, z);
     car.add(steer);
-    return { steer: z < 0 ? steer : null, wheel: plainWheel(steer, R, f) };
+    return { steer: z < 0 ? steer : null, wheel: k.square || k.blind ? plainWheel(steer, R, f) : alloyWheel(steer, R, f, k.bed ? 0.13 : 0.105, k.bed ? 6 : 8) };
   }));
   contact(car, W * 2.5, L * 2.25, 0.85);
-  car.userData = { wheels, shell };
+  car.userData = { wheels, shell, driver: carDriver(car, room, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;
