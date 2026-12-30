@@ -655,6 +655,46 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert len(result["gems"]) >= 5
         if "disable" not in mode:
+            page.evaluate("""() => {
+                const real=structuredClone(s),stop=text=>{throw Error('Walk '+text)}
+                const walk=(sec,held,each)=>{for(let i=0;i<sec*60;i++){keys={...held};for(let n=0;n<3;n++)update(1/180);updateHop(1/60);animatePlayer(1/60);each?.()}keys={}}
+                const start=()=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=[822,246];yaw=camYaw=pi/2;velocity=hop=0;walk(.5,{})}
+                if(firstPerson)toggleFirstPerson()
+                // W follows the camera, S runs towards it, A and D go sideways first.
+                start();walk(1,{w:true});if(s.x<825||Math.abs(s.y-246)>.1)stop('forward')
+                start();walk(1,{s:true});if(s.x>820||velocity<=0||Math.abs(angleGap(camYaw,pi/2))>.6)stop('towards the camera')
+                start();walk(.5,{d:true});if(s.y<246.8)stop('right')
+                start();walk(.5,{a:true});if(s.y>245.2)stop('left')
+                // A sprint builds up, and stopping takes a few steps.
+                start();walk(.4,{w:true,shift:true});if(velocity>7)stop('sprint starts too fast')
+                walk(1,{w:true,shift:true});if(velocity<8.5)stop('sprint '+velocity)
+                const from=s.x;walk(1,{});if(velocity||s.x-from<1||s.x-from>3.5)stop('braking '+(s.x-from))
+                // A planted foot stays put, walking, running and turning.
+                for(const held of [{w:true},{w:true,shift:true},{w:true,shift:true,d:true}]){
+                    start();walk(.8,held)
+                    let steps=0,last=[false,false]
+                    walk(1.2,held,()=>{
+                        avatar.updateMatrixWorld(true)
+                        hero.userData.limbs.forEach(({shin},i)=>{
+                            const foot=gait.feet[i],p=shin.localToWorld(new T.Vector3(0,-.42,0))
+                            if(![p.x,p.y,p.z].every(Number.isFinite))stop('broken pose')
+                            if(foot.held&&Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('foot slides')
+                            if(p.y<ground(p.x,p.z)+.03)stop('foot in the ground')
+                            if(foot.held&&!last[i])steps++
+                            last[i]=foot.held
+                        })
+                    })
+                    if(steps<3||steps>9)stop('steps '+steps)
+                }
+                // Landing bends the knees and then settles.
+                start();jump();let deepest=0;walk(1.6,{},()=>deepest=Math.min(deepest,gait.sink))
+                if(deepest>-.05||Math.abs(gait.sink)>.02||hop)stop('landing '+deepest)
+                // Turning the hero from outside also turns the camera, and first person steers as before.
+                yaw=0;walk(.1,{w:true});if(Math.abs(yaw)>.01)stop('outside turn')
+                walk(.6,{});toggleFirstPerson();const before=yaw;walk(.5,{d:true});if(yaw-before<.9||velocity)stop('first person')
+                toggleFirstPerson()
+                s=real;keys={};until=0;velocity=hop=0
+            }""")
             # A borrowed car survives a reload, exists once, and the red one is not lost.
             page.evaluate("s.money=-10;s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()

@@ -50,6 +50,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `action.js` | Source: jump, Selver shop, toy weapons, punching, special places, ramps, mission opening scenes |
 | `phone.js` | Source: phone in the hand and its screen |
 | `missions.js` | Source: story missions and side jobs. Data only |
+| `body.js` | Source: walking on foot: momentum, camera-relative steering, feet planted on the ground, landing |
 | `play.js` | Source: walking, taking cars, police, mission logic, GPS, phone |
 | `bodywork.js` | Source: car details shared by all cars: interior, driver, glass, panel gaps, alloy wheels |
 | `atlas.js` | Source: villages, landmarks, airport, road numbers. Positions are real coordinates |
@@ -96,6 +97,7 @@ Search for these names, since line numbers move.
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
 | Cars | `e36`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js` |
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
+| Walking and running | `gait`, `walkHero` (steering), `strideHero` (legs, arms, hips) in `body.js`; `animateHero` picks between it, crouching and riding |
 | Looks of people | `heroLook` in `play.js`, `bodyGeo` in `sculpt.js`, `giverLooks` in `action.js` |
 | Shop, weapons, places | `goods`, `gadgets`, `sights`, `clearSpot` in `action.js` |
 | Missions | `storyDrives`, `sideDrives` in `missions.js`; `startDrive`, `updateMissions` in `play.js` |
