@@ -1,12 +1,18 @@
 // One long island summer day takes ten minutes of riding. Only elapsed time is
 // stored; the forecast, stars and tides of light regenerate from it on reload.
-const { setupAtmosphere, atmosphereTick, islandTime } = (() => {
+const rainAmount = { value: 0 }, wetness = { value: 0 };
+const { setupAtmosphere, atmosphereTick, islandTime, cycleWeather } = (() => {
   const smooth = T.MathUtils.smoothstep;
   const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / 25) % 24;
   let seed = 8917;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let weather = "Selge",
     update;
+  let weatherMode = 0, front = 0;
+  function cycleWeather() {
+    weatherMode = (weatherMode + 1) % 3;
+    say(["Ilm muutub automaatselt", "Vihmane ilm", "Selge ilm"][weatherMode]);
+  }
   function islandTime() {
     const min = Math.floor(hour() * 60);
     return (
@@ -224,47 +230,117 @@ const { setupAtmosphere, atmosphereTick, islandTime } = (() => {
     };
   }
 
-  // A single draw call for the shower. Wind and the rider's speed affect
-  // relative movement; the drops themselves belong to the world, not the HUD.
+  // Wind moves a field of drops through world space. Wrap both ends together
+  // around the viewer and shorten the exposure for the nearest streaks.
   function shower() {
-    const points = [];
-    for (let i = 0; i < 1700; i++) {
-      const x = random() * 36,
-        z = random() * 36,
-        y = random() * 18;
-      points.push(x, y, z, x + 0.09, y - 0.38, z);
+    const points = [], ends = [];
+    for (let i = 0; i < 4600; i++) {
+      const x = random() * 40, y = random() * 20, z = random() * 40;
+      points.push(x, y, z, x, y, z);
+      ends.push(0, 1);
     }
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(points, 3));
-    const drops = new T.LineSegments(
-      geo,
-      new T.LineBasicMaterial({
-        color: 0xc2e9fe,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
+    geo.setAttribute("tail", new T.Float32BufferAttribute(ends, 1));
+    const uniforms = {
+      time: { value: 0 },
+      drift: { value: new T.Vector3() },
+      light: { value: 1 },
+      power: rainAmount,
+    };
+    const drops = new T.LineSegments(geo, new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        attribute float tail;
+        uniform float time;
+        uniform vec3 drift;
+        varying float alpha;
+        void main(){
+          float size=fract(position.z*1.73);
+          vec3 fall=vec3(3.2,-10.-6.*size,-1.7);
+          vec3 extent=vec3(40.,20.,40.);
+          vec3 p=mod(position+time*fall-cameraPosition+.5*extent,extent)-.5*extent;
+          p.x+=sin(time*1.8+p.z*.15)*.52;
+          float d=length(p);
+          float fade=smoothstep(.55,2.4,d)*(1.-smoothstep(10.,20.,d));
+          p-=(fall-drift)*tail*(.011+.014*size)*smoothstep(0.,3.5,d);
+          alpha=fade*(.16+.31*size)*(1.-.91*tail);
+          gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
+        }`,
+      fragmentShader: `
+        uniform float power,light;
+        varying float alpha;
+        void main(){gl_FragColor=vec4(vec3(.63,.78,.92)*light,alpha*power);}`,
+    }));
     drops.frustumCulled = false;
     scene.add(drops);
-    const mod = T.MathUtils.euclideanModulo;
-    return (t, power) => {
+
+    // A few beads kick up together on impact. Sample terrain once per hit,
+    // keeping the splash fixed to the ground as the camera moves past it.
+    const hits = Array.from({ length: 270 }, () => ({ end: -1 }));
+    const sprayGeo = new T.BufferGeometry();
+    const beads = new T.BufferAttribute(new Float32Array(hits.length * 9), 3);
+    sprayGeo.setAttribute("position", beads);
+    const opacity = new T.BufferAttribute(new Float32Array(hits.length * 3), 1);
+    sprayGeo.setAttribute("opacity", opacity);
+    const spray = new T.Points(sprayGeo, new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        attribute float opacity;
+        varying float alpha;
+        void main(){
+          gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+          gl_PointSize=clamp(23./gl_Position.w,1.,8.);
+          alpha=opacity;
+        }`,
+      fragmentShader: `
+        uniform float power,light;
+        varying float alpha;
+        void main(){
+          float bead=1.-smoothstep(.06,.5,length(gl_PointCoord-.5));
+          gl_FragColor=vec4(vec3(.65,.78,.9)*light,alpha*power*bead);
+        }`,
+    }));
+    spray.frustumCulled = false;
+    scene.add(spray);
+    const previous = new T.Vector3();
+    return (t, dt, daylight) => {
+      const power = rainAmount.value;
       drops.visible = power > 0.01;
+      spray.visible = drops.visible && !lite;
       if (!drops.visible) return;
-      drops.material.opacity = 0.44 * power;
-      const attr = geo.attributes.position;
-      const count = lite ? 650 : 1700;
-      geo.setDrawRange(0, count * 2);
-      const a = camera.position.x - 18,
-        b = camera.position.z - 18;
-      for (let i = 0; i < count * 2; i += 2) {
-        const x = a + mod(points[i * 3] + t * 3 - a, 36);
-        const floor = camera.position.y - 7;
-        const y = floor + mod(points[i * 3 + 1] - t * 13 - floor, 18);
-        const z = b + mod(points[i * 3 + 2] - b, 36);
-        attr.setXYZ(i, x, y, z);
-        attr.setXYZ(i + 1, x + 0.09, y - 0.38, z);
+      uniforms.time.value = t;
+      uniforms.light.value = 0.19 + daylight * 0.81;
+      uniforms.drift.value.subVectors(camera.position, previous)
+        .divideScalar(Math.max(dt, 0.001)).clampLength(0, 32);
+      previous.copy(camera.position);
+      geo.setDrawRange(0, (lite ? 1150 : 4600) * 2);
+      if (!spray.visible) return;
+      let i = 0;
+      for (const hit of hits) {
+        if (hit.end < t || hit.end > t + 0.22) {
+          hit.end = hit.end < t - 0.22 || hit.end > t
+            ? t + random() * 0.22 : hit.end + 0.22;
+          hit.x = camera.position.x + random() * 24 - 12;
+          hit.z = camera.position.z + random() * 24 - 12;
+          hit.y = Math.max(SEA + 0.04, ground(hit.x, hit.z) +
+            (offRoad(hit.x, hit.z) < 3.3 ? 0.09 : 0.01));
+          hit.angle = random() * 6.28;
+        }
+        const age = 0.22 - (hit.end - t);
+        for (let j = 0; j < 3; j++) {
+          const a = hit.angle + j * 2.094;
+          opacity.setX(i, (0.8 - age * 3.5) * (1 - 0.2 * j));
+          beads.setXYZ(i++, hit.x + age * cos(a) * 0.55,
+            hit.y + age * (1.14 - j * 0.14 - 4.9 * age),
+            hit.z + age * sin(a) * 0.55);
+        }
       }
-      attr.needsUpdate = true;
+      opacity.needsUpdate = beads.needsUpdate = true;
     };
   }
 
@@ -293,10 +369,16 @@ const { setupAtmosphere, atmosphereTick, islandTime } = (() => {
       const h = hour();
       const daylight = smooth(h, 3.8, 6.8) * (1 - smooth(h, 19.5, 22.5));
       const dusk = 4 * daylight * (1 - daylight);
-      const front = (1 - Math.cos(t * 0.038)) * 0.5;
+      const forecast = (1 - Math.cos(t * 0.038)) * 0.5;
+      const target = weatherMode === 1 ? 1 : weatherMode === 2 ? 0 : forecast;
+      const approach = (value, goal) =>
+        dt ? value + T.MathUtils.clamp(goal - value, -dt, dt) : goal;
+      front = approach(front, target);
       const cover = smooth(front, 0.35, 0.95);
-      const rainStrength = smooth(front, 0.88, 0.995);
-      const mist = smooth(h, 3.6, 5.7) * (1 - smooth(h, 5.7, 8));
+      const rainStrength = approach(rainAmount.value, smooth(front, 0.88, 0.995));
+      rainAmount.value = rainStrength;
+      wetness.value = Math.max(rainStrength, wetness.value - dt * 0.05);
+      const mist = weatherMode ? 0 : smooth(h, 3.6, 5.7) * (1 - smooth(h, 5.7, 8));
       weather =
         rainStrength > 0.12
           ? "Vihm"
@@ -330,12 +412,12 @@ const { setupAtmosphere, atmosphereTick, islandTime } = (() => {
       sun.intensity =
         (1.34 + (brightness - 1.34) * daylight) * (1 - cover * 0.78);
       lamps(t, 1 - daylight, cover);
-      rain(t, rainStrength);
+      rain(t, dt, daylight);
     };
     update(0);
   }
   function atmosphereTick(dt) {
     update?.(dt);
   }
-  return { setupAtmosphere, atmosphereTick, islandTime };
+  return { setupAtmosphere, atmosphereTick, islandTime, cycleWeather };
 })();

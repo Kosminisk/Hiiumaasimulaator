@@ -793,6 +793,7 @@ function makeAsphalt() {
   });
   material.onBeforeCompile = (sh) => {
     sh.uniforms.grainMap = { value: grainMap };
+    sh.uniforms.wetness = wetness;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vLand;")
       .replace(
@@ -802,18 +803,29 @@ function makeAsphalt() {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform sampler2D grainMap;varying vec3 vLand;",
+        "#include <common>\nuniform sampler2D grainMap;uniform float wetness;varying vec3 vLand;",
       )
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
         float a1=texture2D(grainMap,vLand.xz*.9).b,a2=texture2D(grainMap,vLand.xz*.05).g;
         float lane=1.-.25*(smoothstep(.09,.02,abs(abs(vMapUv.x-.5)-.13))+smoothstep(.09,.02,abs(abs(vMapUv.x-.5)-.36)));
-        diffuseColor.rgb*=(.5+a1*.75)*(.62+a2*.6)*mix(1.,lane,.5);`,
+        diffuseColor.rgb*=(.5+a1*.75)*(.62+a2*.6)*mix(1.,lane,.5);
+        float pool=wetness*smoothstep(.44,.62,a2+.09*(a1-.5));
+        diffuseColor.rgb*=1.-wetness*.31-pool*.28;`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
-        "#include <roughnessmap_fragment>\nroughnessFactor-=smoothstep(.52,.72,a2)*.34;",
+        `#include <roughnessmap_fragment>
+        roughnessFactor-=smoothstep(.52,.72,a2)*.34;
+        roughnessFactor=mix(roughnessFactor,.41,wetness);
+        roughnessFactor=mix(roughnessFactor,.095,pool);`,
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `float grazing=1.-max(0.,dot(normal,normalize(vViewPosition)));
+        outgoingLight=mix(outgoingLight,fogColor,pool*.48*grazing*grazing);
+        #include <opaque_fragment>`,
       );
   };
   return material;

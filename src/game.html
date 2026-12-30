@@ -1482,6 +1482,7 @@
       if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
       if (e.repeat) return;
+      if (k === "y" && renderer) cycleWeather();
       if (k === "q" && renderer) {
         slowFrames = -1;
         quality(!lite);
