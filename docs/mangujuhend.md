@@ -35,7 +35,8 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | F ja H | Täisekraan ja rattakell |
 | K | Lülita tegelaste hääled sisse või välja |
 | F1 | Vaheta esimese ja kolmanda isiku vaadet ning nulli ringivaatamise nurk |
-| Hiire parem nupp + lohistamine | Vaata mõlemas 3D-vaates ringi. Kolmandas isikus saab kaamera ümber tegelase või sõiduki teha täisringi ja jääb nupu vabastamisel uue nurga alla |
+| Klõps mängupildi keskele või F2 | Lülita vaba hiirevaade sisse. Vaata mõlemas 3D-vaates ringi lihtsalt hiirt liigutades. Esc, F2, kaart ja menüüd vabastavad kursori. |
+| Hiire parem nupp + lohistamine | Vaba hiirevaate varuvariant, kui brauser ei luba hiirt lukustada. |
 | U | Hoia jalgsi all, et kükitada ja aeglaselt liikuda |
 | 8 | Kui telefon on kinni, sõida Samaaria riidepoodi. Ukse ees vajuta jalgsi E |
 | Ä | Sõida Kärdla autopoodi. Kohal vajuta uuesti Ä. USA klaviatuuril kasuta ülakoma |
@@ -45,7 +46,7 @@ Jalgsi kolmanda isiku vaade annab sprindil veidi rohkem ruumi ette näha. Sein t
 
 ## Seaded
 
-Vajuta mängus **Esc** või **,**. Seadetes seisavad ka missiooni, vangla ja sprindi kellad. Vali hiire või klahvidega **1**, **2**, **3** graafika, heli või juhtimine. Üles ja alla liikudes valid rea, vasakule ja paremale vajutades muudad väärtust. Naasmiseks vajuta **Esc** või vali **Jätka mängu**.
+Vajuta mängus **Esc** või **,**. Seadetes seisavad ka missiooni, vangla ja sprindi kellad. Vali hiire või klahvidega **1**, **2**, **3** graafika, heli või juhtimine. Üles ja alla liikudes valid rea, vasakule ja paremale vajutades muudad väärtust. Naasmiseks vajuta **Esc** või vali **Jätka mängu**. Hiirega ringivaatamise kiirust muuda **Juhtimine → Hiire tundlikkus**.
 
 - Graafika all saad muuta kvaliteeti, heledust ja ilma. Detailvaates saad eraldi sisse või välja lülitada peegeldused, ruumilise udu, valguskuma ja liikumishägu.
 - Heli all saad valida üldise helitugevuse ning mootori, heliefektide ja kõne tugevuse. Heliseaded toimivad ka 2D-vaates.

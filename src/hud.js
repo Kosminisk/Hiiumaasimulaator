@@ -143,9 +143,18 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
-    shade(craft ? "P  telefon    M  kaart    Tab  klahvid    Esc  seaded" : classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "F1  vaade    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    const escape = isMouseLookLocked() ? "Esc  vabasta hiir" : "Esc  seaded";
+    const shortcuts = craft ? "P  telefon    M  kaart" : classicMode ?
+      "P  telefon    V  tegevused    J  päevik" : "F1  vaade    P  telefon    M  kaart";
+    shade(shortcuts + "    Tab  klahvid    " + escape, W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
+    if (!isMouseLookLocked() && lookInputMode()) {
+      const hint = mouseLookFallback || typeof canvas.requestPointerLock !== "function" ?
+        "Ringivaatamiseks hoia paremat hiirenuppu ja lohista" :
+        "Vaba hiirevaade  ·  Klõpsa mängupildi keskele või vajuta F2";
+      shade(hint, W / 2, H * .24, 17, ui.cream, "center", 700);
+    }
   }
   // On foot, align the map with the camera-relative movement controls.
   const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
@@ -253,7 +262,7 @@ function sheet(x, y, w, h) {
   box(x, y, w, h, "rgba(12,21,25,.94)", 18);
 }
 function drawKeys(W, H) {
-  const keyList = [["Ä", "Kärdla autopood"], ["F1", "Esimene / kolmas isik"], ["Parem hiir", "Hoia ja lohista ringivaatamiseks"], ["U", "Hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
+  const keyList = [["Ä", "Kärdla autopood"], ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade sisse / välja"], ["Parem hiir", "Hoia ja lohista ringivaatamiseks"], ["U", "Hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Vabasta hiir või ava seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
   const row = Math.min(34, (H - 84) / keyList.length);
   const w = 520, h = 62 + keyList.length * row, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);

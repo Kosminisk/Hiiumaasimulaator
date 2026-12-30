@@ -1509,7 +1509,7 @@
         txt(message, 625, 47, 21, paper, "center");
       }
     }
-    window.onkeydown = (e) => {
+    function gameKey(e) {
       // Synthetic events directed at window can reach this handler before capture.
       if (openingActive) return skipOpening(e);
       if (e.repeat && openingKey === e.key) { e.preventDefault(); return; }
@@ -1610,6 +1610,11 @@
         else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");
       }
+    }
+    window.onkeydown = (e) => {
+      if (mouseLookKey(e)) return;
+      gameKey(e);
+      syncMouseLook();
     };
     window.onkeyup = (e) => {
       if (openingKey === e.key) openingKey = null;
@@ -1622,7 +1627,8 @@
         x = ((e.clientX - r.left) * 1440) / r.width,
         y = ((e.clientY - r.top) * 940) / r.height;
       if (!mapOpen) {
-        hudClick(x, y);
+        hudClick(x, y, e.pointerType !== "touch");
+        syncMouseLook();
         return;
       }
       if (renderer) {
@@ -1677,6 +1683,7 @@
     beginOpening();
     let last = 0;
     function frame(ms) {
+      syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
       if (optionsPanel.open || workPanel) { requestAnimationFrame(frame); return; }
       clock = Math.max(last, (ms - pausedMillis) / 1000);
