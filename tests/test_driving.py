@@ -1,0 +1,122 @@
+"""Measures how every car accelerates, brakes, turns and slides, and checks it against its class."""
+import json
+import os
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parent.parent
+measure = """() => {
+    // Physics alone: no scenery, no missions, no frame loop.
+    update = () => {}; renderWorld = () => {}
+    const road = roads[0][1], position = myCar.position, real = myCar, rows = {}
+    let field
+    for (let x = 300; x < 900 && !field; x += 7) for (let z = 200; z < 600; z += 7)
+        if (offRoad(x, z) > 12 && !paved(x, z) && sample(shoreGap, x, z) > 20) { field = [x, z]; break }
+    const start = (kit, at = road, kmh = 0) => {
+        myCar = {userData: {kit, look: [0, 'TEST']}, position}
+        ;[s.x, s.y] = at; s.car = true; s.damage = {}; s.tune = 0; wetness.value = 0
+        resetCarMotion(); keys = {}; route = []; yaw = 0; velocity = kmh / 3.6
+        motor.car = null
+    }
+    const drive = (turn, gas, seconds, hz = 60, each) => {
+        for (let n = 1; n <= Math.round(seconds * hz); n++) { driveCar(turn, gas, 1 / hz); if (each?.(n / hz)) return n / hz }
+    }
+    const slip = () => Math.atan2(ride.side, Math.abs(velocity)) * 57.3
+    const measured = kit => {
+        const r = {}
+        start(kit); let gears = 0, last = 0
+        r.hundred = drive(0, 1, 60, 60, () => velocity * 3.6 >= 100)
+        start(kit); r.oneEighty = drive(0, 1, 90, 60, () => velocity * 3.6 >= 180) || 0
+        start(kit); drive(0, 1, 120, 60, () => { if (telemetry.gear < last) gears++; last = telemetry.gear }); r.top = velocity * 3.6; r.hunting = gears
+        start(kit, road, 100); let way = 0
+        drive(0, -1, 9, 60, () => { way += Math.max(0, velocity) / 60; return velocity <= .1 }); r.stop = way
+        start(kit, field, 100); way = 0
+        drive(0, -1, 20, 60, () => { way += Math.max(0, velocity) / 60; return velocity <= .1 }); r.grassStop = way
+        // Held turn from 80 km/h without throttle and with it: the car must bend, never spin.
+        for (const [name, gas, kmh] of [['coast', 0, 80], ['power', 1, 80], ['fast', 1, 140]]) {
+            start(kit, road, kmh); let worst = 0, side = 0
+            drive(1, gas, 3, 60, () => { worst = Math.max(worst, Math.abs(slip())); side = Math.max(side, Math.abs(velocity * ride.spin)) })
+            r[name] = [worst, side, velocity * 3.6, yaw * 57.3]
+        }
+        // Handbrake flick, then throttle and steering against the slide.
+        start(kit, road, 75); drive(1, 0, .25); keys[' '] = true; drive(1, 1, .7); keys = {}
+        r.flick = Math.abs(slip()); let peak = 0
+        drive(1, 1, .6, 60, () => { peak = Math.max(peak, Math.abs(slip())) }); r.drift = [peak, Math.abs(slip()), velocity * 3.6]
+        drive(-.6, .0001, .5); r.back = Math.abs(slip()); drive(0, 0, 1.5); r.straight = Math.abs(slip()); r.after = velocity * 3.6
+        return r
+    }
+    const kits = {e36: undefined}
+    for (const [k, v] of Object.entries(fleet)) if (!v.bike) kits[k] = v
+    for (const [k, v] of Object.entries(dealerFleet)) if (k !== 'e36') kits[k] = v
+    for (const [name, kit] of Object.entries(kits)) rows[name] = measured(kit)
+    // The same inputs must give the same car on slow and fast screens.
+    const rates = [30, 60, 144].map(hz => { start(); drive(0, 1, 6, hz); drive(.6, 1, 1.5, hz); return [velocity, ride.side, yaw] })
+    const coast = gear => { start(undefined, road, 60); drive(0, 0, 2); return velocity * 3.6 }
+    // Walk from the road into the grass: grip may only fade, never jump.
+    let jump = 0, before = null; const names = []
+    for (const [a, b, u, v, length] of segments.slice(0, 40)) for (let n = 0; n < 60; n++) {
+        const x = a - v / length * n * .25, z = b + u / length * n * .25
+        if (paved(x, z)) { before = null; continue }
+        const g = getSurfaceAt(x, z)
+        if (!names.includes(g.name)) names.push(g.name)
+        if (n && before !== null) jump = Math.max(jump, Math.abs(g.grip - before))
+        before = g.grip
+    }
+    // Shift belongs to walking. In a car it must change nothing.
+    start(); keys = {shift: true}; drive(0, 1, 5); const shifted = velocity; start(); drive(0, 1, 5); const plain = velocity
+    start(); s.tune = 4; const tuned = drive(0, 1, 30, 60, () => velocity * 3.6 >= 100)
+    start(undefined, road, 100); wetness.value = 1; let wet = 0
+    drive(0, -1, 20, 60, () => { wet += Math.max(0, velocity) / 60; return velocity <= .1 }); wetness.value = 0
+    start(undefined, road, 60); drive(0, 0, .1); const live = {...telemetry}
+    myCar = real
+    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet}
+}"""
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
+    page = browser.new_page(viewport={"width": 640, "height": 360})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.add_init_script("localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})")
+    page.goto((root / "Hiiumaa.html").as_uri())
+    page.wait_for_function("typeof myCar !== 'undefined' && !!myCar && !!roadGap", timeout=60000)
+    page.wait_for_timeout(1000)
+    result = page.evaluate(measure)
+    browser.close()
+
+# Seconds to 100 km/h, top speed in km/h and metres from 100 km/h to rest on dry asphalt.
+targets = {
+    "sedan": (17, 145, 48), "hatch": (14, 160, 44), "van": (15.6, 150, 47), "pickup": (11, 165, 46),
+    "passat": (11.5, 190, 42), "omega": (10, 200, 42), "e36": (9.5, 215, 40), "e46": (7, 235, 38),
+    "e60": (6.5, 245, 37), "e92": (5.5, 250, 36),
+}
+assert not errors, errors
+assert set(result["rows"]) == set(targets), "Give every new car a row in carSpecs and in targets"
+print("car       0-100 s  0-180 s  top km/h  100-0 m  grass m  drift deg")
+for name, r in result["rows"].items():
+    print(f'{name:9} {r["hundred"]:7.1f} {r["oneEighty"] or 0:8.1f} {r["top"]:9.0f} {r["stop"]:8.1f} {r["grassStop"]:8.1f} {r["drift"][0]:10.0f}')
+    hundred, top, stop = targets[name]
+    assert abs(r["hundred"] - hundred) < 1, (name, "0-100", r["hundred"])
+    assert abs(r["top"] - top) < 6, (name, "top speed", r["top"])
+    assert abs(r["stop"] - stop) < 4 and r["grassStop"] > r["stop"] * 1.4, (name, "brakes", r["stop"], r["grassStop"])
+    assert not r["hunting"], (name, "gearbox keeps changing down on a flat road")
+    # Holding A or D bends the car without spinning it, also at 140 km/h.
+    for turn in ("coast", "power", "fast"):
+        assert r[turn][0] < 9 and r[turn][1] > 6 and r[turn][3] > 25, (name, turn, r[turn])
+    # The handbrake breaks the tail loose, and the slide stays inside what a player can catch.
+    assert r["flick"] > 20 and 25 < r["drift"][0] < 45, (name, "slide", r["flick"], r["drift"])
+    assert r["straight"] < 3 and r["after"] > 20, (name, "recovery", r["straight"], r["after"])
+
+slow, normal, quick = result["rates"]
+for other in (slow, quick):
+    assert abs(other[0] - normal[0]) < 0.15 and abs(other[1] - normal[1]) < 0.05 and abs(other[2] - normal[2]) < 0.02, result["rates"]
+assert 45 < result["coast"] < 56, ("engine braking", result["coast"])
+assert result["road"] == "asphalt" and result["field"] == "grass"
+assert {"asphalt", "gravel", "grass"} <= set(result["names"]) and result["jump"] < 0.12, (result["names"], result["jump"])
+assert result["shifted"] == result["plain"], "Shift must not change a car"
+assert result["tuned"] < result["rows"]["e36"]["hundred"] - 0.8
+assert result["wet"] > result["rows"]["e36"]["stop"] * 1.2
+live = result["live"]
+assert 59 < live["speed"] < 60.1 and 800 < live["rpm"] < live["maxRpm"] and live["gear"] == 2 and live["surface"] == "asphalt", live
+print("driving ok")
