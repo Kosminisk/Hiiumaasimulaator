@@ -1,14 +1,33 @@
-# Hiiumaa simulaator
+# Hiiumaa simulaator 3D
+
+![Rattur Kärdla Selveri ees](Hiiumaa.png)
 
 Ava Windows x64 arvutis Hiiumaa.exe või tänapäevases brauseris Hiiumaa.html. Internetti pole vaja. EXE salvestab mängu kasutaja rakenduste andmekausta ja avab selle vaikimisi brauseris. Mänguseis salvestub brauserisse, kui brauser seda lubab. Faili asukoha või brauseri muutmisel võib mäng alata algusest.
 
-Klõpsa kaardil või liigu WASD ja nooltega. E või nupp „Räägi” käivitab vestluse. Alusta Selveri töötaja Joonas Telleri juurest. Pärast talli külastamist vahetab B ratast ja hobust. Ainult rattasõit laeb akut.
+3D-vaade vajab WebGL 2 tuge. Kui see puudub, avaneb 2D-kaart, kus saab läbida põhiülesande. Kasuta arvutit ja klaviatuuri.
+
+Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase Pompsudel see rattale kinnitada. Ainult rattasõit laeb akut.
+
+| Klahv | Tegevus 3D-vaates |
+| --- | --- |
+| W ja S | Edasi ja tagasi |
+| A ja D | Pööra vasakule ja paremale |
+| Shift | Vänta kiiremini |
+| E | Räägi või kasuta talli |
+| B | Vaheta ratast ja hobust pärast talli külastamist |
+| M | Ava või sulge saarekaart. Sihtkohta klõpsates algab automaatsõit |
+| R ja X | Sõida ülesande juurde või peata automaatsõit |
+| T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
+| C ja Q | Vaheta kaamerat või graafika kvaliteeti |
+| F ja H | Täisekraan ja rattakell |
+
+Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Sprindis sõida läbi nelja värava. Võistluse ajal on automaatsõit ja kristallide kogumine välja lülitatud. Rekord salvestub mänguseisuga. Uut mängu saab alustada kaardilt.
 
 Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja teede paigutus ning vahemaad on ligikaudsed. Kaart ei sobi navigeerimiseks.
 
 ## Arendus
 
-Mäng on ühes HTML-failis. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python -m http.server 8123 --bind 127.0.0.1` ning teises terminalis `python test_game.py` (Python Playwright ja Chromium).
+Muuda lähtefaile `game.html` ja `world.js`. Käsk `python3 pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis `THREE-LICENSE` ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python -m http.server 8123 --bind 127.0.0.1` ning teises terminalis `python test_game.py` (Python Playwright ja Chromium).
 
 ## Kaart
 
