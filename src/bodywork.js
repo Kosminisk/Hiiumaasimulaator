@@ -5,6 +5,28 @@ function detailMaterials() {
   clearGlass ??= new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.5, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide });
   cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
 }
+const bodyShapes = new Map();
+function modelledBody(shell, kind, paint) {
+  // A body from Blender (tools/make_cars.py). Cars of one kind share their geometry.
+  if (!bodyShapes.has(kind)) {
+    const parts = {};
+    for (const [name, [verts, count, text]] of Object.entries(carBodies[kind])) {
+      const raw = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer, geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.BufferAttribute(Float32Array.from(new Int16Array(raw, 0, verts * 3), (n) => n / 8000), 3));
+      geo.setAttribute("normal", new T.BufferAttribute(Float32Array.from(new Int8Array(raw, verts * 6, verts * 3), (n) => n / 120), 3));
+      geo.setIndex(new T.BufferAttribute(new Uint16Array(raw, verts * 9 + (verts % 2), count), 1));
+      parts[name] = geo;
+    }
+    bodyShapes.set(kind, parts);
+  }
+  detailMaterials();
+  const looks = { ...carParts, paint, steel: carParts.chrome, glass: clearGlass, lens: cabinTone.lens };
+  for (const [name, geo] of Object.entries(bodyShapes.get(kind))) {
+    const m = model(shell, geo, looks[name], 0, 0, 0);
+    m.castShadow = name !== "glass" && name !== "lens";
+    m.receiveShadow = true;
+  }
+}
 function carInterior(shell, c) {
   // c: belt and roof height, dash, front and rear seat positions, half width; rear is null for two seats.
   detailMaterials();
