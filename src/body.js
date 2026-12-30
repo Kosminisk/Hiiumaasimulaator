@@ -215,12 +215,15 @@ function stepHeroFall(dt) {
     // Rotate around the hips and finish either face down or on the back.
     f.pitch = (f.front ? -1 : 1) * pi * (q * (2 - q)) * (f.speedAtHit >= 6 ? 2.5 : 0.5);
   }
-  const d = f.speed * dt, x = s.x + d * f.dx, z = s.y + d * f.dz;
-  if (d > 0) {
+  // At low frame rates an impact can move the hero farther than a
+  // signpost is wide. Sweep the slide in steps shorter than that obstacle.
+  const travel = f.speed * dt, steps = Math.ceil(travel / 0.1);
+  for (let i = 0; i < steps; i++) {
+    const d = travel / steps, x = s.x + d * f.dx, z = s.y + d * f.dz;
     if (heroFallSlide(f, x, z)) [s.x, s.y] = [x, z];
-    else if (heroFallSlide(f, x, s.y)) { s.x = x; f.dz = 0; }
-    else if (heroFallSlide(f, s.x, z)) { s.y = z; f.dx = 0; }
-    else f.speed = 0;
+    else if (x !== s.x && heroFallSlide(f, x, s.y)) { s.x = x; f.dz = 0; }
+    else if (z !== s.y && heroFallSlide(f, s.x, z)) { s.y = z; f.dx = 0; }
+    else { f.speed = 0; break; }
   }
   f.speed *= Math.exp(-dt * (f.phase === "stumble" ? 9 : 5));
   if (f.phase === "tumble" && f.t >= 0.62 && f.speed < 0.75) {

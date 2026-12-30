@@ -1145,6 +1145,14 @@ with sync_playwright() as pw:
                             if (heroControlsLocked()) throw Error('Controls did not return');
                         } finally { obstacles.pop(); }
                     }
+                    start();
+                    // A long frame after a hard impact cannot skip a thin signpost.
+                    obstacles.push([x + .175, z, .154, .154]);
+                    try {
+                        if (!startHeroFall(1, 0, 11, true)) throw Error('Could not start signpost test');
+                        stepHeroFall(.1 / 3);
+                        if (s.x > x + .04) throw Error('Fall skipped a signpost');
+                    } finally { obstacles.pop(); }
                     start(); firstPerson = true;
                     hop = 3.8;
                     let landed = false;
