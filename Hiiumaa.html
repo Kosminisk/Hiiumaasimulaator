@@ -1877,7 +1877,8 @@ function animatePlayer(dt) {
     cz = s.y + cos(camYaw) * distance,
     rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
-  const lift = s.car ? ride.air : 0;
+  // Follow the deck on the way up so leaving the ramp does not jerk the camera.
+  const lift = s.car ? ride.air + (ride.ramp || 0) : 0;
   const height = Math.max(floor + lift + rise, ground(cx, cz) + 0.9);
   camera.position.set(
     cx,
@@ -5189,7 +5190,7 @@ const ride = { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, poin
 function resetCarMotion() {
   steerNow = 0;
   lastSpot = null;
-  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
 }
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
