@@ -10,10 +10,10 @@ def read(name, folder="src"):
 
 
 scripts = ["world.js", "view.js", "sculpt.js", "moves.js", "pose.js", "sky.js", "look.js", "shore.js", "town.js", "atlas.js", "square.js", "prison.js", "car.js", "z3.js", "z3-route.js", "fleet.js", "bodywork.js", "patrol.js", "bmw.js", "missions.js", "vehicle.js", "saarelood.js", "cargo.js", "coastlife.js", "liida.js", "signs.js", "body.js", "play.js", "wardrobe.js", "action.js", "phone.js", "island.js", "scooter-model.js", "scooter.js", "autoshop.js", "hud.js", "maps.js", "craft.js", "ladder.js", "voices.js", "voice.js",
-           "story.js", "tables.js", "puzzles.js", "arcade.js", "journal.js", "traffic.js", "atmosphere.js", "settings.js", "shoproom.js", "workbench.js", "work.js", "wildlife-model.js", "wildlife.js", "community.js", "opening.js"]
+           "story.js", "tables.js", "puzzles.js", "arcade.js", "journal.js", "traffic.js", "atmosphere.js", "settings.js", "shoproom.js", "workbench.js", "work.js", "wildlife-model.js", "wildlife.js", "community.js", "opening.js", "menu.js"]
 html = read("game.html")
 html = html.replace("/* THREE */", read("three.min.js", "vendor") + "\n/*\n" + read("THREE-LICENSE", "vendor") + "\n*/")
 html = html.replace("<!-- JOURNAL -->", read("journal.html"))
-html = html.replace("<!-- SETTINGS -->", read("settings.html"))
+html = html.replace("<!-- SETTINGS -->", read("settings.html") + read("menu.html"))
 html = html.replace("/* SCRIPTS */", "\n".join(map(read, scripts)))
 (root / "Hiiumaa.html").write_bytes(html.encode("utf-8"))

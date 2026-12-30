@@ -1682,10 +1682,12 @@
     restorePrison();
     applyHelmet();
     beginOpening();
+    beginMenu();
     let last = 0;
     function frame(ms) {
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
+      if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
       if (optionsPanel.open || workPanel) { requestAnimationFrame(frame); return; }
       clock = Math.max(last, (ms - pausedMillis) / 1000);
       const dt = Math.min(0.1, clock - last);

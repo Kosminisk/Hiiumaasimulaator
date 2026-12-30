@@ -68,11 +68,34 @@ with sync_playwright() as pw:
             canvas.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true}));
             return openingSkipped;
         }""")
+        # The main menu follows the film. It keeps its keys, holds the clock and asks before erasing.
+        opening.wait_for_function("startPanel.open")
+        opening.evaluate("Object.assign(s, {story:3, money:77}); save()")
+        at = opening.evaluate("[clock,s.x,s.y,s.money]")
+        opening.keyboard.press("w")
+        opening.keyboard.press("p")
+        opening.locator('#start [data-do="settings"]').click()
+        assert opening.evaluate("optionsPanel.open && !phone")
+        opening.keyboard.press("Escape")
+        assert opening.evaluate("startPanel.open && !optionsPanel.open")
+        opening.locator('#start [data-do="play"]').focus()
+        assert opening.evaluate("[clock,s.x,s.y,s.money]") == at
+        opening.keyboard.press("Enter")
+        assert opening.evaluate("!startPanel.open && s.story === 3 && s.money === 77")
+        opening.wait_for_function("clock > 0", timeout=60000)
+        opening.reload(timeout=120000)
+        opening.keyboard.press("Enter")
+        opening.wait_for_function("startPanel.open")
+        fresh = opening.locator('#start [data-do="fresh"]')
+        fresh.click()
+        assert opening.evaluate("startPanel.open && s.story === 3")
+        fresh.click()
+        assert opening.evaluate("!startPanel.open && s.story === 0 && s.stage === 0")
         assert not opening_errors, opening_errors
         opening.close()
         page = browser.new_page(viewport={"width": 960, "height": 627})
         # These scenarios test gameplay, not the startup film.
-        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false})")
+        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false, menu:false})")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script(path=os.path.join(root,"tests","solve_bench.js"))
