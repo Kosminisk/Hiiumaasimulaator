@@ -212,7 +212,7 @@ function makeSurfaces() {
     m.name = name;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.surfaceMap = { value: map };
-      sh.uniforms.wetness = typeof wetness === "undefined" ? { value: 0 } : wetness;
+      sh.uniforms.wetness = wetness;
       sh.vertexShader = sh.vertexShader
         .replace(
           "#include <common>",
@@ -465,7 +465,7 @@ function makeTerrain() {
     sh.uniforms.tintMap = { value: tintMap };
     sh.uniforms.grainMap = { value: grainMap };
     sh.uniforms.soilMap = { value: soilMap };
-    sh.uniforms.wetness = typeof wetness === "undefined" ? { value: 0 } : wetness;
+    sh.uniforms.wetness = wetness;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vLand;")
       .replace(
@@ -1640,7 +1640,8 @@ function updateGulls() {
 }
 
 // ---- Final image: glow, sun rays, film-like tone and slight vignette ----
-let frameTarget, glowA, glowB, passes;
+let frameTarget, glowA, glowB, passes, lastView;
+const clipFromWorld = new T.Matrix4();
 function makePost() {
   const eye = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const pass = (uniforms, fragmentShader) => {
@@ -1682,10 +1683,90 @@ function makePost() {
         sunSpot: { value: new T.Vector3() },
         extra: { value: 1 },
         time: windTime,
+        depths: { value: null },
+        sunDepth: { value: null },
+        fromClip: { value: new T.Matrix4() },
+        previous: { value: new T.Matrix4() },
+        shadowView: { value: new T.Matrix4() },
+        lightTint: { value: new T.Color() },
+        mist: { value: scene.fog.color },
+        density: { value: 0 },
+        aspectInv: { value: 1 },
+        shutter: { value: 0 },
+        viewerPos: { value: camera.position },
+        rain: rainAmount,
       },
-      `uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra,time;void main(){
+      `
+      #include <packing>
+      uniform sampler2D depths,sunDepth;
+      uniform mat4 fromClip,previous,shadowView;
+      uniform vec3 lightTint,mist;
+      uniform float density,shutter,rain,aspectInv;uniform vec3 viewerPos;
+      vec3 atPoint(vec2 uv){
+        vec4 p=fromClip*vec4(vec3(uv,texture2D(depths,uv).r)*2.-1.,1.);
+        return p.xyz/p.w;
+      }
+      // Opposite horizon samples cancel on flat or sloping ground.
+      float contact(vec3 p,float seed){
+        vec2 axis=vec2(cos(seed),sin(seed));
+        float shade=0.;
+        for(int i=0;i<4;i++){
+          vec2 offset=axis*vec2(aspectInv,1.)*
+            min(.024,(.035+float(i)*.047)/length(p));
+          vec3 a=atPoint(vUv+offset)-p,b=atPoint(vUv-offset)-p;
+          float range=max(length(a),length(b));
+          float edge=dot(a/max(length(a),.001)+b/max(length(b),.001),normalize(-p));
+          shade+=max(0.,edge-.08)*(1.-smoothstep(.35,1.65,range));
+          axis=mat2(.707,.707,-.707,.707)*axis;
+        }
+        return 1.-min(.42,shade*.135);
+      }
+      // Integrate light through a shallow layer of mist, testing the sun's
+      // shadow map along the camera ray, including gaps in tree canopies.
+      vec3 scatter(vec3 c,vec3 p,float jitter){
+        float reach=min(length(p),67.),lit=0.,mass=0.;
+        vec3 ray=normalize(p);
+        for(int i=0;i<8;i++){
+          vec3 pos=viewerPos+ray*((float(i)+jitter)*reach*.125);
+          vec3 uvw=(shadowView*vec4(pos,1.)).xyz;
+          float visibility=1.;
+          float border=max(abs(uvw.x-.5),abs(uvw.y-.5));
+          if(border<.5){
+            float z=unpackRGBAToDepth(texture2D(sunDepth,uvw.xy));
+            visibility=mix(step(uvw.z-.0005,z),1.,smoothstep(.41,.5,border));
+          }
+          float amount=exp(-.12*max(0.,pos.y))*(.8+.2*sin(dot(pos.xz,vec2(.13,.21))+time*.26));
+          mass+=amount;
+          lit+=amount*visibility;
+        }
+        float forward=pow(max(0.,dot(ray,vec3(${SUN.toArray().map(glsl)}))),6.);
+        float weight=reach*density*.125;
+        return mix(c,mist,clamp(mass*weight*.27,0.,.26))
+          +lightTint*(lit*weight*(.11+.56*forward));
+      }
+      uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra,time;void main(){
         vec3 c=texture2D(src,vUv).rgb;
-        if(extra>.5){c+=texture2D(glow,vUv).rgb*.22;
+        if(extra>.5){
+          vec3 p=atPoint(vUv);
+          vec3 worldPos=p+viewerPos;
+          float seed=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+          if(shutter>0.){
+            vec4 old=previous*vec4(worldPos,1.);
+            vec2 delta=(old.xy/max(.01,old.w)*.5+.5-vUv)*shutter;
+            delta*=min(1.,.017/max(.0001,length(delta)));
+            float samples=1.;
+            for(int i=1;i<=4;i++){
+              vec2 uv=vUv+delta*(float(i)*.25);
+              if(abs(length(atPoint(uv))-length(p))<length(p)*.18){
+                c+=texture2D(src,uv).rgb;
+                samples+=1.;
+              }
+            }
+            c/=samples;
+          }
+          if(length(p)<65.)c*=contact(p,seed*.78);
+          c=scatter(c,p,seed);
+          c+=texture2D(glow,vUv).rgb*(.23+.065*rain);
           if(sunSpot.z>0.){vec2 d=(sunSpot.xy-vUv)/20.;vec2 p=vUv;vec3 ray=vec3(0.);
             for(int i=0;i<20;i++){p+=d;ray+=texture2D(glow,p).rgb*(1.-float(i)/20.);}
             c+=ray*vec3(1.,.8,.5)*.03*sunSpot.z;}}
@@ -1694,6 +1775,7 @@ function makePost() {
         #include <tonemapping_fragment>
         vec3 k=gl_FragColor.rgb;float l=dot(k,vec3(.21,.72,.07));
         k=mix(vec3(l),k,1.14);k=mix(k*vec3(.95,1.,1.05),k*vec3(1.05,1.01,.93),smoothstep(.05,.6,l));
+        k=mix(k,vec3(l)*.17+k*vec3(.76,.815,.9),rain);
         gl_FragColor.rgb=max(k,0.);
         #include <colorspace_fragment>
         gl_FragColor.rgb+=(fract(sin(dot(vUv+fract(time),vec2(12.9,78.2)))*43758.5)-.5)*.012;
@@ -1703,9 +1785,11 @@ function makePost() {
 }
 function resizePost(w, h) {
   frameTarget?.dispose();
+  lastView = null;
   frameTarget = new T.WebGLRenderTarget(w, h, {
     type: T.HalfFloatType,
     samples: lite ? 0 : 4,
+    depthTexture: lite ? null : new T.DepthTexture(w, h),
   });
   glowA.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
   glowB.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
@@ -1715,6 +1799,21 @@ function present() {
   renderer.render(scene, camera);
   const { bright, blur, final } = passes;
   if (!lite) {
+    const u = final.uniforms, sun = scene.userData.sun;
+    u.aspectInv.value = 1 / camera.aspect;
+    u.depths.value = frameTarget.depthTexture;
+    u.sunDepth.value = sun.shadow.map?.texture;
+    u.shadowView.value.copy(sun.shadow.matrix);
+    u.lightTint.value.copy(sun.color).multiplyScalar(sun.intensity * .24);
+    u.density.value = scene.fog.density;
+    // Unproject relative to the camera for precise contact shadows.
+    u.fromClip.value.copy(camera.matrixWorld).setPosition(0, 0, 0)
+      .multiply(camera.projectionMatrixInverse);
+    u.previous.value.copy(clipFromWorld);
+    clipFromWorld.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const continuous = lastView && lastView.distanceTo(camera.position) < 3;
+    u.shutter.value = continuous && s.car ? .38 * smooth(10, 28, Math.abs(velocity)) : 0;
+    lastView = (lastView || new T.Vector3()).copy(camera.position);
     bright.uniforms.src.value = frameTarget.texture;
     bright.draw(glowA);
     for (const spread of [1, 2.2]) {
