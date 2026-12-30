@@ -74,6 +74,7 @@ $result = [ordered]@{
     extractedHtmlMatches = $false
     exitCode = $null
     passed = $false
+    outcome = 'not completed'
 }
 
 $choice = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.html\UserChoice' -ErrorAction SilentlyContinue
@@ -118,21 +119,27 @@ try {
         if (-not $proc.CloseMainWindow() -or -not $proc.WaitForExit(15000)) { throw 'Game window did not close cleanly.' }
     } else {
         Save-Screen
-        if (-not $proc.HasExited -or $result.webview -or -not $result.browser) {
-            throw 'Forced fallback inconclusive: need clean launcher exit, no private WebView2, and a browser command containing the exact game path.'
+        if ($result.webview) {
+            $result.outcome = 'untested: forced runtime precondition was not met'
+            throw 'WebView2 still started. This run cannot evaluate the browser fallback.'
+        }
+        if (-not $proc.HasExited -or -not $result.browser) {
+            $result.outcome = 'browser handoff unconfirmed after forced runtime failure'
+            throw 'Need clean launcher exit and a browser command containing the exact game path.'
         }
     }
 
     $result.exitCode = $proc.ExitCode
     if ($result.exitCode) { throw "Nonzero launcher exit code: $($result.exitCode)" }
     $result.passed = $true
+    $result.outcome = 'passed'
 } catch {
-    Write-Output "::error title=Launcher smoke observation::Mode=$Mode; exited=$($result.exitedBeforeClose); exit=$($result.exitCode); WebView=$($result.webview); matching browser=$($result.browser); default HTML handler=$($result.defaultHtmlHandler); window=$($result.mainWindow); exact HTML=$($result.extractedHtmlMatches)"
+    Write-Output "::error title=Launcher smoke observation::Mode=$Mode; outcome=$($result.outcome); exited=$($result.exitedBeforeClose); exit=$($result.exitCode); WebView=$($result.webview); matching browser=$($result.browser); default HTML handler=$($result.defaultHtmlHandler); window=$($result.mainWindow); exact HTML=$($result.extractedHtmlMatches)"
     throw
 } finally {
     $result | ConvertTo-Json | Tee-Object -FilePath (Join-Path $report 'launcher.json')
     if ($env:GITHUB_STEP_SUMMARY) {
-        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Launcher ${Mode}: pass=$($result.passed), window DPI=$($result.launcherDpi), matching browser=$($result.browser), WebView=$($result.webview)."
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Launcher ${Mode}: outcome=$($result.outcome), window DPI=$($result.launcherDpi), matching browser=$($result.browser), WebView=$($result.webview)."
     }
     if (-not $proc.HasExited) { $proc.Kill() }
     $proc.Dispose()

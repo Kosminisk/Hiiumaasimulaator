@@ -201,6 +201,11 @@ try {
     $result.uninstalled = $true
     if (-not (Test-Path -LiteralPath $save) -or (Get-FileHash -LiteralPath $save).Hash -ne $before) { throw 'Mock save changed.' }
     $result.savePreserved = $true
+} catch {
+    $failure = $_.Exception.Message -replace '%', '%25' -replace "[\r\n]+", ' '
+    $clicked = $result.actions -join ', '
+    Write-Output "::error title=Visible wizard observation::installed=$($result.installed); uninstalled=$($result.uninstalled); save preserved=$($result.savePreserved); clicked=$clicked; error=$failure"
+    throw
 } finally {
     $result | ConvertTo-Json | Tee-Object -FilePath (Join-Path $report 'installer-wizard.json')
 }
