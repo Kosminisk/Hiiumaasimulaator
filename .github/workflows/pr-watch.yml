@@ -1,7 +1,7 @@
 name: PR watch
 on:
-  # Only the trusted base workflow runs. Never check out PR code or download artifacts.
-  pull_request_target:
+  # Query metadata only. The hourly scan also catches PRs blocked by merge conflicts.
+  pull_request:
     types: [opened, reopened, synchronize, closed, ready_for_review]
   workflow_run:
     workflows: [Check]
