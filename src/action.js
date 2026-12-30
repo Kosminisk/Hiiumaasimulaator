@@ -631,7 +631,7 @@ function updateSights(dt) {
     }
 }
 function raveBeat(level) {
-  if (!level || voiceOff || navigator.userActivation?.hasBeenActive === false) return;
+  if (!level || navigator.userActivation?.hasBeenActive === false) return;
   try {
     if (!startAudio()) return;
     const t = audioCtx.currentTime, step = Math.round(clock / 0.476) % 8;

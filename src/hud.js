@@ -1,10 +1,11 @@
 // Screen texts and minimap. The full-screen map is in maps.js.
-const ui = { dark: "rgba(10,18,22,.72)", solid: "#111c21", cream: "#f6f1e3", soft: "#a9b8b8", gold: "#f2c14e", green: "#6fdca9", red: "#ef6a4c", line: "#b57bff" };
+// Colours and lettering follow the settings menu.
+const ui = { dark: "rgba(13,28,41,.8)", solid: "#101c29", cream: "#fff9ed", soft: "#c2d1d6", gold: "#ffd66b", peach: "#ff976e", green: "#7be3b1", red: "#ff7a5c", line: "#b57bff" };
 const pinTone = ["#cf2b36", "#d59a2b", "#4f8f5b", "#8a5a3a", "#c96b3b", "#c96b3b", "#2f7fa5", "#2f7fa5", "#c96b3b", "#5c7f3f"];
 const pinSign = ["S", "K", "P", "T", "M", "M", "⚓", "⚓", "M", "♣"];
 function shade(text, x, y, size, color, align = "left", weight = 800) {
   // Text that stays readable over any scenery without a box behind it.
-  ctx.font = weight + " " + size + "px Arial";
+  ctx.font = weight + " " + size + "px " + uiFont;
   ctx.textAlign = align;
   ctx.lineJoin = "round";
   ctx.lineWidth = Math.max(3, size * 0.17);
@@ -13,6 +14,44 @@ function shade(text, x, y, size, color, align = "left", weight = 800) {
   ctx.fillStyle = color;
   ctx.fillText(text, x, y);
 }
+function keycap(key, x, y, size = 17) {
+  // A key drawn like a real one. Returns where the text after it starts.
+  ctx.font = "800 " + size + "px " + uiFont;
+  const w = Math.max(size * 1.6, ctx.measureText(key).width + size * 0.8), h = size * 1.55;
+  box(x, y - h * 0.72 + 2.5, w, h, "rgba(4,10,16,.6)", 6);
+  box(x, y - h * 0.72, w, h, ui.cream, 6);
+  txt(key, x + w / 2, y, size, ui.solid, "center", 800, uiFont);
+  return x + w + size * 0.55;
+}
+function title(text, x, y, size, align = "left", color = ui.cream) {
+  // Heavy slanted heading with the peach full stop of the settings menu.
+  ctx.font = "italic 900 " + size + "px " + uiTitle;
+  const w = ctx.measureText(text).width, from = align === "center" ? x - w / 2 : x;
+  ctx.textAlign = "left";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = size * 0.12;
+  ctx.strokeStyle = "rgba(6,14,22,.6)";
+  ctx.strokeText(text + ".", from, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, from, y);
+  ctx.fillStyle = ui.peach;
+  ctx.fillText(".", from + w, y);
+}
+function goalCard([kicker, text, hint]) {
+  // The goal on a card that fades out towards the middle of the screen.
+  ctx.font = "800 25px " + uiFont;
+  const w = Math.max(330, ctx.measureText(text).width + 110), fade = ctx.createLinearGradient(26, 0, 26 + w, 0);
+  fade.addColorStop(0, "rgba(13,28,41,.86)");
+  fade.addColorStop(0.55, "rgba(13,28,41,.62)");
+  fade.addColorStop(1, "rgba(13,28,41,0)");
+  box(26, 22, w, 104, fade, 6);
+  box(26, 22, 5, 104, ui.peach, 2);
+  txt(kicker, 48, 49, 16, ui.gold, "left", 700, uiFont);
+  txt(text, 48, 80, 25, ui.cream, "left", 800, uiFont);
+  const key = /^(\S)   (?=\S)/.exec(hint);
+  txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 48, 111, 14) : 48, 111, 16, ui.soft, "left", 600, uiFont);
+}
+let mouseHint = 0;
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
@@ -114,21 +153,20 @@ function hud() {
     return;
   }
   if (shopping) return shopHud(W,H);
+  if (keysOpen) return drawKeys(W, H);
   // Binoculars cover everything but their own keys.
-  if (craft?.scope && !phone && !keysOpen) {
+  if (craft?.scope && !phone) {
     drawScope(W, H);
     return prompts(W, H);
   }
   // Goal, top left.
   const lines = s.jail ? null : taskLines();
   if (lines) {
-    shade(lines[0], 30, 50, 17, ui.gold);
-    shade(lines[1], 30, 82, 26, ui.cream);
-    shade(lines[2], 30, 111, 17, ui.soft);
+    goalCard(lines);
   }
   if (atWork()) {
-    box(30, 124, 245, 6, ui.dark, 3);
-    if (drive.work) box(30, 124, 245 * drive.work / drive.steps[drive.step].work, 6, ui.gold, 3);
+    box(31, 132, 245, 7, ui.dark, 3);
+    if (drive.work) box(31, 132, 245 * drive.work / drive.steps[drive.step].work, 6, ui.gold, 3);
   }
   const left = drive?.left ?? null;
   if (race || left !== null) {
@@ -143,44 +181,70 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
-    shade(craft ? "P  telefon    M  kaart    Tab  klahvid    Esc  seaded" : classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "F1  vaade    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
-    shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
+    // Every key is listed for the first minute, afterwards only the way to the list.
+    const keys = prefs.tips === 2 ? [] : clock > 60 && !prefs.tips ? [["Tab", "klahvid"]] : [["P", "telefon"], ["M", "kaart"],
+      ...(craft ? [] : classicMode ? [["V", "tegevused"], ["J", "päevik"]] : [["F1", "vaade"]]),
+      ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
+    let right = W - 30;
+    for (const [key, name] of keys.reverse()) {
+      ctx.font = "700 15px " + uiFont;
+      const w = ctx.measureText(name).width;
+      ctx.font = "800 13px " + uiFont;
+      const cap = Math.max(20.8, ctx.measureText(key).width + 10.4) + 7.15;
+      shade(name, right, stars ? 164 : 122, 15, ui.soft, "right", 700);
+      keycap(key, right - w - cap, stars ? 164 : 122, 13);
+      right -= w + cap + 16;
+    }
+    shade(islandTime(), W - 30, stars ? 132 : 88, 17, ui.cream, "right", 700);
     if (!classicMode) roadside.hud(W,H);
+    // The reminder shows for a while each time the mouse is free.
+    if (isMouseLookLocked() || !lookInputMode()) mouseHint = clock + 12;
+    else if (clock < Math.max(mouseHint, 20) && !(banner && clock < banner.until)) {
+      const hint = mouseLookFallback || typeof canvas.requestPointerLock !== "function" ?
+        "Ringivaatamiseks hoia paremat hiirenuppu ja lohista" :
+        "Vaba hiirevaade  ·  Klõpsa mängupildi keskele või vajuta F2";
+      shade(hint, W / 2, H * .24, 17, ui.cream, "center", 700);
+    }
   }
   // On foot, align the map with the camera-relative movement controls.
   const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
-  const y = H - mini.h - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
-  ctx.fillStyle = "#82bcd8";
-  ctx.fill();
-  ctx.clip();
-  ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
-  ctx.scale(k, k);
-  ctx.rotate(-miniYaw);
-  ctx.translate(-s.x, -s.y);
-  ctx.drawImage(bg, 0, -45, 1100, 940);
-  mapMarks(k, miniYaw);
-  playerArrow(k, yaw);
-  ctx.restore();
-  ctx.beginPath();
-  ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "rgba(8,15,18,.85)";
-  ctx.stroke();
-  // Intersect the true north ray from the rider with the inset map border.
-  const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
-  const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
-    ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
-  shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
+  const y = H - (prefs.map < 2 ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
+  if (prefs.map < 2) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
+    ctx.fillStyle = "#82bcd8";
+    ctx.fill();
+    ctx.clip();
+    ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
+    ctx.scale(k, k);
+    ctx.rotate(-miniYaw);
+    ctx.translate(-s.x, -s.y);
+    ctx.drawImage(bg, 0, -45, 1100, 940);
+    mapMarks(k, miniYaw);
+    playerArrow(k, yaw);
+    ctx.restore();
+    ctx.beginPath();
+    ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "rgba(13,28,41,.8)";
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = ui.cream;
+    ctx.stroke();
+    // Intersect the true north ray from the rider with the inset map border.
+    const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
+    const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
+      ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
+    shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
+  }
   // Quest battery and counters above the minimap.
   if (s.stage === 3 || s.stage === 4) {
     box(mini.x, y - 20, mini.w, 11, "rgba(8,15,18,.8)", 5);
     if (s.power) box(mini.x, y - 20, (mini.w * s.power) / 100, 11, ui.gold, 5);
     shade("Aku " + Math.floor(s.power) + "%", mini.x, y - 30, 17, ui.cream);
   }
-  shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", mini.x + mini.w + 18, H - 32, 17, ui.cream);
+  if (prefs.counters) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", prefs.map < 2 ? mini.x + mini.w + 18 : mini.x, H - 32, 17, ui.cream);
   if (s.car && ride.points > 60) {
     shade(String(Math.round(ride.points)), W / 2, 118, 46, ui.gold, "center", 900);
     shade("Triiv  ×" + ride.times, W / 2, 146, 19, ui.cream, "center");
@@ -199,21 +263,20 @@ function hud() {
   if (clock < until || clock < boost) {
     // Subtitles.
     const words = clock < until ? message : "Kiirendus  " + Math.ceil(boost - clock) + " s";
-    ctx.font = "700 25px Arial";
+    ctx.font = "700 25px " + uiFont;
     const scale = craft ? Math.min(1, (W - 2 * (mini.x + mini.w + 12)) / ctx.measureText(words).width) : 1;
     shade(words, W / 2, H - (craft ? 56 : 46), 25 * scale, ui.cream, "center", 700);
   }
   if (banner && clock < banner.until) {
     const t = Math.min(1, (banner.until - clock) * 1.5);
     ctx.globalAlpha = t;
-    shade(banner.top, W / 2, H * 0.3, 52, banner.bad ? ui.red : ui.gold, "center", 900);
-    shade(banner.low, W / 2, H * 0.3 + 44, 27, ui.cream, "center");
+    title(banner.top.replace(/[.!]$/, ""), W / 2, H * 0.3, 58, "center", banner.bad ? ui.red : ui.cream);
+    shade(banner.low, W / 2, H * 0.3 + 46, 26, ui.gold, "center", 700);
     ctx.globalAlpha = 1;
   }
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);
-  if (keysOpen) drawKeys(W, H);
 }
 function prompts(W, H) {
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
@@ -240,27 +303,43 @@ function prompts(W, H) {
 }
 function promptRows(rows, W, H) {
   rows.slice(0, 3).forEach(([key, text], i) => {
-    ctx.font = "700 20px Arial";
-    const w = ctx.measureText(text).width + 62, x = W / 2 - w / 2, y = H - 118 - i * 46;
-    box(x, y, w, 38, ui.dark, 10);
-    box(x + 6, y + 6, 28, 26, ui.cream, 6);
-    txt(key, x + 20, y + 26, 18, ui.solid, "center", 900);
-    txt(text, x + 46, y + 26, 20, ui.cream);
+    // Beside the hero on foot, in the middle of the road when driving.
+    ctx.font = "700 19px " + uiFont;
+    const w = ctx.measureText(text).width + 62;
+    promptRow(key, text, onOwnFeet() ? W / 2 + 84 : W / 2 - w / 2, H - 118 - i * 45, w, !i);
   });
+}
+function promptRow(key, text, x, y, w, first = true) {
+  box(x, y, w, 38, ui.dark, 6);
+  if (first) box(x, y, 4, 38, ui.peach, 2);
+  txt(text, keycap(key, x + 11, y + 25, 17), y + 25.5, 19, ui.cream, "left", 700, uiFont);
 }
 let keysOpen = false;
 function sheet(x, y, w, h) {
-  box(x, y, w, h, "rgba(12,21,25,.94)", 18);
+  box(x, y, w, h, "rgba(13,28,41,.95)", 12);
+  box(x, y + 18, 4, h - 36, ui.peach, 2);
 }
 function drawKeys(W, H) {
-  const keyList = [["Ä", "Kärdla autopood"], ["F1", "Esimene / kolmas isik"], ["Parem hiir", "Hoia ja lohista ringivaatamiseks"], ["U", "Hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
-  const row = Math.min(34, (H - 84) / keyList.length);
-  const w = 520, h = 62 + keyList.length * row, x = W / 2 - w / 2, y = H / 2 - h / 2;
-  sheet(x, y, w, h);
-  keyList.forEach(([key, text], i) => {
-    txt(key, x + 130, y + 52 + i * row, 19, ui.gold, "right", 800);
-    txt(text, x + 156, y + 52 + i * row, 19, ui.cream, "left", 500);
+  const groups = [
+    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["Tühik", "Hüppa, autos käsipidur"], ["U", "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
+    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"]],
+    ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
+  ];
+  box(0, 0, W, H, "rgba(8,21,32,.86)");
+  const x = W * 0.055, gap = (W - 2 * x) / 3, row = Math.min(44, (H - 330) / 12);
+  title("KLAHVID", x, 128, 74);
+  groups.forEach(([name, ...keys], i) => {
+    const left = x + i * gap;
+    txt(name, left, 196, 21, ui.gold, "left", 700, uiFont);
+    box(left, 210, gap - 44, 2, "rgba(213,250,255,.28)");
+    box(left, 209, 64, 4, ui.peach, 2);
+    keys.forEach(([key, text], j) => {
+      const y = 250 + j * row;
+      keycap(key, left, y, 16);
+      txt(text, left + Math.min(118, gap * 0.3), y, Math.min(18, gap * 0.047), ui.cream, "left", 600, uiFont);
+    });
   });
+  txt("Sulge", keycap("Tab", x, H - 42, 16), H - 42, 18, ui.soft, "left", 600, uiFont);
 }
 
 function newGame() {

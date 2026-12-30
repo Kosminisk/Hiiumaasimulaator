@@ -5,7 +5,7 @@
 <p align="center"><b>Avatud maailma mäng Hiiumaast. Sõida, lenda, ratsuta ja päästa Selveri külmikud.</b></p>
 
 <p align="center">
-<a href="https://github.com/maidla63/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe"><b>Laadi alla Windowsile</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/maidla63/Hiiumaasimulaator/releases"><b>Windowsi väljalasked</b></a> &nbsp;·&nbsp;
 <a href="https://github.com/maidla63/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html"><b>Laadi alla brauserimäng</b></a> &nbsp;·&nbsp;
 <a href="docs/mangujuhend.md"><b>Mängujuhend</b></a>
 </p>
@@ -29,18 +29,26 @@ Kõik pildid on tehtud mängus.
 
 ## Alusta siit
 
-1. **Windows:** laadi alla `Hiiumaa.exe` või käivita mäng brauseris. Kui fail ei avane, vaata allolevat abi.
+1. **Windows:** laadi väljalasete lehelt alla `Hiiumaa.exe` või käivita mäng brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
+
+Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi.
+
+Windowsi EXE avab mängu oma WebView2 aknas. Kui WebView2 puudub, avaneb mäng vaikimisi brauseris. Brauseris salvestatud mänguseisu saab oma aknasse üle tuua varukoopiaga.
 
 ### Kui fail ei avane
 
 - **Brauser:** tee ülal lingil **Laadi alla brauserimäng** paremklõps ja vali **Salvesta link nimega…**. Salvesta fail nimega `Hiiumaa.html`, mitte `Hiiumaa.html.txt`. Ava allalaaditud fail brauseris (`Ctrl+O` või lohista see brauseriaknasse). GitHubi koodivaade ei käivita mängu.
-- **Windowsi hoiatus:** laadi EXE ainult selle hoidla [väljalasete lehelt](https://github.com/maidla63/Hiiumaasimulaator/releases), kui seal on EXE allalaadimine saadaval. Kui väljalaskel on `SHA256SUMS.txt`, käivita EXE kaustas PowerShellis `Get-FileHash .\Hiiumaa.exe -Algorithm SHA256` ja võrdle tulemust sama väljalaske `Hiiumaa.exe` reaga. Kui summa ei klapi või Windows blokeerib faili, ära ava seda. Kasuta selle asemel HTML-i. [Microsofti juhend Windowsi hoiatuste kohta](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app).
+- **Windowsi hoiatus:** laadi EXE ainult selle hoidla [väljalasete lehelt](https://github.com/maidla63/Hiiumaasimulaator/releases), kui see on saadaval. Kui väljalaskel on `SHA256SUMS.txt`, käivita EXE kaustas PowerShellis `Get-FileHash .\Hiiumaa.exe -Algorithm SHA256` ja võrdle tulemust sama väljalaske `Hiiumaa.exe` reaga. Kui summa ei klapi või Windows blokeerib faili, ära ava seda. Kasuta selle asemel HTML-i. [Microsofti juhend Windowsi hoiatuste kohta](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app).
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
+Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks vali reisipäevikus (**J**) **Laadi varukoopia alla** ja teises mängus **Taasta failist**.
+
 Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada menüüs **Esc → Graafika → Näita introt**. Säästlikus ja 2D-vaates kuvatakse ainult tiitel.
+
+Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. Seadetest toovad **Esc** ja **Tagasi** avamenüüsse.
 
 ## Mida saarel teha
 
@@ -84,7 +92,7 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 <details>
 <summary><b>Autod, liikumine ja teed</b></summary>
 
-Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. Mõlemas 3D-vaates saad ringi vaadata, kui hoiad hiire paremat nuppu all ja lohistad. Kolmandas isikus saad kaameraga teha täisringi: nurk jääb pärast nupu vabastamist paika ning tegelane või sõiduk ei pööra kaasa. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
+Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Hiire tundlikkust saad muuta menüüs **Esc → Juhtimine**. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
 
 **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
@@ -125,7 +133,7 @@ Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Selveri ees i
 <table>
 <tr>
 <td align="center" width="50%"><a href="https://github.com/nfinity2"><img src="https://github.com/nfinity2.png?size=120" width="80" alt="nfinity2"><br><b>nfinity2</b></a><br>pleo</td>
-<td align="center" width="50%"><a href="https://github.com/maidla63"><img src="https://github.com/maidla63.png?size=120" width="80" alt="Kosminisk"><br><b>Kosminisk</b></a></td>
+<td align="center" width="50%"><a href="https://github.com/maidla63"><img src="https://github.com/maidla63.png?size=120" width="80" alt="Kosminisk"><br><b>Kosminisk</b></a><br>maidla</td>
 </tr>
 </table>
 

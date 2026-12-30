@@ -2,7 +2,9 @@
 
 [Tagasi avalehele](../README.md)
 
-Ava Windows x64 arvutis Hiiumaa.exe või tänapäevases brauseris Hiiumaa.html. Internetti pole vaja. EXE salvestab mängu kasutaja rakenduste andmekausta ja avab selle vaikimisi brauseris. Mänguseis salvestub brauserisse, kui brauser seda lubab. Faili asukoha või brauseri muutmisel võib mäng alata algusest.
+Ava Windows x64 arvutis Hiiumaa.exe või tänapäevases brauseris Hiiumaa.html. Internetti pole vaja. EXE avab mängu oma aknas. Selleks kasutab see WebView2, mis on Windows 11-s ja enamikus Windows 10 arvutites olemas; kui seda pole, avaneb mäng vaikimisi brauseris. Oma aknal on eraldi salvestus: varasema brauserimängu seisu saad üle tuua varukoopiaga. Mänguseis salvestub brauserisse, kui brauser seda lubab. Faili asukoha või brauseri muutmisel võib mäng alata algusest.
+
+Avafilmi järel tuleb avamenüü: **Jätka mängu**, **Uus mäng** ja **Seaded**. Uus mäng küsib enne vana kustutamist kinnitust. Menüü saab välja lülitada seadetest, Graafika → Näita avamenüüd.
 
 3D-vaade vajab WebGL 2 tuge. Kui see puudub, avaneb 2D-kaart, kus saab läbida põhiülesande. Kasuta arvutit ja klaviatuuri.
 
@@ -35,7 +37,8 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | F ja H | Täisekraan ja rattakell |
 | K | Lülita tegelaste hääled sisse või välja |
 | F1 | Vaheta esimese ja kolmanda isiku vaadet ning nulli ringivaatamise nurk |
-| Hiire parem nupp + lohistamine | Vaata mõlemas 3D-vaates ringi. Kolmandas isikus saab kaamera ümber tegelase või sõiduki teha täisringi ja jääb nupu vabastamisel uue nurga alla |
+| Klõps mängupildi keskele või F2 | Lülita vaba hiirevaade sisse. Vaata mõlemas 3D-vaates ringi lihtsalt hiirt liigutades. Esc, F2, kaart ja menüüd vabastavad kursori. |
+| Hiire parem nupp + lohistamine | Vaba hiirevaate varuvariant, kui brauser ei luba hiirt lukustada. |
 | U | Hoia jalgsi all, et kükitada ja aeglaselt liikuda |
 | 8 | Kui telefon on kinni, sõida Samaaria riidepoodi. Ukse ees vajuta jalgsi E |
 | Ä | Sõida Kärdla autopoodi. Kohal vajuta uuesti Ä. USA klaviatuuril kasuta ülakoma |
@@ -45,7 +48,7 @@ Jalgsi kolmanda isiku vaade annab sprindil veidi rohkem ruumi ette näha. Sein t
 
 ## Seaded
 
-Vajuta mängus **Esc** või **,**. Seadetes seisavad ka missiooni, vangla ja sprindi kellad. Vali hiire või klahvidega **1**, **2**, **3** graafika, heli või juhtimine. Üles ja alla liikudes valid rea, vasakule ja paremale vajutades muudad väärtust. Naasmiseks vajuta **Esc** või vali **Jätka mängu**.
+Vajuta mängus **Esc** või **,**. Seadetes seisavad ka missiooni, vangla ja sprindi kellad. Vali hiire või klahvidega **1**, **2**, **3** graafika, heli või juhtimine. Üles ja alla liikudes valid rea, vasakule ja paremale vajutades muudad väärtust. Naasmiseks vajuta **Esc** või vali **Jätka mängu**. Hiirega ringivaatamise kiirust muuda **Juhtimine → Hiire tundlikkus**.
 
 - Graafika all saad muuta kvaliteeti, heledust ja ilma. Detailvaates saad eraldi sisse või välja lülitada peegeldused, ruumilise udu, valguskuma ja liikumishägu.
 - Heli all saad valida üldise helitugevuse ning mootori, heliefektide ja kõne tugevuse. Heliseaded toimivad ka 2D-vaates.
@@ -134,7 +137,7 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Tupikteed.** Sinine T-märk hoiatab tee lõpu eest. Punavalgete tõkete ja vilkurite juures pööra tagasi. Rambi peale sõida madalast otsast.
 - **Trahv missiooni ajal.** Saad jätkata samast kohast ja sama sõidukiga. Aeg jookseb edasi. Kui ülesanne nõuab politsei eest põgenemist, algab tagaajamine üheksa sekundi pärast uuesti.
 - **Automaatsõit.** Auto ja rolleri spidomeeter näitab kiirust ka automaatsõidu ajal.
-- **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale.
+- **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale. Autode omavaheline kokkupõrge arvestab kummagi kere pikkust, laiust ja pöördenurka. Külgriive korral ei kao kogu edasiliikumise hoog.
 - **Hüpped.** Rambi servalt läheb auto õhku ka väiksel kiirusel. Laugelt künkalt hüppamiseks võta hoogu. Rooli ja pidurda uuesti pärast maandumist.
 - **Autod.** Sinu punane BMW E36 seisab Selveri parklas. BMW kiirendus väheneb kiiruse kasvades. Täisgaasiks hoia korraga all W ja Shift. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad iga tähe eest 10 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
 - **Triiv.** Hoia kurvis Shifti ja W-d või tõmba Tühikuga käsipidurit, siis tuleb auto taga lahti. Keera vastu, et see tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 1 €, ühe triivi eest saab kuni 10 €. Rekord on kaardil.

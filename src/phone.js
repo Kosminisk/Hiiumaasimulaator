@@ -27,19 +27,49 @@ function poseHands(dt) {
   }
 }
 const phoneSize = { w: 300, h: 560 };
+// App icons on a 24 by 24 grid. A leading "+" means filled, the rest are outlines.
+const appIcons = {
+  star: "+M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z",
+  box: "M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9M7.7 5.3l8.5 4.5",
+  taxi: "M4 17v-4l2-5h12l2 5v4zM4 13h16M9.5 8V5h5v3M6 17v2.5M18 17v2.5M7.3 15h1.4M15.3 15h1.4",
+  bottle: "M10 3h4M10.5 3v5L8 11v10h8V11l-2.5-3V3M8 14h8",
+  paw: "+M12 12c3 0 5.5 3 5.5 5.6 0 3-3 2.6-5.5 2.6s-5.5.4-5.5-2.6C6.5 15 9 12 12 12zM5 9a2 2.5 0 1 0 .01 0zM9.3 4a2 2.5 0 1 0 .01 0zM14.7 4a2 2.5 0 1 0 .01 0zM19 9a2 2.5 0 1 0 .01 0z",
+  screen: "M3 5h18v11H3zM9 20h6M12 16v4M7 11l2.5-2.5L12 11l4-3.5",
+  fish: "M3 12c3-5 9-6 13-1l5-4v10l-5-4c-4 5-10 4-13-1zM7.5 11.5h.01",
+  bolt: "+M13.5 2 4.5 13.5h6L9.5 22l10-12.5h-6.5z",
+  spanner: "M14.5 6.5a4.5 4.5 0 0 1 5.8-3l-2.8 2.8.4 2 2 .4 1.3-1.3a4.5 4.5 0 0 1-6 4.8L7 20.5 3.5 17l8.3-8.2",
+  cog: "M12 8.5a3.5 3.5 0 1 0 .01 0zM12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1",
+  pin: "M12 21.5c-5-6-7-8.5-7-11.5a7 7 0 0 1 14 0c0 3-2 5.5-7 11.5zM12 7.5a2.5 2.5 0 1 0 .01 0z",
+  grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
+  pen: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5 17.5 10",
+  cross: "M5.5 5.5l13 13M18.5 5.5l-13 13",
+};
+const iconPaths = {};
+function drawIcon(name, x, y, size) {
+  const data = appIcons[name], path = iconPaths[name] ||= new Path2D(data.replace(/^\+/, ""));
+  ctx.save();
+  ctx.translate(x - size / 2, y - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.fillStyle = ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2;
+  ctx.lineCap = ctx.lineJoin = "round";
+  if (data[0] === "+") ctx.fill(path);
+  else ctx.stroke(path);
+  ctx.restore();
+}
 function phoneApps() {
   const next = storyDrives[s.story];
   const fb = ["0","Facebook","f","#176ae6"];
   const extra = classicMode
-    ? [["v", "Tegevused", "▦", "#7a5bd6"], ["j", "Päevik", "✎", "#c4603a"]]
-    : [["v", "Teeabi", "⚒", "#e08a2c"], ["j", "Töökoda", "⚙", "#5a6b75"]];
-  if (drive) return [["1", "Loobu tööst", "✕", "#c9393f"], ...extra, ["m", "Kaart", "⌖", "#3f8f6a"], fb];
+    ? [["v", "Tegevused", "grid", "#7a5bd6"], ["j", "Päevik", "pen", "#c4603a"]]
+    : [["v", "Teeabi", "spanner", "#e08a2c"], ["j", "Töökoda", "cog", "#5a6b75"]];
+  if (drive) return [["1", "Loobu tööst", "cross", "#c9393f"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb];
   return [
-    ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "★", next ? "#d9a024" : "#4b5a5e"],
-    ["2", "Kuller", "▣", "#3a7bd5"], ["3", "Takso", "T", "#e3b91f"], ["4", "Taararing", "♻", "#3f9a57"],
-    ["5", "Joonas · Pitsu", "🐾", "#ab6d3b"], ["6", "Joonas · IT", "⌁", "#3778a6"], ["7", "Kalapüük", "⚓", "#267f85"],
-    ["8", "Joonas · Aku", "ϟ", "#3c9869"],
-    ...extra, ["m", "Kaart", "⌖", "#3f8f6a"], fb,
+    ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "star", next ? "#d9a024" : "#4b5a5e"],
+    ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
+    ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
+    ["8", "Joonas · Aku", "bolt", "#3c9869"],
+    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb,
   ];
 }
 function phoneFrame() {
@@ -48,7 +78,7 @@ function phoneFrame() {
 }
 function appSpot(i) {
   const { x, y, w } = phoneFrame(), size = 56, gap = (w - 36 - size * 3) / 2;
-  return [x + 18 + (i % 3) * (size + gap), y + 196 + Math.floor(i / 3) * 83, size];
+  return [x + 18 + (i % 3) * (size + gap), y + 200 + Math.floor(i / 3) * 86, size];
 }
 function drawPhone(W, H) {
   if (phoneSlide < 0.02) return;
@@ -93,9 +123,14 @@ function drawPhone(W, H) {
   phoneApps().forEach(([key, name, icon, tone], i) => {
     const [u, v, size] = appSpot(i);
     box(u, v, size, size, tone, 17);
-    txt(icon, u + size / 2, v + 38, 28, "#fff", "center", 800);
-    box(u + size - 17, v - 6, 22, 21, "#f6f1e3", 7);
-    txt(key.toUpperCase(), u + size - 6, v + 10, 14, ui.solid, "center", 900);
+    const shine = ctx.createLinearGradient(0, v, 0, v + size);
+    shine.addColorStop(0, "rgba(255,255,255,.24)");
+    shine.addColorStop(1, "rgba(0,0,0,.14)");
+    box(u, v, size, size, shine, 17);
+    if (appIcons[icon]) drawIcon(icon, u + size / 2, v + size / 2, 31);
+    else txt(icon, u + size / 2, v + 40, 36, "#fff", "center", 800);
+    box(u + size - 15, v - 5, 20, 19, "#fff9ed", 6);
+    txt(key.toUpperCase(), u + size - 5, v + 9.5, 13, ui.solid, "center", 900);
     if (key==="0" && s.unread) {
       box(u-7,v-7,22,21,"#dc303c",8);
       txt(String(s.unread),u+4,v+9,13,"white","center",800);

@@ -367,7 +367,7 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
-  stopLookDrag();
+  releaseMouseLook();
   if (mapOpen) quiet();
   grab = null;
   ride.side = ride.spin = steerNow = 0;
@@ -380,23 +380,27 @@ function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
 }
-function hudClick(x, y) {
-  if (race) return;
+function hudClick(x, y, mouse = true) {
+  // Captured events may carry a stale cursor position over a menu or another action.
+  if (isMouseLookLocked() || race || keysOpen) return;
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
   if (s.jail) {
-    if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+    if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
     return;
   }
   if (intro) return skipIntro();
   if (shopClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
-  else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
   else if (px < 520 && py < 125) navigate();
+  else if (mouseLookRequest && !mouseLookRequest.cancelled) return;
+  else if (mouse && Math.abs(px - hudWidth / 2) < hudWidth * .28 &&
+           Math.abs(py - hudHeight * .48) < hudHeight * .26 && captureMouseLook()) return;
   else if (fireGadget() || punch()) return;
-  else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
+  else if (px > hudWidth / 2 - 220 && px < hudWidth / 2 + 420 && py > hudHeight - 215) act();
   else wide = !wide;
 }
 let hudWidth = 1440,
@@ -410,7 +414,7 @@ function resize() {
     : Math.min(1.5, devicePixelRatio, 1680 / innerWidth);
   renderer.setSize(innerWidth * scale, innerHeight * scale, false);
   resizePost(renderer.domElement.width, renderer.domElement.height);
-  hudWidth = Math.max(1280, 850 * aspect);
+  hudWidth = Math.max(1280, 850 * aspect) / prefs.hud;
   hudHeight = hudWidth / aspect;
 }
 function quality(low) {

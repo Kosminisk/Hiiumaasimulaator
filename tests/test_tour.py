@@ -5,6 +5,53 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
+def install_pointer_lock_double(page):
+    """Keep browser permission policy out of the input test, not the gameplay handlers."""
+    page.evaluate("""() => {
+        const old = {
+            element: Object.getOwnPropertyDescriptor(document, "pointerLockElement"),
+            exit: Object.getOwnPropertyDescriptor(document, "exitPointerLock"),
+            request: Object.getOwnPropertyDescriptor(canvas, "requestPointerLock"),
+        };
+        const state = window.pointerLockTest = {
+            element: null, calls: 0, mode: "accept", pending: null,
+            report(element) {
+                state.element = element;
+                document.dispatchEvent(new Event("pointerlockchange"));
+            },
+            restore() {
+                for (const [object, name, descriptor] of [
+                    [document, "pointerLockElement", old.element],
+                    [document, "exitPointerLock", old.exit],
+                    [canvas, "requestPointerLock", old.request],
+                ]) {
+                    if (descriptor) Object.defineProperty(object, name, descriptor);
+                    else delete object[name];
+                }
+                delete window.pointerLockTest;
+            },
+        };
+        Object.defineProperty(document, "pointerLockElement", {
+            configurable: true, get: () => state.element,
+        });
+        Object.defineProperty(document, "exitPointerLock", {
+            configurable: true, value: () => state.report(null),
+        });
+        Object.defineProperty(canvas, "requestPointerLock", {
+            configurable: true,
+            value: () => {
+                state.calls++;
+                if (state.mode === "throw") throw new Error("Unsupported");
+                if (state.mode === "reject") return Promise.reject(new Error("Denied"));
+                if (state.mode === "pending") return new Promise(resolve => {
+                    state.pending = () => { state.report(canvas); resolve(); };
+                });
+                return Promise.resolve().then(() => state.report(canvas));
+            },
+        });
+    }""")
+
+
 def test_tour():
     game = Path(__file__).resolve().parents[1] / "Hiiumaa.html"
     with sync_playwright() as pw:
@@ -14,7 +61,7 @@ def test_tour():
         )
         page = browser.new_page(viewport={"width": 800, "height": 500})
         # These scenarios test gameplay, not the startup film.
-        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false})")
+        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false, menu:false})")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         # No GPU frames or intervening physics ticks between G and R. Serve
@@ -144,6 +191,103 @@ def test_tour():
         )
         ev("advanceWalk(50)")
         assert ev("Math.abs(velocity) < .05"), "Releasing W must bring the hero to rest"
+        press("F1")
+        press("F1")
+        # Pointer lock is permission-dependent on headless browsers. Keep the
+        # OS part deterministic while exercising the real canvas and key input.
+        install_pointer_lock_double(page)
+        ev("""() => {
+            Object.assign(s, { x: 822, y: 246, foot: true, car: false, ride: false, scooter: false });
+            yaw = camYaw = velocity = 0;
+            gait.yaw = null;
+            wide = false;
+            pointerLockTest.punch = punch;
+            pointerLockTest.punches = 0;
+            punch = (...args) => { pointerLockTest.punches++; return pointerLockTest.punch(...args); };
+            window.moveFreeMouse = (x, y=0) => {
+                canvas.dispatchEvent(new MouseEvent("mousemove", {
+                    bubbles: true, movementX: x, movementY: y, buttons: 0,
+                }));
+            };
+            finishLook();
+        }""")
+        page.mouse.click(760, 50)
+        assert ev("phone && pointerLockTest.calls === 0"), "Normal HUD clicks must not request pointer lock"
+        press("p")
+        page.mouse.click(400, 245)
+        assert ev("document.pointerLockElement === canvas && pointerLockTest.calls === 1"), (
+            "A neutral canvas click should activate free mouse look"
+        )
+        page.mouse.click(400, 245)
+        page.mouse.click(760, 50)
+        assert ev("!wide && !phone && !mapOpen && !pointerLockTest.punches && pointerLockTest.calls === 1"), (
+            "Activating or clicking during mouse lock must not punch, zoom, or open a HUD overlay"
+        )
+        # The clicks above moved the locked mouse. Start from straight ahead.
+        ev("orbitLook.azimuth = orbitLook.pitch = orbitLook.toAzimuth = orbitLook.toPitch = 0")
+        ev("moveFreeMouse(262); finishLook()")
+        assert ev("orbitLook.azimuth > 1.53 && orbitLook.azimuth < 1.62 && Math.abs(yaw) < .01"), (
+            "Relative mouse movement with no button held must turn the camera, not the idle hero"
+        )
+        page.keyboard.down("w")
+        ev("advanceWalk(60)")
+        page.keyboard.up("w")
+        assert ev("s.x > 824.6 && Math.abs(s.y - 246) < .85 && Math.abs(angleGap(yaw, pi/2)) < .22"), (
+            "W must follow the freely aimed camera"
+        )
+        assert ev("""() => {
+            const aim = orbitLook.azimuth;
+            moveFreeMouse(1047);
+            finishLook();
+            return Math.abs(angleGap(orbitLook.azimuth, aim)) < .01;
+        }"""), "Free mouse look must support a full turn without a yaw limit"
+        press("Escape")
+        assert ev("!document.pointerLockElement && !optionsPanel.open"), (
+            "Escape should release the mouse without opening the pause menu on the same press"
+        )
+        assert ev("""() => {
+            const before = orbitLook.toAzimuth;
+            moveFreeMouse(80);
+            return before === orbitLook.toAzimuth;
+        }"""), "An unlocked cursor must not turn the camera"
+        press("F2")
+        assert ev("document.pointerLockElement === canvas")
+        press("m")
+        assert ev("mapOpen && !document.pointerLockElement"), "Opening the map must release mouse lock"
+        press("m")
+        assert ev("!mapOpen && !document.pointerLockElement"), "Closing the map must not recapture the mouse"
+        press("F2")
+        assert ev("document.pointerLockElement === canvas")
+        press("p")
+        assert ev("phone && !document.pointerLockElement"), "Opening the phone must release mouse lock"
+        press("p")
+        ev("pointerLockTest.mode = 'pending'")
+        press("F2")
+        assert ev("!!pointerLockTest.pending && !document.pointerLockElement")
+        press("m")
+        ev("pointerLockTest.pending()")
+        assert ev("mapOpen && !document.pointerLockElement"), "A late request must not lock an open map"
+        press("m")
+        ev("pointerLockTest.mode = 'accept'")
+        press("F2")
+        assert ev("document.pointerLockElement === canvas")
+        press("F2")
+        assert ev("!document.pointerLockElement"), "F2 should toggle free mouse look off as well"
+        ev("pointerLockTest.mode = 'reject'")
+        press("F2")
+        assert ev("!document.pointerLockElement"), "A denied browser request must leave the cursor free"
+        ev("pointerLockTest.mode = 'throw'")
+        press("F2")
+        assert ev("!document.pointerLockElement"), "A synchronous API failure must leave the cursor free"
+        ev("Object.defineProperty(canvas, 'requestPointerLock', {configurable: true, value: undefined})")
+        press("F2")
+        assert ev("!document.pointerLockElement"), "A browser without pointer lock must still support the game"
+        press("F1")
+        press("F1")
+        right_drag(240, 0)
+        ev("finishLook()")
+        assert ev("orbitLook.azimuth > 1.35"), "Right-button drag must still work when locking fails"
+        ev("punch = pointerLockTest.punch; pointerLockTest.restore()")
         press("F1")
         press("F1")
         ev("""() => {

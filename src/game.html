@@ -522,6 +522,7 @@
       red = "#cb4839",
       green = "#167559";
     let ctx = c;
+    const uiFont = '"Segoe UI",system-ui,Arial,sans-serif', uiTitle = '"Arial Black","Segoe UI",Arial,sans-serif';
     function box(x, y, w, h, color, r = 0) {
       ctx.beginPath();
       ctx.roundRect(x, y, w, h, r);
@@ -555,7 +556,7 @@
       color = ink,
       align = "left",
       weight = 700,
-      font = "Arial",
+      font = uiFont,
     ) {
       ctx.font = weight + " " + size + "px " + font;
       ctx.textAlign = align;
@@ -947,12 +948,47 @@
       face = 1,
       spin = 0,
       reset = false;
-    try {
-      Object.assign(s, JSON.parse(localStorage.hiiu1 || "{}"));
-      s.damage = savedDamage(s.damage);
+    function backupLocalState() {
+      try { localStorage.hiiu1backup = localStorage.hiiu1; } catch {}
+    }
+    function readLocalState(raw) {
+      const defaults = state(), data = JSON.parse(raw);
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
+      // Preserve optional fields from older and newer saves, but never install a
+      // partial or wrong-typed state before the early startup checks succeed.
+      const game = { ...defaults, ...data };
+      const original = JSON.stringify(game);
+      for (const [key, fallback] of Object.entries(defaults)) {
+        if (["carAt", "x", "y"].includes(key)) continue;
+        const value = game[key];
+        if (Array.isArray(fallback) ? !Array.isArray(value) :
+            fallback !== null && (typeof value !== typeof fallback ||
+              (typeof fallback === "number" && !Number.isFinite(value)))) game[key] = fallback;
+      }
+      const onMap = (x, y) => Number.isFinite(x) && x >= 0 && x <= 1100 &&
+        Number.isFinite(y) && y >= 0 && y <= 900;
+      const parked = game.carAt;
+      if (!Array.isArray(parked) || parked.length !== 3 || !onMap(parked[0], parked[1]) || !Number.isFinite(parked[2])) {
+        game.carAt = defaults.carAt;
+        game.car = false;
+      }
+      if (!onMap(game.x, game.y)) [game.x, game.y] = game.car ? game.carAt : [defaults.x, defaults.y];
+      if (!Number.isInteger(game.stage) || game.stage < 0 || game.stage > 5) game.stage = defaults.stage;
+      game.seen = game.seen.filter((i) => Number.isInteger(i) && i >= 0 && i < places.length);
+      if (game.gems != null && !Array.isArray(game.gems)) delete game.gems;
+      if (game.times != null && !Array.isArray(game.times)) delete game.times;
+      const look = game.carLook;
+      if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
+          (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
+      game.damage = savedDamage(game.damage);
+      if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
-      if (s.carAt[0] === 773.6 && s.carAt[1] === 247.8) s.carAt[2] = Math.PI;
-    } catch {}
+      if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
+      return game;
+    }
+    try {
+      if (localStorage.hiiu1 != null) s = readLocalState(localStorage.hiiu1);
+    } catch { backupLocalState(); }
     function save() {
       try {
         // At sea or in the air the last dry place is saved.
@@ -1509,7 +1545,7 @@
         txt(message, 625, 47, 21, paper, "center");
       }
     }
-    window.onkeydown = (e) => {
+    function gameKey(e) {
       // Synthetic events directed at window can reach this handler before capture.
       if (openingActive) return skipOpening(e);
       if (e.repeat && openingKey === e.key) { e.preventDefault(); return; }
@@ -1610,6 +1646,11 @@
         else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");
       }
+    }
+    window.onkeydown = (e) => {
+      if (mouseLookKey(e)) return;
+      gameKey(e);
+      syncMouseLook();
     };
     window.onkeyup = (e) => {
       if (openingKey === e.key) openingKey = null;
@@ -1622,7 +1663,8 @@
         x = ((e.clientX - r.left) * 1440) / r.width,
         y = ((e.clientY - r.top) * 940) / r.height;
       if (!mapOpen) {
-        hudClick(x, y);
+        hudClick(x, y, e.pointerType !== "touch");
+        syncMouseLook();
         return;
       }
       if (renderer) {
@@ -1667,6 +1709,25 @@
       else go(x, y - 45);
     };
     /* SCRIPTS */
+    // The journal limits and helmet palette are available only after the scripts.
+    const savedJournal = s.journal;
+    if (savedJournal != null && (
+      !Number.isInteger(savedJournal.task) || savedJournal.task < 0 || savedJournal.task > total ||
+      !Number.isInteger(savedJournal.round) || savedJournal.round < 0 || savedJournal.round >= rounds ||
+      !Number.isFinite(savedJournal.seconds) || savedJournal.seconds < 0 ||
+      !Array.isArray(savedJournal.finished) || savedJournal.finished.length !== savedJournal.task ||
+      !savedJournal.finished.every(n => Number.isInteger(n) && n >= 0)
+    )) {
+      backupLocalState();
+      delete s.journal;
+    } else if (savedJournal && savedJournal.paint !== savedPaint(savedJournal)) {
+      backupLocalState();
+      savedJournal.paint = 0;
+    }
+    if (s.story !== savedStory(s.story)) {
+      backupLocalState();
+      s.story = savedStory(s.story);
+    }
     Object.assign(s, bmwSave(s));
     setupWorld();
     if(renderer){wildlife.setup();setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
@@ -1675,9 +1736,12 @@
     restorePrison();
     applyHelmet();
     beginOpening();
+    beginMenu();
     let last = 0;
     function frame(ms) {
+      syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
+      if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
       if (optionsPanel.open || workPanel) { requestAnimationFrame(frame); return; }
       clock = Math.max(last, (ms - pausedMillis) / 1000);
       const dt = Math.min(0.1, clock - last);

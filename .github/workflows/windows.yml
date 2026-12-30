@@ -1,0 +1,43 @@
+# Opens the EXE on real Windows and keeps a picture of what it shows.
+name: Windows window
+on:
+  pull_request:
+    paths: [launcher.zig, launcher.rc, launcher-version.rc, tools/build.sh, vendor/**, .github/workflows/windows.yml]
+permissions:
+  contents: read
+jobs:
+  open:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ziglang==0.13.0
+      - name: Build the EXE
+        shell: bash
+        run: ZIG="python -m ziglang" sh tools/build.sh
+      - name: Open the game and look at it
+        shell: pwsh
+        run: |
+          $game = Start-Process .\Hiiumaa.exe -PassThru
+          Start-Sleep 45
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$PWD\window.png")
+          $game.Refresh()
+          if ($game.HasExited) { throw "The program closed by itself or fell back to the browser" }
+          if ($game.MainWindowTitle -ne "Hiiumaa simulaator") { throw "Unexpected window: $($game.MainWindowTitle)" }
+          $views = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object CommandLine -like "*HiiumaaSimulator*"
+          if (-not $views) { throw "WebView2 is not showing the game" }
+          $null = $game.CloseMainWindow()
+          if (-not $game.WaitForExit(15000)) { throw "The program did not close" }
+          if ($game.ExitCode) { throw "Exit code $($game.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-picture
+          path: window.png

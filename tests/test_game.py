@@ -62,17 +62,57 @@ with sync_playwright() as pw:
             return !keys.w;
             function weatherSnapshot() { return [s.islandSeconds,prefs.weather,typeof islandTime === 'function' ? islandTime() : null]; }
         }""")
+        opening.evaluate("Object.assign(s, {story:3, money:77}); save()")
         opening.reload(timeout=120000)
         assert opening.evaluate("""() => {
             if (!openingActive) return false;
             canvas.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true}));
             return openingSkipped;
         }""")
+        # The main menu follows the film. It keeps its keys, holds the clock and asks before erasing.
+        opening.wait_for_function("startPanel.open")
+        play = opening.locator('#start [data-do="play"]')
+        assert play.inner_text().startswith("Jätka mängu")
+        at = opening.evaluate("[clock,s.x,s.y,s.money]")
+        opening.keyboard.press("w")
+        opening.keyboard.press("p")
+        opening.locator('#start [data-do="settings"]').click()
+        assert opening.evaluate("optionsPanel.open && !phone")
+        opening.wait_for_function("getComputedStyle(startPanel).visibility === 'hidden'")
+        # Observe the real Escape in the same event, before a queued close event or a frame.
+        opening.evaluate("""() => window.addEventListener("keydown", () => {
+            window.menuReturn = [startPanel.open && !optionsPanel.open,
+                getComputedStyle(startPanel).visibility, document.activeElement.dataset.do];
+        }, {once:true})""")
+        opening.keyboard.press("Escape")
+        assert opening.evaluate("window.menuReturn") == [True, "visible", "settings"]
+        assert opening.evaluate("[clock,s.x,s.y,s.money]") == at
+        # The focused button also reopens settings; the on-screen Back takes the same route.
+        opening.keyboard.press("Enter")
+        assert opening.evaluate("optionsPanel.open")
+        opening.locator("#options .resume").click()
+        assert opening.evaluate("!optionsPanel.open && document.activeElement.dataset.do === 'settings'")
+        opening.keyboard.press("ArrowUp")
+        opening.keyboard.press("ArrowUp")
+        assert play.evaluate("button => document.activeElement === button")
+        opening.keyboard.press("Enter")
+        assert opening.evaluate("!startPanel.open"), "Enter did not close the startup menu"
+        assert opening.evaluate("[s.story,s.money]") == [3, 77], "Continue changed the loaded save"
+        assert opening.evaluate("[JSON.parse(localStorage.hiiu1).story,JSON.parse(localStorage.hiiu1).money]") == [3, 77]
+        opening.wait_for_function("clock > 0", timeout=60000)
+        opening.reload(timeout=120000)
+        opening.keyboard.press("Enter")
+        opening.wait_for_function("startPanel.open")
+        fresh = opening.locator('#start [data-do="fresh"]')
+        fresh.click()
+        assert opening.evaluate("startPanel.open && s.story === 3")
+        fresh.click()
+        assert opening.evaluate("!startPanel.open && s.story === 0 && s.stage === 0")
         assert not opening_errors, opening_errors
         opening.close()
         page = browser.new_page(viewport={"width": 960, "height": 627})
         # These scenarios test gameplay, not the startup film.
-        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false})")
+        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false, menu:false})")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script(path=os.path.join(root,"tests","solve_bench.js"))
@@ -92,6 +132,17 @@ with sync_playwright() as pw:
         assert page.evaluate("prefs.engine===.95")
         page.locator("#options .reset").click()
         assert page.evaluate("prefs.engine===1")
+        # The interface group resizes the screen texts and the minimap, and reset restores them.
+        if "disable" not in mode:
+            page.keyboard.press("4")
+            wide = page.evaluate("hudWidth")
+            page.locator('[data-option="hud"] input').press("ArrowRight")
+            page.locator('[data-option="map"] .next').click()
+            assert page.evaluate("prefs.hud===1.05 && prefs.map===1 && mini.w===366")
+            assert abs(page.evaluate("hudWidth") - wide / 1.05) < .01
+            page.locator("#options .reset").click()
+            page.locator("#options .reset").click()
+            assert page.evaluate("prefs.hud===1 && mini.w===282 && hudWidth") == wide
         page.keyboard.press("Escape")
         assert page.evaluate("!optionsPanel.open && !keys.w")
         if "disable" not in mode:
@@ -342,6 +393,9 @@ with sync_playwright() as pw:
                 s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
                 if(storyDrives.length!==67||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
+                // Every later story is spoken from the offer to the ending.
+                for(const {title,offer,steps} of storyDrives.slice(28))for(const line of [offer,steps.at(-1).say])
+                    if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+title)
                 if(storyDrives[27].title!=='Kadunud paat'||storyDrives[28].title!=='Meretähe hommik')throw Error('Original chapter order changed')
                 const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
                 if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
@@ -418,6 +472,14 @@ with sync_playwright() as pw:
                             updateMissions(.3);
                             craft=null;
                             if(drive?.steps[drive.step]===step)throw Error('The binocular view did not find the boat');
+                            const report=drive?.steps[drive.step];
+                            if(!report?.reportBoat)throw Error('Missing boat report');
+                            if(s.car)leaveCar();
+                            s.ride=s.scooter=false;s.foot=true;
+                            boardLadder();craft.up=.01;keys={s:true};climbLadder(.02);keys={};
+                            if(craft||dist(tower.x+tower.stand+.1,tower.z)>.001)throw Error('Did not return to the ladder foot');
+                            updateMissions(.02);
+                            if(drive?.steps[drive.step]!==report||s.money!==before)throw Error('Boat report completed at the ladder foot');
                         }else if(step.work){
                             updateMissions(.02)
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
@@ -594,6 +656,17 @@ with sync_playwright() as pw:
                 for(let i=0;i<4;i++)islandKey('j')
                 if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
                 s.car=false
+                // Vehicle bodies use oriented outlines, not a circle around the centre.
+                const ownHull=vehicleFootprint(myCar,754,270,0)
+                const van=findPlate('612 KAU')
+                const vanNose=vehicleFootprint(van,754,265.45,0)
+                const nose=vehicleContact(ownHull,vanNose)
+                if(!nose||nose.nz<.99||nose.depth<=0)throw Error('Van nose overlap missed')
+                if(vehicleContact(ownHull,vehicleFootprint(van,756.27,270,0)))throw Error('False hit next to the van')
+                const turnVan=vehicleContact(ownHull,vehicleFootprint(van,756.27,270,pi/2))
+                if(!turnVan||turnVan.nx>-.99)throw Error('Rotated van not detected')
+                const separated={...ownHull,x:ownHull.x+turnVan.nx*(turnVan.depth+.025),z:ownHull.z+turnVan.nz*(turnVan.depth+.025)}
+                if(vehicleContact(separated,vehicleFootprint(van,756.27,270,pi/2)))throw Error('Vehicle separation left an overlap')
                 // No building or parked car stands on the asphalt.
                 for(const [x,z,w,d] of obstacles)for(const a of [-1,0,1])for(const b of [-1,0,1])
                     if(offRoad(x+a*w,z+b*d)<3)throw Error('On the road: '+x+' '+z)
@@ -1365,6 +1438,68 @@ with sync_playwright() as pw:
             assert page.evaluate("s.foot && yaw===pi && camYaw===pi")
         page.keyboard.press("1")
         assert page.evaluate("!s.jail && s.money===11 && prison.bars[2]<0 && dist(jailhouse[0],jailhouse[1]+20)<.1")
+        # A partial, valid-JSON save must boot without discarding healthy progress.
+        page.add_init_script("""if (sessionStorage.nextSave != null) {
+            localStorage.hiiu1=sessionStorage.nextSave;
+            delete sessionStorage.nextSave;
+        }""")
+        page.evaluate("""sessionStorage.nextSave=JSON.stringify({
+            x:null, y:9999, stage:999, car:true, carAt:[null,247.8,0], carLook:{plate:'broken'},
+            seen:null, gems:{}, times:1, money:"cash", story:6,
+            bmws:["e46"], outfits:[0,2], outfit:2, tune:3,
+            journal:{task:12,round:0,seconds:0,finished:[],paint:999}
+        })""")
+        page.reload(timeout=120000)
+        assert page.evaluate("""() => {
+            const p=progress();
+            return !s.car && s.carAt.length===3 && s.carAt[0]===773.6 && s.carAt[1]===247.8 &&
+                dist(754,270)<4 && s.stage===0 && s.seen.length===0 && s.money===3 &&
+                !s.carLook && !s.gems?.length && !s.times && p.task===0 && p.paint===0 &&
+                s.story===6 && s.bmws.includes("e46") && s.outfits.includes(2) &&
+                s.outfit===2 && s.tune===3;
+        }""")
+        # Keep the exact broken text, including invalid JSON.
+        page.evaluate("sessionStorage.nextSave=' { broken '")
+        page.reload(timeout=120000)
+        assert page.evaluate("localStorage.hiiu1backup===' { broken ' && s.money===3 && s.story===0")
+
+        # A newer story count and a bad colour must not erase the diary.
+        original = page.evaluate("""sessionStorage.nextSave=JSON.stringify({
+            stage:5, story:999, money:487, bmws:["e46"], outfits:[0,2], outfit:2,
+            damage:{"036 HIU":34, broken:101},
+            journal:{task:6,round:2,seconds:190,finished:[10,20,30,40,50,60],pins:6,paint:999}
+        }, null, 2)""")
+        page.reload(timeout=120000)
+        assert page.evaluate("localStorage.hiiu1backup") == original
+        assert page.evaluate("""() => {
+            const p=progress();
+            const copy=validateAlbum({version:1,game:{...s,story:999,journal:{...p,paint:-1}}});
+            return p.paint===0 && p.seconds>=190 && p.task===6 && p.round===2 &&
+                s.story===storyDrives.length && copy.story===s.story &&
+                copy.journal.paint===0 && copy.journal.task===6;
+        }""")
+        page.evaluate("progress().paint=1; journal()")
+        with page.expect_download() as downloaded:
+            page.get_by_text("Laadi varukoopia alla", exact=True).click()
+        page.evaluate("sessionStorage.nextSave=JSON.stringify({money:10,story:1})")
+        page.reload(timeout=120000)
+        assert page.evaluate("s.money===10 && s.story===1 && progress().task===0")
+        page.evaluate("journal()")
+        restore = page.get_by_text("Taasta failist", exact=True)
+        with page.expect_file_chooser() as picker:
+            restore.click()
+        picker.value.set_files(downloaded.value.path())
+        page.get_by_text("Asenda praegune mänguseis?", exact=True).wait_for()
+        restore.click()
+        page.reload(timeout=120000)
+        assert page.evaluate("""() => {
+            const p=progress();
+            return s.story===storyDrives.length && s.money===487 && s.bmws.includes("e46") &&
+                s.outfits.includes(2) && s.outfit===2 && s.damage["036 HIU"]===34 &&
+                !("broken" in s.damage) && p.task===6 && p.round===2 && p.paint===1 &&
+                p.seconds>=190 && p.finished.join()==="10,20,30,40,50,60";
+        }""")
+        assert page.evaluate("localStorage.hiiu1backup") == original
         assert not errors, errors
         print("OK", mode)
         browser.close()

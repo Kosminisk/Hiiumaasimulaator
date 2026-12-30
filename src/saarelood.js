@@ -208,7 +208,7 @@ storyDrives.push(
     steps: [
       { text: "Roni Kõpu rõdule. Ava E-ga binokkel ja otsi merelt punast paati", to: 4, scopeBoat: true,
         say: "Majakavaht • Meretäht on leitud! Tule alla ja ütle, kus sa teda nägid." },
-      { text: "Mine alla ja teata leiust majakavahile", to: 4, foot: true, reportBoat: true,
+      { text: "Mine alla ja teata leiust majakavahile", to: 4, foot: true, stop: true, reportBoat: true,
         say: "Majakavaht • Sain suuna kätte. Saadan sadamasse teate, aitäh." },
     ],
   },

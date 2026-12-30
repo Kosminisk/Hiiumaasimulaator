@@ -730,13 +730,13 @@ function drawBubble(W, H) {
     if (bubble.shout) shade(bubble.text,W/2,H*.71,21,ui.gold,"center",800);
     return;
   }
-  ctx.font = "700 19px Arial";
+  ctx.font = "700 19px " + uiFont;
   const w = ctx.measureText(bubble.text).width + 34,
     x = Math.max(w / 2 + 12, Math.min(W - w / 2 - 12, ((p.x + 1) / 2) * W)),
     y = Math.max(190, ((1 - p.y) / 2) * H - 26);
   box(x - w / 2, y - 24, w, 42, "#fff9e9", 13);
   line([[x - 8, y + 17], [x + 8, y + 17], [x, y + 29]], "#fff9e9", 0, true);
-  txt(bubble.text, x, y + 4, 19, ink, "center");
+  txt(bubble.text, x, y + 4, 19, ink, "center", 700, uiFont);
 }
 function makeBeggars() {
   for (const b of beggars) {

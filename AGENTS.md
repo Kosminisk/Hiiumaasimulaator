@@ -26,7 +26,7 @@ Read both sides and keep the intent of both. Never take a whole file from one si
 
 ## Files
 
-Run commands from the repository root. Game sources below are under `src/`, tests under `tests/`, and scripts under `tools/`. Three.js and its licence are in `vendor/`. Player instructions and screenshots live in `docs/`. The pictures in `README.md` are in `docs/pildid/`, taken in the game without the on-screen texts. Keep `launcher.zig` beside `Hiiumaa.html` at the root so Zig can embed the packed game.
+Run commands from the repository root. Game sources below are under `src/`, tests under `tests/`, and scripts under `tools/`. Three.js, `WebView2Loader.dll` (Microsoft.Web.WebView2 1.0.4443.33 from NuGet) and their licences are in `vendor/`. Player instructions and screenshots live in `docs/`. The pictures in `README.md` are in `docs/pildid/`, taken in the game without the on-screen texts. Keep `launcher.zig` beside `Hiiumaa.html` at the root so Zig can embed the packed game.
 
 | File | What it is |
 |---|---|
@@ -34,6 +34,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `work.js`, `workbench.js`, `shoproom.js` | Mission task dialog, controls and Selver checkout scenery. Browser tests use `tests/solve_bench.js` |
 | `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
 | `opening.js` | Startup film, isolated from the mission intro and the game clock; original WebAudio sound when autoplay is allowed |
+| `menu.html`, `menu.js` | Main menu after the startup film. The game clock starts when it closes. Tests turn it off with `menu:false` in `localStorage.hiiuSettings` |
 | `game.html` | Source: data, rules, quest, input, 2D map |
 | `view.js` | First-person view, mouse look, crouch and cockpit |
 | `square.js`, `wardrobe.js` | Kärdla square, Samaaria fitting room and outfit ownership |
@@ -104,7 +105,7 @@ Search for these names, since line numbers move.
 | In the other files | Look for |
 |---|---|
 | Height of the ground, distance to road or shore | `ground`, `roadGap`, `shoreGap` in `look.js` |
-| Terrain, water, roads, trees, meadow | `makeTerrain`, `makeWater`, `makeRoads`, `makeTrees`, `makeMeadow` in `look.js` |
+| Terrain, water, roads, trees, meadow | `makeTerrain`, `makeWater`, `makeRoads`, `makeTrees` (shapes in `treeModels`, needles in `leafAtlas`, `barkTexture`), `makeUnderPlants`, `makeMeadow` in `look.js` |
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
 | Cars | `e36`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js` |
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
@@ -139,6 +140,8 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
 - **A recorded movement:** add a clip to `clips` in `tools/make_moves.py`, run it, then `playMove(person, "name", dt)` each frame. `person` returns what it needs, and `heroRig()` gives the same for the hero. `getUpBack` and `getUpFront` are ready for getting up after a fall. Keep the CMU credit at the top of `moves.js`.
 - **A spoken line:** write it as `Name • text`, give new speakers a voice in `cast` in `make_voices.py`, run `python3 tools/make_voices.py`, then `python3 tools/pack.py`. Lines without a clip stay silent.
+- **A setting:** add one row to `groups` in `settings.js` and read it as `prefs.id`. The comment above `sections` explains the fields and how to add a group.
+- **Screen texts:** use the colours in `ui` and the fonts `uiFont` and `uiTitle`. `keycap`, `promptRow`, `title` and `goalCard` in `hud.js` draw the shared shapes, and `appIcons` in `phone.js` holds the phone icons.
 - **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab and 1–4. J and V are for the journal and its activities. Escape and comma open settings during play.
 
 ## Agreed limits
@@ -150,6 +153,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 
 - The same geometry many times over: use `InstancedMesh`, split into areas so that areas out of view are skipped.
 - Merge the parts of a model with `compact`. Each material is one draw call.
+- Tree models use `ownRandom`, and `makeTrees` sets `lookSeed` before planting. Keep both, or every tree on the island moves.
 - Give far objects a cheaper version. Trees switch to flat pictures at 46 m, terrain has two detail levels, and grass only exists around the camera.
 - Put anything expensive behind `lite`, which the Q key and slow computers turn on.
 - Keep the CC0 panorama and coastal rocks embedded for offline play. Don't add downloaded models or pictures without checking the licence and the file size.
@@ -177,13 +181,17 @@ The test starts its own web server and plays the quest in 3D and in 2D. It tests
 
 ## Automatic game releases
 
-The publishing jobs use the stable GitHub repository ID so transfers do not disable them. For a tagged release add Estonian notes under `docs/releases/vX.Y.Z.md`, test and build the game, then push the matching version tag when authorized. `release.yml` verifies that the EXE embeds the HTML before attaching both and SHA256SUMS.txt.
+The publishing jobs use the stable GitHub repository ID so transfers do not disable them. For a tagged release add Estonian notes under `docs/releases/vX.Y.Z.md`, test and build the game, then push the matching version tag when authorized. `release.yml` verifies that the EXE embeds the HTML before attaching both, the bundled WebView2 licence, SHA256SUMS.txt and Hiiumaa-vX.Y.Z.zip. The ZIP contains the downloads and their checksums. The separate checksum file also covers the ZIP. Existing releases (including drafts) only receive missing files. Run `python tests/test_release_workflow.py` to test publishing offline with Bash, jq and sha256sum.
 
 The owner enabled automatic publishing in `.github/workflows/check.yml` for `maidla63/Hiiumaasimulaator`. Keep work in draft until ready. After the read-only game tests, the separate publish job can push the tested merge and an EXE-only commit to main for same-repository, non-draft game PRs by Kosminisk, nfinity2 and maidla63. It also checks the EXE on main pushes. Workflow, launcher and other out-of-scope changes need manual review. If the branch or base moves, rerun checks on an up-to-date PR. Do not force-push.
 
 ## Windows EXE
 
+`launcher.rc` embeds the launcher icon from `hiiumaa.ico`; it does not change in-game graphics.
+
 `Hiiumaa.exe` contains a copy of `Hiiumaa.html`, so the committed EXE is out of date after a game change until it is rebuilt. GitHub Actions builds a fresh one for every pull request and for `main`; download it from the run's artifacts.
+
+`launcher-version.rc` supplies the Windows file and product details. Before a new `vX.Y.Z` tag, update both `HIU_VERSION_NUM` (`X,Y,Z,0`) and `HIU_VERSION_TEXT` (`"X.Y.Z"`), rebuild, and verify the version in the EXE's Windows Properties → Details.
 
 Update the committed EXE only when your user asks for a release: branch from the latest `main`, run `sh tools/build.sh` (Zig 0.13.0), and commit only the EXE. Without Zig installed:
 
@@ -191,6 +199,8 @@ Update the committed EXE only when your user asks for a release: branch from the
 python -m pip install ziglang==0.13.0
 ZIG="python -m ziglang" sh tools/build.sh
 ```
+
+After building the versioned EXE, run `ISCC.exe tools\installer.iss` on Windows with Inno Setup 6. The optional per-user installer in `dist/Hiiumaa-Setup.exe` inherits the EXE version. Keep generated installers out of Git. Run `tests\test_installer.ps1` with ISCC on PATH to compile and check the version without installing. On a disposable Windows account, check the Start shortcut, both desktop shortcut choices and that uninstall keeps the shared WebView profile unless deletion is confirmed.
 
 ## Review guidelines
 
