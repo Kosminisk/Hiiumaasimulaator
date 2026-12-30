@@ -149,6 +149,7 @@ function horseModel(g, moving) {
     }
   }
 }
+const helmets = [];
 function player() {
   scene.add(avatar);
   avatar.add(bike, mount);
@@ -226,7 +227,7 @@ function player() {
     bone(body, skin, [0, 0.52, -0.2], [0, 0.6, -0.24], 0.055);
     model(body, round, skin, 0, 0.69, -0.27, 0.088, 0.115, 0.1);
     model(body, round, 0x4a3022, 0, 0.7, -0.245, 0.092, 0.1, 0.095);
-    model(body, round, 0xe0a516, 0, 0.765, -0.27, 0.115, 0.085, 0.15);
+    helmets.push(model(body, round, 0xffbf17, 0, 0.765, -0.27, 0.115, 0.085, 0.15));
     for (let f of [-1, 1]) {
       for (const x of [0.022, 0.066])
         model(body, round, navy, x * f, 0.835 - x * 0.35, -0.265, 0.009, 0.02, 0.1);
@@ -367,6 +368,7 @@ function navigate() {
     return;
   }
   let goal = target();
+  if (mission() && goal === nearest()) { brief(); return; }
   if (goal < 0)
     goal =
       s.stage === 3
@@ -400,7 +402,9 @@ function hudClick(x, y) {
   if (race) return;
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
-  if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  if (phone && phoneClick(px, py)) return;
+  if (px > hudWidth - 480 && py < 145) phone = !phone;
+  else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (px < 520 && py < 125) navigate();
   else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
   else wide = !wide;

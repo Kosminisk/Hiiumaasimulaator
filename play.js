@@ -539,3 +539,23 @@ function phoneKey(k) {
   phone = false;
   return true;
 }
+
+function quiet() {
+  // Engine and siren pause while the journal is open.
+  engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+  siren?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+}
+function driveSave(g) {
+  // Open-world part of a restored backup. Older backups do not have these fields.
+  const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
+  return {
+    money: count(g.money, 3, 1e6),
+    given: count(g.given, 0, 1e6),
+    story: count(g.story, 0, storyDrives.length),
+    jobs: count(g.jobs, 0, 1e6),
+    car: false,
+    foot: false,
+    carAt: s.carAt,
+    carLook: s.carLook,
+  };
+}

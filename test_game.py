@@ -23,6 +23,22 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        # Free play must be available on a clean save, before the first quest.
+        page.keyboard.press("v")
+        assert page.locator("#trips button").count() == 11
+        page.evaluate("""() => {
+            for (const level of [0,1,2]) {
+                for (let i=0;i<11;i++) {
+                    book.querySelectorAll('#modes button')[level].click()
+                    book.querySelectorAll('#trips button')[i].click()
+                    if (!book.querySelector('#playfield').childElementCount ||
+                        !book.querySelector('#guide').textContent) throw Error('Game '+i)
+                    book.querySelector('footer button').click()
+                }
+            }
+        }""")
+        page.keyboard.press("Escape")
+        assert page.evaluate("!book.open && s.stage===0 && progress().task===0")
         if "disable" not in mode:
             page.wait_for_function("renderer.info.render.frame > 1")
             print("Draw stats", page.evaluate("renderer.info.render"))
@@ -105,6 +121,10 @@ with sync_playwright() as pw:
                     clearPolice()
                 }
                 if(s.story!==storyDrives.length||giverSpot())throw Error('Story end')
+                // A journal backup keeps the money and the stories.
+                progress()
+                const copy=validateAlbum({version:1,game:{...s}})
+                if(copy.money!==s.money||copy.story!==s.story)throw Error('Backup')
                 // Side jobs pick random places: every target must be reachable, and time can run out.
                 for(const kind of Object.keys(sideDrives))for(let n=0;n<10;n++){
                     sideJob(kind)

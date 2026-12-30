@@ -1,0 +1,80 @@
+name: PR watch
+on:
+  # Only the trusted base workflow runs. Never check out PR code or download artifacts.
+  pull_request_target:
+    types: [opened, reopened, synchronize, closed, ready_for_review]
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+  actions: read
+concurrency:
+  group: pr-watch
+  cancel-in-progress: false
+
+jobs:
+  overview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Review open pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import itertools, json, os, subprocess
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          fields = "number,mergeable,statusCheckRollup,changedFiles,files"
+          prs = json.loads(subprocess.check_output([
+              "gh", "pr", "list", "--repo", repo, "--state", "open",
+              "--limit", "500", "--json", fields,
+          ]))
+          report = [f"## Open pull requests ({len(prs)})", ""]
+          if len(prs) == 500:
+              report.append("Only the first 500 PRs were scanned.")
+          files = {}
+          failures = {"ERROR", "FAILURE", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"}
+          for pr in prs:
+              n = int(pr["number"])
+              link = f"[#{n}](https://github.com/{repo}/pull/{n})"
+              checks = pr["statusCheckRollup"] or []
+              failed = sum((c.get("conclusion") or c.get("state")) in failures for c in checks)
+              passed = sum((c.get("conclusion") or c.get("state")) == "SUCCESS" for c in checks)
+              merge = pr["mergeable"]
+              files[n] = {f["path"] for f in pr["files"]}
+              if pr["changedFiles"] > len(files[n]):
+                  # The list query returns a limited page of filenames for large PRs.
+                  for page in range(1, 31):
+                      batch = json.loads(subprocess.check_output([
+                          "gh", "api", f"repos/{repo}/pulls/{n}/files?per_page=100&page={page}",
+                      ]))
+                      files[n].update(f["filename"] for f in batch)
+                      if len(batch) < 100:
+                          break
+              report.append(f"- {link} · {merge} · {passed} passed, {failed} failed, "
+                            f"{len(checks)-passed-failed} pending or other")
+              if len(files[n]) < pr["changedFiles"]:
+                  report.append("  - File list incomplete. Check this PR manually.")
+              if merge == "CONFLICTING" or failed:
+                  print(f"::warning::Review PR #{n} ({merge}, {failed} failed checks).")
+
+          # Keep arbitrary filenames, branch names and PR text out of runner commands.
+          for a, b in itertools.combinations(files, 2):
+              shared = files[a] & files[b]
+              if shared:
+                  known = sorted(shared & {"game.html", "world.js", "Hiiumaa.html", "Hiiumaa.exe",
+                                           "pack.py", "test_game.py", "build.sh", "README.md"})
+                  names = " · " + ", ".join(known) if known else ""
+                  report.append(f"- #{a} and #{b} touch {len(shared)} common file(s){names}")
+                  print(f"::notice::PR #{a} and #{b} touch {len(shared)} common file(s).")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("\n".join(report), file=out)

@@ -116,6 +116,7 @@ function taskLines() {
   // The most urgent goal first: race, mission, then the original quest.
   if (race) return ["Heltermaa sprint", "Värav " + race.next + " / 4", "T   Katkesta"];
   if (drive) return [drive.title, drive.steps[drive.step].text, route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida ise kohale" : "Hoia politseist eemale"];
+  if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
   if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
   return null;
@@ -147,7 +148,7 @@ function hud() {
     for (let i = 0; i < 3; i++)
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
-  if (clock < 25) shade("P  telefon    M  kaart    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+  if (!race) shade("P  telefon    V  tegevused    J  päevik    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
   // Minimap, bottom left. It turns with the camera.
   const y = H - mini.h - 26, k = s.car ? 0.95 : 1.35;
   ctx.save();
@@ -206,7 +207,7 @@ function prompts(W, H) {
   if (spot && dist(...spot) < 5) rows.push(["N", storyDrives[s.story].title]);
   if (found) rows.push(["G", found.kind === "own" ? "Istu BMW rooli" : "Võta auto (politsei!)"]);
   if (b) rows.push(["E", "Anna 1 €: " + b.name]);
-  else if (n >= 0) rows.push(["E", n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
+  else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
   if (n === 0 && !s.car) rows.push(["T", "Heltermaa sprint"]);
   rows.slice(0, 3).forEach(([key, text], i) => {
@@ -223,15 +224,20 @@ function sheet(x, y, w, h) {
   box(x, y, w, h, "rgba(12,21,25,.94)", 18);
 }
 function drawPhone(W, H) {
-  const w = 372, h = drive ? 138 : 330, x = W - w - 30, y = H - h - 110, next = storyDrives[s.story];
+  const w = 372, h = drive ? 266 : 458, x = W - w - 30, y = H - h - 110, next = storyDrives[s.story];
   sheet(x, y, w, h);
   txt("Telefon", x + 24, y + 42, 23, ui.cream, "left", 800);
   txt("P", x + w - 26, y + 42, 18, ui.soft, "right");
+  const more = [
+    ["V", "Tegevused", "11 minimängu", true],
+    ["J", "Reisipäevik", mission() ? "Ülesanne " + (progress().task + 1) + " / " + total : "Albumid ja varukoopia", true],
+  ];
   const rows = drive
-    ? [["1", "Loobu tööst", drive.title, true]]
+    ? [["1", "Loobu tööst", drive.title, true], ...more]
     : [
         ["1", next ? next.title : "Kõik lood on läbi", next ? "Lugu " + (s.story + 1) + " / " + storyDrives.length + "  ·  " + next.pay + " €" : "Tööd leiad altpoolt", !!next],
         ...Object.values(sideDrives).map((job, i) => [String(i + 2), job.title, job.note, true]),
+        ...more,
       ];
   rows.forEach(([key, top, low, open], i) => {
     const v = y + 64 + i * 64;
@@ -242,7 +248,19 @@ function drawPhone(W, H) {
     txt(low, x + 70, v + 45, 15, ui.soft, "left", 500);
   });
 }
-const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto või ratta peale ja maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
+function phoneClick(px, py) {
+  // The same rows as in drawPhone, for the mouse.
+  const h = drive ? 266 : 458, x = hudWidth - 402, y = hudHeight - h - 110;
+  if (px < x || px > x + 372 || py < y || py > y + h) return false;
+  const key = (drive ? ["1", "v", "j"] : ["1", "2", "3", "4", "v", "j"])[Math.floor((py - y - 64) / 64)];
+  if (key === "v" || key === "j") {
+    phone = false;
+    if (key === "v") activities();
+    else journal();
+  } else if (key) phoneKey(key);
+  return true;
+}
+const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto või ratta peale ja maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", "Reisipäevik / 11 minimängu"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
 function drawKeys(W, H) {
   const w = 480, h = 62 + keyList.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
@@ -356,6 +374,7 @@ function newGame() {
     }
   }
   s = state();
+  applyHelmet();
   yaw = velocity = boost = 0;
   route = [];
   waypoint = gps = null;

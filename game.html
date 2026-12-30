@@ -26,6 +26,7 @@
     }
   </style>
   <canvas width="2880" height="1880" aria-label="Hiiumaa simulaator"></canvas>
+  <!-- JOURNAL -->
   <script>
     /* THREE */
   </script>
@@ -923,7 +924,8 @@
     function save() {
       try {
         localStorage.hiiu1 = JSON.stringify(s);
-      } catch {}
+        return true;
+      } catch { return false; }
     }
     window.onpagehide = save;
     setInterval(save, 2000);
@@ -942,7 +944,7 @@
       return best;
     }
     function target() {
-      return [0, 1, 2, -1, 0, -1][s.stage];
+      return mission()?.[0] ?? [0, 1, 2, -1, 0, -1][s.stage];
     }
     function say(str) {
       message = str;
@@ -964,6 +966,11 @@
         return;
       }
       if (!s.seen.includes(i)) s.seen.push(i);
+      if (mission() && i === target()) {
+        save();
+        brief();
+        return;
+      }
       if (i === target()) {
         say(
           [
@@ -976,6 +983,7 @@
         );
         s.stage++;
         if (s.stage === 5) s.money += 10;
+        if (s.stage === 5) say("Jäätis päästetud! J • Ava reisipäevik");
         if (s.stage === 3) s.ride = false;
       } else if (i === 3 && s.car) {
         say("Aadu • Autoga talli ei tule!");
@@ -1299,6 +1307,8 @@
         gold,
       );
       txt("Rannajoon © GSHHG  •  Wessel & Smith", 27, 916, 13, ink);
+      box(30, 147, 264, 52, gold, 14);
+      txt("V    Tegevused  ·  11", 52, 181, 21, ink);
       box(1100, 0, 340, 940, ink);
       txt("V Ä N D A V Ä G I", 1127, 53, 18, gold);
       txt(
@@ -1327,7 +1337,7 @@
         18,
       );
       txt(
-        s.stage === 5 ? "TEHTUD!" : "ÜLESANNE   " + (s.stage + 1) + " / 5",
+        mission() ? "REISIPÄEVIK   " + (progress().task + 1) + " / 60" : s.stage === 5 ? "TEHTUD!" : "ÜLESANNE   " + (s.stage + 1) + " / 5",
         1127,
         285,
         15,
@@ -1341,6 +1351,8 @@
         ["Vii laetud aku", "Joonasele Selverisse."],
         ["Jäätis päästetud!", "Kogu nüüd kõik", "saare templid."],
       ];
+      if (progress().task === total) tasks[5] = ["Näitus on avatud!", "J   Vaata albumit"];
+      if (mission()) tasks[5] = [places[target()][2], "J   Ava päevik", "R   Sõida kohale"];
       tasks[s.stage].forEach((a, i) => txt(a, 1127, 324 + 30 * i, 24, paper));
       let n = nearest(),
         p = places[n];
@@ -1395,6 +1407,12 @@
     }
     window.onkeydown = (e) => {
       let k = e.key.toLowerCase();
+      if (book.open) {
+        if (k === "j" && !e.repeat) leaveBook();
+        return;
+      }
+      if (k === "j" && !e.repeat) { journal(); return; }
+      if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
       if (e.repeat) return;
       if (k === "q" && renderer) {
@@ -1447,9 +1465,11 @@
         if (!mapPress(px, py)) grab = { x: e.clientX, y: e.clientY };
         return;
       }
+      if (x >= 30 && x <= 294 && y >= 147 && y <= 199) { activities(); return; }
       if (x > 1125 && y >= 856 && y <= 907) {
         if (reset) {
           s = state();
+          applyHelmet();
           yaw = 0;
           velocity = 0;
           boost = 0;
@@ -1465,6 +1485,7 @@
       }
       reset = false;
       if (x > 1100) {
+        if (y >= 245 && y <= 400) journal();
         if (y >= 490 && y <= 545) act();
         else if (y >= 750 && y < 850 && s.seen.includes(3) && !s.car) s.ride = !s.ride;
         return;
@@ -1481,11 +1502,17 @@
     /* SCRIPTS */
     setupWorld();
     if (!renderer) s.car = s.foot = false;
+    applyHelmet();
     let last = 0;
     function frame(ms) {
       clock = ms / 1000;
       const dt = Math.min(0.1, clock - last);
       last = clock;
+      if (mission() && !document.hidden && (!book.open || activeRound)) {
+        progress().seconds += Math.min(0.5, Math.max(0, clock - pageTime));
+      }
+      pageTime = clock;
+      if (book.open) { quiet(); requestAnimationFrame(frame); return; }
       for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) draw();
