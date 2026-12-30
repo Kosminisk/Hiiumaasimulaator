@@ -1,7 +1,7 @@
 // Startup film. The normal frame loop never runs while this is on screen.
 const openingLength = 20;
 let openingKey = null, openingActive = false, openingTime = 0, openingLast = null, openingSkipped = false;
-let openingFade = null, openingView, openingActors, openingSound, openingSoundTried = false;
+let openingFade = null, openingView, openingActors, openingSound, openingSoundTried = false, openingSimple = false;
 const openingCuts = [1.65, 6.1, 9.2, 10.35, 11.5, 12.65, 13.8, 15, 16.25];
 const openingLerp = (a, b, t) => a + (b - a) * t;
 const openingEase = (t) => t * t * (3 - 2 * t);
@@ -37,7 +37,15 @@ function openingFrame(ms) {
   }
   if (openingLast !== null) openingTime = Math.min(openingLength, openingTime + Math.min(.09, (ms - openingLast) / 1000));
   openingLast = ms;
-  paintOpening(openingTime);
+  try {
+    paintOpening(openingTime);
+  } catch (error) {
+    // A renderer or graphics-driver failure must not trap the player at startup.
+    console.warn("Avaintro 3D-vaade pole saadaval:", error);
+    openingSimple = true;
+    if (openingActors) openingActors.stage.visible = false;
+    paintOpening(openingTime);
+  }
   if (!openingSoundTried && !document.hidden && openingTime < openingLength &&
       (audioEnabled || navigator.userActivation?.hasBeenActive)) {
     openingSoundTried = true;
@@ -233,7 +241,7 @@ function renderOpeningWorld(view, dawn, rave, t) {
 }
 
 function paintOpening(t) {
-  const full = renderer && !lite;
+  const full = renderer && !lite && !openingSimple;
   const film = full && t >= 1.65 ? openingShot(t) : null;
   const W = 1280, H = W * Math.max(1, innerHeight) / Math.max(1, innerWidth);
   c.save();
@@ -243,6 +251,10 @@ function paintOpening(t) {
     c.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
     c.clearRect(0, 0, W, H);
     if (!film) { c.fillStyle = "#05080c"; c.fillRect(0, 0, W, H); }
+    if (full && !film) {
+      c.globalAlpha = openingEase(Math.min(1, t / .32, (1.65 - t) / .32));
+      drawCulineOpening(W, H);
+    }
     if (!full || film) {
       if (film?.scope) drawScope(W, H, film.scope, null);
       if (film) {
@@ -278,6 +290,24 @@ function paintOpening(t) {
     ctx = oldContext;
     c.restore();
   }
+}
+// Re-drawn from the Culine mark supplied as visual reference, not a game logo.
+function drawCulineOpening(W, H) {
+  const size = Math.min(115, W * .13, H * .20);
+  c.save();
+  c.translate(W / 2, H * .43);
+  c.scale(size / 100, size / 100);
+  c.fillStyle = "#00493e";
+  c.beginPath(); c.arc(0, 0, 50, 0, pi * 2); c.fill();
+  c.fillStyle = "#fff8e9";
+  c.beginPath(); c.ellipse(-11, -18, 8, 6, -.35, 0, pi * 2); c.fill();
+  c.beginPath(); c.ellipse(14, -18, 8, 6, .35, 0, pi * 2); c.fill();
+  c.lineWidth = 9;
+  c.lineCap = "round";
+  c.strokeStyle = "#fff8e9";
+  c.beginPath(); c.arc(0, -4, 25, .16 * pi, .91 * pi); c.stroke();
+  c.restore();
+  openingWords("Culine.", W / 2, H * .43 + size * .84, size * .36, "#fff8e9", "center");
 }
 function openingWords(words, x, y, size, colour, align) {
   c.font = `800 ${size}px system-ui, sans-serif`;

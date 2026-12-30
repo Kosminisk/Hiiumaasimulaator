@@ -1,6 +1,8 @@
 """Play through the packed game in 3D and in the 2D fallback."""
 import os
+import sys
 import threading
+import traceback
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from playwright.sync_api import sync_playwright
@@ -9,6 +11,18 @@ from playwright.sync_api import sync_playwright
 class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+def annotate_failure(kind, value, frames):
+    # Keep browser failure details visible in the Checks view as well as the raw log.
+    if os.environ.get("GITHUB_ACTIONS"):
+        detail = "".join(traceback.format_exception(kind, value, frames))[-6000:]
+        detail = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        print("::error file=tests/test_game.py,title=Game test failed::" + detail, flush=True)
+    sys.__excepthook__(kind, value, frames)
+
+
+sys.excepthook = annotate_failure
 
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,15 +40,18 @@ with sync_playwright() as pw:
         assert opening.evaluate("""() => {
             const snap = () => JSON.stringify([localStorage.hiiu1,s,seed,clock,stars,drive,keys,weatherSnapshot()]);
             const before = snap();
-            if (!prefs.opening || !openingActive) return false;
+            if (!prefs.opening || !openingActive) throw Error('Opening was not enabled by default');
             if (renderer) setQualityChoice(1);
             // Exercise every camera cut in software; also exercise the static title-only fallback.
-            for (const t of [0,3.8,7.2,9.7,11,12,13,14.4,15.7,18.8,20]) paintOpening(t);
-            if (snap() !== before) return false;
+            for (const t of [0,.9,3.8,7.2,9.7,11,12,13,14.4,15.7,18.8,20]) {
+                try { paintOpening(t); } catch (e) { throw Error('Opening cut '+t+' s: '+e.message); }
+            }
+            if (snap() !== before) throw Error('Drawing the opening changed game state');
             const key = new KeyboardEvent("keydown",{key:"w",bubbles:true,cancelable:true});
             window.dispatchEvent(key);
-            if (!key.defaultPrevented || !openingSkipped || !openingActive) return false;
-            if (openingFrame(performance.now()) || openingActive || snap() !== before) return false;
+            if (!key.defaultPrevented || !openingSkipped || !openingActive) throw Error('Opening did not consume the skip key');
+            if (openingFrame(performance.now()) || openingActive || snap() !== before) throw Error('Skipping changed game state or did not resume');
+            if (keys.w) throw Error('Skip key leaked into gameplay');
             const repeat = new KeyboardEvent("keydown",{key:"w",repeat:true,bubbles:true,cancelable:true});
             window.dispatchEvent(repeat);
             if (!repeat.defaultPrevented || keys.w) return false;
