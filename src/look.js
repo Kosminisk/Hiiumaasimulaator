@@ -291,6 +291,11 @@ function sample(field, x, z) {
 }
 const ground = (x, z) => (heights ? sample(heights, x, z) : 0);
 const offRoad = (x, z) => (roadGap ? sample(roadGap, x, z) : 0);
+// The raised roadbed includes a grass verge where it crosses the coast.
+const roadBed = 5;
+function dryGround(x, z) {
+  return inside(x, z) || (roadGap && offRoad(x, z) <= roadBed && ground(x, z) > SEA);
+}
 function makeHeights() {
   roadGap = distanceTo(smoothRoads, 40);
   shoreGap = distanceTo([[...coast, coast[0]]], 70);
@@ -320,7 +325,7 @@ function makeHeights() {
         flat *
         smooth(8, 20, r) *
         smooth(4, 14, c);
-      heights[n] = Math.max(h, 0) + (h - Math.max(h, 0)) * smooth(5, 11, r);
+      heights[n] = Math.max(h, 0) + (h - Math.max(h, 0)) * smooth(roadBed, 11, r);
       forest[n] =
         smooth(0.47, 0.56, fbm(x / 74 + 40, z / 74 + 11, 4)) *
         smooth(6, 20, c) *

@@ -230,7 +230,8 @@ function lighthouse(x, b, i) {
 function landmarkBuilding(i, x, b, label) {
   const front = b + 4;
   if (i === 0) return supermarket(x, b);
-  obstacles.push([x, b, 8.7, 4.7]);
+  // Half a metre on either side keeps the outer edge of the asphalt clear.
+  obstacles.push([x, b, 8.5, 4.7]);
   if (i === 1) {
     // School: two plastered storeys with rows of tall windows.
     house(x, b, 16, 8, 6.4, 0xe3c784, "plaster", 0x6e3a2d);
@@ -348,7 +349,7 @@ function town() {
         fixed(cube, 0x8d5040, a + 1.6, 5.3, d - 0.4, 0.62, 1.7, 0.62, 0, surfaces.brick);
         for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.7, 1.15, 1.25);
         doorAt(a - 0.45, d + 2.72, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][n]);
-        obstacles.push([a, d, 3.9, 3.3]);
+        obstacles.push([a, d, 3.8, 3.2]);
       }
   });
   bench(beggars[0].x + 0.4, beggars[0].z - 0.9);
