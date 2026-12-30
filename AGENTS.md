@@ -58,6 +58,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `prison.js` | Source: the prison, serving time, bail and escape |
 | `hud.js` | Source: screen texts and minimap |
 | `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
+| `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
 | `story.js`, `journal.js`, `journal.html` | Source: journal campaign, the main story after the first quest |
 | `arcade.js`, `puzzles.js`, `tables.js` | Source: the 11 minigames |
 | `voice.js` | Source: plays the character voices |
@@ -105,6 +106,7 @@ Search for these names, since line numbers move.
 | Screen | `hud`, `prompts` in `hud.js` |
 | Island map | `paintMap`, `drawIsland`, `atlas`, `mapTap`, `directions`, `placePicture` in `maps.js` |
 | Villages, landmarks | `villages`, `landmarks`, `makeVillages`, `plot` in `atlas.js` |
+| Plane, boats, parachute | `craft`, `craftRules`, `flyPlane`, `sailBoat`, `glide`, `errand`, `makeCrafts` in `craft.js` |
 | Prison | `makePrison`, `sendToJail`, `jailKey`, `updatePrison` in `prison.js` |
 
 All files are packed into one script, so they share one set of names. Search all of them before you add a new top-level name.
@@ -119,6 +121,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A road:** add it to the end of `roads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to `dams`. The test checks that new roads are dry and free.
 - **A village or landmark:** add a row to `villages` or `landmarks` in `atlas.js` with x = (longitude - 22) * 1000 and z = (59.12 - latitude) * 1930. The map, the search and the name sign pick it up. `landmarks` are unpacked in order in `makeVillages`. Don't copy map data from other services.
 - **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. The test drives every kind and counts all vehicles.
+- **A plane or boat:** give it a model that faces -z, a row in `craftRules` and an `addCraft` call in `makeCrafts`. `craft` is what the player steers and is never saved. While it is set, `update` calls `steerCraft` instead of walking, `craftKey` takes the keys, and `save` stores the last dry place.
 - **A shop item, weapon or special place:** add an entry to `goods`, `gadgets` or `sights` in `action.js`. Saved games store `sights` by index, so add new ones at the end. Positions go through `clearSpot`, which moves them off roads and buildings.
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
 - **A spoken line:** write it as `Name • text`, give new speakers a voice in `cast` in `make_voices.py`, run `python3 tools/make_voices.py`, then `python3 tools/pack.py`. Lines without a clip stay silent.

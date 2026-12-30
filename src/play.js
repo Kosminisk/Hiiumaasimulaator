@@ -573,6 +573,8 @@ function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
 }
 function inMissionVehicle(step) {
+  // A boat or a parked plane may reach a plain meeting point, but nothing counts from the air.
+  if (craft) return !craft.air && craft.kind !== "chute" && !step.car && !step.foot && !step.cycle && !step.plate;
   if (step.foot) return s.foot && !s.car && !s.scooter;
   if (step.plate) return s.car && myCar.userData.look[1] === step.plate;
   if (step.cycle) return onBicycle();

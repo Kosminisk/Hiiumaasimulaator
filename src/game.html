@@ -953,7 +953,8 @@
     } catch {}
     function save() {
       try {
-        localStorage.hiiu1 = JSON.stringify(s);
+        // At sea or in the air the last dry place is saved.
+        localStorage.hiiu1 = JSON.stringify(craft ? { ...s, x: craft.home[0], y: craft.home[1] } : s);
         return true;
       } catch { return false; }
     }
@@ -1179,6 +1180,7 @@
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
+      if (craft) return steerCraft(dt);
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
@@ -1492,6 +1494,7 @@
         return;
       }
       if (optionsKey(e) || mapKey(e)) return;
+      if (renderer && craftKey(k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && k === "f1") {
         e.preventDefault();

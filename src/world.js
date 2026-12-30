@@ -339,6 +339,7 @@ function hudClick(x, y) {
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  else if (craft) return;
   else if (px < 520 && py < 125) navigate();
   else if (fireGadget() || punch()) return;
   else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
@@ -397,6 +398,7 @@ function renderWorld(dt) {
   updateSigns(dt);
   updateAction(dt);
   updatePrison(dt);
+  craftTick(dt);
   introCamera(dt);
   updateGps();
   updateLook();
@@ -411,9 +413,11 @@ function renderWorld(dt) {
     const b = obj.boundingSphere;
     obj.visible =
       Math.hypot(s.x - b.center.x, s.y - b.center.z) <
-      (lite ? 120 : 260) + b.radius;
+      (lite ? 120 : 260) + (craft?.air ? (lite ? 60 : 200) : 0) + b.radius;
   }
   atmosphereTick(dt);
+  // The air is clearer above the trees.
+  if (craft && craft.kind !== "boat") scene.fog.density /= 1 + Math.min(lite ? 1 : 1.9, craft.alt / 32);
   reflectSea();
   presentView();
   hud();
@@ -572,6 +576,7 @@ function setupWorld() {
   setupLiida();
   setupAngling();
   makePhone();
+  makeCrafts();
   makeSights();
   makePost();
   lighting();
