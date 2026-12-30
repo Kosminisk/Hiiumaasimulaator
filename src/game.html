@@ -1146,15 +1146,20 @@
         for (let k = prev[end]; k !== start; k = prev[k]) part.push(point(k));
       return part;
     }
+    function routeSpeed() {
+      if (mapOpen) return s.ride ? 150 : 96;
+      if (s.foot) return 9;
+      if (ridingScooter()) return ridingScooter().speed;
+      return clock < boost ? 36 : s.ride ? 30 : 24;
+    }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open)) return;
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
+      const turn = u, gas = -v;
       if (!mapOpen) {
-        const turn = u,
-          gas = -v;
         if (turn || gas || keys[" "]) route = [];
         if (!route.length && s.car) {
           driveCar(turn, gas, dt);
@@ -1191,24 +1196,7 @@
         if (route.length) route.pop();
         return;
       }
-      let step = Math.min(
-        route.length ? d : Infinity,
-        dt *
-          (mapOpen
-            ? s.ride
-              ? 150
-              : 96
-            : route.length
-              ? s.foot
-                ? 9
-                : ridingScooter() ? ridingScooter().speed
-                : clock < boost
-                ? 36
-                : s.ride
-                  ? 30
-                  : 24
-              : d),
-      );
+      const step = route.length ? Math.min(d, dt * routeSpeed()) : dt * (mapOpen ? routeSpeed() : d);
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
@@ -1220,7 +1208,13 @@
           along = Math.abs(y - s.y) > step * 0.25 && free(s.x, y);
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
-          else if (s.car && Math.abs(velocity) > 1) say(velocity > 0 ? "Tee on kinni  •  S tagurdab" : "Tee on kinni  •  W sõidab edasi");
+          else if (s.car) {
+            // A head-on stop removes all speed, so normal steering has no grip.
+            // Let the driver turn away without crossing the collision boundary.
+            if (gas && turn && !keys[" "] && ride.air < 0.05) yaw += turn * gas * dt;
+            const hint = velocity > 0 ? "Tee on kinni  •  S tagurdab" : "Tee on kinni  •  W sõidab edasi";
+            if ((gas || Math.abs(velocity) > 1) && (message !== hint || clock >= until)) say(hint);
+          }
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;
@@ -1229,17 +1223,18 @@
         if (side) y = s.y;
         else x = s.x;
         velocity *= Math.exp(-dt * 2.5);
+        if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       if (route.length && step === d) route.pop();
       if (u) face = Math.sign(u);
-      step = Math.hypot(x-s.x,y-s.y);
+      const travelled = Math.hypot(x - s.x, y - s.y);
       s.x = x;
       s.y = y;
-      s.distance += step;
-      spin += step * (velocity < 0 ? -1.45 : 1.45);
+      s.distance += travelled;
+      spin += travelled * (velocity < 0 ? -1.45 : 1.45);
       collect();
       if (s.stage === 3 && !s.ride && !s.car && !s.foot && !s.scooter) {
-        s.power = Math.min(100, s.power + step / 8);
+        s.power = Math.min(100, s.power + travelled / 8);
         if (s.power >= 100) {
           s.stage = 4;
           say("Aku täis! Tagasi Selverisse.");

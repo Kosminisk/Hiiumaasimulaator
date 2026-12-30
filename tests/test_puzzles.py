@@ -1,4 +1,4 @@
-"""Run after python3 pack.py. Exercise every story puzzle and all 160 difficulty combinations."""
+"""Run after python3 tools/pack.py. Exercise every story puzzle and all 160 difficulty combinations."""
 import os
 from pathlib import Path
 
@@ -82,7 +82,7 @@ CHECK = """
 
 
 def main():
-    html = Path(__file__).with_name("Hiiumaa.html").read_text(encoding="utf-8")
+    html = (Path(__file__).resolve().parents[1] / "Hiiumaa.html").read_text(encoding="utf-8")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(
             executable_path=os.environ.get("CHROMIUM"), args=["--disable-webgl"]

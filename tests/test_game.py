@@ -11,7 +11,7 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
-root = os.path.dirname(os.path.abspath(__file__))
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=root))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
@@ -36,10 +36,20 @@ with sync_playwright() as pw:
                     book.querySelectorAll('#trips button')[i].click()
                     if (!book.querySelector('#playfield').childElementCount ||
                         !book.querySelector('#guide').textContent) throw Error('Game '+i)
+                    if (book.querySelector('#playfield > canvas') &&
+                        book.scrollHeight > book.clientHeight) throw Error('Clipped arcade game '+i)
                     book.querySelector('footer button').click()
                 }
             }
         }""")
+        if "disable" in mode:
+            # The boat and the horse sit near the bottom of a non-scrolling touch canvas.
+            page.set_viewport_size({"width": 667, "height": 375})
+            for i in range(4):
+                page.locator("#trips button").nth(i).click()
+                assert page.evaluate("book.scrollHeight <= book.clientHeight")
+                page.locator("#book footer button").first.click()
+            page.set_viewport_size({"width": 960, "height": 627})
         page.keyboard.press("Escape")
         assert page.evaluate("!book.open && s.stage===0 && progress().task===0")
         if "disable" not in mode:
@@ -63,8 +73,14 @@ with sync_playwright() as pw:
             }""")
             assert page.evaluate("(()=>{const x=s.x;keys.d=true;update(.1);keys={};return s.x===x})()"), "Map must pause the world"
             page.keyboard.press("m")
+            # A scooter and open overlays must not carry into the bicycle sprint.
+            page.evaluate("s.garage=[4];s.chosen=4")
+            page.keyboard.press("l")
+            page.keyboard.press("p")
+            assert page.evaluate("!!ridingScooter() && phone")
             page.keyboard.press("t")
-            assert page.evaluate("!!race")
+            assert page.evaluate("!!race && !phone && !s.scooter && !s.ride && !s.car && !s.foot")
+            assert page.evaluate("s.garage.includes(4) && s.chosen===4")
             # Drive each straight leg with the same acceleration and steering as WASD.
             page.evaluate("""() => {
                 keys.w = true
@@ -83,6 +99,54 @@ with sync_playwright() as pw:
                 s.x=s.carAt[0];s.y=s.carAt[1]
                 toggleCar()
                 if(!s.car)throw Error('car')
+                // Each rendered frame runs three physics steps. Small inputs must build speed.
+                for(const hz of [30,60,144])for(const key of ['s','arrowdown']){
+                    keys={[key]:true}
+                    for(let n=0;n<3*hz;n++)update(1/(3*hz))
+                    if(velocity>=0||s.y>=s.carAt[1]-1)throw Error('Reverse '+key+' at '+hz+' fps')
+                    s.y=s.carAt[1];velocity=0
+                }
+                velocity=5
+                for(let n=0;n<36;n++)update(1/180)
+                if(velocity<=0||velocity>=5)throw Error('Brake before reversing')
+                for(let n=0;n<270;n++)update(1/180)
+                if(velocity>=0)throw Error('Reverse after braking')
+                keys={};s.y=s.carAt[1];velocity=.04
+                update(1/180)
+                if(velocity)throw Error('Coasting to a stop')
+                // At the two forest houses, even a head-on stop must allow steering away.
+                for(const [x,z] of [[533,409],[497,404]]){
+                    s.x=x;s.y=z;yaw=Math.PI;keys={w:true}
+                    for(let n=0;n<180;n++)update(1/180)
+                    if(velocity||blocked(s.x,s.y))throw Error('Wall contact '+x)
+                    keys.d=true
+                    for(let n=0;n<540;n++){
+                        update(1/180)
+                        if(blocked(s.x,s.y))throw Error('Drove through cabin')
+                    }
+                    if(dist(x,z)<2)throw Error('Stuck on grass '+x)
+                    steerNow=ride.side=ride.spin=velocity=0
+                }
+                yaw=s.carAt[2]
+                // Drive over a real crest at three render rates, without a ramp.
+                const originalYaw=yaw
+                for(const hz of [30,60,144]){
+                    s.x=610;s.y=278.1125;yaw=Math.atan2(128,47);ride.y=null;ride.spin=0;velocity=45
+                    keys={w:true,shift:true}
+                    let flight=0,peak=0
+                    for(let frame=0;frame<5*hz;frame++){
+                        for(let i=0;i<3;i++)update(1/(3*hz))
+                        carHeight(1/hz)
+                        if(ride.air>.05){flight+=1/hz;peak=Math.max(peak,ride.air)}
+                        else if(flight&&ride.air===0)break
+                    }
+                    if(peak<5||flight<1.6||flight>2.5||ride.air)throw Error('Hill jump '+hz+' '+peak+' '+flight)
+                    const before=velocity,angle=yaw
+                    driveCar(1,-1,.03)
+                    if(velocity>=before||yaw===angle)throw Error('Landing controls')
+                    steerNow=ride.side=ride.spin=0
+                }
+                ;[s.x,s.y]=s.carAt;yaw=originalYaw;ride.y=null;velocity=0;keys={}
                 // Straight ahead from the parking space must lead to the road, not into the sea.
                 if(!s.car)throw Error('car')
                 keys.w=true
@@ -118,7 +182,8 @@ with sync_playwright() as pw:
             # Every story mission can be finished and pays what it promises.
             page.evaluate("""() => {
                 const real=s
-                s={...state(),carAt:s.carAt.slice()}
+                // Precollect crystals so pickup routes cannot add money to the mission payout.
+                s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
                 for(const plan of storyDrives){
                     if(s.car)leaveCar()
@@ -129,9 +194,14 @@ with sync_playwright() as pw:
                     for(let n=0;drive&&n<60;n++){
                         const step=drive.steps[drive.step],goal=driveTarget()
                         if(step.take){
-                            if(s.car)leaveCar()
-                            ;[s.x,s.y]=goal
-                            takeCar(nearCar())
+                            // Drive to the green BMW, then switch without re-entering our car.
+                            if(step.take==='325 KRD')s.car=true
+                            navigate()
+                            if(!route.length)throw Error('No route to '+step.take)
+                            for(let i=0;route.length&&i<5000;i++)update(.03)
+                            if(s.car)toggleCar()
+                            if(route.length||nearCar()?.car.userData.look[1]!==step.take)throw Error('Wrong pickup '+step.take)
+                            toggleCar()
                         }else if(goal){
                             if(!open(...goal))throw Error('Blocked goal: '+step.text)
                             go(...goal)
@@ -179,6 +249,14 @@ with sync_playwright() as pw:
                     updatePolice(.02)
                 }
                 if(stars||s.money!==15)throw Error('Escape')
+                // Police charge the full fine even with an empty wallet or debt.
+                for (const [balance,wanted,expected] of [[0,1,-10],[-10,2,-30],[3,3,-27]]) {
+                    s.money=balance;stars=wanted
+                    Object.assign(cops[0],{on:true,x:s.x+5,z:s.y,speed:0})
+                    busted()
+                    if(s.money!==expected||JSON.parse(localStorage.hiiu1).money!==expected)throw Error('Debt')
+                    if(validateAlbum({version:1,game:{...s}}).money!==expected)throw Error('Debt backup')
+                }
                 // Map clicks land where they are drawn at any zoom, and the way is found.
                 Object.assign(view,{zoom:3,x:700,y:300})
                 const {k,cx,cy}=mapFrame(),[u,v]=toLand(cx+(754-700)*k,cy+(258-300)*k)
@@ -254,6 +332,13 @@ with sync_playwright() as pw:
                 camYaw=0;one.g.position.set(s.x,0,s.y-1);clock+=1;punch()
                 if(!one.push||!stars)throw Error('Punch')
                 clearPolice();one.push=null
+                // New Game must return a borrowed BMW without blocking the red car.
+                newGame()
+                const green=findPlate('325 KRD')
+                takeCar({car:green,x:green.position.x,z:green.position.z,kind:'parked'})
+                newGame()
+                if(blocked(...s.carAt)||green.position.x!==767.5||green.position.z!==247.9)throw Error('Overlapping cars')
+                const original=parked.map(c=>[c,c.position.x,c.position.z])
                 // Each vehicle drives off and is saved with its kind.
                 for(const kind of Object.keys(fleet)){
                     const car=parked.find(c=>c.userData.look[2]===kind)
@@ -275,8 +360,15 @@ with sync_playwright() as pw:
                     keys={};steerNow=ride.side=ride.spin=0
                     velocity=0;leaveCar();clearPolice()
                 }
+                // Returning a traffic car must also cancel the delayed replacement.
+                const slot=traffic[0],borrowed=slot.car
+                takeCar({car:borrowed,x:borrowed.position.x,z:borrowed.position.z,kind:'traffic',extra:slot})
+                if(!pendingTraffic.has(slot))throw Error('Missing replacement')
+                newGame()
+                if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
+                if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
                 // Full gas in a bend slides and scores, steering against it recovers, and straight driving stays straight.
-                ;[s.x,s.y]=[754,270];s.car=true;myCar=vehicle([0x8c0b14,'TEST 1']);yaw=0;keys={shift:true}
+                ;[s.x,s.y]=[754,270];s.car=true;yaw=0;keys={shift:true}
                 Object.assign(ride,{air:0,side:0,spin:0,points:0,held:0});s.drift=0;velocity=18
                 for(let i=0;i<150;i++)driveCar(0,1,.02)
                 if(yaw||ride.side)throw Error('Straight '+yaw)
@@ -288,13 +380,26 @@ with sync_playwright() as pw:
                 for(let i=0;i<30;i++)driveCar(-1,0,.02)
                 for(let i=0;i<100;i++)driveCar(0,0,.02)
                 if(Math.abs(ride.side)>.3||ride.points||!s.drift)throw Error('Recover '+ride.side)
-                scene.remove(myCar);s.carLook=null;leaveCar()
-                // The opening scene can be skipped and leaves the story running.
                 newGame()
+                // The opening scene can be skipped and leaves the story running.
                 ;{const spot=giverSpot(),plan=storyDrives[0];[s.x,s.y]=spot;startStory();openMission(spot,plan);introCamera(1);skipIntro()}
                 if(intro||!drive)throw Error('Opening')
                 newGame()
                 if(s.tune||s.repairs||s.arms.length||s.ammo)throw Error('Reset')
+                // Auto-driving to the dealer leaves the car in front of the shop camera.
+                ;[s.x,s.y]=s.carAt
+                toggleCar()
+                scooterKey('o')
+                for(let n=0;route.length&&n<500;n++)update(.03)
+                if(!s.car||dist(...dealer)>.01)throw Error('Drive to dealer')
+                toggleCar()
+                scooterKey('o')
+                updateCars(.03)
+                if(!shopping||myCar.visible)throw Error('Car blocking scooter preview')
+                scooterKey('escape')
+                updateCars(.03)
+                if(!myCar.visible||nearCar()?.car!==myCar)throw Error('Missing car after shopping')
+                newGame()
                 scooterKey('o')
                 if(!route.length)throw Error('Dealer GPS')
                 for(let n=0;route.length&&n<500;n++)update(.03)
@@ -349,12 +454,15 @@ with sync_playwright() as pw:
             assert len(result["gems"]) >= 5
         if "disable" not in mode:
             # A borrowed car survives a reload, exists once, and the red one is not lost.
-            page.evaluate("s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
+            page.evaluate("s.money=-10;s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()
         if "disable" not in mode:
+            assert page.evaluate("s.money===-10")
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
             assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 18, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
+        if "disable" not in mode:
+            assert page.evaluate("() => {newGame();return traffic.length===3&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
         assert not errors, errors
         print("OK", mode)
         browser.close()

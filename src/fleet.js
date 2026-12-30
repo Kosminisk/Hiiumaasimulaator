@@ -30,11 +30,11 @@ function vehicle([colour, plate, kind]) {
   car.userData.kit = spec;
   return car;
 }
-function placeFleet(mine) {
+function placeFleet(mine, byPlate) {
   for (const [colour, plate, kind, x, z, a] of fleetSpots) {
     if (plate === mine) continue;
     const spec = fleet[kind];
-    parkCar(vehicle([colour, plate, kind]), ...clearSpot(x, z, spec.bike ? 4.4 : 5.4, spec.bike ? 1.2 : 2.6), a);
+    parkCar(byPlate.get(plate) || vehicle([colour, plate, kind]), ...clearSpot(x, z, spec.bike ? 4.4 : 5.4, spec.bike ? 1.2 : 2.6), a);
   }
 }
 function plateMesh(parent, plate, y, z, turn, w = 0.5, h = 0.11) {

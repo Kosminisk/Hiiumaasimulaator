@@ -71,8 +71,8 @@ jobs:
           for a, b in itertools.combinations(files, 2):
               shared = files[a] & files[b]
               if shared:
-                  known = sorted(shared & {"game.html", "world.js", "Hiiumaa.html", "Hiiumaa.exe",
-                                           "pack.py", "test_game.py", "build.sh", "README.md"})
+                  known = sorted(shared & {"src/game.html", "src/world.js", "Hiiumaa.html", "Hiiumaa.exe",
+                                           "tools/pack.py", "tests/test_game.py", "tools/build.sh", "README.md"})
                   names = " · " + ", ".join(known) if known else ""
                   report.append(f"- #{a} and #{b} touch {len(shared)} common file(s){names}")
                   print(f"::notice::PR #{a} and #{b} touch {len(shared)} common file(s).")

@@ -383,6 +383,29 @@ const parked = [],
 function makeCars() {
   carMaterials();
   setupVehicles();
+  placeCars();
+}
+function resetCars() {
+  // Reuse every model by plate, including cars swapped into traffic.
+  const cars = [myCar, ...parked, ...traffic.map((t) => t.car)];
+  const byPlate = new Map(cars.map((car) => [car.userData.look[1], car]));
+  for (const car of [...parked]) unpark(car);
+  for (const timer of pendingTraffic.values()) clearTimeout(timer);
+  pendingTraffic.clear();
+  traffic.length = 0;
+  for (const car of cars) {
+    car.userData.shell.rotation.x = car.userData.shell.rotation.z = 0;
+    turnWheels(car, 0, 0);
+  }
+  steerNow = 0;
+  lastSpot = null;
+  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  myCar = byPlate.get("036 HIU");
+  placeCar(myCar, ...carStart);
+  parkCar(islandVehicles.car, ...surfAt);
+  placeCars(byPlate);
+}
+function placeCars(byPlate = new Map()) {
   const mine = myCar.userData.look[1];
   // Estoril blue, Boston green and arctic silver outside the shop and at the harbour.
   for (const [colour, plate, x, z, a] of [
@@ -390,15 +413,15 @@ function makeCars() {
     [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
     [0xb4b9bd, "320 HEL", ...clearSpot(980, 484, 6, 2.5), 1.9],
   ]) {
-    if (mine !== plate) parkCar(e36(colour, plate), x, z, a);
+    if (mine !== plate) parkCar(byPlate.get(plate) || e36(colour, plate), x, z, a);
   }
-  placeFleet(mine);
+  placeFleet(mine, byPlate);
   // A few cars keep to the right-hand lane of the main road.
   const path = smoothRoads[0],
     total = path.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0), 0);
   [0x20242b, 0xd8d6cc, 0xc7a01b].forEach((colour, i) => {
     const plate = ["777 EST", "101 KDL", "246 KPU"][i];
-    if (mine !== plate) traffic.push({ car: vehicle([colour, plate, ["", "van", "sedan"][i]]), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
+    if (mine !== plate) traffic.push({ car: byPlate.get(plate) || vehicle([colour, plate, ["", "van", "sedan"][i]]), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
   });
 }
 function along(path, d) {
@@ -566,29 +589,44 @@ function tyreSmoke(dt) {
     p.age += dt;
     if (sliding && p.age > 0.9 && Math.random() < dt * 9) {
       const f = Math.random() < 0.5 ? -0.7 : 0.7, x = s.x - sin(yaw) * 1.3 + cos(yaw) * f, z = s.y + cos(yaw) * 1.3 + sin(yaw) * f;
-      p.m.position.set(x, ground(x, z) + 0.2, z);
+      p.m.position.set(x, ground(x, z) + 0.45, z);
       p.age = 0;
     }
     p.m.visible = p.age < 0.9;
-    p.m.position.y += dt * 0.7;
+    // Lift the centre by the growing radius so the road never cuts off the fade.
+    if (p.age > 0) p.m.position.y += dt * 1.3;
     p.m.scale.setScalar(0.7 + p.age * 2.6);
     p.m.material.opacity = Math.max(0, 0.42 - p.age * 0.47);
   }
 }
 function carHeight(dt) {
-  // Follow the ground, and fly when it drops away faster than the car can fall.
-  const floor = ground(s.x, s.y) + rampHeight(s.x, s.y, yaw);
-  if (ride.y === null || Math.abs(ride.y - floor) > 9) Object.assign(ride, { y: floor, vy: 0, air: 0 });
-  const step = Math.max(dt, 0.001), fly = ride.y + ride.vy * dt - 7 * dt * dt;
-  if (fly > floor + 0.03) {
-    ride.vy -= 14 * dt;
-    ride.y = fly;
-  } else {
-    if (ride.air > 0.35) ride.push = -14; // The nose dips on landing.
-    ride.vy = Math.max(-9, Math.min(8, (floor - ride.y) / step));
-    ride.y = floor;
+  // Sample the climb even if a slow frame carries us across a crest or a ramp.
+  const dx = s.x - ride.x, dz = s.y - ride.z;
+  if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
+    ride.y = ground(s.x, s.y) + rampHeight(s.x, s.y, yaw);
+    ride.vy = ride.air = ride.pitch = 0;
+  } else if (dt > 0) {
+    const steps = Math.ceil(dt * 120), h = dt / steps;
+    const speed = Math.hypot(dx, dz) / dt;
+    for (let i = 1; i <= steps; i++) {
+      const x = ride.x + dx * i / steps, z = ride.z + dz * i / steps;
+      const floor = ground(x, z) + rampHeight(x, z, yaw);
+      const fly = ride.y + ride.vy * h - 4.905 * h * h;
+      // The suspension absorbs small bumps at town speeds. Once airborne,
+      // keep momentum until contact, even if the road drops more than 9 m.
+      if ((ride.air > 0 || speed >= 18) && fly > floor + 0.0001) {
+        ride.vy -= 9.81 * h;
+        ride.y = fly;
+      } else {
+        if (ride.air > 0.35) ride.push = -14;
+        ride.vy = Math.max(-12, Math.min(12, (floor - ride.y) / h));
+        ride.y = floor;
+      }
+      ride.air = ride.y - floor;
+    }
   }
-  ride.air = ride.y - floor;
+  ride.x = s.x;
+  ride.z = s.y;
   return ride.y - ground(s.x, s.y);
 }
 function engineSound() {
@@ -640,7 +678,8 @@ function updateCars(dt) {
     myCar.position.y += lift;
     const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : lift > 0.02 ? 0.21 : 0;
     ride.pitch += (slope - ride.pitch) * Math.min(1, dt * 7);
-    myCar.rotation.x += ride.pitch * Math.min(1, dt * 8);
+    if (ride.air > 0.1) myCar.rotation.x = ride.pitch;
+    else myCar.rotation.x += ride.pitch * Math.min(1, dt * 8);
     // Two-wheelers lean into the corner instead.
     if (myCar.userData.kit?.bike) {
       shell.rotation.z = shell.rotation.x = 0;
@@ -651,12 +690,15 @@ function updateCars(dt) {
     placeCar(myCar, ...s.carAt, dt);
     myCar.rotation.z = myCar.userData.kit?.bike ? 0.15 : 0;
     ride.y = null;
+    ride.air = ride.vy = 0;
     ride.side = 0;
   }
   tyreSmoke(dt);
   lastSpot = [s.x, s.y];
-  myCar.visible = s.car || dist(s.carAt[0], s.carAt[1]) < 260;
-  for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200;
+  // The dealer's automatic stop is directly in front of the preview camera.
+  const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;
+  myCar.visible = s.car || (dist(s.carAt[0], s.carAt[1]) < 260 && !inShopView(myCar));
+  for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200 && !inShopView(car);
   for (const t of traffic) {
     const [x, z, dx, dz] = along(smoothRoads[0], t.at),
       px = x - dz * 1.6 * t.way,

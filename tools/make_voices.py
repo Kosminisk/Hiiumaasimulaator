@@ -1,9 +1,9 @@
 """Record the characters' lines into voices.js.
 
-    python3 make_voices.py                  record only new lines, TartuNLP neural voices
-    python3 make_voices.py --all            record every line again, for example after changing `cast`
-    python3 make_voices.py --engine espeak  espeak-ng: offline, robotic
-    python3 make_voices.py --list           only print the lines
+    python3 tools/make_voices.py                  record only new lines, TartuNLP neural voices
+    python3 tools/make_voices.py --all            record every line again, for example after changing `cast`
+    python3 tools/make_voices.py --engine espeak  espeak-ng: offline, robotic
+    python3 tools/make_voices.py --list           only print the lines
 
 Needs ffmpeg, and internet access or espeak-ng. Run it after changing what
 a character says, then run pack.py. Lines are found in the sources by their
@@ -19,7 +19,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-here = Path(__file__).parent
+here = Path(__file__).resolve().parents[1] / "src"
 # speaker: (espeak variant, pitch 0-99, words per minute, TartuNLP speaker, TartuNLP speed)
 cast = {
     "Joonas": ("m3", 58, 165, "tambet", 1.0),

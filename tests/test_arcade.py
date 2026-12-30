@@ -75,7 +75,7 @@ PLAY = """
 
 
 def main():
-    source = Path(__file__).with_name("arcade.js").read_text(encoding="utf-8")
+    source = (Path(__file__).resolve().parents[1] / "src" / "arcade.js").read_text(encoding="utf-8")
     marker = "function tick(stamp)"
     assert source.count(marker) == 1, "Update the arcade observation hook"
     with sync_playwright() as pw:

@@ -95,6 +95,13 @@ function unpark(car) {
   car.userData.wall = null;
 }
 function nearCar() {
+  // After driving to a pickup, G should take the requested car, not re-enter ours.
+  const plate = drive?.steps[drive.step].take;
+  const pickup = plate && parked.find((car) => car.userData.look[1] === plate);
+  if (pickup) {
+    const { x, z } = pickup.position;
+    if (dist(x, z) < 6) return { car: pickup, x, z, kind: "parked" };
+  }
   // The closest car you could get into, with its kind.
   let best = null, reach = 6;
   const check = (car, x, z, kind, extra) => {
@@ -119,7 +126,7 @@ function takeCar(found) {
       extra.car = null;
       traffic.splice(traffic.indexOf(extra), 1);
       // The old car takes over the empty traffic slot when it is far away.
-      setTimeout(() => refillTraffic(extra), 25000);
+      scheduleTraffic(extra);
     }
     parkCar(myCar, ...s.carAt);
     myCar = car;
@@ -140,10 +147,15 @@ function takeCar(found) {
   if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  G välju");
   save();
 }
+const pendingTraffic = new Map();
+function scheduleTraffic(slot) {
+  pendingTraffic.set(slot, setTimeout(() => refillTraffic(slot), 25000));
+}
 function refillTraffic(slot) {
+  pendingTraffic.delete(slot);
   const spare = parked.filter((c) => !c.userData.police && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
   if (!spare) {
-    setTimeout(() => refillTraffic(slot), 25000);
+    scheduleTraffic(slot);
     return;
   }
   unpark(spare);
@@ -287,7 +299,7 @@ function clearPolice() {
 }
 function busted() {
   const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-  const fine = Math.min(s.money, Math.ceil(stars) * 10);
+  const fine = Math.ceil(stars) * 10;
   s.money -= fine;
   clearPolice();
   failDrive("");
@@ -495,7 +507,18 @@ function driveTarget() {
   const step = drive.steps[drive.step];
   if (step.take) {
     const car = findPlate(step.take);
-    return car === myCar ? s.carAt.slice(0, 2) : car ? [car.position.x, car.position.z] : step.from;
+    if (!car) return step.from;
+    if (car === myCar) return s.carAt.slice(0, 2);
+    const { x, z } = car.position;
+    // A parked car blocks its own centre. Stop within reach of G instead.
+    if (car.userData.wall && blocked(x, z)) {
+      for (const turn of [pi / 2, -pi / 2, 0, pi]) {
+        const heading = car.userData.heading + turn;
+        const a = x + sin(heading) * 2.8, b = z - cos(heading) * 2.8;
+        if (inside(a, b) && !blocked(a, b)) return [a, b];
+      }
+    }
+    return [x, z];
   }
   if (step.bottles) {
     const left = bottles.filter((b) => b.visible).sort((a, b) => dist(a.position.x, a.position.z) - dist(b.position.x, b.position.z))[0];
@@ -639,7 +662,7 @@ function driveSave(g) {
     ...scooterSave(g), scooter: false,
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
-    money: count(g.money, 3, 1e6),
+    money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
     given: count(g.given, 0, 1e6),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),

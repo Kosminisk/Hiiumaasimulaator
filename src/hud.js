@@ -154,7 +154,7 @@ function hud() {
     shade(race ? t.toFixed(2) : clockText(t), W / 2, 62, 40, !race && t < 15 ? ui.red : ui.cream, "center", 900);
   }
   // Money and police stars, top right.
-  shade(s.money + " €", W - 30, 56, 34, ui.green, "right", 900);
+  shade(s.money + " €", W - 30, 56, 34, s.money < 0 ? ui.red : ui.green, "right", 900);
   if (stars) {
     const fade = calm > 0 && Math.floor(clock * 4) % 2;
     for (let i = 0; i < 3; i++)
@@ -204,8 +204,8 @@ function hud() {
   }
   if (s.car || ridingScooter()) {
     if (ridingScooter()) shade(ridingScooter().name, W-30, H-100, 19, ui.gold, "right");
-    if (velocity < -0.08) shade("R", W - 202, H - 37, 34, ui.gold, "right");
-    shade(Math.round(Math.abs(velocity) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
+    if (!route.length && velocity < -0.08) shade("R", W - 202, H - 37, 34, ui.gold, "right");
+    shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
   prompts(W, H);
@@ -330,7 +330,7 @@ function drawIsland() {
   const x = W - PANEL;
   box(x, 0, PANEL, H, ui.solid);
   txt("Hiiumaa", x + 28, 62, 38, ui.cream, "left", 800, "Georgia");
-  txt(s.money + " €", W - 28, 60, 26, ui.green, "right", 800);
+  txt(s.money + " €", W - 28, 60, 26, s.money < 0 ? ui.red : ui.green, "right", 800);
   const lines = taskLines();
   let y = 112;
   if (lines) {
@@ -400,15 +400,7 @@ function mapPress(px, py) {
 function newGame() {
   failDrive("");
   clearPolice();
-  if (myCar) {
-    // Give every borrowed car back before a fresh start.
-    for (const spare of [...parked]) if (spare.userData.look[1] === "036 HIU") {
-      unpark(spare);
-      parkCar(myCar, spare.position.x, spare.position.z, spare.userData.heading || 0);
-      myCar = spare;
-    }
-  }
-  resetSurfCar();
+  if (myCar) resetCars();
   selection=0;
   s = state();
   roadside.reset();

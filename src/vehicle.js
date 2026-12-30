@@ -242,13 +242,6 @@ function setupVehicles() {
   if (!ownSurf) parkCar(v.car, ...surfAt);
 }
 
-function resetSurfCar() {
-  const car = islandVehicles.car;
-  if (!car || car === myCar) return;
-  unpark(car);
-  parkCar(car, ...surfAt);
-}
-
 function vehicleTick(dt) {
   const v = islandVehicles;
   const driving = myCar === v.car && s.car;

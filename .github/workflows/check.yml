@@ -17,17 +17,17 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install playwright ziglang==0.13.0
       - name: Check that Hiiumaa.html matches its sources
-        run: python3 pack.py && git diff --exit-code -- Hiiumaa.html
+        run: python3 tools/pack.py && git diff --exit-code -- Hiiumaa.html
       - name: Play through the game
         env:
           CHROMIUM: /usr/bin/google-chrome
         run: |
-          python3 test_game.py
-          python3 test_puzzles.py
-          python3 test_arcade.py
-          python3 test_campaign.py
+          python3 tests/test_game.py
+          python3 tests/test_puzzles.py
+          python3 tests/test_arcade.py
+          python3 tests/test_campaign.py
       - name: Build the Windows EXE
-        run: ZIG="python -m ziglang" sh build.sh
+        run: ZIG="python -m ziglang" sh tools/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Hiiumaa-windows
@@ -75,7 +75,7 @@ jobs:
               exit 0
             fi
             while IFS= read -r -d '' path; do
-              if [[ "$path" == */* || ! "$path" =~ ^([A-Za-z0-9_.-]+\.js|game.html|journal.html|Hiiumaa.html|Hiiumaa.png|README.md|AGENTS.md|pack.py|make_voices.py|test_[a-z_]+\.py)$ ]]; then
+              if [[ ! "$path" =~ ^(src/([A-Za-z0-9_.-]+\.js|game\.html|journal\.html)|Hiiumaa\.html|docs/Hiiumaa\.png|README\.md|AGENTS\.md|tools/(pack|make_voices)\.py|tests/test_[a-z_]+\.py)$ ]]; then
                 echo "Manual review required for changes outside game files."
                 exit 0
               fi
