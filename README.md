@@ -109,4 +109,13 @@ Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad p�
 
 </details>
 
+## Tegijad
+
+<table>
+<tr>
+<td align="center" width="50%"><a href="https://github.com/nfinity2"><img src="https://github.com/nfinity2.png?size=120" width="80" alt="nfinity2"><br><b>nfinity2</b></a><br>pleo</td>
+<td align="center" width="50%"><a href="https://github.com/Kosminisk"><img src="https://github.com/Kosminisk.png?size=120" width="80" alt="Kosminisk"><br><b>Kosminisk</b></a></td>
+</tr>
+</table>
+
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)
