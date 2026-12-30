@@ -1438,6 +1438,68 @@ with sync_playwright() as pw:
             assert page.evaluate("s.foot && yaw===pi && camYaw===pi")
         page.keyboard.press("1")
         assert page.evaluate("!s.jail && s.money===11 && prison.bars[2]<0 && dist(jailhouse[0],jailhouse[1]+20)<.1")
+        # A partial, valid-JSON save must boot without discarding healthy progress.
+        page.add_init_script("""if (sessionStorage.nextSave != null) {
+            localStorage.hiiu1=sessionStorage.nextSave;
+            delete sessionStorage.nextSave;
+        }""")
+        page.evaluate("""sessionStorage.nextSave=JSON.stringify({
+            x:null, y:9999, stage:999, car:true, carAt:[null,247.8,0], carLook:{plate:'broken'},
+            seen:null, gems:{}, times:1, money:"cash", story:6,
+            bmws:["e46"], outfits:[0,2], outfit:2, tune:3,
+            journal:{task:12,round:0,seconds:0,finished:[],paint:999}
+        })""")
+        page.reload(timeout=120000)
+        assert page.evaluate("""() => {
+            const p=progress();
+            return !s.car && s.carAt.length===3 && s.carAt[0]===773.6 && s.carAt[1]===247.8 &&
+                dist(754,270)<4 && s.stage===0 && s.seen.length===0 && s.money===3 &&
+                !s.carLook && !s.gems?.length && !s.times && p.task===0 && p.paint===0 &&
+                s.story===6 && s.bmws.includes("e46") && s.outfits.includes(2) &&
+                s.outfit===2 && s.tune===3;
+        }""")
+        # Keep the exact broken text, including invalid JSON.
+        page.evaluate("sessionStorage.nextSave=' { broken '")
+        page.reload(timeout=120000)
+        assert page.evaluate("localStorage.hiiu1backup===' { broken ' && s.money===3 && s.story===0")
+
+        # A newer story count and a bad colour must not erase the diary.
+        original = page.evaluate("""sessionStorage.nextSave=JSON.stringify({
+            stage:5, story:999, money:487, bmws:["e46"], outfits:[0,2], outfit:2,
+            damage:{"036 HIU":34, broken:101},
+            journal:{task:6,round:2,seconds:190,finished:[10,20,30,40,50,60],pins:6,paint:999}
+        }, null, 2)""")
+        page.reload(timeout=120000)
+        assert page.evaluate("localStorage.hiiu1backup") == original
+        assert page.evaluate("""() => {
+            const p=progress();
+            const copy=validateAlbum({version:1,game:{...s,story:999,journal:{...p,paint:-1}}});
+            return p.paint===0 && p.seconds>=190 && p.task===6 && p.round===2 &&
+                s.story===storyDrives.length && copy.story===s.story &&
+                copy.journal.paint===0 && copy.journal.task===6;
+        }""")
+        page.evaluate("progress().paint=1; journal()")
+        with page.expect_download() as downloaded:
+            page.get_by_text("Laadi varukoopia alla", exact=True).click()
+        page.evaluate("sessionStorage.nextSave=JSON.stringify({money:10,story:1})")
+        page.reload(timeout=120000)
+        assert page.evaluate("s.money===10 && s.story===1 && progress().task===0")
+        page.evaluate("journal()")
+        restore = page.get_by_text("Taasta failist", exact=True)
+        with page.expect_file_chooser() as picker:
+            restore.click()
+        picker.value.set_files(downloaded.value.path())
+        page.get_by_text("Asenda praegune mänguseis?", exact=True).wait_for()
+        restore.click()
+        page.reload(timeout=120000)
+        assert page.evaluate("""() => {
+            const p=progress();
+            return s.story===storyDrives.length && s.money===487 && s.bmws.includes("e46") &&
+                s.outfits.includes(2) && s.outfit===2 && s.damage["036 HIU"]===34 &&
+                !("broken" in s.damage) && p.task===6 && p.round===2 && p.paint===1 &&
+                p.seconds>=190 && p.finished.join()==="10,20,30,40,50,60";
+        }""")
+        assert page.evaluate("localStorage.hiiu1backup") == original
         assert not errors, errors
         print("OK", mode)
         browser.close()

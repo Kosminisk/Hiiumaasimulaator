@@ -37,6 +37,8 @@ Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windows
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
+Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks vali reisipäevikus (**J**) **Laadi varukoopia alla** ja teises mängus **Taasta failist**.
+
 Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada menüüs **Esc → Graafika → Näita introt**. Säästlikus ja 2D-vaates kuvatakse ainult tiitel.
 
 Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. Seadetest toovad **Esc** ja **Tagasi** avamenüüsse.
