@@ -152,7 +152,7 @@ function drawGadget() {
   if (armed) say(gadgets[armed].name + (armed === "potato" ? "  •  " + s.ammo + " kartulit" : "") + "  •  Z või klõps laseb");
 }
 function fireGadget() {
-  if (!armed || !s.foot || s.car || mapOpen || race || intro || shop.open) return false;
+  if (!armed || !s.foot || s.car || mapOpen || race || intro || shop.open || aid.open) return false;
   const kind = gadgets[armed];
   if (clock < shotAt) return true;
   if (kind.uses && s.ammo < 1) {
@@ -179,7 +179,7 @@ function fireGadget() {
 // Fists: Z or a click on foot with nothing in hand. People stumble back and complain.
 let punchAt = -9, punchSide = 0;
 function punch() {
-  if (!renderer || !s.foot || s.car || armed || phone || mapOpen || race || intro || shop.open) return false;
+  if (!renderer || !s.foot || s.car || armed || phone || mapOpen || race || intro || shop.open || aid.open) return false;
   if (clock - punchAt < 0.38) return true;
   punchAt = clock;
   punchSide = 1 - punchSide;
@@ -624,8 +624,8 @@ function updateSights(dt) {
   for (const [i, one] of sights.entries())
     if (!s.spots.includes(i) && dist(...one.at) < 14 && !race) {
       s.spots.push(i);
-      s.money += 5;
-      banner = { top: one.name, low: "Leitud! +5 €  ·  " + s.spots.length + " / " + sights.length, until: clock + 4 };
+      s.money += economy.sight;
+      banner = { top: one.name, low: "Leitud! +" + economy.sight + " €  ·  " + s.spots.length + " / " + sights.length, until: clock + 4 };
       bell();
       save();
     }

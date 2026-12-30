@@ -582,7 +582,7 @@ function driftScore(dt) {
     ride.points += Math.abs(ride.side) * speed * dt * ride.times * 2;
     ride.rest = 1.4;
   } else if (ride.points && (ride.rest -= dt) < 0) {
-    const points = Math.round(ride.points), pay = Math.min(10, Math.floor(points / 600));
+    const points = Math.round(ride.points), pay = Math.min(economy.drift.most, Math.floor(points / economy.drift.points) * 4);
     if (points >= 300) {
       const best = points > s.drift;
       s.drift = Math.max(s.drift, points);
@@ -768,7 +768,7 @@ function engineSound() {
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
-    engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
+    engine.gain.gain.setTargetAtTime(s.car && outOfFuel() ? 0 : 0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}
 }
 function settleBody(car) {
@@ -794,6 +794,7 @@ function updateCars(dt) {
   for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
   vehicleTick(dt);
+  fuelTick(dt);
   engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;

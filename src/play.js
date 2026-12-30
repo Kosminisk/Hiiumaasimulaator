@@ -261,6 +261,7 @@ function carBumps() {
     const lateral = nx * body.side[0] + nz * body.side[1];
     const closing = -(velocity * forward + ride.side * lateral);
     if (closing <= 0) return;
+    crashCar(closing);
     const impulse = closing * (moving && closing > 6 ? 1.16 : 1);
     velocity += impulse * forward;
     ride.side += impulse * lateral;
@@ -371,7 +372,7 @@ function clearPolice() {
 }
 function busted() {
   const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-  const fine = Math.ceil(stars) * 10, level = Math.ceil(stars);
+  const level = Math.ceil(stars), fine = economy.fines[Math.min(level, economy.fines.length) - 1] || 0;
   s.money -= fine;
   clearPolice();
   // Keep the current job, vehicle and remaining time. Paying is not an escape.
@@ -805,7 +806,7 @@ function driveSave(g) {
   return {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
-    damage: savedDamage(g.damage),
+    damage: savedDamage(g.damage), fuel: savedFuel(g.fuel),
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,

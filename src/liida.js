@@ -89,7 +89,7 @@ function updateLiida(dt) {
   liida.speed = measuring ? Math.round(Math.abs(velocity) * 3.6) : 0;
   if (liida.speed > 50 && clock >= liida.next) {
     liida.next = clock + 90;
-    const fine = liida.speed >= 60 ? Math.max(0, Math.min(5, Math.floor(s.money))) : 0;
+    const fine = liida.speed >= 60 ? Math.max(0, Math.min(economy.schoolFine, Math.floor(s.money))) : 0;
     say("Liida • Kooli juures " + liida.speed + " km/h! Lubatud 50. " +
       (fine ? "Trahv " + fine + " €." : "Seekord hoiatus."));
     if (fine) {

@@ -256,7 +256,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     }
     // A held movement key must be pressed again after closing the menu.
     if (!bmwOpen && !wardrobeOpen && e.repeat && !keys[e.key.toLowerCase()] && /^(w|a|s|d|e|shift| |arrow(up|down|left|right))$/i.test(e.key) && !mapOpen) return true;
-    if (intro || shop.open || shopping || bmwOpen || wardrobeOpen || (mapOpen && renderer)) return false;
+    if (intro || shop.open || aid.open || shopping || bmwOpen || wardrobeOpen || (mapOpen && renderer)) return false;
     if (e.key !== "Escape" && e.key !== ",") return false;
     e.preventDefault();
     if (!e.repeat) {

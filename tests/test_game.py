@@ -354,6 +354,8 @@ with sync_playwright() as pw:
                     steerNow=ride.side=ride.spin=0
                 }
                 ;[s.x,s.y]=s.carAt;yaw=originalYaw;ride.y=null;velocity=0;keys={}
+                if(!carDamage())throw Error('Walls and parked cars cost nothing')
+                s.damage={}
                 // Straight ahead from the parking space must lead to the road, not into the sea.
                 if(!s.car)throw Error('car')
                 keys.w=true
@@ -510,7 +512,7 @@ with sync_playwright() as pw:
                 }
                 // Stopping beside a patrol costs a fine; hiding far away clears the stars.
                 if(s.car)leaveCar()
-                stars=1;s.money=25;velocity=0
+                stars=1;s.money=95;velocity=0
                 Object.assign(cops[0],{on:true,x:s.x+5,z:s.y,speed:0})
                 for(let n=0;n<200&&stars;n++)updatePolice(.02)
                 if(stars||s.money!==15)throw Error('Fine '+s.money)
@@ -528,19 +530,19 @@ with sync_playwright() as pw:
                 updateMissions(.02)
                 drive.left=21;stars=1;ride.side=3;ride.spin=.5
                 busted();updateMissions(.1)
-                if(!s.car||stars||ride.side||ride.spin||s.money!==-7||drive?.step!==1||Math.abs(drive.left-20.9)>.001)throw Error('Interrupted delivery')
+                if(!s.car||stars||ride.side||ride.spin||s.money!==3-80||drive?.step!==1||Math.abs(drive.left-20.9)>.001)throw Error('Interrupted delivery')
                 ;[s.x,s.y]=driveTarget()
                 updateMissions(.02)
-                if(drive||s.story!==1||s.money!==8)throw Error('Delivery after fine')
+                if(drive||s.story!==1||s.money!==3-80+storyDrives[0].pay)throw Error('Delivery after fine')
                 // During the escape objective, a fine grants a head start, never a free pass.
                 s.story=4
                 startDrive(storyDrives[s.story],"story")
                 nextStep()
                 busted()
                 for(let i=0;i<80;i++)updateMissions(.1)
-                if(stars||drive?.step!==1||s.money!==-12)throw Error('Chase grace period')
+                if(stars||drive?.step!==1||s.money!==3-80+storyDrives[0].pay-250)throw Error('Chase grace period')
                 for(let i=0;i<12;i++)updateMissions(.1)
-                if(stars!==2||drive?.step!==1||s.money!==-12)throw Error('Chase restart')
+                if(stars!==2||drive?.step!==1||s.money!==3-80+storyDrives[0].pay-250)throw Error('Chase restart')
                 clearPolice();updateMissions(.02)
                 if(drive?.step!==2)throw Error('Escape after fine')
                 newGame()
@@ -551,11 +553,11 @@ with sync_playwright() as pw:
                     updateMissions(.02)
                     const job=drive, balance=s.money
                     stars=level;busted();updateMissions(.1)
-                    if(s.jail||stars||!s.car||!job||drive!==job||s.money!==balance-10*level)throw Error('Jailed on a job')
+                    if(s.jail||stars||!s.car||!job||drive!==job||s.money!==balance-economy.fines[level-1])throw Error('Jailed on a job')
                     newGame()
                 }
                 // Police charge the full fine even with an empty wallet or debt.
-                for (const [balance,wanted,expected] of [[0,1,-10],[-10,2,-30],[3,3,-27]]) {
+                for (const [balance,wanted,expected] of [[0,1,-80],[-10,2,-260],[3,3,-597]]) {
                     s.money=balance;stars=wanted
                     Object.assign(cops[0],{on:true,x:s.x+5,z:s.y,speed:0})
                     busted()
@@ -626,6 +628,7 @@ with sync_playwright() as pw:
                 if(classicMode)throw Error('Expected open world')
                 s.foot=true
                 const funds=s.money
+                const helped=funds+10*economy.jobs.roadside
                 for(let i=0;i<10;i++){
                     islandKey('v')
                     const [x,z]=waypoint
@@ -633,7 +636,7 @@ with sync_playwright() as pw:
                     if(!route.length)throw Error('No route to repair '+i)
                     route=[];s.x=x;s.y=z;keys.e=true;roadside.fix();solveBench()
                     for(let j=0;j<30;j++)roadside.tick(.1)
-                    if(s.repairs!==i+1||s.money!==funds+35*(i+1))throw Error('Repair '+i)
+                    if(s.repairs!==i+1||s.money!==funds+economy.jobs.roadside*(i+1))throw Error('Repair '+i)
                     keys={};roadside.tick(9)
                 }
                 s.foot=false;s.car=true
@@ -645,16 +648,16 @@ with sync_playwright() as pw:
                 }
                 ;[s.x,s.y]=places[2];velocity=ride.side=ride.air=0;route=[]
                 islandKey('j');shopApp()
-                if(s.tune||s.money!==funds+350)throw Error('Tuned outside garage')
+                if(s.tune||s.money!==helped)throw Error('Tuned outside garage')
                 const bay=atlas().find(p=>p.name==='Pompsude garaaž')
                 if(!bay || blocked(...bay.at))throw Error('Garage inaccessible')
                 ;[s.x,s.y]=bay.at;velocity=3
                 islandKey('j');velocity=0
-                if(s.tune||s.money!==funds+350)throw Error('Tuned while moving')
-                shopApp()
-                if(s.tune!==1||s.money!==funds+320)throw Error('Workshop app in garage')
+                if(s.tune||s.money!==helped)throw Error('Tuned while moving')
+                s.money=20000;shopApp()
+                if(s.tune!==1||s.money!==20000-economy.tune[0])throw Error('Workshop app in garage')
                 for(let i=0;i<4;i++)islandKey('j')
-                if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
+                if(s.tune!==4||s.money!==20000-economy.tune.reduce((a,b)=>a+b))throw Error('Upgrade limit')
                 s.car=false
                 // Vehicle bodies use oriented outlines, not a circle around the centre.
                 const ownHull=vehicleFootprint(myCar,754,270,0)
@@ -769,9 +772,9 @@ with sync_playwright() as pw:
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
                     if(kind==='moto'){
                         const saved={x:s.x,y:s.y,tune:s.tune},cash=s.money
-                        ;[s.x,s.y]=garageStop;s.tune=0;s.money=100;velocity=0
+                        ;[s.x,s.y]=garageStop;s.tune=0;s.money=1000;velocity=0
                         islandKey('j')
-                        if(s.money!==100)throw Error('Car upgrade charged on a bike')
+                        if(s.money!==1000)throw Error('Car upgrade charged on a bike')
                         ;[s.x,s.y]=carStart
                         s.money=cash;s.tune=4
                         for(const shift of [false,true]){
@@ -855,7 +858,7 @@ with sync_playwright() as pw:
                 s.money=0
                 scooterKey('enter')
                 if(!shopping||s.garage.length)throw Error('Free scooter')
-                s.money=1000
+                s.money=10000
                 for(const spec of scooters){
                     selection=spec.style
                     const before=s.money
@@ -968,7 +971,7 @@ with sync_playwright() as pw:
                     if(errand.step!==step||s.money!==before)stop('missed parcel')
                     Object.assign(craft,{x,z});press('e');errand.fall.u=errand.fall.v=0
                     for(let i=0;i<900&&errand.fall;i++)updateErrand(1/60)
-                    if(errand.step!==step+1||s.money!==before+15)stop('parcel')
+                    if(errand.step!==step+1||s.money!==before+economy.mail.ring)stop('parcel')
                 }
                 const marks=[]
                 craftMarks((x,z,r,tone,sign)=>{if(sign==='★')marks.push([x,z])})
@@ -978,7 +981,7 @@ with sync_playwright() as pw:
                 press('e');stars=2
                 const funds=s.money
                 busted()
-                if(s.jail||craft!==plane||errand?.kind!=='mail'||s.money!==funds-20)stop('mail fine')
+                if(s.jail||craft!==plane||errand?.kind!=='mail'||s.money!==funds-economy.fines[1])stop('mail fine')
                 Object.assign(craft,{x:997,z:179,alt:SEA+26,air:9,speed:30})
                 press('e');press('x')
                 if(errand||drops.some(d=>d.visible)||goalRing.visible)stop('cancel mail')
@@ -1002,13 +1005,13 @@ with sync_playwright() as pw:
                 for(const place of [{x:900,z:200,alt:1},{x:829,z:246,alt:.2}]){
                     const before=s.money
                     board(plane);Object.assign(craft,{...place,air:9,speed:30,vy:-20,pitch:-.4});sim(.3,{shift:true})
-                    if(craft||s.money!==before-10||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
+                    if(craft||s.money!==before-economy.planeRepair||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
                 }
                 board(plane)
-                s.money=100;stars=2;busted()
+                s.money=100+economy.fines[1]+bail;stars=2;busted()
                 if(craft||!s.jail||plane.wall[0]!==plane.start[0]||JSON.parse(localStorage.hiiu1).x!==myCell[0])stop('jail from runway')
                 press('1')
-                if(s.jail||s.money!==80-bail)stop('bail after flight')
+                if(s.jail||s.money!==100)stop('bail after flight')
                 for(const boat of crafts.slice(1)){
                     board(boat)
                     for(const key of ['w','s','w']){sim(5,{[key]:true,d:true});if(!afloat(craft.x,craft.z))stop('boat on land')}
@@ -1436,7 +1439,7 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert page.evaluate("() => {newGame();return traffic.length===3&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
         # Resume a prison save before accepting clicks or steering.
-        page.evaluate("s.jail=51;s.money=41;s.foot=true;[s.x,s.y]=myCell;save()")
+        page.evaluate("s.jail=51;s.money=bail+11;s.foot=true;[s.x,s.y]=myCell;save()")
         page.reload(timeout=120000)
         assert page.evaluate("s.jail>0 && s.jail<=51 && prison.bars[2]>0 && dist(...myCell)<.1")
         if "disable" not in mode:

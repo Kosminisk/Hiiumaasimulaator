@@ -21,12 +21,13 @@ function islandKey(k) {
   if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
   if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et tellida mootori täiustus.");
   if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne mootori tuunimist.");
-  if (s.money < 30) return say("Mootori täiustus maksab 30 €.");
   if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
-  s.money -= 30;
+  const price = economy.tune[s.tune || 0];
+  if (s.money < price) return say("Mootori järgmine tase maksab " + price + " €.");
+  s.money -= price;
   s.tune = (s.tune || 0) + 1;
   save();
-  say("Mootori tase " + s.tune + " / 4   −30 €");
+  say("Mootori tase " + s.tune + " / 4   −" + price + " €");
 }
 
 // A call takes place even if the player never opens the phone. The marker is
@@ -113,12 +114,12 @@ const roadside = (() => {
     if(!near()||!s.foot||s.car||craft||phone||route.length||Math.abs(velocity)>=1)return;
     openBench({prop:"wheel",text:"Paranda mootor",service:true},()=>{
       if(!near())return;
-      s.money+=35;
+      s.money+=economy.jobs.roadside;
       s.repairs=(s.repairs||0)+1;
       phase="leaving";elapsed=0;
       smoke.forEach(m=>m.visible=false);
       if(tracking())waypoint=gps=null;
-      banner={top:"Auto sõidab jälle",low:"+35 €   •   Teeabi "+s.repairs,until:clock+4};
+      banner={top:"Auto sõidab jälle",low:"+"+economy.jobs.roadside+" €   •   Teeabi "+s.repairs,until:clock+4};
       bell();save();
     });
   }
@@ -126,9 +127,9 @@ const roadside = (() => {
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
       const out=s.car||!s.foot;
-      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +35 €",W/2-140,H-282,280);
+      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(!drive&&!stars){
-      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,154,17,ui.gold,"right");
+      shade("V   Teeabi  •  "+point[2]+"  +"+economy.jobs.roadside+" €",W-30,154,17,ui.gold,"right");
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
