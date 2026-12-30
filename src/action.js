@@ -193,14 +193,14 @@ function punch() {
 }
 function gadgetSound(kind) {
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
     o.type = kind === "potato" ? "square" : "sine";
     o.frequency.setValueAtTime(kind === "potato" ? 150 : 620, t);
     o.frequency.exponentialRampToValueAtTime(kind === "potato" ? 40 : 240, t + 0.14);
     g.gain.setValueAtTime(kind === "water" ? 0.02 : 0.07, t);
     g.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
-    o.connect(g).connect(audioCtx.destination);
+    o.connect(g).connect(audioGroups.effects);
     o.start();
     o.stop(t + 0.2);
   } catch {}
@@ -561,7 +561,7 @@ function updateSights(dt) {
 function raveBeat(level) {
   if (!level || voiceOff || navigator.userActivation?.hasBeenActive === false) return;
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     const t = audioCtx.currentTime, step = Math.round(clock / 0.476) % 8;
     const note = (type, from, to, gain, wait, length) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -570,7 +570,7 @@ function raveBeat(level) {
       o.frequency.exponentialRampToValueAtTime(to, t + wait + length);
       g.gain.setValueAtTime(gain * level, t + wait);
       g.gain.exponentialRampToValueAtTime(0.0004, t + wait + length);
-      o.connect(g).connect(audioCtx.destination);
+      o.connect(g).connect(audioGroups.effects);
       o.start(t + wait);
       o.stop(t + wait + length + 0.02);
     };

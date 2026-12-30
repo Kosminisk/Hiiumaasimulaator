@@ -30,6 +30,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 
 | File | What it is |
 |---|---|
+| `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
 | `game.html` | Source: data, rules, quest, input, 2D map |
 | `view.js` | First-person view, mouse look, crouch and cockpit |
 | `square.js`, `wardrobe.js` | Kärdla square, Samaaria fitting room and outfit ownership |
@@ -42,6 +43,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `atmosphere.js` | Island clock, weather and night lighting |
 | `vehicle.js` | Surf wagon and Liis's driving mission, loaded after missions.js |
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
+| `sky.js`, `shore.js` | Embedded CC0 sky panorama and scanned coastal rocks with two levels of detail |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
 | `car.js` | Source: BMW E36 model, driving physics, traffic, engine sound |
@@ -56,6 +58,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `prison.js` | Source: the prison, serving time, bail and escape |
 | `hud.js` | Source: screen texts and minimap |
 | `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
+| `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
 | `story.js`, `journal.js`, `journal.html` | Source: journal campaign, the main story after the first quest |
 | `arcade.js`, `puzzles.js`, `tables.js` | Source: the 11 minigames |
 | `voice.js` | Source: plays the character voices |
@@ -103,6 +106,7 @@ Search for these names, since line numbers move.
 | Screen | `hud`, `prompts` in `hud.js` |
 | Island map | `paintMap`, `drawIsland`, `atlas`, `mapTap`, `directions`, `placePicture` in `maps.js` |
 | Villages, landmarks | `villages`, `landmarks`, `makeVillages`, `plot` in `atlas.js` |
+| Plane, boats, parachute | `craft`, `craftRules`, `flyPlane`, `sailBoat`, `glide`, `errand`, `makeCrafts` in `craft.js` |
 | Prison | `makePrison`, `sendToJail`, `jailKey`, `updatePrison` in `prison.js` |
 
 All files are packed into one script, so they share one set of names. Search all of them before you add a new top-level name.
@@ -117,10 +121,11 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A road:** add it to the end of `roads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to `dams`. The test checks that new roads are dry and free.
 - **A village or landmark:** add a row to `villages` or `landmarks` in `atlas.js` with x = (longitude - 22) * 1000 and z = (59.12 - latitude) * 1930. The map, the search and the name sign pick it up. `landmarks` are unpacked in order in `makeVillages`. Don't copy map data from other services.
 - **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. The test drives every kind and counts all vehicles.
+- **A plane or boat:** give it a model that faces -z, a row in `craftRules` and an `addCraft` call in `makeCrafts`. `craft` is what the player steers and is never saved. While it is set, `update` calls `steerCraft` instead of walking, `craftKey` takes the keys, and `save` stores the last dry place.
 - **A shop item, weapon or special place:** add an entry to `goods`, `gadgets` or `sights` in `action.js`. Saved games store `sights` by index, so add new ones at the end. Positions go through `clearSpot`, which moves them off roads and buildings.
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
 - **A spoken line:** write it as `Name • text`, give new speakers a voice in `cast` in `make_voices.py`, run `python3 tools/make_voices.py`, then `python3 tools/pack.py`. Lines without a clip stay silent.
-- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Z, Space, Tab and 1–4. J and V are for the journal and its activities.
+- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab and 1–4. J and V are for the journal and its activities. Escape and comma open settings during play.
 
 ## Agreed limits
 
@@ -133,7 +138,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - Merge the parts of a model with `compact`. Each material is one draw call.
 - Give far objects a cheaper version. Trees switch to flat pictures at 46 m, terrain has two detail levels, and grass only exists around the camera.
 - Put anything expensive behind `lite`, which the Q key and slow computers turn on.
-- Everything is drawn in code. Don't add downloaded models or pictures without checking the licence and the file size.
+- Keep the CC0 panorama and coastal rocks embedded for offline play. Don't add downloaded models or pictures without checking the licence and the file size.
 
 ## Easy to break
 

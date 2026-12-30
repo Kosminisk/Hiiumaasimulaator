@@ -393,6 +393,7 @@ const saddles = {
   cycle: { seat: [1.12, 0.17], hands: [0.35, 1.26, -0.56], lean: 0.5 },
 };
 function rideKit() {
+  if (craft) return craft.kind === "boat" ? craftSeat : null;
   if (s.car) return myCar.userData.kit?.bike ? myCar.userData.kit : null;
   return s.foot ? null : ridingScooter() ? saddles.shopScooter : s.ride ? saddles.horse : saddles.cycle;
 }

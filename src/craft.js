@@ -1,0 +1,768 @@
+// Things that leave the road: a small aeroplane, a parachute and motorboats, with a job for each.
+// `craft` is what the player is steering now, or null. It is never saved: a reload puts you back on land.
+let craft = null, errand = null, craftHide = 0, craftHint = 0;
+const crafts = [], drops = [], nets = [];
+let wakeMesh, wakeAt = 0, wakeDue = 0, goalRing, canopy, footShade;
+const wakes = [], craftPoint = new T.Vector3();
+const craftRules = {
+  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: 10 },
+  boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
+};
+const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
+const afloat = (x, z) => x > 6 && z > -40 && x < 1114 && z < 890 && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
+
+// ---- Models. They face -z and stand on y = 0 like the cars ----
+function craftPaint(color, rough = 0.32) {
+  return new T.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 0.8, clearcoatRoughness: 0.12, side: T.DoubleSide });
+}
+function foil(parent, material, from, to, c0, c1, thick, upright = false) {
+  // Wing or fin between two points: rounded leading edge, sharp trailing edge, closed tip.
+  patchMesh(parent, material, 22, 20, (u, v) => {
+    const t = 1 - (1 - v) ** 2.4, a = u * pi * 2, e = Math.max(0, 1 - (1 - t) * 14), k = Math.sqrt(1 - e * e);
+    const c = (c0 + (c1 - c0) * t) * (0.62 + 0.38 * k), h = sin(a) * thick * c * (0.62 - 0.5 * cos(a)) * k;
+    const p = from.map((n, i) => n + (to[i] - n) * t);
+    return [p[0] + (upright ? h : 0), p[1] + (upright ? 0 : h), p[2] + (cos(a) * c) / 2];
+  });
+}
+function stickName(parent, name, tone, fn) {
+  // Letters on a curved side: fn gives the surface from left to right and bottom to top.
+  const map = canvasTexture(512, 96, (g, w) => { g.fillStyle = tone; g.font = "800 86px Arial"; g.textAlign = "center"; g.fillText(name, w / 2, 79, w - 8); });
+  const uv = [], sign = patchMesh(parent, new T.MeshStandardMaterial({ map, transparent: true, roughness: 0.4, side: T.DoubleSide }), 20, 6, fn);
+  for (let j = 0; j <= 6; j++) for (let i = 0; i <= 20; i++) uv.push(i / 20, j / 6);
+  sign.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+}
+function planeModel() {
+  const plane = new T.Group(), white = craftPaint(0xf1f2ee), blue = craftPaint(0x0f62ae), black = craftPaint(0x17191c), metal = mat(0xb4babd), rubber = mat(0x17181a);
+  const glass = new T.MeshPhysicalMaterial({ color: 0x10191f, roughness: 0.04, metalness: 0.25, envMapIntensity: 1.6, side: T.DoubleSide });
+  // Fuselage rings: z, half width, bottom, top.
+  const rings = [[-2.56, 0.27, 1, 1.46], [-2.3, 0.44, 0.86, 1.6], [-1.6, 0.52, 0.77, 1.7], [-0.95, 0.56, 0.75, 1.79], [-0.35, 0.57, 0.75, 2.27], [0.5, 0.57, 0.76, 2.3], [1.15, 0.52, 0.82, 2.17], [1.9, 0.37, 0.98, 1.9], [3.2, 0.2, 1.24, 1.74], [4.6, 0.05, 1.46, 1.64]];
+  const ring = (z) => {
+    let i = 0;
+    while (i < rings.length - 2 && rings[i + 1][0] < z) i++;
+    const [a, b] = [rings[i], rings[i + 1]], p = rings[Math.max(0, i - 1)], q = rings[Math.min(rings.length - 1, i + 2)], t = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0])));
+    return [1, 2, 3].map((k) => {
+      const span = b[0] - a[0], m = ((b[k] - p[k]) / (b[0] - p[0] || 1)) * span, n = ((q[k] - a[k]) / (q[0] - a[0] || 1)) * span;
+      return a[k] + (b[k] - a[k]) * (3 * t * t - 2 * t ** 3) + (m * (t ** 3 - 2 * t * t + t) + n * (t ** 3 - t * t)) * 0.7;
+    });
+  };
+  const N = 2.9;
+  const skin = (z, a, out = 0) => {
+    const [w, lo, hi] = ring(z), c = cos(a), n = sin(a);
+    return [Math.sign(c) * Math.abs(c) ** (2 / N) * (w + out), (lo + hi) / 2 + Math.sign(n) * Math.abs(n) ** (2 / N) * ((hi - lo) / 2 + out), z];
+  };
+  const flank = (f, z, y, out) => {
+    const [w, lo, hi] = ring(z), h = (y - (lo + hi) / 2) / ((hi - lo) / 2);
+    return [f * ((w + 0.002) * (1 - Math.min(1, Math.abs(h)) ** N) ** (1 / N) + out), y, z];
+  };
+  patchMesh(plane, white, 44, 64, (u, v) => skin(-2.56 + v * 7.16, u * pi * 2));
+  patchMesh(plane, black, 44, 2, (u, v) => { const p = skin(-2.56, u * pi * 2); return [p[0] * v, 1.23 + (p[1] - 1.23) * v, -2.56 - (1 - v) * 0.05]; });
+  patchMesh(plane, glass, 24, 12, (u, v) => skin(-0.93 + v * 0.55, 0.42 + u * (pi - 0.84), 0.012));
+  for (const f of [-1, 1]) {
+    for (const [a, b] of [[-0.5, 0.22], [0.3, 1.02]])
+      patchMesh(plane, glass, 14, 8, (u, v) => { const z = a + u * (b - a); return flank(f, z + (a < 0 ? (1 - u) * (0.5 - v) * -0.35 : 0), 1.58 + v * (0.5 - (a > 0 ? u * 0.16 : 0)), 0.012); });
+    patchMesh(plane, blue, 60, 4, (u, v) => { const z = -2.4 + u * 6.7, [, lo, hi] = ring(z); return flank(f, z, Math.min((lo + hi) / 2 + 0.02, 1.36 + u * 0.16) + (v - 0.5) * 0.15 * (1 - u * 0.5), 0.01); });
+    patchMesh(plane, black, 60, 2, (u, v) => { const z = -2.4 + u * 6.7, [, lo, hi] = ring(z); return flank(f, z, Math.min((lo + hi) / 2 + 0.02, 1.36 + u * 0.16) - 0.11 * (1 - u * 0.5) + v * 0.03, 0.01); });
+    // Door outline and handle.
+    for (const z of [-0.56, 0.26]) bone(plane, black, flank(f, z, 0.95, 0.004), flank(f, z, 1.55, 0.004), 0.006);
+    model(plane, cube, metal, f * 0.585, 1.46, 0.12, 0.02, 0.03, 0.13);
+    foil(plane, white, [f * 0.2, 2.33, 0.12], [f * 5.3, 2.5, 0.2], 1.46, 1.08, 0.12);
+    foil(plane, blue, [f * 4.45, 2.475, 0.187], [f * 5.32, 2.503, 0.2], 1.17, 1.1, 0.14);
+    foil(plane, white, [f * 0.03, 1.58, 4.12], [f * 1.72, 1.6, 4.25], 0.98, 0.66, 0.09);
+    bone(plane, metal, [f * 0.5, 0.92, -0.12], [f * 2.55, 2.38, 0], 0.035);
+    // Spring legs and wheels under streamlined covers.
+    bone(plane, metal, [f * 0.4, 0.8, 0.35], [f * 1.12, 0.36, 0.4], 0.045);
+    model(plane, trunk, rubber, f * 1.17, 0.21, 0.4, 0.21, 0.13, 0.21).rotation.z = pi / 2;
+    model(plane, round, white, f * 1.17, 0.31, 0.46, 0.12, 0.17, 0.42);
+    model(plane, round, mat(f < 0 ? 0xd8221c : 0x1ca04a), f * 5.3, 2.5, 0.0, 0.05, 0.05, 0.09);
+    // The name follows the curve of the fuselage.
+    stickName(plane, "KOHUKE", "#17191c", (u, v) => flank(f, 2.35 + (u - 0.5) * 1.15 * -f, 1.53 + v * 0.21, 0.012));
+  }
+  foil(plane, blue, [0, 1.55, 4], [0, 2.12, 4.22], 1.28, 1.02, 0.09, true);
+  foil(plane, black, [0, 2.1, 4.21], [0, 2.52, 4.38], 1.03, 0.86, 0.095, true);
+  foil(plane, white, [0, 2.5, 4.37], [0, 3.05, 4.58], 0.87, 0.6, 0.1, true);
+  bone(plane, metal, [0, 0.85, -1.95], [0, 0.35, -2.05], 0.04);
+  model(plane, trunk, rubber, 0, 0.18, -2.06, 0.18, 0.11, 0.18).rotation.z = pi / 2;
+  model(plane, round, white, 0, 0.28, -2.0, 0.1, 0.15, 0.34);
+  model(plane, round, black, 0, 0.92, -2.5, 0.2, 0.09, 0.08);
+  for (const f of [-1, 1]) model(plane, round, mat(0xf9f4dc), f * 0.2, 1.12, -2.56, 0.065, 0.065, 0.035);
+  bone(plane, black, [0, 2.36, 1], [0, 2.75, 1.12], 0.01);
+  compact(plane);
+  const prop = new T.Group();
+  plane.add(prop);
+  prop.position.set(0, 1.23, -2.68);
+  const spinner = model(prop, cone, blue, 0, 0, -0.1, 0.17, 0.36, 0.17);
+  spinner.rotation.x = -pi / 2;
+  for (const f of [-1, 1]) model(prop, round, black, 0, f * 0.47, 0, 0.075, 0.47, 0.025).rotation.y = f * 0.45;
+  const blur = model(plane, new T.CircleGeometry(0.95, 40), new T.MeshBasicMaterial({ color: 0x20262a, transparent: true, opacity: 0.13, depthWrite: false, side: T.DoubleSide }), 0, 1.23, -2.7);
+  const beacon = model(plane, round, new T.MeshBasicMaterial({ color: 0xff2a1a }), 0, 3.09, 4.6, 0.05, 0.05, 0.05);
+  plane.userData = { prop, blur, beacon };
+  return plane;
+}
+function boatModel(tone, name) {
+  const boat = new T.Group(), hull = craftPaint(tone), white = craftPaint(0xf0efe8, 0.4), inside = new T.MeshStandardMaterial({ color: 0xcfcabb, roughness: 0.8, side: T.DoubleSide }), dark = mat(0x1b1f22), steel = mat(0xc3c9cb);
+  const L = 2.7;
+  // Half width, rail height and keel height along the boat; the bow is at -z.
+  const line3 = (z) => { const q = Math.max(0, Math.min(1, (-z - 0.1) / 2.6)); return [1.02 * Math.sqrt(Math.max(0, 1 - q ** 2.4)) + 0.02, 0.62 + 0.27 * q * q, -0.34 + 0.72 * q ** 3]; };
+  const at3 = (u, z, scale = 1, floor = -9) => { const [w, top, keel] = line3(z), s1 = u * 2 - 1, k = Math.abs(s1); return [Math.sign(s1) * k ** 0.7 * w * scale, Math.max(floor, keel + (top - keel) * k ** 1.7), z]; };
+  const along = (v) => 2.5 - (1 - (1 - v) ** 1.4) * (2.5 + L);
+  patchMesh(boat, hull, 32, 44, (u, v) => at3(u, along(v)));
+  patchMesh(boat, white, 32, 44, (u, v) => { const p = at3(u < 0.5 ? u * 0.12 : 1 - (1 - u) * 0.12, along(v)); return [p[0] * 1.012, p[1], p[2]]; });
+  patchMesh(boat, inside, 32, 30, (u, v) => at3(u, 2.46 - v * 3.9, 0.93, 0.16));
+  patchMesh(boat, white, 24, 4, (u, v) => { const [x, y] = at3(u, 2.5); return [x, y + (0.52 - y) * v, 2.5]; });
+  patchMesh(boat, white, 20, 24, (u, v) => { const z = -1.1 - v * 1.58, [w, top] = line3(z), k = u * 2 - 1; return [k * w * 0.97, top + 0.02 + 0.1 * (1 - k * k) * (1 - v * 0.6), z]; });
+  patchMesh(boat, white, 12, 3, (u, v) => { const [w, top] = line3(-1.1), k = u * 2 - 1; return [k * w * 0.93, 0.16 + v * (top - 0.14 + 0.1 * (1 - k * k)), -1.1]; });
+  for (const f of [-1, 1]) {
+    const rail = [];
+    for (let i = 0; i <= 18; i++) { const z = 2.5 - (i / 18) * 5.2, [w, top] = line3(z); rail.push(new T.Vector3(f * (w + 0.01), top, z)); }
+    model(boat, new T.TubeGeometry(new T.CatmullRomCurve3(rail), 40, 0.055, 8), dark, 0, 0, 0);
+    const bar = [[0.86, 0.72, -0.95], [0.84, 1.02, -1.2], [0.6, 1.14, -1.9], [0.12, 1.2, -2.45]].map(([x, y, z]) => new T.Vector3(f * x, y, z));
+    model(boat, new T.TubeGeometry(new T.CatmullRomCurve3(bar), 24, 0.018, 6), steel, 0, 0, 0);
+    for (const [x, y, z] of [[0.75, 1.07, -1.5], [0.42, 1.17, -2.15]]) bone(boat, steel, [f * x, 0.7, z], [f * x, y, z], 0.014);
+    stickName(boat, name, "#fffaf0", (u, v) => { const [x, y, z] = at3(f < 0 ? 0.075 - v * 0.055 : 0.925 + v * 0.055, 0.55 + (u - 0.5) * 1.5 * -f); return [x + f * 0.012, y, z]; });
+    for (const z of [-0.75, 1.75]) model(boat, new T.CapsuleGeometry(0.09, 0.26, 4, 10), white, f * 1.13, 0.36, z);
+  }
+  // Helm, windscreen, seats, crates and the outboard engine.
+  model(boat, rounded(1.5, 0.5, 0.34, 0.08), white, 0, 0.62, -0.86);
+  model(boat, rounded(1.36, 0.12, 0.05, 0.03), dark, 0, 0.78, -0.665);
+  patchMesh(boat, clearGlass, 20, 6, (u, v) => { const a = (u * 2 - 1) * 1.15; return [sin(a) * (0.86 - v * 0.05), 0.82 + v * 0.42, -0.55 - cos(a) * 0.5 + v * 0.16]; });
+  const wheel = model(boat, new T.TorusGeometry(0.16, 0.017, 8, 24), dark, 0, 0.98, -0.55);
+  wheel.rotation.x = -0.5;
+  model(boat, rounded(0.5, 0.12, 0.44, 0.05), white, 0, 0.52, 0.42);
+  model(boat, rounded(0.48, 0.42, 0.08, 0.05), white, 0, 0.8, 0.68);
+  model(boat, rounded(0.3, 0.36, 0.3, 0.05), white, 0, 0.32, 0.45);
+  model(boat, rounded(1.5, 0.12, 0.42, 0.05), white, 0, 0.5, 2.05);
+  model(boat, rounded(1.4, 0.32, 0.34, 0.05), white, 0, 0.3, 2.08);
+  model(boat, rounded(0.6, 0.3, 0.44, 0.03), mat(0x2f6fb3), 0.42, 0.33, 1.35);
+  model(boat, new T.TorusGeometry(0.24, 0.07, 10, 26), mat(0xe25a2a), -0.72, 0.52, 1.2).rotation.y = pi / 2;
+  model(boat, rounded(0.4, 0.46, 0.46, 0.12), dark, 0, 0.88, 2.8);
+  model(boat, rounded(0.41, 0.06, 0.47, 0.02), hull, 0, 0.8, 2.8);
+  model(boat, cube, dark, 0, 0.3, 2.78, 0.16, 0.9, 0.24);
+  model(boat, round, dark, 0, -0.42, 2.84, 0.1, 0.1, 0.34);
+  bone(boat, steel, [0.8, 0.6, 2.4], [0.8, 1.75, 2.55], 0.016);
+  [0x1b75bb, 0x17191c, 0xf4f3ee].forEach((c, i) => model(boat, cube, c, 0.8, 1.66 - i * 0.11, 2.83, 0.012, 0.11, 0.52));
+  compact(boat);
+  return boat;
+}
+function chuteModel() {
+  const g = new T.Group(), tones = [0x1b75bb, 0x1b1d20, 0xf2f1ec].map((color) => new T.MeshStandardMaterial({ color, roughness: 0.85, side: T.DoubleSide }));
+  const cloth = (a, z, low) => { const r = 3.1 - low; return [sin(a) * r, 2.35 + cos(a) * r + (low ? 0 : 0.13 * Math.abs(cos(a * 9))), z]; };
+  for (let i = 0; i < 9; i++)
+    for (const low of [0, 0.24])
+      patchMesh(g, tones[i % 3], 8, 6, (u, v) => cloth(-1.02 + ((i + u) / 9) * 2.04, -1.05 + v * 2.1, low * Math.sqrt(1 - v * 0.98)));
+  for (const f of [-1, 1])
+    for (const k of [0.25, 0.6, 0.98])
+      for (const z of [-0.9, 0.7]) {
+        const [x, y] = cloth(f * k, z, 0.24);
+        bone(g, 0xd8d6cc, [f * 0.2, 1.95, 0], [x, y, z], 0.007);
+      }
+  compact(g);
+  g.visible = false;
+  scene.add(g);
+  return g;
+}
+
+// ---- Where they wait ----
+function addCraft(kind, obj, x, z, heading) {
+  const one = { kind, obj, x, z, heading, alt: 0, speed: 0, slip: 0, vy: 0, pitch: 0, roll: 0, throttle: 0, air: 0, start: [x, z, heading], ...craftRules[kind] };
+  scene.add(obj);
+  if (kind === "plane") obstacles.push((one.wall = [x, z, 3.4, 3.4]));
+  crafts.push(one);
+  restCraft(one);
+  return one;
+}
+function restCraft(one) {
+  // Stand still where it is now.
+  one.speed = one.slip = one.vy = one.pitch = one.roll = one.throttle = one.air = 0;
+  one.alt = one.kind === "plane" ? ground(one.x, one.z) + 0.07 : SEA;
+  if (one.wall) [one.wall[0], one.wall[1]] = [one.x, one.z];
+  poseCraft(one, 0);
+}
+function sendHome(one) {
+  [one.x, one.z, one.heading] = one.start;
+  restCraft(one);
+}
+function mooring(x, z) {
+  // Deep enough water next to a bank where people can stand.
+  for (let r = 3; r < 70; r += 1.5)
+    for (let a = 0; a < 6.28; a += 2 / r) {
+      const u = x + cos(a) * r, v = z + sin(a) * r;
+      let open = true, bank = false;
+      for (let t = 0; t < 6.28; t += 0.52) {
+        open &&= afloat(u + cos(t) * 3.4, v + sin(t) * 3.4);
+        bank ||= dryGround(u + cos(t) * 8, v + sin(t) * 8) && !blocked(u + cos(t) * 8, v + sin(t) * 8);
+      }
+      if (open && bank && seaCells(u, v).length > 250) return [u, v];
+    }
+  return null;
+}
+function seaCells(x, z, most = 1600) {
+  // Every 6-unit square a boat can reach from here, nearest first.
+  const seen = new Set(["0:0"]), cells = [[0, 0]];
+  for (let i = 0; i < cells.length && cells.length < most; i++)
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const p = cells[i][0] + a, q = cells[i][1] + b, key = p + ":" + q;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (afloat(x + p * 6, z + q * 6)) cells.push([p, q]);
+    }
+  return cells.map(([p, q]) => [x + p * 6, z + q * 6]);
+}
+function makeCrafts() {
+  detailMaterials();
+  piers.push([fishingBank[0] + 2.5, fishingBank[1], 0, 2.7]);
+  const [rx, rz, w] = runway;
+  addCraft("plane", planeModel(), rx - w + 5.5, rz, pi / 2);
+  const harbours = [[landmarks.find((one) => one.icon === "⚓").at, 0x1f4e79, "MERIKE"], [places[7], 0xa8322a, "KATARIINA"], [places[6], 0x1f6b52, "LEIGER"]];
+  for (const [at, tone, name] of harbours) {
+    const spot = mooring(...at);
+    if (spot) addCraft("boat", boatModel(tone, name), ...spot, Math.atan2(spot[0] - at[0], at[1] - spot[1]) + pi / 2);
+  }
+  canopy = chuteModel();
+  footShade = avatar.children.find((m) => m.geometry?.type === "PlaneGeometry");
+  const foam = canvasTexture(64, 64, (g) => {
+    const glow = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+    glow.addColorStop(0, "#fff");
+    glow.addColorStop(0.55, "#777");
+    glow.addColorStop(1, "#000");
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 64, 64);
+  });
+  const flat = new T.PlaneGeometry(1, 1).rotateX(-pi / 2);
+  wakeMesh = new T.InstancedMesh(flat, new T.MeshBasicMaterial({ map: foam, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), 270);
+  wakeMesh.frustumCulled = false;
+  scene.add(wakeMesh);
+  for (let i = 0; i < 270; i++) {
+    wakes.push({ x: 0, z: 0, u: 0, v: 0, age: 9, size: 1 });
+    wakeMesh.setMatrixAt(i, new T.Matrix4().makeScale(0, 0, 0));
+    wakeMesh.setColorAt(i, new T.Color(0));
+  }
+  // The ring that marks where the mail should land.
+  goalRing = new T.Group();
+  const glow = new T.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: 0.85, side: T.DoubleSide });
+  for (const r of [6, 14]) model(goalRing, new T.RingGeometry(r - 0.35, r, 48).rotateX(-pi / 2), glow, 0, 0.6, 0);
+  model(goalRing, new T.CylinderGeometry(0.5, 0.5, 60, 12, 1, true), new T.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: 0.3, depthWrite: false, side: T.DoubleSide }), 0, 30, 0);
+  goalRing.visible = false;
+  scene.add(goalRing);
+  for (let i = 0; i < 3; i++) {
+    const g = new T.Group();
+    model(g, rounded(0.7, 0.5, 0.5, 0.04), 0xb98a52, 0, 0.3, 0);
+    model(g, cube, 0xe3b91f, 0, 0.3, 0, 0.74, 0.1, 0.54);
+    const sail = new T.Group();
+    g.add(sail);
+    model(sail, new T.SphereGeometry(1.1, 18, 8, 0, pi * 2, 0, 1.35), new T.MeshStandardMaterial({ color: 0xe25a2a, roughness: 0.9, side: T.DoubleSide }), 0, 1.6, 0);
+    for (const f of [-1, 1]) for (const e of [-1, 1]) bone(sail, 0xd8d6cc, [f * 0.25, 0.5, e * 0.2], [f * 0.75, 1.85, e * 0.75], 0.01);
+    g.visible = false;
+    g.userData = { sail };
+    scene.add(g);
+    drops.push(g);
+  }
+  for (let i = 0; i < 4; i++) {
+    const g = new T.Group();
+    model(g, round, 0xe2562a, 0, 0.1, 0, 0.42, 0.36, 0.42);
+    bone(g, 0x2b2f33, [0, 0.2, 0], [0, 2, 0], 0.025);
+    model(g, cube, 0xf2c14e, 0.27, 1.8, 0, 0.5, 0.32, 0.02);
+    for (let k = 1; k < 7; k++) model(g, round, 0xf4efe2, k * 0.55, 0.02, sin(k) * 0.2, 0.09, 0.09, 0.09);
+    compact(g);
+    g.visible = false;
+    scene.add(g);
+    nets.push(g);
+  }
+}
+
+// ---- Getting in and out ----
+function nearCraft() {
+  if (!renderer || craft || !s.foot || s.car || s.jail || race) return null;
+  return crafts.find((one) => dist(one.x, one.z) < one.reach) || null;
+}
+function boardCraft(one) {
+  craft = one;
+  craft.home = [s.x, s.y];
+  if (one.wall) one.wall[0] = -9999;
+  route = [];
+  keys = {};
+  velocity = hop = hopSpeed = craftHide = 0;
+  armed = null;
+  [s.x, s.y, yaw] = [one.x, one.z, one.heading];
+  camYaw = yaw;
+  craftHint = clock + 16;
+}
+function landHero(x, z) {
+  // Back on foot. Always on dry, open ground.
+  craft = null;
+  [s.x, s.y] = [x, z];
+  s.foot = true;
+  velocity = 0;
+  hop = hopSpeed = 0;
+  keys = {};
+  cameraHeight = null;
+  if (canopy) canopy.visible = false;
+  if (footShade) footShade.visible = true;
+  heroHead.visible = true;
+  save();
+}
+function footing(x, z, far) {
+  for (let r = 2.6; r <= far; r += 0.6)
+    for (let a = 0; a < 6.28; a += 0.4) {
+      const u = x + cos(a + yaw) * r, v = z + sin(a + yaw) * r;
+      if (dryGround(u, v) && !blocked(u, v)) return [u, v];
+    }
+  return null;
+}
+function leaveCraft() {
+  if (craft.kind === "chute") return;
+  if (craft.kind === "plane" && craft.air) return jumpOut();
+  if (Math.abs(craft.speed) > 3) return say("Enne peatu, siis saad välja.");
+  // Its own wall comes back first, so that you step out beside it.
+  if (craft.wall) [craft.wall[0], craft.wall[1]] = [craft.x, craft.z];
+  const spot = footing(craft.x, craft.z, craft.kind === "boat" ? 11 : 7);
+  if (!spot && craft.wall) craft.wall[0] = -9999;
+  if (!spot) return say("Siin pole kohta, kuhu astuda. Sõida kaldale lähemale.");
+  const one = craft;
+  if (errand) endErrand("Töö jäi pooleli");
+  restCraft(one);
+  landHero(...spot);
+}
+function jumpOut() {
+  if (craft.alt - ground(craft.x, craft.z) < 28) return say("Liiga madal hüppeks. Tõuse kõrgemale.");
+  const one = craft, { x, z, alt, heading, speed } = one;
+  if (errand) endErrand("Töö jäi pooleli");
+  sendHome(one);
+  craft = { kind: "chute", x, z, alt: alt - 1, heading, speed: speed * 0.7, vy: 0, open: 0, home: one.home };
+  craftHint = clock + 9;
+}
+function craftTrouble(text, low) {
+  // Nobody gets hurt: the plane goes to the workshop and you to the last dry place.
+  const one = craft, [x, z] = one.home;
+  if (errand) endErrand("");
+  if (one.repair) s.money -= one.repair;
+  sendHome(one);
+  landHero(...(blocked(x, z) || !dryGround(x, z) ? clearSpot(x, z, 0, 0.6) : [x, z]));
+  banner = { top: text, low, until: clock + 5, bad: true };
+}
+
+// ---- Steering. Called from update() instead of walking ----
+function steerCraft(dt) {
+  const input = +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
+  const turn = input * prefs.steering * (prefs.invert ? -1 : 1);
+  if (craft.kind === "plane") flyPlane(turn, dt);
+  else if (craft.kind === "boat") sailBoat(turn, dt);
+  else glide(turn, dt);
+  if (!craft) return;
+  // Turn back gently at the edge of the world.
+  const x = Math.max(8, Math.min(1112, craft.x)), z = Math.max(-38, Math.min(888, craft.z));
+  if (x !== craft.x || z !== craft.z) {
+    craft.x = x;
+    craft.z = z;
+    const back = Math.atan2(550 - x, z - 430);
+    craft.heading += Math.atan2(sin(back - craft.heading), cos(back - craft.heading)) * Math.min(1, dt * 1.6);
+    if (clock > until) say("Edasi on avameri. Pöörame tagasi saare poole.");
+  }
+  [s.x, s.y, yaw] = [craft.x, craft.z, craft.heading];
+  velocity = craft.speed;
+}
+function treeAt(x, z, y) {
+  const a = Math.floor(x / 24), b = Math.floor(z / 24);
+  for (let j = b - 1; j <= b + 1; j++)
+    for (let i = a - 1; i <= a + 1; i++)
+      for (const t of treeCells.get(i + ":" + j) || []) if (Math.hypot(t.x - x, t.z - z) < 1.3 && y < t.y + t.h * 0.85) return true;
+  return false;
+}
+function flyPlane(turn, dt) {
+  const c = craft, up = +!!(keys[" "] || keys.arrowup) - +!!(keys.shift || keys.arrowdown);
+  c.throttle = Math.max(0, Math.min(1, c.throttle + (+!!keys.w - +!!keys.s) * dt * 0.75));
+  const floor = ground(c.x, c.z) + 0.07;
+  if (!c.air) {
+    // Rolling. S brakes, then backs away slowly from whatever is in the way.
+    const goal = c.throttle * 32 - (keys.s && !c.throttle ? 2.5 : 0);
+    c.speed += Math.max(-dt * (keys.s ? 11 : 4), Math.min(dt * 7.5, goal - c.speed));
+    c.heading += turn * dt * Math.min(1.1, Math.abs(c.speed) * 0.22) * (c.speed < 0 ? -1 : 1);
+    const x = c.x + sin(c.heading) * c.speed * dt, z = c.z - cos(c.heading) * c.speed * dt;
+    if (!dryGround(x, z) || blocked(x, z) || (Math.abs(c.speed) > 6 && treeAt(x, z, floor + 1))) {
+      if (Math.abs(c.speed) > 13) return craftTrouble("Lennuk vajab remonti", "Sina oled terve. Mehaanik viis lennuki lennujaama  •  −" + c.repair + " €");
+      c.speed = c.throttle = 0;
+    } else [c.x, c.z] = [x, z];
+    c.alt = ground(c.x, c.z) + 0.07;
+    c.vy = 0;
+    const nose = (ground(c.x + sin(c.heading) * 2, c.z - cos(c.heading) * 2) - ground(c.x - sin(c.heading) * 2, c.z + cos(c.heading) * 2)) / 4;
+    c.pitch += (nose + (up > 0 && c.speed > c.lift * 0.8 ? 0.1 : 0) - c.pitch) * Math.min(1, dt * 6);
+    c.roll *= Math.exp(-dt * 6);
+    // At full speed it leaves the ground by itself, so nobody runs off the end.
+    if (c.speed > c.lift && (up > 0 || (c.speed > 23 && c.throttle > 0.6 && up > -1))) {
+      c.air = 0.001;
+      c.vy = 1.5;
+    }
+    return;
+  }
+  c.air += dt;
+  const slow = Math.max(0, c.lift - c.speed);
+  c.speed += (12 + c.throttle * (c.top - 12) - c.pitch * 15 - c.speed) * Math.min(1, dt * 0.55);
+  c.pitch += (up * 0.42 - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
+  c.roll += (turn * 0.85 - c.roll) * Math.min(1, dt * 2.6);
+  c.heading += sin(c.roll) * dt * 1.05;
+  c.vy += (sin(c.pitch) * c.speed - slow * 1.5 - (c.throttle < 0.05 ? 1.6 : 0) - c.vy) * Math.min(1, dt * 3);
+  if (c.alt > c.ceiling) c.vy = Math.min(c.vy, (c.ceiling - c.alt) * 0.5);
+  c.x += sin(c.heading) * Math.cos(c.pitch) * c.speed * dt;
+  c.z -= cos(c.heading) * Math.cos(c.pitch) * c.speed * dt;
+  c.alt += c.vy * dt;
+  const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
+  if (!dryGround(c.x, c.z) && c.alt < SEA + 0.7) return craftTrouble("Maandusid merre", "Kaluripaat tõi sind randa ja puksiiris lennuki koju  •  −" + c.repair + " €");
+  const tall = landmarks.some((one) => one.icon === "A" && Math.hypot(one.at[0] - c.x, one.at[1] - c.z) < 5) || Math.hypot(places[4][0] - c.x, places[4][1] - c.z) < 7 ? 18 : 6.5;
+  if ((over < tall && blocked(c.x, c.z)) || (over < 14 && treeAt(c.x, c.z, c.alt + 0.6)))
+    return craftTrouble("Lennuk jäi kinni", "Ronisid ise välja. Mehaanik viis lennuki lennujaama  •  −" + c.repair + " €");
+  if (over > 0) return;
+  // Touchdown. The slope counts: flying into a hillside is not a landing.
+  const sink = c.vy - (land - floor) / dt;
+  if (sink < -6.5 || Math.abs(c.roll) > 0.6) return craftTrouble("Liiga kõva maandumine", "Telik vajab remonti, sina mitte  •  −" + c.repair + " €");
+  const long = c.air > 30, runwayHit = Math.abs(c.x - runway[0]) < runway[2] + 6 && Math.abs(c.z - runway[1]) < runway[3] + 3;
+  c.alt = land;
+  c.air = c.vy = 0;
+  if (runwayHit && long && !errand) {
+    const soft = sink > -2.2;
+    if (soft) s.money += 5;
+    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +5 €" : "Järgmine kord pehmemalt", until: clock + 4 };
+  }
+}
+function sailBoat(turn, dt) {
+  const c = craft, gas = +!!(keys.w || keys.arrowup) - +!!(keys.s || keys.arrowdown);
+  const goal = gas > 0 ? c.top * (keys.shift ? 1.35 : 1) : gas < 0 ? -4 : 0;
+  c.throttle += ((gas ? 0.75 + 0.25 * !!keys.shift : 0) - c.throttle) * Math.min(1, dt * 4);
+  c.speed += (goal - c.speed) * Math.min(1, dt * (gas < 0 && c.speed > 0 ? 1.6 : gas ? 0.7 : 0.45));
+  if (keys[" "]) c.speed *= Math.exp(-dt * 1.5);
+  const before = c.heading;
+  c.heading += turn * dt * 1.25 * Math.min(1, Math.max(Math.abs(c.speed) / 7, gas ? 0.35 : 0)) * (c.speed < 0 ? -1 : 1);
+  // The hull keeps sliding the old way for a moment.
+  c.slip = (c.slip - (c.heading - before) * c.speed) * Math.exp(-dt * 1.9);
+  c.roll += (turn * Math.min(1, Math.abs(c.speed) / 12) * 0.26 - c.roll) * Math.min(1, dt * 3);
+  const u = sin(c.heading) * c.speed + cos(c.heading) * c.slip, v = -cos(c.heading) * c.speed + sin(c.heading) * c.slip;
+  const free = (x, z) => afloat(x + sin(c.heading) * 1.5, z - cos(c.heading) * 1.5) && afloat(x, z) && !ferryAt(x, z);
+  const x = c.x + u * dt, z = c.z + v * dt;
+  if (free(x, z) || !free(c.x, c.z)) {
+    if (afloat(x, z)) [c.x, c.z] = [x, z];
+    else c.speed *= -0.2;
+  } else if (free(x, c.z)) { c.x = x; c.speed *= Math.exp(-dt * 2); c.slip = 0; }
+  else if (free(c.x, z)) { c.z = z; c.speed *= Math.exp(-dt * 2); c.slip = 0; }
+  else { c.speed *= -0.25; c.slip = 0; }
+}
+let ferryList = null;
+function ferryAt(x, z) {
+  ferryList ??= scene.children.filter((o) => o.name === "Parvlaev");
+  return ferryList.some((o) => {
+    const a = x - o.position.x, b = z - o.position.z, t = o.rotation.y;
+    return Math.abs(a * cos(t) - b * sin(t)) < 4.6 && Math.abs(a * sin(t) + b * cos(t)) < 13;
+  });
+}
+function glide(turn, dt) {
+  const c = craft, floor = Math.max(SEA, ground(c.x, c.z)), over = c.alt - floor;
+  if (!c.open && (keys[" "] || over < 24)) c.open = 0.01;
+  if (c.open) c.open = Math.min(1, c.open + dt * 1.5);
+  const sink = c.open ? -30 + 24.6 * c.open - (keys.s ? 2.5 : 0) : -30;
+  c.vy += (sink - c.vy) * Math.min(1, dt * (c.open ? 4 : 0.6));
+  c.speed += ((c.open ? (keys.w ? 11 : 6.5) : keys.w ? 15 : 8) - c.speed) * Math.min(1, dt * 1.2);
+  c.heading += turn * dt * 1.4;
+  c.x += sin(c.heading) * c.speed * dt;
+  c.z -= cos(c.heading) * c.speed * dt;
+  c.alt = Math.max(floor, c.alt + c.vy * dt);
+  if (c.alt > floor + 0.02) return;
+  if (dryGround(c.x, c.z)) {
+    landHero(...(blocked(c.x, c.z) ? footing(c.x, c.z, 20) || c.home : [c.x, c.z]));
+    banner = { top: "Maandusid langevarjuga", low: "G lennuki juures viib uuesti taevasse", until: clock + 4 };
+  } else {
+    landHero(...(footing(c.x, c.z, 60) || c.home));
+    banner = { top: "Märg maandumine", low: "Kaluripaat tõi sind randa", until: clock + 4 };
+  }
+}
+
+// ---- Jobs: mail from the air and nets at sea ----
+function startErrand() {
+  if (craft.kind === "plane") {
+    const spots = villages.map(([name, x, z]) => ({ name, at: [x, z], d: Math.hypot(x - runway[0], z - runway[1]) })).filter((v) => v.d > 70);
+    const stops = [];
+    while (stops.length < 3) {
+      const near = stops.length ? stops.at(-1).at : [craft.x, craft.z];
+      const pick = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
+      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
+    }
+    errand = { kind: "mail", stops, step: 0, earned: 0, fall: null };
+    return say("Õhupost  •  Lenda küla kohale ja lase pakk lahti enne rõngast.");
+  }
+  const cells = seaCells(craft.x, craft.z), stops = [];
+  for (let n = 0; n < 900 && stops.length < 4; n++) {
+    const at = cells[60 + Math.floor(Math.random() * (cells.length - 60))];
+    if (at && !stops.some((one) => Math.hypot(one.at[0] - at[0], one.at[1] - at[1]) < 34)) stops.push({ at, hold: 0 });
+  }
+  if (stops.length < 4) return say("Siin on vesi võrkude jaoks liiga kitsas.");
+  errand = { kind: "nets", stops, step: 0, earned: 0, fish: 0, from: [craft.x, craft.z] };
+  stops.forEach(({ at }, i) => { nets[i].position.set(at[0], SEA, at[1]); nets[i].visible = true; });
+  say("Võrgud  •  Peatu poi kõrval, kuni võrk on paadis.");
+}
+function endErrand(reason) {
+  if (reason) say(reason + (errand.earned ? "  •  Teenisid " + errand.earned + " €" : ""));
+  errand = null;
+  goalRing.visible = false;
+  for (const g of [...drops, ...nets]) g.visible = false;
+}
+function dropMail() {
+  if (!errand || errand.kind !== "mail" || errand.fall || errand.step > 2) return;
+  if (!craft.air) return say("Paki saab lahti lasta õhus.");
+  const obj = drops[errand.step];
+  obj.visible = obj.userData.sail.visible = true;
+  errand.fall = { obj, x: craft.x, z: craft.z, y: craft.alt - 0.6, u: sin(yaw) * craft.speed * 0.7, v: -cos(yaw) * craft.speed * 0.7, vy: 0 };
+}
+function errandGoal() {
+  if (!errand) return null;
+  if (errand.kind === "mail") return errand.step < 3 ? errand.stops[errand.step].at : runway;
+  const left = errand.stops.filter((one) => one.hold < 1.6).sort((a, b) => dist(...a.at) - dist(...b.at))[0];
+  return left ? left.at : errand.from;
+}
+function updateErrand(dt) {
+  if (errand.kind === "mail") {
+    const goal = errand.stops[errand.step], f = errand.fall;
+    goalRing.visible = !!goal;
+    if (goal) goalRing.position.set(goal.at[0], ground(...goal.at), goal.at[1]);
+    if (f) {
+      f.vy += (-9 - f.vy) * Math.min(1, dt * 1.6);
+      f.u *= Math.exp(-dt * 0.9);
+      f.v *= Math.exp(-dt * 0.9);
+      f.x += f.u * dt;
+      f.z += f.v * dt;
+      f.y += f.vy * dt;
+      const floor = Math.max(SEA, ground(f.x, f.z));
+      if (f.y <= floor) {
+        f.y = floor;
+        f.obj.userData.sail.visible = false;
+        errand.fall = null;
+        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? 15 : miss < 14 ? 9 : 0;
+        if (pay) {
+          s.money += pay;
+          errand.earned += pay;
+          errand.step++;
+          bell();
+          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale, lähene merelt" : ""));
+        } else say("Pakk maandus " + Math.round(miss) + " m kaugusel. Proovi uuesti.");
+      }
+      f.obj.position.set(f.x, f.y, f.z);
+      f.obj.rotation.y += dt;
+    }
+    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(12, "Õhupost toodud");
+    return;
+  }
+  let open = 0;
+  errand.stops.forEach((one, i) => {
+    if (one.hold >= 1.6) return;
+    open++;
+    nets[i].position.y = SEA + sin(clock * 1.7 + i) * 0.09;
+    nets[i].rotation.z = sin(clock * 1.3 + i * 2) * 0.09;
+    if (dist(...one.at) > 6.5 || Math.abs(craft.speed) > 5) return;
+    one.hold += dt;
+    if (one.hold < 1.6) return;
+    const fish = 3 + Math.floor(Math.random() * 6);
+    errand.fish += fish;
+    errand.step++;
+    nets[i].visible = false;
+    bell();
+    say("Võrgus " + fish + " kala" + (open === 1 ? "  •  Vii saak sadamasse" : ""));
+  });
+  if (!open && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
+}
+function finishErrand(pay, top) {
+  s.money += pay;
+  s.jobs++;
+  banner = { top, low: "+" + pay + " €", until: clock + 5 };
+  bell();
+  endErrand("");
+  save();
+}
+
+// ---- Every frame: place the models, the hero and the camera ----
+function poseCraft(one, dt) {
+  const { obj } = one;
+  obj.rotation.order = "YXZ";
+  if (one.kind === "boat") {
+    const plane = Math.min(1, Math.abs(one.speed) / 14), chop = 0.02 + plane * 0.035;
+    obj.position.set(one.x, SEA + 0.1 + plane * 0.16 + sin(clock * 1.6 + one.start[0]) * 0.05 + sin(clock * (4 + plane * 5)) * chop * plane, one.z);
+    obj.rotation.set(plane * 0.085 * Math.sign(one.speed) + sin(clock * 1.2 + one.start[1]) * 0.018, -one.heading, -one.roll + sin(clock * 0.95 + one.start[0]) * 0.03);
+    return;
+  }
+  obj.position.set(one.x, one.alt, one.z);
+  obj.rotation.set(one.pitch, -one.heading, -one.roll);
+  const { prop, blur, beacon } = obj.userData, on = craft === one;
+  prop.rotation.z += dt * (on ? 9 + one.throttle * 60 : 0);
+  blur.visible = on && one.throttle > 0.15;
+  beacon.visible = on && Math.floor(clock * 2.2) % 2 === 0;
+}
+function updateWake(dt) {
+  const c = craft?.kind === "boat" ? craft : null;
+  if (c && Math.abs(c.speed) > 2 && (wakeDue -= dt) <= 0) {
+    wakeDue = 0.42 / Math.abs(c.speed);
+    const fx = sin(c.heading), fz = -cos(c.heading), power = Math.min(1, Math.abs(c.speed) / 15);
+    for (const side of [-1, 0, 1]) {
+      const back = side ? -0.6 : 2.9;
+      Object.assign(wakes[wakeAt++ % wakes.length], { x: c.x - fx * back - fz * side * 0.9, z: c.z - fz * back + fx * side * 0.9, u: -fz * side * 1.7, v: fx * side * 1.7, age: 0, size: side ? 0.75 : 1.3, power });
+    }
+  }
+  if (wakes.every((w) => w.age > 3)) { wakeMesh.visible = false; return; }
+  wakeMesh.visible = true;
+  const light = Math.min(1, 0.12 + scene.userData.sun.intensity * 0.3), shadeOf = new T.Color();
+  wakes.forEach((w, i) => {
+    w.age += dt;
+    const k = Math.max(0, 1 - w.age / 2.4);
+    tmp.position.set(w.x + w.u * w.age, SEA + 0.09 + (i % 7) * 0.003, w.z + w.v * w.age);
+    tmp.rotation.set(0, i, 0);
+    tmp.scale.setScalar(k ? w.size * (1 + w.age * 1.5) : 0);
+    tmp.updateMatrix();
+    wakeMesh.setMatrixAt(i, tmp.matrix);
+    wakeMesh.setColorAt(i, shadeOf.setScalar(k * k * 0.3 * light * (w.power || 0)));
+  });
+  wakeMesh.instanceMatrix.needsUpdate = wakeMesh.instanceColor.needsUpdate = true;
+}
+function craftTick(dt) {
+  if (!crafts.length) return;
+  for (const one of crafts) {
+    one.obj.visible = dist(one.x, one.z) < (lite ? 220 : 380);
+    if (one === craft || (one.obj.visible && one.kind === "boat")) poseCraft(one, dt);
+    // A craft left far away returns once nobody is looking.
+    if (one !== craft && Math.hypot(one.x - one.start[0], one.z - one.start[1]) > 25 && dist(one.x, one.z) > 150 && dist(...one.start) > 60) sendHome(one);
+  }
+  updateWake(dt);
+  if (!craft) return;
+  if (errand) updateErrand(dt);
+  if (!craft) return;
+  const c = craft, over = c.kind === "boat" ? 9 : c.alt - ground(c.x, c.z);
+  // Patrol cars can neither fly nor swim.
+  if (over > 5) {
+    held = 0;
+    if (stars && (craftHide += dt) > 14) {
+      clearPolice();
+      say("Politsei jäi kaldale. Sa kadusid silmist.");
+    }
+  }
+  if (!stars) craftHide = 0;
+  avatar.visible = hero.visible = c.kind !== "plane";
+  for (const h of helmets) h.visible = false;
+  if (footShade) footShade.visible = false;
+  let back = wide ? 21 : 12.5, up = wide ? 6.5 : 3.5, base = c.alt + 1.2;
+  if (c.kind === "boat") {
+    avatar.position.copy(c.obj.position);
+    avatar.rotation.set(c.obj.rotation.x, c.obj.rotation.y, c.obj.rotation.z, "YXZ");
+    [back, up, base] = [wide ? 15 : 8.2, wide ? 5.5 : 2.9, SEA + 0.7];
+  } else if (c.kind === "chute") {
+    [back, up] = [wide ? 15 : 9, c.open ? 3.4 : 2.6];
+    avatar.position.set(c.x, c.alt, c.z);
+    avatar.rotation.set(0, -yaw, 0, "YXZ");
+    const falling = 1 - c.open;
+    hero.rotation.x = -1.35 * falling;
+    hero.position.set(0, falling * 0.9, falling * 0.9);
+    for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+      leg.rotation.set(c.open ? 0.35 : -0.35, 0, falling * f * 0.35);
+      shin.rotation.x = c.open ? -0.5 : -0.7;
+      arm.rotation.set(c.open * 2.85, 0, f * (0.12 + falling * 1.45));
+      fore.rotation.x = c.open ? 0.25 : 0.5 * falling;
+    }
+    canopy.visible = c.open > 0;
+    canopy.position.copy(avatar.position);
+    canopy.rotation.y = -yaw;
+    canopy.scale.set(0.15 + c.open * 0.85, 0.4 + c.open * 0.6, 0.15 + c.open * 0.85);
+  }
+  heroHead.visible = !firstPerson;
+  if (firstPerson) {
+    // F1: over the engine cover, or through the eyes of the hero.
+    const body = c.obj || avatar, eye = c.kind === "plane" ? [0, 2.02, -0.98] : c.kind === "boat" ? [0, 1.42, 0.1] : [0, 1.72, -0.25];
+    camera.position.copy(body.localToWorld(craftPoint.set(...eye)));
+    camera.rotation.set((c.pitch || 0) - (c.kind === "chute" ? 0.35 : 0.05), -yaw, -(c.roll || 0), "YXZ");
+    cameraHeight = null;
+    return;
+  }
+  camera.rotation.order = "XYZ";
+  back *= prefs.distance;
+  const x = c.x - sin(camYaw) * back, z = c.z + cos(camYaw) * back;
+  camera.position.set(x, Math.max(base + up - (c.pitch || 0) * back * 0.35, Math.max(SEA, ground(x, z)) + 1.1), z);
+  camera.lookAt(c.x + sin(camYaw) * 9, base + (c.kind === "chute" && c.open ? 1.9 : 0.6) + (c.pitch || 0) * 7, c.z - cos(camYaw) * 9);
+  if (c.kind === "plane") camera.rotateZ(-c.roll * 0.28);
+  cameraHeight = null;
+}
+
+// ---- Keys and screen ----
+function craftKey(k, e) {
+  // Returns true when the key is used up here.
+  if (!craft) {
+    if (k !== "g" || e.repeat || phone || mapOpen || intro || shop.open) return false;
+    const one = nearCraft();
+    if (!one || nearCar()) return false;
+    boardCraft(one);
+    return true;
+  }
+  if (mapOpen) return false;
+  if (k === " " || k.startsWith("arrow")) e.preventDefault();
+  if (phone && phoneApps().some(([key]) => key === k)) return false;
+  if (["w", "a", "s", "d", "shift", " ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+    keys[k] = true;
+    return true;
+  }
+  if (["m", "p", "c", "f", "h", "k", "q", "y", "f1", "tab", "escape"].includes(k)) return false;
+  if (e.repeat) return true;
+  if (k === "g") leaveCraft();
+  if (k === "x" && errand) endErrand("Töö katkestatud");
+  if (k === "e" && craft.kind !== "chute") {
+    if (errand?.kind === "mail") dropMail();
+    else if (!errand && !craft.air && Math.abs(craft.speed) < 4) startErrand();
+  }
+  return true;
+}
+function craftRows() {
+  const c = craft, rows = [], help = clock < craftHint;
+  if (c.kind === "chute") return c.open ? [["W", "Kiiremini   •   S järsemalt   •   A D pööra"]] : [["␣", "Ava langevari"]];
+  if (c.kind === "plane") {
+    if (errand?.kind === "mail" && errand.step < 3 && c.air && !errand.fall) rows.push(["E", "Lase pakk lahti"]);
+    if (!errand && !c.air && Math.abs(c.speed) < 4) rows.push(["E", "Võta õhupost peale"]);
+    if (!c.air && c.speed > c.lift) rows.push(["␣", "Tõuse õhku"]);
+    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["G", "Välju"]);
+    if (c.air && c.speed < c.lift + 1) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
+    if (help) rows.push(["W", "Gaas   •   S vähem   •   Tühik üles   •   Shift alla   •   A D pööra"]);
+    return rows;
+  }
+  if (!errand && Math.abs(c.speed) < 4) rows.push(["E", "Otsi võrke merelt"]);
+  if (Math.abs(c.speed) < 3) rows.push(["G", "Astu kaldale"]);
+  if (help) rows.push(["W", "Sõida   •   Shift täiskäik   •   S tagasi"]);
+  return rows;
+}
+function craftLines() {
+  if (!craft || !errand) return null;
+  if (errand.kind === "mail") return ["Õhupost  " + Math.min(3, errand.step + 1) + " / 3", errand.step < 3 ? "Vii pakk: " + errand.stops[errand.step].name : "Maandu Kärdla lennurajale", "X   Katkesta"];
+  const left = errand.stops.filter((one) => one.hold < 1.6).length;
+  return ["Võrgud  •  " + errand.fish + " kala", left ? "Too välja veel " + left + (left > 1 ? " võrku" : " võrk") : "Vii saak sadamasse", "X   Katkesta"];
+}
+function craftMarks(mark) {
+  for (const one of crafts) if (one !== craft) mark(one.x, one.z, 8, one.kind === "plane" ? "#1d5fa8" : "#2f7fa5", one.kind === "plane" ? "✈" : "⚓", "#fffaf0");
+  if (!craft || !errand) return;
+  if (errand.kind === "mail") errand.stops.forEach((one, i) => i >= errand.step && mark(...one.at, i === errand.step ? 10 : 6, ui.gold, i === errand.step ? "★" : ""));
+  else for (const one of errand.stops) if (one.hold < 1.6) mark(...one.at, 7, "#e2562a", "");
+  if (errandGoal() === errand.from) mark(...errand.from, 10, ui.gold, "★");
+}
+function drawCraft(W, H) {
+  if (!craft) return;
+  const c = craft, x = W - 34;
+  shade(Math.round(Math.abs(c.speed) * 3.6), x - 58, H - 34, 58, ui.cream, "right", 900);
+  shade("km/h", x - 48, H - 36, 19, ui.soft);
+  if (c.kind !== "boat") {
+    shade(Math.max(0, Math.round(c.alt - Math.max(SEA, ground(c.x, c.z)))), x - 58, H - 98, 34, ui.cream, "right", 900);
+    shade("m", x - 48, H - 98, 19, ui.soft);
+  }
+  if (c.kind === "plane") {
+    box(x + 6, H - 150, 12, 118, "rgba(8,15,18,.75)", 6);
+    box(x + 9, H - 35 - c.throttle * 112, 6, Math.max(6, c.throttle * 112), ui.gold, 3);
+    shade("Gaas", x + 18, H - 160, 15, ui.soft, "right");
+  }
+  // Point at the next goal, at the edge of the screen when it is out of view.
+  const goal = errandGoal() || wayGoal() || (c.kind === "plane" && c.air > 12 ? runway : null);
+  if (!goal || dist(goal[0], goal[1]) < 12) return;
+  craftPoint.set(goal[0], ground(goal[0], goal[1]) + 4, goal[1]).project(camera);
+  const behind = craftPoint.z > 1, px = (behind ? -craftPoint.x : craftPoint.x) * 0.5 + 0.5;
+  const gx = Math.max(90, Math.min(W - 90, behind ? (px > 0.5 ? W - 90 : 90) : px * W)), gy = Math.max(190, Math.min(H * 0.62, behind ? H * 0.45 : (0.5 - craftPoint.y * 0.5) * H - 30));
+  ctx.save();
+  ctx.translate(gx, gy);
+  ctx.rotate(pi / 4);
+  box(-8, -8, 16, 16, ui.solid, 3);
+  box(-5, -5, 10, 10, ui.gold, 2);
+  ctx.restore();
+  shade((goal === runway ? "Lennurada  " : "") + Math.round(dist(goal[0], goal[1])) + " m", gx, gy - 18, 18, ui.cream, "center");
+}

@@ -29,6 +29,8 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | M | Ava saarekaart. Klõps kohal avab selle kaardi, klõps tühjal kohal märgib sihi. Kaldkriips / avab otsingu. Rull suumib, lohistamine liigutab kaarti. |
 | R ja X | Sõida sihini automaatselt või peatu |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
+| Y | Vaheta 3D-vaates ilma. Esimene vajutus toob vihma, teine selge taeva ja kolmas taastab automaatse ilma. Pärast sadu kuivab tee umbes 20 sekundit. |
+| Esc | Peata mäng ja ava seaded. Avatud kaardi, telefoni või poe sulgemiseks vajuta kõigepealt Esc. |
 | C ja Q | Vaheta kaamerat või graafika kvaliteeti |
 | F ja H | Täisekraan ja rattakell |
 | K | Lülita tegelaste hääled sisse või välja |
@@ -37,6 +39,16 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | 8 | Kui telefon on kinni, sõida Samaaria riidepoodi. Ukse ees vajuta jalgsi E |
 | Ä | Sõida Kärdla autopoodi. Kohal vajuta uuesti Ä. USA klaviatuuril kasuta ülakoma |
 | Tab | Näita klahve |
+
+## Seaded
+
+Vajuta mängus **Esc** või **,**. Seadetes seisavad ka missiooni, vangla ja sprindi kellad. Vali hiire või klahvidega **1**, **2**, **3** graafika, heli või juhtimine. Üles ja alla liikudes valid rea, vasakule ja paremale vajutades muudad väärtust. Naasmiseks vajuta **Esc** või vali **Jätka mängu**.
+
+- Graafika all saad muuta kvaliteeti, heledust ja ilma. Detailvaates saad eraldi sisse või välja lülitada peegeldused, ruumilise udu, valguskuma ja liikumishägu.
+- Heli all saad valida üldise helitugevuse ning mootori, heliefektide ja kõne tugevuse. Heliseaded toimivad ka 2D-vaates.
+- Juhtimise all saad muuta rooli tundlikkust, vahetada pööramissuundi ning valida kaamera kauguse ja jälgimiskiiruse.
+
+Seaded jäävad selle brauseri mällu ka uut mängu alustades. Algseadete taastamine küsib kinnitust ja jätab mänguseisu alles.
 
 ## Kärdla Keskväljak ja müügiplats
 
@@ -68,6 +80,27 @@ Poevaates on müügiplatsile pargitud auto peidetud, et see ei varjaks rollerit.
 | Aprilia SR 88BR | 210 € | 133 km/h |
 
 Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korraga all. Zip kiirendab kõige kiiremini, SR 88BR saavutab suurima tippkiiruse. Mudelid on inspireeritud päris rolleritest ja Big Racingu tuuningust. Kujundused, hinnad ja sõiduomadused on mängu jaoks välja mõeldud.
+
+## Lennuk, langevari ja paadid
+
+Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid Orjakul, Heltermaal ja Sõrus. Kaardil on need märgitud ✈ ja ⚓ märgiga.
+
+| Klahv | Lennuk | Paat | Langevari |
+| --- | --- | --- | --- |
+| W ja S | Gaas juurde ja maha, maas S pidurdab | Edasi ja tagasi | Kiiremini ja järsemalt alla |
+| A ja D | Kalluta ja pööra | Rool | Pööra |
+| Tühik | Tõuse | Pidurda | Ava langevari |
+| Shift | Lasku | Täiskäik | |
+| E | Võta õhupost peale, õhus lase pakk lahti | Otsi võrke merelt | |
+| G | Maas välju, õhus hüppa langevarjuga | Astu kaldale | |
+| X | Katkesta töö | Katkesta töö | |
+| F1 | Vaade ninalt | Vaade roolist | Vaade silmadest |
+
+- **Õhkutõus.** Hoia W all ja vajuta umbes 50 km/h juures tühikut.
+- **Maandumine.** Lähene merelt, võta gaas maha ja hoia kiirus veidi üle 50 km/h. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 10 €. Sinuga ei juhtu midagi.
+- **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 15 €, rõnga äär 9 € ja tagasi rajale jõudmine 12 €.
+- **Võrgud.** Peatu nelja poi kõrval ja vii kala tagasi sadamasse.
+- **Politsei.** Patrull ei lenda ega uju. Kui püsid õhus või merel umbes veerand minutit, kaob jälitus.
 
 ## Mida saarel teha
 
