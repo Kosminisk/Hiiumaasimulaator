@@ -505,6 +505,8 @@ function local(x, z, coat, i) {
 const beggars = [
   {
     x: 762.6, z: 253.4, name: "Vello",
+    // Sits on his bench until somebody comes by. The seat is given from x and z.
+    rest: { loop: "sit", down: "sitDown", up: "standUp", face: 0, seat: [0.4, -0.94] },
     look: { coat: 0x4d4a35, legs: 0x3a3630, hair: 0x7c7263, beard: 0x8d8475, cap: 0x3b2f2b, tone: 0xbd7d62, worn: true, bottle: true },
     ask: ["Kuule, sul paar senti ei oleks?", "Bussiraha on puudu… aus sõna!", "Üks euro, sõber. Ainult üks."],
   },
@@ -514,7 +516,8 @@ const beggars = [
     ask: ["Tere-tere! Leiba tahaks osta.", "Leib… noh, vedel leib.", "Ega sul eurot üle ei ole?"],
   },
   {
-    x: 745.2, z: 253.6, name: "Uudo",
+    x: 767.4, z: 256.4, name: "Uudo",
+    rest: { loop: "sleep", down: "lieDown", up: "getUpBack", face: 2.6, seat: [0, 0] },
     look: { coat: 0x6a3a32, legs: 0x2f3133, hair: 0x9b9487, cap: 0x55603f, tone: 0xc48a6c, worn: true, bottle: true },
     ask: ["Noormees, anna taara jaoks raha!", "Praam läks ära, raha ka läks…", "Ma maksan esmaspäeval tagasi!"],
   },
@@ -538,6 +541,37 @@ function giveCoin(b) {
   b.line = thanks[s.given % thanks.length];
   say(b.name + " sai 1 €  •  Sul on " + s.money + " €");
   save();
+}
+function turnPerson(g, to, dt) {
+  const gap = Math.atan2(sin(to - g.rotation.y), cos(to - g.rotation.y));
+  g.rotation.y += gap * Math.min(1, dt * 3);
+  return Math.abs(gap);
+}
+// Sitting or sleeping while nobody is near. Returns true while the man is not on his feet.
+function restBeggar(b, d, asks, dt) {
+  const { rest, body } = b, { g } = body;
+  if (!rest) return false;
+  const { loop, down, up } = rest, done = moveDone(body);
+  let next = null;
+  if (body.move === up) next = done ? null : up;
+  else if (body.move === loop) next = asks ? up : loop;
+  else if (body.move === down) next = !done ? down : asks ? up : loop;
+  else if (asks || dist(...b.home) < 8 || Math.hypot(g.position.x - b.home[0], g.position.z - b.home[1]) > 0.8) b.alone = 0;
+  else if ((b.alone = (b.alone || 0) + dt) > 6 && turnPerson(g, rest.face, dt) < 0.05) next = down;
+  body.still = !!next;
+  if (!next) return false;
+  if (next === down) {
+    // Get to the exact spot, so that he meets the seat.
+    g.position.x += (b.home[0] - g.position.x) * Math.min(1, dt * 3);
+    g.position.z += (b.home[1] - g.position.z) * Math.min(1, dt * 3);
+    g.rotation.y = rest.face;
+    b.alone = 0;
+  }
+  playMove(body, next, dt);
+  g.position.y = ground(g.position.x, g.position.z) + 0.06;
+  b.reach = 0;
+  if (asks) bubble = { d, at: new T.Vector3(g.position.x, g.position.y + (loop === "sleep" ? 1.5 : 1.9), g.position.z), text: loop === "sleep" ? "Mhh… kes seal on?" : "Oota-oota, ma tõusen!" };
+  return true;
 }
 function updatePeople(dt) {
   bubble = null;
@@ -567,7 +601,7 @@ function updatePeople(dt) {
         p.g.position.z = z;
       }
     }
-    if (d < 9) {
+    if (d < 9 && !p.still) {
       const gap = turn - p.g.rotation.y;
       p.g.rotation.y += Math.atan2(sin(gap), cos(gap)) * Math.min(1, dt * 3);
     }
@@ -580,12 +614,16 @@ function updatePeople(dt) {
     // Recorded movement: wait unsteadily, take a sip now and then, and stagger towards someone close by.
     const d = dist(g.position.x, g.position.z),
       asks = d < 8 && !race;
-    const home = Math.hypot(g.position.x - b.x, g.position.z - b.z);
+    if (restBeggar(b, d, asks, dt)) continue;
+    const [hx, hz] = b.home, home = Math.hypot(g.position.x - hx, g.position.z - hz);
     let step = [0, 0];
-    if (asks && d > 2.2 && home < 1.6 && !s.car)
+    // Swaying shifts his feet a little, so he only sets off when he is clearly away from his place.
+    b.walks = asks ? d > (b.walks ? 2.2 : 2.8) : home > (b.walks ? 0.12 : 0.8);
+    if (b.walks && asks && home < 1.6 && !s.car)
       step = [(s.x - g.position.x) / d, (s.y - g.position.z) / d];
-    else if (!asks && home > 0.1)
-      step = [(b.x - g.position.x) / home, (b.z - g.position.z) / home];
+    else if (b.walks && !asks)
+      step = [(hx - g.position.x) / home, (hz - g.position.z) / home];
+    if (!asks && home > 0.3) turnPerson(g, Math.atan2(step[0], step[1]), dt);
     const pace = moves.drunkWalk.speed;
     g.position.x += step[0] * dt * pace;
     g.position.z += step[1] * dt * pace;
@@ -620,5 +658,17 @@ function drawBubble(W, H) {
   txt(bubble.text, x, y + 4, 19, ink, "center");
 }
 function makeBeggars() {
-  for (const b of beggars) b.body = person(b.x, b.z, b.look);
+  for (const b of beggars) {
+    const { g } = (b.body = person(b.x, b.z, b.look)), rest = b.rest;
+    b.home = [b.x, b.z];
+    if (!rest) continue;
+    // Lying or sitting down carries the hips away from where the feet stood.
+    const [x, , z] = movePose(rest.down, moves[rest.down].seconds), c = cos(rest.face), n = sin(rest.face);
+    g.position.x += rest.seat[0];
+    g.position.z += rest.seat[1];
+    b.home = [g.position.x - x * c - z * n, g.position.z - z * c + x * n];
+    g.rotation.y = rest.face;
+    b.body.move = rest.loop;
+    b.body.moveTime = b.body.fade = 0;
+  }
 }

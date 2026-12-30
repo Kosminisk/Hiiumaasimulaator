@@ -883,6 +883,7 @@ with sync_playwright() as pw:
                     if(move.loop){
                         const a=movePose(name,move.seconds-1e-4),b=movePose(name,0)
                         if(a.some((v,i)=>Math.abs(v-b[i])>.02))stop(name+' loop')
+                        for(let t=0;t<move.seconds;t+=.1){const p=movePose(name,t);if(Math.hypot(p[0],p[2])>.45)stop(name+' is off centre')}
                     }
                     for(const rig of [beggars[0].body]){
                         for(let t=0;t<move.seconds;t+=.05){
@@ -898,8 +899,9 @@ with sync_playwright() as pw:
                         }
                     }
                 }
+                const angleTo=(a,b)=>Math.atan2(sin(a-b),cos(a-b))
                 // The men wait, drink with the bottle hand near the mouth, stagger to the player and ask.
-                const real=structuredClone(s),b=beggars[0],rig=b.body,seen=new Set()
+                const real=structuredClone(s),b=beggars[1],rig=b.body,seen=new Set()
                 s.car=s.ride=s.scooter=false;s.foot=true
                 ;[s.x,s.y]=[b.x+12,b.z+12]
                 let near=9
@@ -914,6 +916,30 @@ with sync_playwright() as pw:
                 ;[s.x,s.y]=[b.x+3.4,b.z+3.4]
                 for(let i=0;i<60;i++){clock+=1/30;updatePeople(1/30);seen.add(rig.move)}
                 if(!seen.has('drunkWalk')||b.reach<.8)stop('asking')
+                // Left alone, Vello sits down on his bench again and Uudo goes back to sleep. Both get up when someone comes.
+                for(const [i,b] of beggars.entries()){
+                    if(!b.rest)continue
+                    const {loop,down,up,face}=b.rest,body=b.body,seen=new Set()
+                    const run=(sec,x,z)=>{[s.x,s.y]=[x,z];for(let k=0;k<sec*30;k++){clock+=1/30;updatePeople(1/30);seen.add(body.move)}}
+                    run(4,b.x+2,b.z+3);run(30,b.x+10,b.z+20)
+                    if(body.move!==loop||!seen.has(down))stop(b.name+' rests '+body.move)
+                    const seat=[b.x+b.rest.seat[0],b.z+b.rest.seat[1]],off=Math.hypot(body.g.position.x-seat[0],body.g.position.z-seat[1])
+                    if(off>.25)stop(b.name+' misses the seat by '+off)
+                    if(Math.abs(angleTo(body.g.rotation.y,face))>.1)stop(b.name+' faces the wrong way')
+                    run(12,b.x+2,b.z+3)
+                    if(!seen.has(up)||body.still||b.reach<.8)stop(b.name+' does not get up')
+                    if(Math.hypot(body.g.position.x-b.home[0],body.g.position.z-b.home[1])>2.6)stop(b.name+' wanders off')
+                }
+                // The hero can use the same movements, for getting up after a fall.
+                for(const name of ['getUpBack','getUpFront']){
+                    const r=heroRig();r.move=r.pose=null
+                    playMove(r,name,.01);hero.updateMatrixWorld(true)
+                    const low=heroHead.getWorldPosition(new T.Vector3()).y
+                    while(!moveDone(r))playMove(r,name,1/30)
+                    hero.updateMatrixWorld(true)
+                    if(heroHead.getWorldPosition(new T.Vector3()).y-low<.9)stop('hero '+name)
+                }
+                animateHero(.01)
                 s=real;rig.g.position.set(b.x,ground(b.x,b.z),b.z)
             }""")
             page.evaluate("""() => {
