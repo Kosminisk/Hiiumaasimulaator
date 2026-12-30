@@ -1174,12 +1174,47 @@ THE SOFTWARE.
       face = 1,
       spin = 0,
       reset = false;
-    try {
-      Object.assign(s, JSON.parse(localStorage.hiiu1 || "{}"));
-      s.damage = savedDamage(s.damage);
+    function backupLocalState() {
+      try { localStorage.hiiu1backup = localStorage.hiiu1; } catch {}
+    }
+    function readLocalState(raw) {
+      const defaults = state(), data = JSON.parse(raw);
+      if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
+      // Preserve optional fields from older and newer saves, but never install a
+      // partial or wrong-typed state before the early startup checks succeed.
+      const game = { ...defaults, ...data };
+      const original = JSON.stringify(game);
+      for (const [key, fallback] of Object.entries(defaults)) {
+        if (["carAt", "x", "y"].includes(key)) continue;
+        const value = game[key];
+        if (Array.isArray(fallback) ? !Array.isArray(value) :
+            fallback !== null && (typeof value !== typeof fallback ||
+              (typeof fallback === "number" && !Number.isFinite(value)))) game[key] = fallback;
+      }
+      const onMap = (x, y) => Number.isFinite(x) && x >= 0 && x <= 1100 &&
+        Number.isFinite(y) && y >= 0 && y <= 900;
+      const parked = game.carAt;
+      if (!Array.isArray(parked) || parked.length !== 3 || !onMap(parked[0], parked[1]) || !Number.isFinite(parked[2])) {
+        game.carAt = defaults.carAt;
+        game.car = false;
+      }
+      if (!onMap(game.x, game.y)) [game.x, game.y] = game.car ? game.carAt : [defaults.x, defaults.y];
+      if (!Number.isInteger(game.stage) || game.stage < 0 || game.stage > 5) game.stage = defaults.stage;
+      game.seen = game.seen.filter((i) => Number.isInteger(i) && i >= 0 && i < places.length);
+      if (game.gems != null && !Array.isArray(game.gems)) delete game.gems;
+      if (game.times != null && !Array.isArray(game.times)) delete game.times;
+      const look = game.carLook;
+      if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
+          (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
+      game.damage = savedDamage(game.damage);
+      if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
-      if (s.carAt[0] === 773.6 && s.carAt[1] === 247.8) s.carAt[2] = Math.PI;
-    } catch {}
+      if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
+      return game;
+    }
+    try {
+      if (localStorage.hiiu1 != null) s = readLocalState(localStorage.hiiu1);
+    } catch { backupLocalState(); }
     function save() {
       try {
         // At sea or in the air the last dry place is saved.
@@ -12008,6 +12043,9 @@ function quiet() {
   engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
   siren?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
 }
+function savedStory(n) {
+  return Number.isInteger(n) ? Math.min(Math.max(0, n), storyDrives.length) : 0;
+}
 function driveSave(g) {
   // Open-world part of a restored backup. Older backups do not have these fields.
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
@@ -12024,7 +12062,7 @@ function driveSave(g) {
     jail: count(Math.floor(g.jail), 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
-    story: count(g.story, 0, storyDrives.length),
+    story: savedStory(g.story),
     jobs: count(g.jobs, 0, 1e6),
     car: false,
     foot: false,
@@ -18686,6 +18724,9 @@ function exportAlbum() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+function savedPaint({paint, task}) {
+  return Number.isInteger(paint) && helmetColors[paint] && paint <= Math.floor(task / perPage) ? paint : 0;
+}
 function validateAlbum(data) {
   const g = data.game,
     p = g.journal;
@@ -18706,7 +18747,6 @@ function validateAlbum(data) {
     !integer(p.task, total) ||
     !integer(p.round, rounds - 1) ||
     !number(p.seconds, 1e9) ||
-    !integer(p.paint, Math.floor(p.task / perPage)) ||
     !list(p.finished, 1e9) ||
     p.finished.length !== p.task ||
     (p.task === total && p.round !== 0) ||
@@ -18716,7 +18756,7 @@ function validateAlbum(data) {
   const [x, y] = savedPosition(g.x, g.y);
   if (blocked(x, y)) throw Error();
   const { stage, power, ride, distance, seen, gems } = g;
-  const { task, round, seconds, finished, paint } = p;
+  const { task, round, seconds, finished } = p;
   return {
     x,
     y,
@@ -18730,7 +18770,7 @@ function validateAlbum(data) {
       number(g.times?.[i], 1e9) ? g.times[i] : null),
     best: number(g.best, 1e9) ? g.best : undefined,
     ...driveSave(g),
-    journal: { task, round, seconds, finished, paint, pins: task },
+    journal: { task, round, seconds, finished, paint: savedPaint(p), pins: task },
   };
 }
 function importAlbum() {
@@ -21378,6 +21418,25 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   return { beginMenu, menuFrame, menuOpen: () => waiting || startPanel.open };
 })();
 
+    // The journal limits and helmet palette are available only after the scripts.
+    const savedJournal = s.journal;
+    if (savedJournal != null && (
+      !Number.isInteger(savedJournal.task) || savedJournal.task < 0 || savedJournal.task > total ||
+      !Number.isInteger(savedJournal.round) || savedJournal.round < 0 || savedJournal.round >= rounds ||
+      !Number.isFinite(savedJournal.seconds) || savedJournal.seconds < 0 ||
+      !Array.isArray(savedJournal.finished) || savedJournal.finished.length !== savedJournal.task ||
+      !savedJournal.finished.every(n => Number.isInteger(n) && n >= 0)
+    )) {
+      backupLocalState();
+      delete s.journal;
+    } else if (savedJournal && savedJournal.paint !== savedPaint(savedJournal)) {
+      backupLocalState();
+      savedJournal.paint = 0;
+    }
+    if (s.story !== savedStory(s.story)) {
+      backupLocalState();
+      s.story = savedStory(s.story);
+    }
     Object.assign(s, bmwSave(s));
     setupWorld();
     if(renderer){wildlife.setup();setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}

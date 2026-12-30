@@ -385,6 +385,9 @@ function exportAlbum() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
+function savedPaint({paint, task}) {
+  return Number.isInteger(paint) && helmetColors[paint] && paint <= Math.floor(task / perPage) ? paint : 0;
+}
 function validateAlbum(data) {
   const g = data.game,
     p = g.journal;
@@ -405,7 +408,6 @@ function validateAlbum(data) {
     !integer(p.task, total) ||
     !integer(p.round, rounds - 1) ||
     !number(p.seconds, 1e9) ||
-    !integer(p.paint, Math.floor(p.task / perPage)) ||
     !list(p.finished, 1e9) ||
     p.finished.length !== p.task ||
     (p.task === total && p.round !== 0) ||
@@ -415,7 +417,7 @@ function validateAlbum(data) {
   const [x, y] = savedPosition(g.x, g.y);
   if (blocked(x, y)) throw Error();
   const { stage, power, ride, distance, seen, gems } = g;
-  const { task, round, seconds, finished, paint } = p;
+  const { task, round, seconds, finished } = p;
   return {
     x,
     y,
@@ -429,7 +431,7 @@ function validateAlbum(data) {
       number(g.times?.[i], 1e9) ? g.times[i] : null),
     best: number(g.best, 1e9) ? g.best : undefined,
     ...driveSave(g),
-    journal: { task, round, seconds, finished, paint, pins: task },
+    journal: { task, round, seconds, finished, paint: savedPaint(p), pins: task },
   };
 }
 function importAlbum() {
