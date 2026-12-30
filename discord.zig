@@ -8,8 +8,8 @@ const call = win.WINAPI;
 const application_id = "";
 pub const available = validId(application_id);
 
-extern "kernel32" fn SetNamedPipeHandleState(win.HANDLE, *const u32, ?*const u32, ?*const u32) call i32;
-extern "kernel32" fn PeekNamedPipe(win.HANDLE, ?*anyopaque, u32, ?*u32, *u32, ?*u32) call i32;
+extern "kernel32" fn SetNamedPipeHandleState(win.HANDLE, *const u32, ?*const u32, ?*const u32) callconv(call) i32;
+extern "kernel32" fn PeekNamedPipe(win.HANDLE, ?*anyopaque, u32, ?*u32, *u32, ?*u32) callconv(call) i32;
 
 pub var presence = std.atomic.Value(bool).init(false);
 var stopping = std.atomic.Value(bool).init(false);
