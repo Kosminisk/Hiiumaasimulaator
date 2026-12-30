@@ -364,6 +364,7 @@ function makeSky() {
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
+  const panorama = skyPanorama();
   const world = new T.Scene(),
     gain = { value: 0.62 };
   world.add(
@@ -372,25 +373,21 @@ function makeSky() {
       new T.ShaderMaterial({
         side: T.BackSide,
         depthWrite: false,
-        uniforms: { sun: { value: SUN }, gain },
+        uniforms: { sun: { value: SUN }, gain, clouds: { value: panorama } },
         vertexShader:
           "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
         fragmentShader: `varying vec3 dir;uniform vec3 sun;uniform float gain;
-        float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-        float n(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
-          return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-        float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=n(p)*a;p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+        uniform sampler2D clouds;
         void main(){
           vec3 d=normalize(dir);float y=max(d.y,0.);float mu=max(dot(d,sun),0.);
+          // Match the photographed sun (304.5,59.5) to the directional light.
+          vec3 ray=normalize(vec3(d.x,y*1.89,d.z));
+          float u=.59472656+(atan(ray.z,ray.x)-atan(sun.z,sun.x))*.15915494;
+          float v=acos(clamp(ray.y,0.,1.))*.63661977;
+          vec3 radiance=(exp2(texture2D(clouds,vec2(u,v)).rgb*8.)-1.)/16.;
           vec3 sky=mix(vec3(.62,.6,.58),vec3(.13,.27,.5),pow(y,.45));
+          sky=mix(sky,radiance*vec3(1.13,1.04,.94),.84);
           sky+=vec3(.75,.42,.14)*pow(mu,5.)*(1.-y)+vec3(4.,2.7,1.3)*pow(mu,420.);
-          vec2 p=d.xz/(y+.16)*1.5;p+=fb(p*.6)*.9;
-          float body=fb(p),thick=fb(p-sun.xz*.32);
-          float cover=smoothstep(.43,.66,body);
-          float light=clamp(.75-(thick-.42)*1.9,0.,1.);
-          vec3 cloud=mix(vec3(.2,.2,.25),vec3(.98,.83,.7),light);
-          cloud+=vec3(1.5,.85,.4)*pow(mu,8.)*(1.-cover*.6);
-          sky=mix(sky,cloud,cover*smoothstep(0.,.1,d.y)*.93);
           vec3 haze=vec3(.5,.5,.49)+vec3(.62,.4,.15)*pow(mu,5.);
           sky=mix(haze,sky,smoothstep(-.01,.17,d.y));
           if(d.y<0.)sky=mix(haze,vec3(.1,.11,.07),smoothstep(0.,-.35,d.y));
@@ -407,6 +404,7 @@ function makeSky() {
   pmrem.dispose();
   gain.value = 1;
   eye.update(renderer, world);
+  panorama.dispose();
   scene.background = cube.texture;
   scene.fog = new T.FogExp2(0xffffff, 0.0042);
   scene.fog.color.setRGB(0.5, 0.5, 0.49);
