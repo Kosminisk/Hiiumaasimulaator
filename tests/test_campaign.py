@@ -108,7 +108,7 @@ if __name__ == "__main__":
                                     args=["--enable-unsafe-swiftshader"])
         page = browser.new_page()
         # These scenarios test gameplay, not the startup film.
-        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false})")
+        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false, menu:false})")
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.on("console", lambda m: print(m.text, flush=True) if m.text.startswith("Chapter") else None)

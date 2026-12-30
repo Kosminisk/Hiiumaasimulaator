@@ -29,6 +29,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["bloom", "Valguskuma", true, "Esituled, tänavalaternad ja päike heidavad pehmet kuma."],
       ["blur", "Liikumishägu", true, "Kiirel sõidul muutub teeäär kergelt uduseks. Lülita välja, kui eelistad teravat pilti."],
       ["opening", "Näita introt", true, "Mängi avamisel Hiiumaa avafilm. Säästlikus või 2D-vaates kuvatakse ainult pealkiri."],
+      ["menu", "Näita avamenüüd", true, "Mängu avamisel Jätka, Uus mäng ja Seaded. Välja lülitatuna algab mäng kohe."],
     ], [
       ["master", "Üldhelitugevus", 1, "Muuda kõigi mänguhelide tugevust korraga.", 0, 1],
       ["engine", "Mootor", 1, "Reguleeri mootori häält sõidu ajal.", 0, 1],
@@ -105,7 +106,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     presentView();
   }
   function enabled(id) {
-    if (tab === 1 || id === "opening") return true;
+    if (tab === 1 || id === "opening" || id === "menu") return true;
     return !!renderer && (!lite || !["reflections","fog","bloom","blur"].includes(id));
   }
   function select(index, scroll = false) {

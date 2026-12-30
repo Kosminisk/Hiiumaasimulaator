@@ -236,7 +236,7 @@ function renderOpeningWorld(view, dawn, rave, t) {
   function aSceneExtras() {
     // The film stages duplicate these models; the real copies keep their saved positions.
     return [...gulls, ...beggars.map(b => b.body?.g), scene.getObjectByName("Metsareivi metskits"),
-      openingActors.planeSource.obj, openingActors.boatSource.obj];
+      openingActors?.planeSource.obj, openingActors?.boatSource.obj];
   }
 }
 

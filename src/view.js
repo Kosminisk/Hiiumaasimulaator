@@ -33,7 +33,7 @@ function useOrbitView() {
   return !firstPerson && !craft && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
 }
 function lookInputMode() {
-  if (!renderer || openingActive || mapOpen || book.open || phone || keysOpen || shop.open ||
+  if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open ||
       optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
