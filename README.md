@@ -29,9 +29,14 @@ Kõik pildid on tehtud mängus.
 
 ## Alusta siit
 
-1. **Windows:** laadi alla `Hiiumaa.exe` ja ava see. **Brauser:** tee lingil paremklõps, vali **Salvesta link nimega…** ja ava salvestatud `Hiiumaa.html`.
+1. **Windows:** laadi alla `Hiiumaa.exe` või käivita mäng brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
+
+### Kui fail ei avane
+
+- **Brauser:** tee ülal lingil **Laadi alla brauserimäng** paremklõps ja vali **Salvesta link nimega…**. Salvesta fail nimega `Hiiumaa.html`, mitte `Hiiumaa.html.txt`. Ava allalaaditud fail brauseris (`Ctrl+O` või lohista see brauseriaknasse). GitHubi koodivaade ei käivita mängu.
+- **Windowsi hoiatus:** laadi EXE ainult selle hoidla [väljalasete lehelt](https://github.com/maidla63/Hiiumaasimulaator/releases), kui seal on EXE allalaadimine saadaval. Kui väljalaskel on `SHA256SUMS.txt`, käivita EXE kaustas PowerShellis `Get-FileHash .\Hiiumaa.exe -Algorithm SHA256` ja võrdle tulemust sama väljalaske `Hiiumaa.exe` reaga. Kui summa ei klapi või Windows blokeerib faili, ära ava seda. Kasuta selle asemel HTML-i. [Microsofti juhend Windowsi hoiatuste kohta](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app).
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
