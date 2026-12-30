@@ -425,7 +425,7 @@ function placeCars(byPlate = new Map()) {
   for (const [colour, plate, x, z, a] of [
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
     [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
-    [0xb4b9bd, "320 HEL", ...clearSpot(980, 484, 6, 2.5), 1.9],
+    [0xb4b9bd, "320 HEL", ...clearSpot(...worldAt(980, 484), 6, 2.5), 1.9],
   ]) {
     if (mine !== plate) parkCar(byPlate.get(plate) || e36(colour, plate), x, z, a);
   }

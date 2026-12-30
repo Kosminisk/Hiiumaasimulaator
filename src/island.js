@@ -39,6 +39,7 @@ const roadside = (() => {
     [133, 366, "Ristna"], [645, 265, "Kärdla tee"], [919, 340, "Lennujaama tee"],
     [520, 552, "Emmaste tee"]
   ];
+  sites.forEach(widen);
   let wreck, smoke, hazards, point, heading, elapsed = 0, phase = "waiting";
   function setup() {
     // Match the nearest curved stretch of asphalt rather than the map polyline.

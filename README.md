@@ -48,7 +48,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 | | |
 |---|---|
 | **67 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
-| **19 küla** | Päris rannajoon ja teed, tuletornid, sadamad ja kaart koos teejuhistega |
+| **19 küla** | 2,7 km lai saar ja üle 10 km teid, päris rannajoon, tuletornid, sadamad ja kaart koos teejuhistega |
 | **Sõidukid** | BMW E36, E46, E60 ja E92, Opel Omega, Volkswagen Passat, rollerid, mootorrattad, ratas ja hobune |
 | **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
 | **Politsei ja vangla** | Tagaotsimistärnid, põgenemine, kautsjon ja saag trellide jaoks |

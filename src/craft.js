@@ -9,7 +9,7 @@ const craftRules = {
   boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
 };
 const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
-const afloat = (x, z) => x > 6 && z > -40 && x < 1114 && z < 890 && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
+const afloat = (x, z) => x > MAP.x && z > MAP.z && x < MAP.x + MAP.w && z < MAP.z + MAP.h && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
 
 // ---- Models. They face -z and stand on y = 0 like the cars ----
 function craftPaint(color, rough = 0.32) {
@@ -353,11 +353,11 @@ function steerCraft(dt) {
   else glide(turn, dt);
   if (!craft) return;
   // Turn back gently at the edge of the world.
-  const x = Math.max(8, Math.min(1112, craft.x)), z = Math.max(-38, Math.min(888, craft.z));
+  const x = Math.max(MAP.x + 8, Math.min(MAP.x + MAP.w - 8, craft.x)), z = Math.max(MAP.z + 8, Math.min(MAP.z + MAP.h - 8, craft.z));
   if (x !== craft.x || z !== craft.z) {
     craft.x = x;
     craft.z = z;
-    const back = Math.atan2(550 - x, z - 430);
+    const back = Math.atan2(MAP.x + MAP.w / 2 - x, z - MAP.z - MAP.h / 2);
     craft.heading += Math.atan2(sin(back - craft.heading), cos(back - craft.heading)) * Math.min(1, dt * 1.6);
     if (clock > until) say("Edasi on avameri. Pöörame tagasi saare poole.");
   }
@@ -484,7 +484,7 @@ function startErrand() {
     while (stops.length < 3) {
       const near = stops.length ? stops.at(-1).at : [craft.x, craft.z];
       const pick = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
-      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
+      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330 * WORLD_SCALE)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
     }
     errand = { kind: "mail", stops, step: 0, earned: 0, fall: null };
     return say("Õhupost  •  Lenda küla kohale ja lase pakk lahti enne rõngast.");

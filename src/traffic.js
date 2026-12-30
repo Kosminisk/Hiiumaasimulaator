@@ -198,8 +198,8 @@ function setupTraffic() {
     compact(obj);
     ferries.push({ obj, x, z, dx, dz, phase: 0 });
   }
-  ferry(1069, 468, 17, 30);
-  ferry(598, 858, 41, -2);
+  ferry(places[7][0] + 84, places[7][1] - 22, 17, 30);
+  ferry(places[6][0] - 4, places[6][1] + 71, 41, -2);
 
   let time = 0;
   trafficTick = function (dt) {

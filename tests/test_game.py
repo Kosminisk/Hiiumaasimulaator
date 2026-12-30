@@ -216,16 +216,20 @@ with sync_playwright() as pw:
             page.keyboard.press("t")
             assert page.evaluate("!!race && !phone && !s.scooter && !s.ride && !s.car && !s.foot")
             assert page.evaluate("s.garage.includes(4) && s.chosen===4")
-            # Drive each straight leg with the same acceleration and steering as WASD.
+            # Drive each leg with the same acceleration and steering as WASD.
             page.evaluate("""() => {
                 keys.w = true
                 for(const [a,b] of circuit.slice(1)){
                     let n=0
-                    while(dist(a,b)>1 && ++n<600){
-                        yaw=Math.atan2(a-s.x,s.y-b)
+                    // The road bends between the gates, so steer along the way the GPS finds.
+                    const way=onAsphalt(routePart([s.x,s.y],[a,b],false))
+                    while(dist(a,b)>1 && ++n<1800){
+                        while(way.length>1&&dist(...way.at(-1))<4)way.pop()
+                        const [u,v]=way.at(-1)
+                        yaw=Math.atan2(u-s.x,s.y-v)
                         update(.02);raceUpdate()
                     }
-                    if(n>=600)throw Error('Blocked at '+s.x+','+s.y)
+                    if(n>=1800)throw Error('Blocked at '+s.x+','+s.y)
                 }
                 keys={};velocity=0
                 if(race || !s.best)throw Error('Finish failed')
@@ -271,18 +275,22 @@ with sync_playwright() as pw:
                 }
                 // Follow the raised road and the grass verge across the coastal inlet.
                 for(const edge of [0,-4.3]){
-                    yaw=Math.atan2(93,12);s.x=365;s.y=366-54*12/93+edge
+                    const inlet=roads[0].filter(p=>p.map[0]>=364&&p.map[0]<=398)
+                    ;[s.x,s.y]=inlet[0];s.y+=edge
                     velocity=10;keys={w:true}
-                    for(let n=0;n<150;n++){
+                    for(let n=0,k=1;n<1500&&k<inlet.length;n++){
+                        const [a,b]=[inlet[k][0],inlet[k][1]+edge]
+                        if(dist(a,b)<3){k++;continue}
+                        yaw=Math.atan2(a-s.x,s.y-b);velocity=Math.min(velocity,15)
                         update(.02)
                         if(ride.stuck||message.includes('Tee on kinni'))throw Error('False road warning')
                     }
-                    if(s.x<396)throw Error('Inlet '+edge)
+                    if(dist(inlet.at(-1)[0],inlet.at(-1)[1]+edge)>4)throw Error('Inlet '+edge)
                 }
                 // Driving off the verge toward open water still stops the car.
-                s.x=378;s.y=357.35;yaw=0;velocity=10
+                const verge=worldAt(378,357.35);[s.x,s.y]=verge;yaw=0;velocity=10
                 for(let n=0;n<100;n++)update(.02)
-                if(velocity||s.y<352||!ride.stuck)throw Error('Drove into sea')
+                if(velocity||s.y<verge[1]-5.35||!ride.stuck)throw Error('Drove into sea')
                 // A parked car stops either direction without overwriting dialogue.
                 for(const key of ['w','s']){
                     s.x=767.5;s.y=251;yaw=key==='w'?0:Math.PI
@@ -307,7 +315,7 @@ with sync_playwright() as pw:
                 if(ride.stuck||dist(767.5,250.1)<1.5)throw Error('Stuck against parked car')
                 resetCarMotion();velocity=0
                 // At the two forest houses, even a head-on stop must allow steering away.
-                for(const [x,z] of [[533,409],[497,404]]){
+                for(const [x,z] of obstacles.filter(o=>o[2]===3.8&&o[3]===3.2&&Math.hypot(o[0]-places[9][0],o[1]-places[9][1])<60).map(o=>[o[0],o[1]+5.5]).filter(p=>inside(...p)&&!blocked(...p)).slice(0,2)){
                     s.x=x;s.y=z;yaw=Math.PI;keys={w:true}
                     for(let n=0;n<360;n++)update(1/180) // Grass gives little grip, so allow two seconds.
                     if(velocity||blocked(s.x,s.y))throw Error('Wall contact '+x)
@@ -326,19 +334,19 @@ with sync_playwright() as pw:
                     // At 15 m/s the car must roll over a natural crest but fly off a ramp.
                     if(!ramps.length)throw Error('Missing ramps')
                     for(const ramp of [null,...ramps]){
-                        yaw=ramp ? ramp.heading : Math.atan2(128,47)
+                        yaw=ramp ? ramp.heading : Math.atan2(.3115,-.9503)
                         ride.y=null
                         let peak=0
                         for(let f=0;f<=3*hz;f++){
                             const d=f*15/hz-(ramp ? 9 : 0)
-                            s.x=(ramp ? ramp.x : 610)+sin(yaw)*d
-                            s.y=(ramp ? ramp.z : 278.1125)-cos(yaw)*d
+                            s.x=(ramp ? ramp.x : 1230)+sin(yaw)*d
+                            s.y=(ramp ? ramp.z : 586)-cos(yaw)*d
                             carHeight(1/hz)
                             peak=Math.max(peak,ride.air)
                         }
                         if(ride.air || (ramp ? peak<1.6 : peak>0))throw Error('Low-speed lift '+hz+' '+peak)
                     }
-                    s.x=610;s.y=278.1125;yaw=Math.atan2(128,47);ride.y=null;ride.spin=0;velocity=45
+                    s.x=1230;s.y=586;yaw=Math.atan2(.3115,-.9503);ride.y=null;ride.spin=0;velocity=45
                     keys={w:true,shift:true}
                     let flight=0,peak=0
                     for(let frame=0;frame<5*hz;frame++){
@@ -592,8 +600,8 @@ with sync_playwright() as pw:
                 if(s.y<openGate[1])throw Error('Stuck in the yard '+s.x+','+s.y)
                 // Older backups may be on the new church site or the dry coastal road.
                 for(const [x,y] of [[925,432],[376,357.6]]){
-                    const restored=validateAlbum({version:1,game:{...s,x,y,money:147,story:3,gems:[10,11]}})
-                    if(blocked(restored.x,restored.y)||Math.hypot(restored.x-x,restored.y-y)>30||restored.money!==147||restored.story!==3||restored.gems.join()!=='10,11')throw Error('Old save position')
+                    const restored=validateAlbum({version:1,game:{...s,map:undefined,x,y,money:147,story:3,gems:[10,11]}})
+                    if(blocked(restored.x,restored.y)||Math.hypot(restored.x-worldAt(x,y)[0],restored.y-worldAt(x,y)[1])>30||restored.money!==147||restored.story!==3||restored.gems.join()!=='10,11')throw Error('Old save position')
                 }
                 let seaRejected=false
                 try{validateAlbum({version:1,game:{...s,x:1,y:1}})}catch{seaRejected=true}
@@ -616,7 +624,7 @@ with sync_playwright() as pw:
                 const {k,cx,cy}=mapFrame(),[u,v]=toLand(cx+(754-700)*k,cy+(258-300)*k)
                 if(Math.hypot(u-754,v-258)>.01)throw Error('Map')
                 view.zoom=1;moveView(0,0)
-                setWaypoint(210,398)
+                setWaypoint(...worldAt(210,398))
                 if(!gps?.path.length)throw Error('GPS')
                 newGame()
                 if(myCar.userData.look[1]!=='036 HIU'||s.story||waypoint)throw Error('New game')
@@ -997,12 +1005,12 @@ with sync_playwright() as pw:
                 if(!bottle.visible)stop('bottle from the air')
                 failDrive('')
                 // Jump: the canopy opens by itself and the plane goes home.
-                Object.assign(craft,{x:640,z:430,alt:110,air:9,speed:30});press('g')
+                Object.assign(craft,{x:worldAt(640,430)[0],z:worldAt(640,430)[1],alt:110,air:9,speed:30});press('g')
                 if(craft?.kind!=='chute'||plane.x!==plane.start[0])stop('jump')
                 sim(60)
                 if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('chute landing')
                 // The sea and a hard landing cost a repair, never the player.
-                for(const place of [{x:900,z:200,alt:1},{x:829,z:246,alt:.2}]){
+                for(const place of [{x:worldAt(900,200)[0],z:worldAt(900,200)[1],alt:1},{x:829,z:246,alt:.2}]){
                     const before=s.money
                     board(plane);Object.assign(craft,{...place,air:9,speed:30,vy:-20,pitch:-.4});sim(.3,{shift:true})
                     if(craft||s.money!==before-economy.planeRepair||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
@@ -1069,15 +1077,15 @@ with sync_playwright() as pw:
                     if(craft||blocked(s.x,s.y)||hero.userData.limbs.some(l=>l.arm.rotation.y))stop('down the ladder')
                 }
                 board(crafts[1])
-                craft.x=s.x=770.54627;craft.z=s.y=659.41288
+                ;[craft.x,craft.z]=[s.x,s.y]=worldAt(770.54627,659.41288)
                 if(craftRows().some(([k])=>k==='G'))stop('offshore exit prompt')
                 press('g')
                 if(!craft)stop('stranded boat')
                 sendHome(craft);press('g')
                 // A stopped boat in the Sõru ferry lane must stay afloat while the ferry turns back.
                 {
-                    const boat=crafts[3], ship=scene.children.find(o=>o.name==='Parvlaev'&&o.position.z>800)
-                    const [x,z]=ship.position.x>598?[578,859]:[618,857]
+                    const boat=crafts[3], ship=scene.children.find(o=>o.name==='Parvlaev'&&o.position.z>places[6][1])
+                    const [x,z]=ship.position.x>places[6][0]-4?[places[6][0]-24,places[6][1]+72]:[places[6][0]+16,places[6][1]+70]
                     const old=[boat.x,boat.z]
                     boat.x=x;boat.z=z
                     let nearest=Infinity,retreated=false
@@ -1288,8 +1296,8 @@ with sync_playwright() as pw:
                     if(steps<3||steps>9)stop('steps '+steps)
                 }
                 // Starting uphill from idle must not drag the planted ankle behind the hip.
-                start();s.x=577;s.y=587;yaw=camYaw=pi/2;gait.phase=0;walk(.7,{})
-                if(ground(595,587)-ground(577,587)<3)stop('missing incline')
+                start();[s.x,s.y]=[-753,627];yaw=camYaw=pi/2;gait.phase=0;walk(.7,{})
+                if(ground(-735,627)-ground(-753,627)<3)stop('missing incline')
                 let contact=0
                 walk(2.4,{w:true,shift:true},()=>{
                     avatar.updateMatrixWorld(true)
@@ -1300,7 +1308,7 @@ with sync_playwright() as pw:
                         if(Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('uphill slide')
                     })
                 })
-                if(contact<20||s.x<594)stop('uphill sprint')
+                if(contact<20||s.x<-736)stop('uphill sprint')
                 // Back against Selver: keep the camera outside the wall and the hero in frame.
                 start()
                 ;[s.x,s.y]=[747,251.26];yaw=camYaw=pi

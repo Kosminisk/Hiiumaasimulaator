@@ -120,6 +120,7 @@ const gadgets = {
   potato: { name: "Kartulipüss", at: [585, 760], speed: 46, wait: 0.8, tone: 0xc9a36a, uses: true },
   water: { name: "Veepüstol", at: [100, 368], speed: 17, wait: 0.12, tone: 0x7fd0ff },
 };
+Object.values(gadgets).forEach(({ at }) => widen(at));
 const shots = [], gadgetProps = {};
 let armed = null, shotAt = 0, handheld = {};
 function gadgetModel(kind) {
@@ -343,6 +344,7 @@ const sights = [
   { name: "Laevavrakk", at: [566, 770], icon: "⛵", tone: "#4d6b7d" },
   { name: "Hiiumaa silt", at: [955, 500], icon: "H", tone: "#1d7a8c" },
 ];
+sights.forEach(({ at }) => widen(at));
 // Wooden jump ramps beside straight pieces of road: x, z and heading are set in makeSights.
 const ramps = [];
 const sightParts = {};

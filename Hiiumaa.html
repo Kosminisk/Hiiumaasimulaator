@@ -261,7 +261,127 @@ THE SOFTWARE.
     "use strict";
     const canvas = document.querySelector("canvas"),
       c = canvas.getContext("2d");
-    const coast = [
+    // The size of the island. Data is written in map units (see AGENTS.md). worldAt
+// turns them into metres in the game: the distance between places grows, while
+// each place keeps its own size, so houses, yards and quays stay as they were built.
+const WORLD_SCALE = 2.5;
+// The island grows around Kärdla. The town and its airport keep their old positions.
+const unitKm = 0.0575 / WORLD_SCALE; // One metre in the game stands for this many real kilometres.
+const mapHeart = [736, 248];
+const MAP = {
+  x: mapHeart[0] * (1 - WORLD_SCALE), z: mapHeart[1] * (1 - WORLD_SCALE),
+  w: 1100 * WORLD_SCALE, h: 890 * WORLD_SCALE,
+};
+const { worldAt, widen, widePath, mapDistance } = (() => {
+  const K = WORLD_SCALE;
+  // Circles that keep their size: x, z, radius. Close ones move together.
+  const circles = [
+    [754, 258, 36], [743, 238, 26], [698, 238, 26], [722, 250, 24], [778, 262, 13], [664, 272, 14], [653, 261, 17], // Kärdla
+    [808, 246, 16], [829, 246, 17], [850, 246, 14], [840, 260, 16], // Airport
+    [570, 300, 36], [775, 553, 32], [210, 391, 34], [626, 99, 32], [602, 787, 32], [985, 490, 30], [81, 350, 30], [500, 420, 26],
+    [474, 280, 24], [462, 262, 17], [485, 321, 16], [512, 318, 22], [522, 330, 14], [392, 364, 24], [320, 365, 17],
+    [98, 384, 22], [105, 371, 10], [676, 120, 28], [872, 330, 24], [934, 384, 24], [948, 474, 26], [927, 447, 26], [912, 451, 17], [960, 494, 16],
+    [1034, 530, 24], [842, 526, 24], [858, 532, 14], [826, 630, 24], [850, 628, 16], [790, 645, 30],
+    [690, 690, 24], [622, 752, 24], [566, 770, 16], [585, 760, 10], [512, 668, 24], [516, 612, 24], [648, 500, 24], [676, 540, 24],
+    [722, 336, 24], [812, 384, 44], [452, 470, 18], [600, 135, 16], [640, 122, 10], [735, 580, 16], [812, 411, 10],
+  ];
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2];
+  const groups = [];
+  for (const one of circles) {
+    const near = groups.filter((g) => g.some((c) => gap(c, one) < 5));
+    const joined = [one, ...near.flat()];
+    for (const g of near) groups.splice(groups.indexOf(g), 1);
+    groups.push(joined);
+  }
+  for (const g of groups) {
+    g.home = g.some((c) => c[0] === 754 && c[1] === 258);
+    g.x = g.home ? mapHeart[0] : g.reduce((n, c) => n + c[0], 0) / g.length;
+    g.z = g.home ? mapHeart[1] : g.reduce((n, c) => n + c[1], 0) / g.length;
+  }
+  for (const g of groups)
+    g.band = Math.min(24, ...groups.filter((o) => o !== g).flatMap((o) => o.flatMap((a) => g.map((b) => gap(a, b) / 2))));
+  const reach = (g, x, z) => {
+    let d = Infinity;
+    for (const [a, b, r] of g) d = Math.min(d, Math.hypot(a - x, b - z) - r);
+    return d;
+  };
+  const inPlace = (x, z) => groups.some((g) => reach(g, x, z) <= 0);
+  function worldAt(x, z) {
+    for (const g of groups) {
+      const t = reach(g, x, z) / g.band;
+      if (t >= 1) continue;
+      const w = t <= 0 ? 1 : 1 - t * t * (3 - 2 * t);
+      return [x + (K - 1) * (x - mapHeart[0] - w * (x - g.x)), z + (K - 1) * (z - mapHeart[1] - w * (z - g.z))];
+    }
+    return [x + (K - 1) * (x - mapHeart[0]), z + (K - 1) * (z - mapHeart[1])];
+  }
+  // Move a position in data once. Anything after x and z, such as a heading, stays.
+  const source = new Map();
+  function widen(at) {
+    if (source.has(at)) return at;
+    source.set(at, [at[0], at[1]]);
+    [at[0], at[1]] = worldAt(at[0], at[1]);
+    return at;
+  }
+  // How many times longer the trip between two widened positions became.
+  function mapDistance(a, b) {
+    const p = source.get(a), q = source.get(b);
+    if (!p || !q) return K;
+    const old = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    return old < 1 ? 1 : Math.max(1, Math.min(2 * K, Math.hypot(a[0] - b[0], a[1] - b[1]) / old));
+  }
+  // A line in map units as a line in the game. `round` cuts the corners of a road.
+  function widePath(points, round = false) {
+    let line = points;
+    if (round) {
+      // Round the corners a little so the asphalt has no sharp kinks.
+      line = [points[0]];
+      for (let i = 1; i < points.length - 1; i++) {
+        const [x, z] = points[i], most = inPlace(x, z) ? 9 : 5;
+        const cut = ([a, b]) => {
+          const L = Math.hypot(a - x, b - z), t = Math.min(most, L * 0.35) / L;
+          return [x + (a - x) * t, z + (b - z) * t];
+        };
+        const p = cut(points[i - 1]), q = cut(points[i + 1]);
+        for (let j = 0; j <= 6; j++) {
+          const t = j / 6, u = 1 - t;
+          line.push([u * u * p[0] + 2 * u * t * x + t * t * q[0], u * u * p[1] + 2 * u * t * z + t * t * q[1]]);
+        }
+      }
+      line.push(points.at(-1));
+    }
+    const put = (p) => Object.assign(worldAt(...p), { map: p }), out = [put(line[0])];
+    // Add points only where the island stretches unevenly.
+    const split = (p, q, a, b, depth) => {
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      let bend = 0;
+      for (let k = 1; k < 16 && bend < 0.15; k++) {
+        const [x, z] = worldAt(p[0] + ((q[0] - p[0]) * k) / 16, p[1] + ((q[1] - p[1]) * k) / 16);
+        bend = Math.abs((x - a[0]) * (b[1] - a[1]) - (z - a[1]) * (b[0] - a[0])) / L;
+      }
+      if (bend >= 0.15 && depth < 9) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], c = put(m);
+        split(p, m, a, c, depth + 1);
+        split(m, q, c, b, depth + 1);
+      } else out.push(b);
+    };
+    for (let i = 1; i < line.length; i++) split(line[i - 1], line[i], out.at(-1), put(line[i]), 0);
+    return out;
+  }
+  return { worldAt, widen, widePath, mapDistance };
+})();
+// Older saves hold positions in map units.
+function widerSave(game) {
+  if (!game || game.map === 2) return game;
+  const moved = { ...game, map: 2 }, fits = (x, z) => Number.isFinite(x) && x >= 0 && x <= 1100 && Number.isFinite(z) && z >= 0 && z <= 900;
+  if (fits(game.x, game.y)) [moved.x, moved.y] = worldAt(game.x, game.y);
+  if (Array.isArray(game.carAt) && fits(...game.carAt)) moved.carAt = [...worldAt(...game.carAt), ...game.carAt.slice(2)];
+  if (Number.isFinite(game.distance)) moved.distance = game.distance * WORLD_SCALE;
+  delete moved.best; // The sprint is longer now.
+  return moved;
+}
+
+    const mapCoast = [
       [487, 228],
       [488, 237],
       [499, 238],
@@ -796,17 +916,12 @@ THE SOFTWARE.
       fn();
       ctx.restore();
     }
-    const land = new Path2D();
+    const coast = widePath([...mapCoast, mapCoast[0]]).slice(0, -1);
+    const land = new Path2D(), sheetLand = new Path2D();
+    for (let p of mapCoast) sheetLand.lineTo(...p);
+    sheetLand.closePath();
     for (let p of coast) land.lineTo(...p);
     land.closePath();
-    // Causeways carry the Kassari road over shallow water. Pairs of ends, 7 units to each side.
-    const dams = new Path2D();
-    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]]) {
-      const L = Math.hypot(a - x, b - z), u = ((a - x) / L) * 7, v = ((b - z) / L) * 7;
-      dams.moveTo(x - u - v, z - v + u);
-      for (const p of [[a + u - v, b + v + u], [a + u + v, b + v - u], [x - u + v, z - v - u]]) dams.lineTo(...p);
-      dams.closePath();
-    }
     const bg = document.createElement("canvas");
     bg.width = 2200;
     bg.height = 1880;
@@ -821,6 +936,7 @@ THE SOFTWARE.
       return seed / 2147483647;
     }
     const places = [
+      // In map units, like the roads.
       [754, 258, "Selver", "Joonas Teller", "Selveri töötaja"],
       [698, 238, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"],
       [570, 300, "Pompsud", "Pompsud", "Sass ja Volli"],
@@ -832,8 +948,9 @@ THE SOFTWARE.
       [81, 350, "Ristna", "Surfar Liis", "Ristna"],
       [500, 420, "Käina tee", "Metsaülem", "Matkarada"],
     ];
+    places.forEach(widen);
 
-    const roads = [
+    const mapRoads = [
       [
         [81, 350],
         [133, 366],
@@ -893,6 +1010,21 @@ THE SOFTWARE.
       [[749, 427], [812, 411], [893, 394]], // Prison
       [[745, 563.5], [745, 590], [749, 613], [764, 621], [779, 637], [802, 645], [830, 626], [850, 612], [866, 594], [873, 580], [866, 556], [866, 518.7]], // Kassari
     ];
+    const roads = mapRoads.map((road) => widePath(road, true));
+    // Causeways carry the Kassari road over shallow water, 7 units to each side.
+    const dams = new Path2D();
+    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]])
+      for (let i = 1; i < roads[15].length; i++) {
+        const p = roads[15][i - 1], q = roads[15][i], near = ([u, v]) => {
+          const t = Math.max(0, Math.min(1, ((u - x) * (a - x) + (v - z) * (b - z)) / ((a - x) ** 2 + (b - z) ** 2)));
+          return Math.hypot(u - x - (a - x) * t, v - z - (b - z) * t) < 3;
+        };
+        if (!near([(p.map[0] + q.map[0]) / 2, (p.map[1] + q.map[1]) / 2])) continue;
+        const L = Math.hypot(q[0] - p[0], q[1] - p[1]), u = ((q[0] - p[0]) / L) * 7, v = ((q[1] - p[1]) / L) * 7;
+        dams.moveTo(p[0] - u - v, p[1] - v + u);
+        for (const c of [[q[0] + u - v, q[1] + v + u], [q[0] + u + v, q[1] + v - u], [p[0] - u + v, p[1] - v - u]]) dams.lineTo(...c);
+        dams.closePath();
+      }
     function pine() {
       box(-1, 0, 3, 7, "#785744");
       line(
@@ -955,15 +1087,15 @@ THE SOFTWARE.
       ctx.strokeStyle = col;
       ctx.lineWidth = w;
       ctx.lineJoin = "round";
-      ctx.stroke(land);
+      ctx.stroke(sheetLand);
     }
     ctx.save();
-    ctx.clip(land);
+    ctx.clip(sheetLand);
     box(0, 0, 1100, 900, "#bcd67d");
     for (let i = 0; i < 1100; i++) {
       let x = rnd() * 1100,
         y = rnd() * 850;
-      if (!inside(x, y)) continue;
+      if (!ctxMap.isPointInPath(sheetLand, x, y)) continue;
       dot(
         x,
         y,
@@ -976,7 +1108,7 @@ THE SOFTWARE.
     for (let i = 0; i < 240; i++) {
       let x = rnd() * 1100,
         y = rnd() * 850;
-      if (inside(x, y))
+      if (ctxMap.isPointInPath(sheetLand, x, y))
         for (let j = 0; j < 10; j++)
           at(x + rnd() * 55 - 27, y + j * 4, 0.45 + rnd() * 0.44, pine);
     }
@@ -984,7 +1116,7 @@ THE SOFTWARE.
       [11, "#aa8c54"],
       [8, "#fff0bb"],
     ])
-      for (let r of roads) line(r, col, w);
+      for (let r of mapRoads) line(r, col, w);
     ctx.restore();
     txt("V Ä I N A M E R I", 908, 750, 16, "#c8f7ed", "center");
     txt("L Ä Ä N E M E R I", 233, 609, 17, "#d7f8e9", "center");
@@ -1061,7 +1193,7 @@ THE SOFTWARE.
       });
     }
     function landmark(i, t) {
-      let [x, y, name] = places[i];
+      const name = places[i][2], [x, y] = onSheet(places[i]);
       at(x, y, 1, () => {
         ctx.save();
         ctx.scale(1, 0.32);
@@ -1142,6 +1274,7 @@ THE SOFTWARE.
       });
     }
     const state = () => ({
+      map: 2, // Positions in metres. Saves without it are in map units.
       x: 754,
       y: 270,
       stage: 0,
@@ -1178,12 +1311,13 @@ THE SOFTWARE.
       try { localStorage.hiiu1backup = localStorage.hiiu1; } catch {}
     }
     function readLocalState(raw) {
-      const defaults = state(), data = JSON.parse(raw);
+      const defaults = state(), stored = JSON.parse(raw), data = widerSave(stored);
       if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
       // Preserve optional fields from older and newer saves, but never install a
       // partial or wrong-typed state before the early startup checks succeed.
       const game = { ...defaults, ...data };
       const original = JSON.stringify(game);
+      if (data !== stored) backupLocalState();
       for (const [key, fallback] of Object.entries(defaults)) {
         if (["carAt", "x", "y"].includes(key)) continue;
         const value = game[key];
@@ -1191,8 +1325,8 @@ THE SOFTWARE.
             fallback !== null && (typeof value !== typeof fallback ||
               (typeof fallback === "number" && !Number.isFinite(value)))) game[key] = fallback;
       }
-      const onMap = (x, y) => Number.isFinite(x) && x >= 0 && x <= 1100 &&
-        Number.isFinite(y) && y >= 0 && y <= 900;
+      const onMap = (x, y) => Number.isFinite(x) && x >= MAP.x && x <= MAP.x + MAP.w &&
+        Number.isFinite(y) && y >= MAP.z && y <= MAP.z + MAP.h;
       const parked = game.carAt;
       if (!Array.isArray(parked) || parked.length !== 3 || !onMap(parked[0], parked[1]) || !Number.isFinite(parked[2])) {
         game.carAt = defaults.carAt;
@@ -1230,7 +1364,7 @@ THE SOFTWARE.
     }
     function nearest() {
       let best = -1,
-        d = mapOpen ? 32 : 16;
+        d = mapOpen ? 32 * WORLD_SCALE : 16;
       places.forEach(([x, y], i) => {
         if (dist(x, y) < d) {
           best = i;
@@ -1305,13 +1439,10 @@ THE SOFTWARE.
       save();
     }
     // Breadth-first search over a five-unit grid. Keep diagonal moves on land.
-    const safe = new Uint8Array(40000);
-    ctxMap.lineWidth = 7.2;
-    for (let k = 0; k < safe.length; k++) {
-      const x = (k % 220) * 5,
-        y = Math.floor(k / 220) * 5;
-      safe[k] = ctxMap.isPointInPath(dams, x, y) || (inside(x, y) && !ctxMap.isPointInStroke(land, x, y));
-    }
+    const navWide = 220 * WORLD_SCALE, navHigh = 180 * WORLD_SCALE;
+    const safe = new Uint8Array(navWide * navHigh); // Filled by makeHeights.
+    const navAt = (k) => [MAP.x + (k % navWide) * 5, MAP.z + Math.floor(k / navWide) * 5];
+    const navPrev = new Int32Array(safe.length), navCosts = new Float64Array(safe.length);
     function go(x, y) {
       route = [];
       if (!inside(x, y)) {
@@ -1350,14 +1481,26 @@ THE SOFTWARE.
       }
     }
     function routePart([sx,sy],[x,y],local) {
-      const unit = local ? .5 : 5, left = local ? shop.x-12 : 0, top = local ? shop.z-8 : 0;
-      const id = (x, y) => Math.round((y-top)/unit)*220 + Math.round((x-left)/unit);
-      const point = k => [left+(k%220)*unit, top+Math.floor(k/220)*unit];
+      const unit = local ? .5 : 5, left = local ? shop.x-12 : MAP.x, top = local ? shop.z-8 : MAP.z, row = local ? 220 : navWide;
+      const id = (x, y) => Math.round((y-top)/unit)*row + Math.round((x-left)/unit);
+      const point = k => [left+(k%row)*unit, top+Math.floor(k/row)*unit];
       const start = id(sx,sy),
         end = id(x, y),
-        prev = new Int32Array(40000),
+        prev = navPrev.fill(0),
         queue = [];
-      const costs = new Float32Array(40000).fill(Infinity);
+      const costs = navCosts.fill(Infinity);
+      // Look only at the obstacles beside a step, not at every wall on the island.
+      const beside = new Map();
+      if (!local)
+        for (const one of obstacles) {
+          const [ox, oz, w, d] = one;
+          for (let j = Math.floor((oz - d - top) / unit) - 2; j <= Math.ceil((oz + d - top) / unit) + 2; j++)
+            for (let i = Math.floor((ox - w - left) / unit) - 2; i <= Math.ceil((ox + w - left) / unit) + 2; i++) {
+              const n = j * row + i;
+              if (beside.has(n)) beside.get(n).push(one);
+              else beside.set(n, [one]);
+            }
+        }
       function push(k, cost) {
         const [a, b] = point(k),
           score = cost + Math.hypot(a - x, b - y) / unit;
@@ -1392,7 +1535,8 @@ THE SOFTWARE.
         if (k === end) break;
         if (cost > costs[k] + 0.001) continue;
         let [u, v] = k === start ? [sx,sy] : point(k);
-        for (let step of [1, -1, 220, -220, 221, -221, 219, -219]) {
+        const walls = local ? obstacles : beside.get(k) || [];
+        for (let step of [1, -1, row, -row, row + 1, -row - 1, row - 1, 1 - row]) {
           const n = k + step;
           if (local ? n<0 || n%220>48 || n>=220*33 : !safe[n] && n!==end) continue;
           let [a, b] = n === end ? [x, y] : point(n);
@@ -1400,7 +1544,7 @@ THE SOFTWARE.
             cost + (Math.hypot(u - a, v - b) / unit) * (local || onRoad[n] ? 1 : 2.7);
           if (price >= costs[n] || rampBlocks(u, v, a, b, 0.95)) continue;
           if (
-            obstacles.some(([ox, oz, w, d]) => {
+            walls.some(([ox, oz, w, d]) => {
               const minX = ox - w,
                 maxX = ox + w,
                 minZ = oz - d,
@@ -1436,7 +1580,7 @@ THE SOFTWARE.
       return part;
     }
     function routeSpeed() {
-      if (mapOpen) return s.ride ? 150 : 96;
+      if (mapOpen) return (s.ride ? 150 : 96) * WORLD_SCALE;
       if (s.foot) return isCrouching() ? 2 : 9;
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
@@ -1559,7 +1703,8 @@ THE SOFTWARE.
       }
     }
     function rider() {
-      at(s.x - 19, s.y + 19, 0.84, () => {
+      const [x, y] = onSheet([s.x, s.y]);
+      at(x - 19, y + 19, 0.84, () => {
         ctx.scale(face, 1);
         dot(0, -12, 24, "#ffe66067");
         if (s.ride) horse(0, -6, 1, spin);
@@ -1630,6 +1775,8 @@ THE SOFTWARE.
         box(-5, -42, 23, 3, gold);
       });
     }
+    // A position on the 1100 units wide sheet of the 2D map.
+    const onSheet = ([x, y]) => [(x - MAP.x) / WORLD_SCALE, (y - MAP.z) / WORLD_SCALE];
     function draw() {
       ctx.setTransform(2, 0, 0, 2, 0, 0);
       ctx.drawImage(bg, 0, 0, 1100, 940);
@@ -1649,19 +1796,20 @@ THE SOFTWARE.
         );
       if (route.length) {
         ctx.setLineDash([3, 8]);
-        line([[s.x, s.y], ...route.slice().reverse()], ink, 3);
+        line([[s.x, s.y], ...route.slice().reverse()].map(onSheet), ink, 3);
         ctx.setLineDash([]);
-        dot(...route[0], 6, red);
+        dot(...onSheet(route[0]), 6, red);
       }
       let goal = target();
       if (goal >= 0) {
-        let [x, y] = places[goal];
+        let [x, y] = onSheet(places[goal]);
         dot(x, y - 14, 38 + 4 * Math.sin(clock * 4), "#ffdf5777");
         dot(x, y - 14, 32, gold);
       }
       places.forEach((p, i) => {
         landmark(i, clock);
-        if (s.seen.includes(i)) dot(p[0] - 22, p[1], 5, green);
+        const [x, y] = onSheet(p);
+        if (s.seen.includes(i)) dot(x - 22, y, 5, green);
       });
       rider();
       ctx.restore();
@@ -1680,7 +1828,7 @@ THE SOFTWARE.
       box(1100, 0, 340, 940, ink);
       txt("V Ä N D A V Ä G I", 1127, 53, 18, gold);
       txt(
-        (s.distance * 0.0575).toFixed(1) + " km",
+        (s.distance * unitKm).toFixed(1) + " km",
         1412,
         53,
         17,
@@ -1928,18 +2076,20 @@ THE SOFTWARE.
         return;
       }
       const hit = places.find(
-        ([a, b], i) =>
-          Math.hypot(a - x, b - y + 24) < 29 ||
+        (p, i) => {
+          const [a, b] = onSheet(p);
+          return Math.hypot(a - x, b - y + 24) < 29 ||
           (Math.abs(x - a - (i === 1 ? -40 : i === 0 ? 58 : 0)) < 45 &&
-            Math.abs(y - b - (i === 1 ? -18 : 66)) < 13),
+            Math.abs(y - b - (i === 1 ? -18 : 66)) < 13);
+        },
       );
       if (hit) go(hit[0], hit[1]);
-      else go(x, y - 45);
+      else go(MAP.x + x * WORLD_SCALE, MAP.z + (y - 45) * WORLD_SCALE);
     };
     // Every price, wage and fine in one place, plus fuel, petrol stations, repairs and towing.
 const economy = {
   story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
-  courier: (far) => Math.round(40 + far / 9), taxi: (far) => Math.round(45 + far / 8),
+  courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
   jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
   mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
   sight: 25, drift: { points: 600, most: 40 },
@@ -2005,7 +2155,7 @@ const stations = [
   { name: "Hiiu Kütus Emmaste", road: [513.7, 683.6], turn: 1.27, side: 1 },
 ];
 for (const one of stations) {
-  const { road: [x, z], turn, side } = one, c = Math.cos(turn), n = Math.sin(turn);
+  const { turn, side } = one, [x, z] = (one.road = worldAt(...one.road)), c = Math.cos(turn), n = Math.sin(turn);
   one.spot = (along, out) => [x + c * along - n * side * out, z + n * along + c * side * out];
   one.at = one.spot(0, 5.9);
   one.pumps = [one.spot(-3, 8.4), one.spot(3, 8.4)];
@@ -2321,15 +2471,27 @@ function crystals() {
       roughness: 0.18,
       metalness: 0.7,
     });
-  for (const [x, z, dx, dz, L] of segments)
-    for (let j = 12; j < L; j += 30) {
-      const X = x + (dx * j) / L,
-        Z = z + (dz * j) / L;
+  // Counted in map units, so that saved numbers keep pointing at the same crystal.
+  for (const road of mapRoads)
+    for (let i = 1; i < road.length; i++) {
+      const [x, z] = road[i - 1], dx = road[i][0] - x, dz = road[i][1] - z, L = Math.hypot(dx, dz);
+      for (let j = 12; j < L; j += 30) {
+      const [X, Z] = roadSpot(...worldAt(x + (dx * j) / L, z + (dz * j) / L));
       if (!inside(X, Z) || blocked(X, Z)) continue;
       const coin = model(scene, gem, gold, X, 1, Z);
       model(coin, ring, gold, 0, 0, 0);
       tokens.push(coin);
+      }
     }
+}
+// The closest point in the middle of a road.
+function roadSpot(x, z) {
+  let best = Infinity, spot = [x, z];
+  for (const [a, b, u, v, L] of segments) {
+    const t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (L * L || 1))), p = a + u * t, q = b + v * t, d = Math.hypot(p - x, q - z);
+    if (d < best) [best, spot] = [d, [p, q]];
+  }
+  return spot;
 }
 function nearRoad(x, z, r) {
   return segments.some(([a, b, u, v, L]) => {
@@ -2696,7 +2858,7 @@ function renderWorld(dt) {
   presentView();
   hud();
 }
-const onRoad = new Uint8Array(40000);
+const onRoad = new Uint8Array(safe.length);
 let race = null;
 const circuit = [
   [754, 258],
@@ -2704,7 +2866,7 @@ const circuit = [
   [919, 340],
   [947, 424],
   [985, 490],
-];
+].map((at) => roadSpot(...worldAt(...at)));
 const gates = [];
 function buildRace() {
   for (let [i, [x, z]] of circuit.entries()) {
@@ -2806,6 +2968,7 @@ function lighting() {
 }
 
 function setupWorld() {
+  widenStories();
   makeHeights();
   paintMap();
   const surface = document.createElement("canvas");
@@ -2858,13 +3021,15 @@ function setupWorld() {
   lighting();
   for (let k = 0; k < safe.length; k++) {
     if (!safe[k]) continue;
-    const x = (k % 220) * 5,
-      z = Math.floor(k / 220) * 5;
-    if (blocked(x, z)) safe[k] = 0;
-    else onRoad[k] = nearRoad(x, z, 3.8) ? 1 : 0;
+    const [x, z] = navAt(k);
+    onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
+  for (const [x, z, w, d] of obstacles)
+    for (let j = Math.ceil((z - d - MAP.z) / 5); j * 5 + MAP.z < z + d; j++)
+      for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
+        if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y)) {
+  if (blocked(s.x, s.y) || !dryGround(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }
@@ -3689,8 +3854,8 @@ const windTime = { value: 0 },
   viewer = { value: new T.Vector3() };
 const SEA = -0.55,
   CELL = 2,
-  GW = 561,
-  GH = 449,
+  GW = 560 * WORLD_SCALE + 1,
+  GH = 448 * WORLD_SCALE + 1,
   TREE_NEAR = 46;
 const glsl = (v) => Number(v).toFixed(5);
 
@@ -3942,30 +4107,7 @@ function makeSurfaces() {
 
 // ---- Height map and distance fields ----
 let heights, roadGap, shoreGap, forest;
-const smoothRoads = roads.map((road) => {
-  // Round the corners a little so the asphalt has no sharp kinks.
-  const out = [road[0]];
-  for (let i = 1; i < road.length - 1; i++) {
-    const [x, z] = road[i];
-    const cut = ([a, b]) => {
-      const L = Math.hypot(a - x, b - z),
-        t = Math.min(9, L * 0.35) / L;
-      return [x + (a - x) * t, z + (b - z) * t];
-    };
-    const p = cut(road[i - 1]),
-      q = cut(road[i + 1]);
-    for (let j = 0; j <= 6; j++) {
-      const t = j / 6,
-        u = 1 - t;
-      out.push([
-        u * u * p[0] + 2 * u * t * x + t * t * q[0],
-        u * u * p[1] + 2 * u * t * z + t * t * q[1],
-      ]);
-    }
-  }
-  out.push(road.at(-1));
-  return out;
-});
+const smoothRoads = roads; // Already rounded and stretched by scale.js.
 function distanceTo(lines, limit) {
   // Exact distance near the line; the plain limit everywhere else is enough.
   const field = new Float32Array(GW * GH).fill(limit);
@@ -3976,14 +4118,14 @@ function distanceTo(lines, limit) {
         dx = a - x,
         dz = b - z,
         q = dx * dx + dz * dz || 1;
-      const i0 = Math.max(0, Math.floor((Math.min(x, a) - limit) / CELL)),
-        i1 = Math.min(GW - 1, Math.ceil((Math.max(x, a) + limit) / CELL)),
-        j0 = Math.max(0, Math.floor((Math.min(z, b) - limit) / CELL)),
-        j1 = Math.min(GH - 1, Math.ceil((Math.max(z, b) + limit) / CELL));
+      const i0 = Math.max(0, Math.floor((Math.min(x, a) - limit - MAP.x) / CELL)),
+        i1 = Math.min(GW - 1, Math.ceil((Math.max(x, a) + limit - MAP.x) / CELL)),
+        j0 = Math.max(0, Math.floor((Math.min(z, b) - limit - MAP.z) / CELL)),
+        j1 = Math.min(GH - 1, Math.ceil((Math.max(z, b) + limit - MAP.z) / CELL));
       for (let j = j0; j <= j1; j++)
         for (let k = i0; k <= i1; k++) {
-          const px = k * CELL - x,
-            pz = j * CELL - z,
+          const px = MAP.x + k * CELL - x,
+            pz = MAP.z + j * CELL - z,
             t = Math.max(0, Math.min(1, (px * dx + pz * dz) / q)),
             d = Math.hypot(px - dx * t, pz - dz * t),
             n = j * GW + k;
@@ -3993,8 +4135,8 @@ function distanceTo(lines, limit) {
   return field;
 }
 function sample(field, x, z) {
-  const u = Math.max(0, Math.min(GW - 1.001, x / CELL)),
-    v = Math.max(0, Math.min(GH - 1.001, z / CELL)),
+  const u = Math.max(0, Math.min(GW - 1.001, (x - MAP.x) / CELL)),
+    v = Math.max(0, Math.min(GH - 1.001, (z - MAP.z) / CELL)),
     i = Math.floor(u),
     j = Math.floor(v),
     n = j * GW + i,
@@ -4017,22 +4159,36 @@ function makeHeights() {
   shoreGap = distanceTo([[...coast, coast[0]]], 70);
   heights = new Float32Array(GW * GH);
   forest = new Float32Array(GW * GH);
-  for (let j = 0, n = 0; j < GH; j++)
-    for (let i = 0; i < GW; i++, n++) {
-      const x = i * CELL,
-        z = j * CELL;
-      if (!inside(x, z)) shoreGap[n] *= -1;
+  const shore = [...coast, coast[0]], flats = flatSpots.map(([a, b, extra]) => [a, b, 8 - extra * 1.5]);
+  for (let j = 0, n = 0; j < GH; j++) {
+    const z = MAP.z + j * CELL, cuts = [];
+    // Land lies between every other crossing of the shoreline with this row.
+    for (let i = 1; i < shore.length; i++) {
+      const [a, b] = shore[i - 1], [p, q] = shore[i];
+      if (b > z !== q > z) cuts.push(a + ((z - b) / (q - b)) * (p - a));
+    }
+    cuts.sort((a, b) => a - b);
+    for (let i = 0, k = 0; i < GW; i++, n++) {
+      const x = MAP.x + i * CELL;
+      while (k < cuts.length && cuts[k] < x) k++;
+      if (!(k % 2) && !(roadGap[n] < 14 && ctxMap.isPointInPath(dams, x, z))) shoreGap[n] *= -1;
       const c = shoreGap[n],
         r = roadGap[n];
+      if (c < 0) {
+        // The sea floor has no hills or forest.
+        const h = Math.max(-4, SEA + c * 0.12);
+        heights[n] = h * smooth(roadBed, 11, r);
+        continue;
+      }
       let near = 1e9;
       for (const [a, b] of places)
         near = Math.min(near, Math.hypot(a - x, b - z));
-      for (const [a, b, extra] of flatSpots)
-        near = Math.min(near, Math.hypot(a - x, b - z) + 8 - extra * 1.5);
+      for (const [a, b, more] of flats)
+        near = Math.min(near, Math.hypot(a - x, b - z) + more);
       const flat = smooth(44, 100, near);
       // The hill of crosses keeps its hill, only the trees give way.
       near = Math.min(near, Math.hypot(landmarks[4].at[0] - x, landmarks[4].at[1] - z) + 8);
-      let h = c < 0 ? Math.max(-4, SEA + c * 0.12) : Math.min(0, SEA + c * 0.1);
+      let h = Math.min(0, SEA + c * 0.1);
       const hill = Math.max(0, fbm(x / 130 + 3, z / 130 + 8, 3) - 0.36) * 27;
       h += hill * smooth(12, 70, c) * flat;
       h +=
@@ -4047,6 +4203,11 @@ function makeHeights() {
         smooth(6, 20, c) *
         smooth(17, 42, near);
     }
+  }
+  for (let k = 0; k < safe.length; k++) {
+    const [x, z] = navAt(k);
+    safe[k] = sample(shoreGap, x, z) > 3.6 || (offRoad(x, z) < 14 && ctxMap.isPointInPath(dams, x, z)) ? 1 : 0;
+  }
 }
 
 // ---- Sky ----
@@ -4111,12 +4272,17 @@ let tintMap, heightMap, grainMap;
 function makeTerrain() {
   const tint = new Uint8Array(GW * GH * 4);
   const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const deepTint = [...[0.56, 0.47, 0.32].map((v) => Math.sqrt(v) * 255), 0];
   for (let j = 0, n = 0; j < GH; j++)
     for (let i = 0; i < GW; i++, n++) {
-      const x = i * CELL,
-        z = j * CELL,
+      const x = MAP.x + i * CELL,
+        z = MAP.z + j * CELL,
         c = shoreGap[n],
         r = roadGap[n];
+      if (c < -8) {
+        tint.set(deepTint, n * 4);
+        continue;
+      }
       const dry = smooth(0.38, 0.62, fbm(x / 34 + 90, z / 34, 4));
       let col = mix3([0.2, 0.26, 0.075], [0.4, 0.34, 0.13], dry);
       col = mix3(col, [0.105, 0.105, 0.045], forest[n] * 0.86);
@@ -4124,8 +4290,6 @@ function makeTerrain() {
       col = mix3([0.27, 0.24, 0.18], col, smooth(3.6, 5.2, r + dry * 0.8));
       let grass =
         smooth(5, 10, c) * smooth(3.9, 5.2, r) * (1 - forest[n] * 0.55);
-      for (const [a, b, w, d] of obstacles)
-        if (Math.abs(a - x) < w + 2 && Math.abs(b - z) < d + 2) grass = 0;
       if (paved(x, z) || (Math.abs(x-dealer[0]) < 3.5 && Math.abs(z-dealer[1]+3) < 2.5)) {
         grass = 0;
         col = [0.23, 0.22, 0.2];
@@ -4133,6 +4297,11 @@ function makeTerrain() {
       for (let k = 0; k < 3; k++) tint[n * 4 + k] = Math.sqrt(col[k]) * 255;
       tint[n * 4 + 3] = grass * 255;
     }
+  // No grass inside or right beside a building.
+  for (const [a, b, w, d] of obstacles)
+    for (let j = Math.max(0, Math.floor((b - d - 2 - MAP.z) / CELL) + 1); j < GH && MAP.z + j * CELL < b + d + 2; j++)
+      for (let i = Math.max(0, Math.floor((a - w - 2 - MAP.x) / CELL) + 1); i < GW && MAP.x + i * CELL < a + w + 2; i++)
+        tint[(j * GW + i) * 4 + 3] = 0;
   tintMap = new T.DataTexture(tint, GW, GH);
   tintMap.magFilter = tintMap.minFilter = T.LinearFilter;
   tintMap.needsUpdate = true;
@@ -4169,7 +4338,7 @@ function makeTerrain() {
       )
       .replace(
         "#include <map_fragment>",
-        `vec4 land=texture2D(tintMap,(vLand.xz/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));
+        `vec4 land=texture2D(tintMap,((vLand.xz-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));
         float g1=texture2D(grainMap,vLand.xz*.21).r,g2=texture2D(grainMap,vLand.xz*.031).g;
         vec4 soil=texture2D(soilMap,vLand.xz*.83);
         float tide=1.-smoothstep(-.55,-.23,vLand.y+.15*(g1-.5));
@@ -4191,14 +4360,34 @@ function makeTerrain() {
     heights[
       Math.max(0, Math.min(GH - 1, j)) * GW + Math.max(0, Math.min(GW - 1, i))
     ];
+  // Pieces are built when the player comes near and their buffers are used again.
+  const spare = { 1: [], 4: [] }, indexes = {};
   function patch(ci, cj, step) {
     const n = 28 / step,
-      side = n + 3,
-      pos = [],
-      nor = [],
-      idx = [];
-    for (let j = -1; j <= n + 1; j++)
-      for (let i = -1; i <= n + 1; i++) {
+      side = n + 3;
+    if (!indexes[step]) {
+      const idx = [];
+      for (let j = 0; j < side - 1; j++)
+        for (let i = 0; i < side - 1; i++) {
+          const k = j * side + i;
+          idx.push(k, k + side, k + 1, k + 1, k + side, k + side + 1);
+        }
+      indexes[step] = new T.Uint16BufferAttribute(idx, 1);
+    }
+    let obj = spare[step].pop();
+    if (!obj) {
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.BufferAttribute(new Float32Array(side * side * 3), 3));
+      geo.setAttribute("normal", new T.BufferAttribute(new Float32Array(side * side * 3), 3));
+      geo.setIndex(indexes[step]);
+      obj = new T.Mesh(geo, material);
+      obj.receiveShadow = true;
+      scene.add(obj);
+    }
+    const { position, normal } = obj.geometry.attributes, pos = position.array, nor = normal.array;
+    let low = 1e9, high = -1e9;
+    for (let j = -1, k = 0; j <= n + 1; j++)
+      for (let i = -1; i <= n + 1; i++, k += 3) {
         const a = ci + Math.max(0, Math.min(n, i)) * step,
           b = cj + Math.max(0, Math.min(n, j)) * step;
         const edge = i < 0 || j < 0 || i > n || j > n,
@@ -4208,30 +4397,21 @@ function makeTerrain() {
           step === 1
             ? 0.22 * (1 - smooth(2.2, 4.4, r))
             : 0.9 * (1 - smooth(7, 18, r));
-        pos.push(
-          a * CELL,
-          height(a, b) - sink - (edge ? (step === 1 ? 0.6 : 2) : 0),
-          b * CELL,
-        );
-        const v = new T.Vector3(
-          height(a - 1, b) - height(a + 1, b),
-          4,
-          height(a, b - 1) - height(a, b + 1),
-        ).normalize();
-        nor.push(v.x, v.y, v.z);
+        const y = height(a, b) - sink - (edge ? (step === 1 ? 0.6 : 2) : 0);
+        pos[k] = MAP.x + a * CELL;
+        pos[k + 1] = y;
+        pos[k + 2] = MAP.z + b * CELL;
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+        const u = height(a - 1, b) - height(a + 1, b), v = height(a, b - 1) - height(a, b + 1), L = Math.hypot(u, 4, v);
+        nor[k] = u / L;
+        nor[k + 1] = 4 / L;
+        nor[k + 2] = v / L;
       }
-    for (let j = 0; j < side - 1; j++)
-      for (let i = 0; i < side - 1; i++) {
-        const k = j * side + i;
-        idx.push(k, k + side, k + 1, k + 1, k + side, k + side + 1);
-      }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
-    geo.setIndex(idx);
-    const obj = new T.Mesh(geo, material);
-    obj.receiveShadow = true;
-    scene.add(obj);
+    position.needsUpdate = normal.needsUpdate = true;
+    const half = 14 * CELL, ball = (obj.geometry.boundingSphere ??= new T.Sphere());
+    ball.center.set(MAP.x + (ci + 14) * CELL, (low + high) / 2, MAP.z + (cj + 14) * CELL);
+    ball.radius = Math.hypot(half, half, (high - low) / 2);
     return obj;
   }
   for (let cj = 0; cj < GH - 1; cj += 28)
@@ -4242,12 +4422,38 @@ function makeTerrain() {
           top = Math.max(top, height(ci + i, cj + j));
       if (top < -3.5) continue;
       chunks.push({
-        x: (ci + 14) * CELL,
-        z: (cj + 14) * CELL,
-        fine: patch(ci, cj, 1),
-        coarse: patch(ci, cj, 4),
+        x: MAP.x + (ci + 14) * CELL,
+        z: MAP.z + (cj + 14) * CELL,
+        fine: null,
+        coarse: null,
+        build(step) { return patch(ci, cj, step); },
+        drop(kind) {
+          this[kind].visible = false;
+          spare[kind === "fine" ? 1 : 4].push(this[kind]);
+          this[kind] = null;
+        },
       });
     }
+}
+// Show the ground around a point. Pieces far outside give their buffers back,
+// and up to `ahead` pieces per call are prepared before they come into view.
+function showGround(x, z, near, far, ahead = 1) {
+  for (const c of chunks) {
+    const d = Math.hypot(c.x - x, c.z - z), close = d < near;
+    if (c.fine && d > near + 70) c.drop("fine");
+    if (c.coarse && d > far + 140) c.drop("coarse");
+    if (close && !c.fine) c.fine = c.build(1);
+    if (!close && d < far && !c.coarse) c.coarse = c.build(4);
+    if (ahead > 0 && !close && !c.fine && d < near + 35) {
+      c.fine = c.build(1);
+      ahead--;
+    } else if (ahead > 0 && !c.coarse && d < far + 70) {
+      c.coarse = c.build(4);
+      ahead--;
+    }
+    if (c.fine) c.fine.visible = close;
+    if (c.coarse) c.coarse.visible = !close && d < far;
+  }
 }
 // Reproject the last mirrored view between captures so camera motion stays smooth.
 let reflectSea;
@@ -4397,9 +4603,9 @@ function makeWater() {
         }`,
       );
   };
-  const sea = new T.Mesh(new T.PlaneGeometry(3000, 3000), material);
+  const sea = new T.Mesh(new T.PlaneGeometry(9000, 9000), material);
   sea.rotation.x = -pi / 2;
-  sea.position.set(550, SEA + 0.03, 450);
+  sea.position.set(MAP.x + MAP.w / 2, SEA + 0.03, MAP.z + MAP.h / 2);
   sea.receiveShadow = true;
   scene.add(sea);
   reflectSea = makeSeaReflection(sea, reflection);
@@ -4632,9 +4838,9 @@ function makeRoads() {
         }
     }
   });
-  for (let i = 0; i < 1500; i++) {
-    const x = lrnd() * 1100,
-      z = lrnd() * 890,
+  for (let i = 0; i < 1500 * WORLD_SCALE ** 2; i++) {
+    const x = MAP.x + lrnd() * MAP.w,
+      z = MAP.z + lrnd() * MAP.h,
       w = 0.4 + lrnd() ** 3 * 2.6;
     if (
       sample(shoreGap, x, z) < -3 ||
@@ -4796,9 +5002,9 @@ function plantMaterial(options, body, key) {
         "#include <common>",
         `#include <common>
         uniform float time;uniform vec2 lodCentre;uniform vec3 viewer;uniform sampler2D tintMap;uniform highp sampler2D heightMap;
-        float landAt(vec2 p){vec2 q=clamp(p/${glsl(CELL)},vec2(0.),vec2(${glsl(GW - 1.01)},${glsl(GH - 1.01)}));ivec2 i=ivec2(q);vec2 f=fract(q);
+        float landAt(vec2 p){vec2 q=clamp((p-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)},vec2(0.),vec2(${glsl(GW - 1.01)},${glsl(GH - 1.01)}));ivec2 i=ivec2(q);vec2 f=fract(q);
           return mix(mix(texelFetch(heightMap,i,0).r,texelFetch(heightMap,i+ivec2(1,0),0).r,f.x),mix(texelFetch(heightMap,i+ivec2(0,1),0).r,texelFetch(heightMap,i+ivec2(1,1),0).r,f.x),f.y);}
-        vec4 toneAt(vec2 p){vec4 c=texture2D(tintMap,(p/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));c.rgb*=c.rgb;return c;}
+        vec4 toneAt(vec2 p){vec4 c=texture2D(tintMap,((p-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));c.rgb*=c.rgb;return c;}
         ${body.head || ""}`,
       )
       .replace("#include <uv_vertex>", `#include <uv_vertex>\n${body.uv || ""}`)
@@ -5164,10 +5370,10 @@ function makeTrees() {
   makeUnderPlants();
   // Where the shared sequence stood when the forest was first planted.
   lookSeed = 814465738;
-  for (let j = 0; j < 890 / 4.6; j++)
-    for (let i = 0; i < 1100 / 4.6; i++) {
-      const x = (i + lrnd()) * 4.6,
-        z = (j + lrnd()) * 4.6,
+  for (let j = 0; j < MAP.h / 4.6; j++)
+    for (let i = 0; i < MAP.w / 4.6; i++) {
+      const x = MAP.x + (i + lrnd()) * 4.6,
+        z = MAP.z + (j + lrnd()) * 4.6,
         roll = lrnd(),
         kind = lrnd(),
         size = lrnd();
@@ -5742,11 +5948,7 @@ function updateLook() {
   viewer.value.copy(camera.position);
   updateTrees();
   updateGulls();
-  for (const c of chunks) {
-    const d = Math.hypot(c.x - s.x, c.z - s.y);
-    c.fine.visible = d < (lite ? 85 : 125);
-    c.coarse.visible = !c.fine.visible && d < (craft?.air && !lite ? 760 : 470);
-  }
+  showGround(s.x, s.y, lite ? 85 : 125, craft?.air && !lite ? 760 : 470);
 }
 
 // Coast Rocks 01, Poly Haven (CC0) https://polyhaven.com/a/coast_rocks_01
@@ -6277,10 +6479,11 @@ function makeShore() {
   );
 
   // West of Ristna and north of Tahkuna, well away from both ferry routes.
-  reef(28, 347, 3.04, 1.12, 1.25, 0.39);
-  reef(76, 315, 1.63, 1.25, 0.92, 0.55);
-  reef(636, 51, 2.45, 1.6, 1.56, 0.46);
-  reef(659, 51, 0.27, 0.95, 0.86, 0.56);
+  const [[a, b], [c, d]] = [places[8], places[5]];
+  reef(a - 53, b - 3, 3.04, 1.12, 1.25, 0.39);
+  reef(a - 5, b - 35, 1.63, 1.25, 0.92, 0.55);
+  reef(c + 10, d - 48, 2.45, 1.6, 1.56, 0.46);
+  reef(c + 33, d - 48, 0.27, 0.95, 0.86, 0.56);
 }
 
 // Buildings, townspeople and the men outside Selver who ask for change.
@@ -7048,7 +7251,7 @@ const villages = [
   ["Sarve", 1034, 530], ["Vaemla", 842, 526], ["Kassari", 826, 630], ["Orjaku", 790, 640],
   ["Jausa", 690, 690], ["Emmaste", 622, 752], ["Nurste", 512, 668], ["Mänspäe", 516, 612],
   ["Männamaa", 648, 500], ["Valgu", 676, 540], ["Tubala", 722, 336],
-];
+].map(([name, x, z]) => [name, ...worldAt(x, z)]);
 const landmarks = [
   { name: "Suuremõisa loss", at: [930, 462], kind: "Vaatamisväärsus", icon: "♜", note: "Barokne mõisahäärber pargi keskel" },
   { name: "Pühalepa kirik", at: [925, 432], kind: "Vaatamisväärsus", icon: "✝", note: "Saare vanim kivikirik" },
@@ -7060,10 +7263,11 @@ const landmarks = [
   { name: "Orjaku sadam", at: [792, 654], kind: "Transport", icon: "⚓", note: "Jahid ja mootorpaat, millega saab merele" },
   { name: "Viskoosa", at: [462, 262], kind: "Vaatamisväärsus", icon: "⌂", note: "Vana kivist tehasehoone Kõrgessaares" },
 ];
-const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]];
+landmarks.forEach(({ at }) => widen(at));
+const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]].map(([n, x, z]) => [n, ...worldAt(x, z)]);
 const runway = [829, 246, 28, 4.5]; // Middle and half size.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
-const jailhouse = [812, 384]; // Middle of the prison yard, see prison.js.
+const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
 const flatSpots = [...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
 const pavements = [[...runway], [...jailhouse, 21.5, 16.5]];
@@ -8090,7 +8294,7 @@ function placeCars(byPlate = new Map()) {
   for (const [colour, plate, x, z, a] of [
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
     [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
-    [0xb4b9bd, "320 HEL", ...clearSpot(980, 484, 6, 2.5), 1.9],
+    [0xb4b9bd, "320 HEL", ...clearSpot(...worldAt(980, 484), 6, 2.5), 1.9],
   ]) {
     if (mine !== plate) parkCar(byPlate.get(plate) || e36(colour, plate), x, z, a);
   }
@@ -8970,39 +9174,41 @@ function setupZ3Route() {
   const point = (x, z) => controls.push(new T.Vector3(x, 0, z));
   // Follow the right lane on the existing curved road meshes. Leave a few
   // metres at each junction for the turn onto the next road.
+  // Positions are in map units; `from` and `to` compare the x of the same units.
+  const near = (x, z) => point(...worldAt(x, z));
   function lane(road, from, to) {
     const path = from < to ? road : road.slice().reverse();
     for (let i = 1; i < path.length - 1; i++) {
-      const [x, z] = path[i];
-      if (x <= Math.min(from, to) || x >= Math.max(from, to)) continue;
+      const [x, z] = path[i], at = path[i].map[0];
+      if (at <= Math.min(from, to) || at >= Math.max(from, to)) continue;
       const dx = path[i+1][0] - path[i-1][0], dz = path[i+1][1] - path[i-1][1];
       const offset = 1.45 / Math.hypot(dx, dz);
       point(x - dz * offset, z + dx * offset);
     }
   }
   const main = smoothRoads[0];
-  point(...bay);
-  point(bay[0], 255);
-  point(778.3, 260);
-  point(785, 265.8);
+  near(...bay);
+  near(bay[0], 255);
+  near(778.3, 260);
+  near(785, 265.8);
   lane(main, 787, 985); // Heltermaa
-  point(980, 484);
-  point(980, 488);
-  point(974, 491);
+  near(980, 484);
+  near(980, 488);
+  near(974, 491);
   lane(smoothRoads[2], 973, 782); // Käina
-  point(775, 551.5);
+  near(775, 551.5);
   lane(smoothRoads[3], 773, 481); // Sõru, then back north
-  point(482, 327);
-  point(484, 322);
-  point(491, 319.9);
+  near(482, 327);
+  near(484, 322);
+  near(491, 319.9);
   lane(main, 495, 760); // Kärdla
-  point(763, 261.2);
-  point(768, 261.2);
-  point(771, 258);
-  point(771.4, 253.2);
-  point(774.4, 252);
-  point(bay[0], 254);
-  point(bay[0], 257);
+  near(763, 261.2);
+  near(768, 261.2);
+  near(771, 258);
+  near(771.4, 253.2);
+  near(774.4, 252);
+  near(bay[0], 254);
+  near(bay[0], 257);
 
   // The final few metres are in reverse. Allocate extra time at both ends
   // for low-speed manoeuvres in the car park. One game night lasts 200 s.
@@ -9122,7 +9328,7 @@ const fleetSpots = [
   [0x1f2937, "77 MC", "moto", 725, 268, 0.9],
   [0xa32020, "88 MC", "moto", 110, 372, 1.8],
   [0x2d5b3c, "99 MC", "moto", 560, 300, 0.2],
-];
+].map(([colour, plate, kind, x, z, a]) => [colour, plate, kind, ...worldAt(x, z), a]);
 function vehicle([colour, plate, kind]) {
   const spec = Object.hasOwn(fleet, kind) ? fleet[kind] : Object.hasOwn(dealerFleet, kind) ? dealerFleet[kind] : null;
   if (!spec) return e36(colour, plate);
@@ -10178,7 +10384,7 @@ const sideDrives = {
       pay: economy.jobs.network,
       steps: [
         { text: "Kontrolli Selveri kassaterminali", to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
-        { text: "Mõõda signaali Tubalas", to: [720,338], prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
+        { text: "Mõõda signaali Tubalas", to: worldAt(720,338), prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
         { text: "Võta Sassilt võrgukaabel", to: 2, prop: "box", work: 2 },
         { text: "Ühenda Keskväljaku võrgusõlm", to: squareStop, prop: "terminal", work: 3 },
         { text: "Tee Selveris proovimakse", payment: true, to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
@@ -10191,7 +10397,7 @@ const sideDrives = {
       pay: economy.jobs.backup,
       steps: [
         { text: "Ühenda Selveri varuaku dünamoga", to: 0, prop: "battery", work: 2, say: "Joonas • Jäätis juba tilgub! Ainult rattaga vändatud meetritest tuleb voolu." },
-        { text: "Vänta Tubala poole", to: [720,338], cycle: true, charge: true, time: 95 },
+        { text: "Vänta Tubala poole", to: worldAt(720,338), cycle: true, charge: true, time: 95 },
         { text: "Näita dünamot Sassile", to: 2, cycle: true, charge: true, prop: "wheel", work: 2, say: "Sass • Tuli juba vilgub. Mine kooli kaudu tagasi!" },
         { text: "Vänta kooli eest läbi", to: 1, cycle: true, charge: true, time: 110 },
         { text: "Vii täis aku Selverisse", to: 0, cycle: true, charge: true, full: true, prop: "battery", work: 2, say: "Joonas • Sügavkülm müriseb! Üks pulgajäätis on sulle ka." },
@@ -10215,7 +10421,7 @@ const sideDrives = {
       pay: economy.courier(pick.far),
       steps: [
         { text: "Võta Selverist kotid", to: 0, stop: true, say: "Kotid on peal. Kohuke on üleval!" },
-        { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Aitäh, isegi munad on terved!" },
+        { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / (9 * WORLD_SCALE)), say: "Klient • Aitäh, isegi munad on terved!" },
       ],
     }),
   },
@@ -10226,7 +10432,7 @@ const sideDrives = {
       pay: economy.taxi(pick.far),
       steps: [
         { text: "Võta klient peale", to: pick.start, car: true, stop: true, passenger: true, say: "Klient • " + pick.name + ", palun. Aga ruttu!" },
-        { text: "Vii klient: " + pick.name, to: pick.place, car: true, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Jäta tagasiraha endale." },
+        { text: "Vii klient: " + pick.name, to: pick.place, car: true, stop: true, time: Math.round(35 + pick.far / (9 * WORLD_SCALE)), say: "Klient • Jäta tagasiraha endale." },
       ],
     }),
   },
@@ -10242,6 +10448,23 @@ const sideDrives = {
     }),
   },
 };
+
+// Move the positions of the stories onto the real island. Runs once, at startup.
+function widenStories() {
+  for (const story of storyDrives) {
+    if (Array.isArray(story.at)) widen(story.at);
+    for (const step of story.steps) {
+      if (Array.isArray(step.to)) widen(step.to);
+      if (Array.isArray(step.from)) widen(step.from);
+    }
+  }
+}
+// Time limits were set for the small map. Longer legs give more seconds.
+function stepTime(step, before) {
+  if (!step.time) return null;
+  const spot = (to) => Number.isInteger(to) ? places[to] : to;
+  return Math.round(step.time * mapDistance(spot(before), spot(step.to)));
+}
 
 // Cars use metres, +Y up, -Z forward. Bake the trim into one coloured mesh;
 // each wheel is a separate draw so traffic can animate it without rebuilding.
@@ -10372,7 +10595,7 @@ function islandCar(color = 0x008e87) {
 }
 
 const surfPlate = "001 HII",
-  surfAt = [78, 356, pi / 2];
+  surfAt = widen([78, 356, pi / 2]);
 storyDrives.push({
   title: "Läänetuule järel",
   at: 8,
@@ -10502,7 +10725,7 @@ function vehicleTick(dt) {
 
 // Append only, after Liis's surf wagon. Save files store the number of completed stories.
 // work: press E to start an interactive task while stopped. cycle: pedal a bicycle. speed: minimum km/h.
-const fishingBank = [682,122];
+const fishingBank = widen([682,122]);
 storyDrives.push(
   // 8–13. A message washed ashore leads to an old coastal radio network.
   {
@@ -12461,7 +12684,8 @@ function nextStep() {
     return;
   }
   const step = drive.steps[drive.step];
-  drive.left = step.time || null;
+  const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
+  drive.left = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
@@ -13166,6 +13390,7 @@ const gadgets = {
   potato: { name: "Kartulipüss", at: [585, 760], speed: 46, wait: 0.8, tone: 0xc9a36a, uses: true },
   water: { name: "Veepüstol", at: [100, 368], speed: 17, wait: 0.12, tone: 0x7fd0ff },
 };
+Object.values(gadgets).forEach(({ at }) => widen(at));
 const shots = [], gadgetProps = {};
 let armed = null, shotAt = 0, handheld = {};
 function gadgetModel(kind) {
@@ -13389,6 +13614,7 @@ const sights = [
   { name: "Laevavrakk", at: [566, 770], icon: "⛵", tone: "#4d6b7d" },
   { name: "Hiiumaa silt", at: [955, 500], icon: "H", tone: "#1d7a8c" },
 ];
+sights.forEach(({ at }) => widen(at));
 // Wooden jump ramps beside straight pieces of road: x, z and heading are set in makeSights.
 const ramps = [];
 const sightParts = {};
@@ -14045,6 +14271,7 @@ const roadside = (() => {
     [133, 366, "Ristna"], [645, 265, "Kärdla tee"], [919, 340, "Lennujaama tee"],
     [520, 552, "Emmaste tee"]
   ];
+  sites.forEach(widen);
   let wreck, smoke, hazards, point, heading, elapsed = 0, phase = "waiting";
   function setup() {
     // Match the nearest curved stretch of asphalt rather than the map polyline.
@@ -14922,7 +15149,8 @@ function hud() {
     ctx.scale(k, k);
     ctx.rotate(-miniYaw);
     ctx.translate(-s.x, -s.y);
-    ctx.drawImage(bg, 0, -45, 1100, 940);
+    drawSheet(ctx, bg);
+    roadLines(ctx, k, false, 0.6);
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
@@ -15067,7 +15295,7 @@ function newGame() {
   roadside.reset();
   applyHelmet();
   yaw = velocity = boost = 0;
-  Object.assign(view, { zoom: 1, x: 550, y: 425 });
+  Object.assign(view, { zoom: 1, ...sheetCentre });
   route = [];
   waypoint = gps = null;
   until = 0;
@@ -15078,8 +15306,12 @@ function newGame() {
 // Everything is drawn from the game's own coastline, height map and road list.
 const sheetTone = { land: [246, 243, 234], forest: [205, 230, 200], sand: [250, 238, 208], sea: [156, 205, 226], deep: [128, 186, 214], ink: "#26343a", soft: "#66757b", line: "#dfe3e2", blue: "#1a6bd0", road: "#ffffff", main: "#ffd966", edge: "#b9bfb9" };
 let aerial = null, satellite = false;
+const sheetCentre = { x: MAP.x + MAP.w / 2, y: MAP.z + 425 * WORLD_SCALE };
+// The painted map has a margin of 45 map units above the island.
+const drawSheet = (g, sheet) => g.drawImage(sheet, MAP.x, MAP.z - 45 * WORLD_SCALE, 1100 * WORLD_SCALE, 940 * WORLD_SCALE);
+const roadPaths = [];
 function mapBitmap(photo) {
-  // One pixel per map unit; roads and names are drawn as sharp lines on top.
+  // One pixel per map unit, not per metre; roads and names are drawn as sharp lines on top.
   const W = 1100, H = 940, art = document.createElement("canvas");
   art.width = W;
   art.height = H;
@@ -15087,16 +15319,16 @@ function mapBitmap(photo) {
   const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   for (let y = 0, k = 0; y < H; y++)
     for (let x = 0; x < W; x++, k += 4) {
-      const z = y - 45, on = z >= 0 && z < 895, shore = on ? sample(shoreGap, x, z) : -70;
+      const flat = [x, y - 45], X = MAP.x + x * WORLD_SCALE, z = MAP.z + flat[1] * WORLD_SCALE, on = flat[1] >= 0 && flat[1] < 890, shore = on ? sample(shoreGap, X, z) : -70;
       let col;
       if (shore < 0) {
-        const t = Math.max(smooth(0, 55, -shore), smooth(40, 4, Math.min(W - x, x, H - y, y)));
+        const t = Math.max(smooth(0, 68, -shore), smooth(40, 4, Math.min(W - x, x, H - y, y)));
         col = photo ? blend([92, 128, 122], [21, 52, 68], Math.sqrt(t)) : blend(sheetTone.sea, sheetTone.deep, t);
       } else {
-        const slope = ground(x - 2, z) - ground(x + 2, z) + ground(x, z - 2) - ground(x, z + 2), wood = sample(forest, x, z);
+        const slope = ground(X - 2, z) - ground(X + 2, z) + ground(X, z - 2) - ground(X, z + 2), wood = sample(forest, X, z);
         if (photo) {
           // Fields in patches, dark forest with a rough canopy, pale beach.
-          const field = noise(Math.floor(x / 13) * 7.3, Math.floor(z / 10) * 5.1), rough = noise(x * 0.9, z * 0.9) - 0.5;
+          const field = noise(Math.floor(x / 13) * 7.3, Math.floor(flat[1] / 10) * 5.1), rough = noise(x * 0.9, flat[1] * 0.9) - 0.5;
           col = blend([112, 122, 68], [150, 138, 88], field);
           col = blend(col, [38, 54, 32], Math.min(1, wood * 1.15)).map((v) => v * (1 + rough * (0.2 + wood * 0.5)));
           col = blend([196, 182, 148], col, smooth(1, 5, shore));
@@ -15112,28 +15344,34 @@ function mapBitmap(photo) {
   g.putImageData(image, 0, 0);
   return art;
 }
-function roadLines(g, k, photo) {
-  // Width in map units with a lower limit in screen pixels.
+function roadLines(g, k, photo, thin = 1) {
+  // Width in metres with a lower limit in screen pixels.
   g.lineJoin = g.lineCap = "round";
   for (const pass of [0, 1])
     for (let i = smoothRoads.length - 1; i >= 0; i--) {
-      const main = i < 5, w = Math.max(main ? 4.6 : 3.4, (main ? 5 : 3.2) / k);
-      g.beginPath();
-      for (const p of smoothRoads[i]) g.lineTo(...p);
+      const main = i < 5, w = Math.max(main ? 6.6 : 5.6, ((main ? 5 : 3.2) * thin) / k);
+      if (!roadPaths[i]) {
+        roadPaths[i] = new Path2D();
+        for (const p of smoothRoads[i]) roadPaths[i].lineTo(...p);
+      }
       g.strokeStyle = pass ? (i === 0 ? sheetTone.main : photo ? "#f2efe4" : sheetTone.road) : i === 0 ? "#d9a93c" : photo ? "rgba(20,28,24,.6)" : sheetTone.edge;
       g.lineWidth = pass ? w : w + 2 / k;
-      g.stroke();
+      g.stroke(roadPaths[i]);
     }
 }
 function paintMap() {
   const m = bg.getContext("2d");
   m.setTransform(2, 0, 0, 2, 0, 0);
   m.drawImage(mapBitmap(false), 0, 0);
-  m.translate(0, 45);
+  m.save();
+  m.scale(1 / WORLD_SCALE, 1 / WORLD_SCALE);
+  m.translate(-MAP.x, 45 * WORLD_SCALE - MAP.z);
   m.strokeStyle = "#7fb0c4";
-  m.lineWidth = 1.2;
+  m.lineWidth = 1.2 * WORLD_SCALE;
   m.stroke(land);
-  roadLines(m, 1.6, false);
+  roadLines(m, 1.6 / WORLD_SCALE, false);
+  m.restore();
+  m.translate(0, 45);
   m.textAlign = "center";
   m.font = "italic 600 19px Georgia";
   m.fillStyle = "#4b87a3";
@@ -15176,12 +15414,12 @@ function myCarPlace() {
 const plain = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 // ---- State and input ----
-const view = { zoom: 1, x: 550, y: 425 };
+const view = { zoom: 1, ...sheetCentre };
 const finder = { open: false, text: "", kind: "", pick: null, first: 0 };
 let grab = null, mapButtons = [];
 const PANEL = 372;
 function mapFrame() {
-  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1080, H / 870), k = fit * view.zoom;
+  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1080, H / 870) / WORLD_SCALE, k = fit * view.zoom;
   return { W, H, k, cx: PANEL + (W - PANEL) / 2, cy: H / 2 };
 }
 function toLand(px, py) {
@@ -15189,13 +15427,13 @@ function toLand(px, py) {
   return [(px - cx) / k + view.x, (py - cy) / k + view.y];
 }
 function moveView(dx, dy) {
-  view.x = Math.max(0, Math.min(1100, view.x + dx));
-  view.y = Math.max(-45, Math.min(895, view.y + dy));
-  if (view.zoom === 1) Object.assign(view, { x: 550, y: 425 });
+  view.x = Math.max(MAP.x, Math.min(MAP.x + MAP.w, view.x + dx));
+  view.y = Math.max(MAP.z, Math.min(MAP.z + MAP.h, view.y + dy));
+  if (view.zoom === 1) Object.assign(view, sheetCentre);
 }
 function zoomMap(factor, px, py) {
   const before = toLand(px, py);
-  view.zoom = Math.max(1, Math.min(9, view.zoom * factor));
+  view.zoom = Math.max(1, Math.min(20, view.zoom * factor));
   const after = toLand(px, py);
   moveView(before[0] - after[0], before[1] - after[1]);
 }
@@ -15237,7 +15475,7 @@ function pickPlace(p, look = true) {
   finder.open = false;
   finder.route = null;
   if (look) {
-    view.zoom = Math.max(view.zoom, 2.6);
+    view.zoom = Math.max(view.zoom, 5);
     Object.assign(view, { x: p.at[0], y: p.at[1] });
     moveView(0, 0);
   }
@@ -15334,11 +15572,11 @@ addEventListener("pointerup", (e) => {
 
 // ---- Directions ----
 const km = (units) => {
-  const d = units * 0.0575;
+  const d = units * unitKm;
   return d < 1 ? Math.max(10, Math.round((d * 1000) / 10) * 10) + " m" : d.toFixed(1).replace(".", ",") + " km";
 };
 const minutes = (units, speed) => {
-  const t = Math.max(1, Math.round(((units * 0.0575) / speed) * 60));
+  const t = Math.max(1, Math.round(((units * unitKm) / speed) * 60));
   return t < 60 ? t + " min" : Math.floor(t / 60) + " h " + (t % 60) + " min";
 };
 function segmentGap([a, b], [c, d], x, z) {
@@ -15493,7 +15731,7 @@ function drawIsland() {
   ctx.scale(k, k);
   ctx.translate(-view.x, -view.y);
   if (satellite) aerial ??= mapBitmap(true);
-  ctx.drawImage(satellite ? aerial : bg, 0, -45, 1100, 940);
+  drawSheet(ctx, satellite ? aerial : bg);
   if (view.zoom > 1.5 || satellite) {
     // Sharp shore, roads and house outlines over the soft bitmap.
     if (!satellite) {
@@ -15504,7 +15742,7 @@ function drawIsland() {
       box(rx - rw, rz - rd, rw * 2, rd * 2, "#c9d2dc");
     }
     roadLines(ctx, k, satellite);
-    if (view.zoom > 2.4)
+    if (view.zoom > 4)
       for (const [x, z, w, d] of obstacles) if (w > 1.2 && d > 0.3) box(x - w, z - d, w * 2, d * 2, satellite ? "#a88f7c" : "#d9d3c7");
   }
   const goal = wayGoal();
@@ -15630,7 +15868,7 @@ function mapControls(W, H, k) {
   ctx.stroke();
   dot(x + 22, H - 210, 4.5, sheetTone.blue);
   mapButtons.push([x, H - 232, 44, 44, () => {
-    view.zoom = Math.max(view.zoom, 3.4);
+    view.zoom = Math.max(view.zoom, 7);
     Object.assign(view, { x: s.x, y: s.y });
     moveView(0, 0);
   }]);
@@ -15653,7 +15891,7 @@ function mapControls(W, H, k) {
   ctx.restore();
   txt(satellite ? "Kaart" : "Satelliit", lx + 41, ly + 72, 14, "#fff", "center", 700);
   mapButtons.push([lx, ly, 82, 82, () => (satellite = !satellite)]);
-  const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / 0.0575) * k < 150) || 0.5, w = (step / 0.0575) * k;
+  const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / unitKm) * k < 150) || 0.5, w = (step / unitKm) * k;
   halo("Kärdla  © OpenStreetMapi kaastöölised", lx + 98, H - 25, 13, sheetTone.ink, "left");
   halo(String(step).replace(".", ",") + " km", W - 24, H - 40, 14, sheetTone.ink, "right");
   for (const [tone, h] of [["#fff", 6], [sheetTone.ink, 3]]) box(W - 24 - w, H - 32 + (6 - h) / 2, w, h, tone);
@@ -15782,7 +16020,7 @@ function overview(x, y, w, H) {
   }
   const rows = [
     ["Lood", s.story + " / " + storyDrives.length], ["Tööotsad", s.jobs], ["Paigad", s.seen.length + " / 10"], ["Erilised kohad", s.spots.length + " / " + sights.length],
-    ["Kristallid", (s.gems?.length || 0) + " / " + tokens.length], ["Triivirekord", String(s.drift)], ["Sõidetud", (s.distance * 0.0575).toFixed(1).replace(".", ",") + " km"],
+    ["Kristallid", (s.gems?.length || 0) + " / " + tokens.length], ["Triivirekord", String(s.drift)], ["Sõidetud", (s.distance * unitKm).toFixed(1).replace(".", ",") + " km"],
   ];
   if (s.best) rows.push(["Sprindi rekord", s.best.toFixed(2).replace(".", ",") + " s"]);
   rows.forEach(([a, b], i) => {
@@ -15814,7 +16052,7 @@ const craftRules = {
   boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
 };
 const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
-const afloat = (x, z) => x > 6 && z > -40 && x < 1114 && z < 890 && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
+const afloat = (x, z) => x > MAP.x && z > MAP.z && x < MAP.x + MAP.w && z < MAP.z + MAP.h && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
 
 // ---- Models. They face -z and stand on y = 0 like the cars ----
 function craftPaint(color, rough = 0.32) {
@@ -16158,11 +16396,11 @@ function steerCraft(dt) {
   else glide(turn, dt);
   if (!craft) return;
   // Turn back gently at the edge of the world.
-  const x = Math.max(8, Math.min(1112, craft.x)), z = Math.max(-38, Math.min(888, craft.z));
+  const x = Math.max(MAP.x + 8, Math.min(MAP.x + MAP.w - 8, craft.x)), z = Math.max(MAP.z + 8, Math.min(MAP.z + MAP.h - 8, craft.z));
   if (x !== craft.x || z !== craft.z) {
     craft.x = x;
     craft.z = z;
-    const back = Math.atan2(550 - x, z - 430);
+    const back = Math.atan2(MAP.x + MAP.w / 2 - x, z - MAP.z - MAP.h / 2);
     craft.heading += Math.atan2(sin(back - craft.heading), cos(back - craft.heading)) * Math.min(1, dt * 1.6);
     if (clock > until) say("Edasi on avameri. Pöörame tagasi saare poole.");
   }
@@ -16289,7 +16527,7 @@ function startErrand() {
     while (stops.length < 3) {
       const near = stops.length ? stops.at(-1).at : [craft.x, craft.z];
       const pick = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
-      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
+      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330 * WORLD_SCALE)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
     }
     errand = { kind: "mail", stops, step: 0, earned: 0, fall: null };
     return say("Õhupost  •  Lenda küla kohale ja lase pakk lahti enne rõngast.");
@@ -19115,7 +19353,7 @@ function panel(label, content) {
 function poster(node, index) {
   // A postcard with each chapter's route drawn over the same map used for travel.
   const g = node.getContext("2d"),
-    stops = logbook[index][4].map(([i]) => places[i]);
+    stops = logbook[index][4].map(([i]) => onSheet(places[i]));
   g.drawImage(bg, 0, 0, 660, 564);
   g.save();
   g.scale(0.6, 0.6);
@@ -19404,15 +19642,15 @@ function savedPaint({paint, task}) {
   return Number.isInteger(paint) && helmetColors[paint] && paint <= Math.floor(task / perPage) ? paint : 0;
 }
 function validateAlbum(data) {
-  const g = data.game,
+  const g = widerSave(data.game),
     p = g.journal;
   const number = (x, max) => Number.isFinite(x) && x >= 0 && x <= max;
   const integer = (x, max) => number(x, max) && Number.isInteger(x);
   const list = (a, max) => Array.isArray(a) && a.every((n) => integer(n, max));
   if (
     data.version !== 1 ||
-    !number(g.x, 1100) ||
-    !number(g.y, 900) ||
+    !Number.isFinite(g.x) || Math.abs(g.x - MAP.x - MAP.w / 2) > MAP.w / 2 ||
+    !Number.isFinite(g.y) || Math.abs(g.y - MAP.z - MAP.h / 2) > MAP.h / 2 ||
     !dryGround(g.x, g.y) ||
     !integer(g.stage, 5) ||
     !number(g.power, 100) ||
@@ -19760,8 +19998,8 @@ function setupTraffic() {
     compact(obj);
     ferries.push({ obj, x, z, dx, dz, phase: 0 });
   }
-  ferry(1069, 468, 17, 30);
-  ferry(598, 858, 41, -2);
+  ferry(places[7][0] + 84, places[7][1] - 22, 17, 30);
+  ferry(places[6][0] - 4, places[6][1] + 71, 41, -2);
 
   let time = 0;
   trafficTick = function (dt) {
@@ -21768,14 +22006,14 @@ function openingShot(t) {
       left.rotation.z = right.rotation.z = sin(ph * 4) * .48;
     });
   } else if (t < 9.2) {
-    const q = (t - 6.1) / 3.1, path = smoothRoads.find(road => road.at(-1)[0] === 92) ?? smoothRoads[0];
+    const q = (t - 6.1) / 3.1, path = smoothRoads[7];
     const travel = 4 + q * 30, [x, z, dx, dz] = along(path, travel);
     a.car.visible = true;
     placeCar(a.car, x, z, Math.atan2(dx, -dz));
     a.wheelClones.forEach(w => w.rotation.x = -travel / .31);
     aim(x - dx * 3 - dz * 5, a.car.position.y + 1.7, z - dz * 3 + dx * 5, x + dx * 2, a.car.position.y + .7, z + dz * 2);
   } else if (t < 10.35) {
-    const q = (t - 9.2) / 1.15, x = 119 + q * 32, z = 322 + q * 8, y = 16 + q * 2;
+    const q = (t - 9.2) / 1.15, [px, pz] = worldAt(119, 322), x = px + q * 32, z = pz + q * 8, y = 16 + q * 2;
     a.plane.visible = true;
     a.plane.position.set(x, y, z);
     a.plane.rotation.set(.02, -1.82, -.12);
@@ -21796,7 +22034,7 @@ function openingShot(t) {
     a.deer.rotation.set(.045 * sin(t * 13), a.deerAngle + .32 * sin(t * 11), .1 * sin(t * 18));
     aim(home.x - 3 + 1.7 * q, home.y + 1.5, home.z + 4.7, home.x, home.y + .5, home.z);
   } else if (t < 13.8) {
-    const q = (t - 12.65) / 1.15, x = 770 + q * 6, z = 554 + q * 2.5;
+    const q = (t - 12.65) / 1.15, [hx, hz] = worldAt(770, 554), x = hx + q * 6, z = hz + q * 2.5;
     a.horse.visible = true;
     a.horse.position.set(x, ground(x, z) + .06 * sin(t * 20), z);
     a.horse.rotation.y = -1.9;
@@ -21819,7 +22057,8 @@ function openingShot(t) {
     view.rotation.set(-.055, -heading, 0, "YXZ");
   } else {
     const q = openingEase(Math.min(1, (t - 16.25) / 3.75));
-    aim(184 - 62 * q, 33 + 99 * q, 415 + 88 * q, 318 + 200 * q, 6, 335);
+    const eye = worldAt(184 - 62 * q, 415 + 88 * q), at = worldAt(318 + 200 * q, 335);
+    aim(eye[0], 40 + 210 * q, eye[1], at[0], 6, at[1]);
   }
   view.updateProjectionMatrix();
   renderOpeningWorld(view, dawn, rave, t);
@@ -21833,7 +22072,6 @@ function renderOpeningWorld(view, dawn, rave, t) {
     waterClock: windTime.value, viewer: viewer.value.clone(), lod: lodCentre.value.clone(),
     target: renderer.getRenderTarget() };
   const skyValues = ["daylight", "sunset", "overcast", "moonPower"].map(k => uniforms?.[k]?.value);
-  const terrain = chunks.map(o => [o.fine.visible, o.coarse.visible]);
   const actors = [avatar, myCar, ...aSceneExtras()].filter(Boolean), visibility = actors.map(o => o.visible);
   try {
     actors.forEach(o => o.visible = false);
@@ -21842,23 +22080,19 @@ function renderOpeningWorld(view, dawn, rave, t) {
       if (uniforms?.[k]) uniforms[k].value = [rave ? .18 : dawn ? .62 : 1, dawn ? .82 : .09, .04, 0][i];
     });
     fog.color.setHex(rave ? 0x32304c : dawn ? 0xb77d57 : 0x8eabbc);
-    fog.density = view.position.y > 55 ? .0017 : .0027;
+    fog.density = view.position.y > 55 ? .0008 : .0027;
     sun.color.setHex(rave ? 0xb49bff : dawn ? 0xffb16e : 0xffecd0);
     sun.intensity = rave ? 1.45 : 2.1;
     sun.target.position.set(view.position.x, 0, view.position.z);
     sun.position.copy(sun.target.position).addScaledVector(SUN, 85);
-    for (const o of chunks) {
-      const d = Math.hypot(o.x - view.position.x, o.z - view.position.z);
-      o.fine.visible = d < 115;
-      o.coarse.visible = !o.fine.visible && d < 1200;
-    }
+    showGround(view.position.x, view.position.z, 115, 1600, 0);
     windTime.value = t; viewer.value.copy(view.position); lodCentre.value.set(view.position.x, view.position.z);
     renderer.setRenderTarget(null);
     renderer.render(scene, view);
   } finally {
     renderer.setRenderTarget(saved.target);
     actors.forEach((o, i) => o.visible = visibility[i]);
-    chunks.forEach((o, i) => { [o.fine.visible, o.coarse.visible] = terrain[i]; });
+    showGround(s.x, s.y, lite ? 85 : 125, 470, 0);
     sky?.position.copy(saved.sky);
     ["daylight", "sunset", "overcast", "moonPower"].forEach((k, i) => {
       if (uniforms?.[k]) uniforms[k].value = skyValues[i];

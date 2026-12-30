@@ -7,7 +7,7 @@ const villages = [
   ["Sarve", 1034, 530], ["Vaemla", 842, 526], ["Kassari", 826, 630], ["Orjaku", 790, 640],
   ["Jausa", 690, 690], ["Emmaste", 622, 752], ["Nurste", 512, 668], ["Mänspäe", 516, 612],
   ["Männamaa", 648, 500], ["Valgu", 676, 540], ["Tubala", 722, 336],
-];
+].map(([name, x, z]) => [name, ...worldAt(x, z)]);
 const landmarks = [
   { name: "Suuremõisa loss", at: [930, 462], kind: "Vaatamisväärsus", icon: "♜", note: "Barokne mõisahäärber pargi keskel" },
   { name: "Pühalepa kirik", at: [925, 432], kind: "Vaatamisväärsus", icon: "✝", note: "Saare vanim kivikirik" },
@@ -19,10 +19,11 @@ const landmarks = [
   { name: "Orjaku sadam", at: [792, 654], kind: "Transport", icon: "⚓", note: "Jahid ja mootorpaat, millega saab merele" },
   { name: "Viskoosa", at: [462, 262], kind: "Vaatamisväärsus", icon: "⌂", note: "Vana kivist tehasehoone Kõrgessaares" },
 ];
-const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]];
+landmarks.forEach(({ at }) => widen(at));
+const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]].map(([n, x, z]) => [n, ...worldAt(x, z)]);
 const runway = [829, 246, 28, 4.5]; // Middle and half size.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
-const jailhouse = [812, 384]; // Middle of the prison yard, see prison.js.
+const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
 const flatSpots = [...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
 const pavements = [[...runway], [...jailhouse, 21.5, 16.5]];
