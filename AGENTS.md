@@ -4,7 +4,7 @@ Two people work on this repo, one with Codex (ChatGPT) and one with Claude Code.
 
 ## Every task
 
-1. Run `git fetch origin` and start a new branch from the latest `origin/main`. Codex uses `codex/<topic>`, Claude uses `claude/<topic>`. If your tool already gave you a branch, use that one.
+1. Run `git fetch origin` and start a new branch from the latest `origin/main`. Codex uses `codex/<topic>`, Claude uses `pleo-claude/<topic>`. If your tool already gave you a branch, use that one.
 2. If you can see GitHub, check the open pull requests. If one changes the same section (see "Where things are"), tell your user before you start.
 3. Do one thing per branch and keep the diff small. Leave unrelated code alone.
 4. Run the test. If you can't run it, say so in the pull request.
@@ -26,7 +26,7 @@ Read both sides and keep the intent of both. Never take a whole file from one si
 
 ## Files
 
-Run commands from the repository root. Game sources below are under `src/`, tests under `tests/`, and scripts under `tools/`. Three.js and its licence are in `vendor/`. Player instructions and screenshots live in `docs/`. Keep `launcher.zig` beside `Hiiumaa.html` at the root so Zig can embed the packed game.
+Run commands from the repository root. Game sources below are under `src/`, tests under `tests/`, and scripts under `tools/`. Three.js and its licence are in `vendor/`. Player instructions and screenshots live in `docs/`. The pictures in `README.md` are in `docs/pildid/`, taken in the game without the on-screen texts. Keep `launcher.zig` beside `Hiiumaa.html` at the root so Zig can embed the packed game.
 
 | File | What it is |
 |---|---|
