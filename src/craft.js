@@ -110,7 +110,7 @@ function boatModel(tone, name) {
   patchMesh(boat, inside, 32, 30, (u, v) => at3(u, 2.46 - v * 3.9, 0.93, 0.16));
   patchMesh(boat, white, 24, 4, (u, v) => { const [x, y] = at3(u, 2.5); return [x, y + (0.52 - y) * v, 2.5]; });
   patchMesh(boat, white, 20, 24, (u, v) => { const z = -1.1 - v * 1.58, [w, top] = line3(z), k = u * 2 - 1; return [k * w * 0.97, top + 0.02 + 0.1 * (1 - k * k) * (1 - v * 0.6), z]; });
-  patchMesh(boat, white, 12, 3, (u, v) => { const [w, top] = line3(-1.1), k = u * 2 - 1; return [k * w * 0.93, 0.16 + v * (top - 0.14 + 0.1 * (1 - k * k)), -1.1]; });
+  patchMesh(boat, white, 12, 3, (u, v) => { const [w, top, keel] = line3(-1.1), k = u * 2 - 1, y = 0.16 + v * (top - 0.14 + 0.1 * (1 - k * k)); return [k * w * 0.93 * Math.min(1, (y - keel) / (top - keel)) ** (0.7 / 1.7), y, -1.1]; });
   for (const f of [-1, 1]) {
     const rail = [];
     for (let i = 0; i <= 18; i++) { const z = 2.5 - (i / 18) * 5.2, [w, top] = line3(z); rail.push(new T.Vector3(f * (w + 0.01), top, z)); }
@@ -118,7 +118,7 @@ function boatModel(tone, name) {
     const bar = [[0.86, 0.72, -0.95], [0.84, 1.02, -1.2], [0.6, 1.14, -1.9], [0.12, 1.2, -2.45]].map(([x, y, z]) => new T.Vector3(f * x, y, z));
     model(boat, new T.TubeGeometry(new T.CatmullRomCurve3(bar), 24, 0.018, 6), steel, 0, 0, 0);
     for (const [x, y, z] of [[0.75, 1.07, -1.5], [0.42, 1.17, -2.15]]) bone(boat, steel, [f * x, 0.7, z], [f * x, y, z], 0.014);
-    stickName(boat, name, "#fffaf0", (u, v) => { const [x, y, z] = at3(f < 0 ? 0.075 - v * 0.055 : 0.925 + v * 0.055, 0.55 + (u - 0.5) * 1.5 * -f); return [x + f * 0.012, y, z]; });
+    stickName(boat, name, "#14202b", (u, v) => { const [x, y, z] = at3(f < 0 ? 0.075 - v * 0.055 : 0.925 + v * 0.055, 0.55 + (u - 0.5) * 1.5 * -f); return [x + f * 0.012, y, z]; });
     for (const z of [-0.75, 1.75]) model(boat, new T.CapsuleGeometry(0.09, 0.26, 4, 10), white, f * 1.13, 0.36, z);
   }
   // Helm, windscreen, seats, crates and the outboard engine.
