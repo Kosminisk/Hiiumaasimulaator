@@ -192,7 +192,22 @@ function player() {
   for (const f of [-1, 1]) pedals.push([f, model(bike, cube, navy, 0, 0, 0, 0.1, 0.025, 0.09)]);
   pedalParts.push(...bike.children);
 }
-let cameraHeight = null;
+let cameraHeight = null, footCamera = null;
+function trackFootCamera(dt, walking) {
+  if (!walking) {
+    footCamera = null;
+    return null;
+  }
+  // Do not fly across the island or keep the old arm after a view switch.
+  if (!footCamera || footCamera.owner !== s || cameraHeight === null ||
+      Math.hypot(s.x - footCamera.x, s.y - footCamera.z) > 4)
+    footCamera = { owner: s, x: s.x, z: s.y, sprint: 0, distance: null, targetY: null };
+  footCamera.x = s.x;
+  footCamera.z = s.y;
+  const sprint = T.MathUtils.smoothstep(Math.abs(velocity), 4.5, 9);
+  footCamera.sprint += (sprint - footCamera.sprint) * (1 - Math.exp(-dt * 5));
+  return footCamera;
+}
 // Clip the camera arm at the near face of a wall, even when the player
 // is closer to it than the first regular camera sample.
 function clippedCameraDistance(distance, heading) {
@@ -229,8 +244,10 @@ function animatePlayer(dt) {
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
-  const eye = useEyeView();
-  const lens = (eye ? 76 : 57) + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 0);
+  const eye = useEyeView(), walking = onOwnFeet();
+  const follow = trackFootCamera(dt, walking && !inShop() && !s.jail && !intro);
+  const sprint = follow?.sprint ?? 0;
+  const lens = (eye ? 76 : 57) + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 4 * sprint);
   if (Math.abs(lens - camera.fov) > 0.1) {
     camera.fov += (lens - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
@@ -246,9 +263,16 @@ function animatePlayer(dt) {
   const dx = sin(heading), dz = cos(heading);
   const orbiting = orbitYaw !== 0 || tilt !== 0;
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
-  distance *= prefs.distance * cos(tilt);
-  const normalDistance = distance, walking = onOwnFeet();
+  distance = (distance + 0.7 * sprint) * prefs.distance * cos(tilt);
+  const normalDistance = distance;
   if (walking || orbiting) distance = clippedCameraDistance(distance, heading);
+  if (follow) {
+    // Pull in instantly at a wall, but ease back out when the ray clears.
+    if (follow.distance === null || dt === 0 || distance < follow.distance)
+      follow.distance = distance;
+    else follow.distance += (distance - follow.distance) * (1 - Math.exp(-dt * 9));
+    distance = follow.distance;
+  }
   if (!walking) for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - dx * d, s.y + dz * d)) {
       distance = orbiting ? Math.max(0, d - 0.3) : d;
@@ -266,17 +290,19 @@ function animatePlayer(dt) {
   const height = Math.max(floor + lift + rise + close + Math.tan(tilt) * distance, clearance);
   const eased = cameraHeight === null || Math.abs(height - cameraHeight) > 12
     ? height
-    : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow);
-  camera.position.set(cx, orbiting ? Math.max(eased, clearance) : eased, cz);
+    : cameraHeight + (height - cameraHeight) * (follow ? 1 - Math.exp(-dt * 9 * prefs.follow) : Math.min(1, dt * 9 * prefs.follow));
+  camera.position.set(cx, follow || orbiting ? Math.max(eased, clearance) : eased, cz);
   cameraHeight = camera.position.y;
   const ahead = 0.3 + 4.7 * (1 - focus) ** 4,
     ax = s.x + dx * ahead,
     az = s.y - dz * ahead;
-  camera.lookAt(
-    ax,
-    (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3) - close * 0.35,
-    az,
-  );
+  let targetY = (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3) - close * 0.35;
+  if (follow) {
+    if (follow.targetY === null || dt === 0) follow.targetY = targetY;
+    else follow.targetY += (targetY - follow.targetY) * (1 - Math.exp(-dt * 13));
+    targetY = follow.targetY;
+  }
+  camera.lookAt(ax, targetY, az);
 }
 function bell() {
   try {

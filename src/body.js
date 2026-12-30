@@ -1,8 +1,8 @@
-// How the hero moves on foot: weight, turning, and feet that stay where they were put down.
-// Steering is relative to the camera, which then swings round slowly behind the hero.
-// First person keeps the older steering, where A and D turn the view.
+// Third-person movement uses a world-space velocity. The camera gives WASD
+// its axes; the character can turn without dragging those axes along.
 const gait = {
-  yaw: null, view: 0, shown: 0, turn: 0, // steering
+  yaw: null, view: 0, shown: 0, turn: 0, // steering and pose
+  owner: null, vx: 0, vz: 0, px: 0, pz: 0, // manual movement between collision checks
   active: false, x: 0, z: 0, speed: 0, push: 0, phase: 0, // measured movement
   sink: 0, sinkSpeed: 0, slope: 0, wasUp: false, // hips
   feet: [-1, 1].map((f) => ({ f, held: false, q: 1, at: [f * 0.1, 0], from: [f * 0.1, 0], y: 0 })), // at: world when held, else sideways and forward
@@ -12,27 +12,73 @@ const within = (v, limit) => Math.max(-limit, Math.min(limit, v));
 const onOwnFeet = () => !!renderer && !craft && s.foot && !s.car && !s.scooter && !firstPerson;
 
 function walkHero(turn, gas, dt) {
-  // Anything else that turned the hero, such as a mission or a punch, also turns the camera.
-  if (gait.yaw !== yaw) gait.view = yaw;
-  const top = isCrouching() ? 2 : keys.shift ? 9 : 4.5, grip = hop > 0 ? 0.25 : 1;
-  let aim = 0, spinRate = 0;
-  if (turn || gas) {
-    const gap = angleGap(gait.view + Math.atan2(turn, gas), yaw);
-    // The faster you run, the wider the turn. A sharp one costs speed first.
-    spinRate = within(gap * 11, (12 / (1 + Math.abs(velocity) * 0.13)) * grip);
-    yaw += Math.abs(spinRate * dt) > Math.abs(gap) ? gap : spinRate * dt;
-    aim = top * Math.max(0.2, cos(gap));
+  const g = gait;
+  // A scripted turn, seat change or teleport must not inherit walking momentum.
+  const relocated = Math.hypot(g.px - s.x, g.pz - s.y) > 0.45;
+  if (g.owner !== s || g.yaw !== yaw || relocated) {
+    // An in-place scripted turn sets a new reference; after a view/seat switch,
+    // start from the camera the player actually sees, even while it is easing.
+    if (!relocated && g.owner === s && g.yaw !== null && g.yaw !== yaw) camYaw = yaw;
+    g.owner = s;
+    g.view = camYaw;
+    g.vx = g.vz = 0;
   }
-  // Walking pace comes at once, a sprint takes about a second to build.
-  const rate = (aim > velocity ? (velocity < 4.4 ? 15 : 6.5) : aim ? 13 : 18) * grip;
-  velocity += within(aim - velocity, rate * dt);
-  gait.turn += (spinRate - gait.turn) * Math.min(1, dt * 9);
-  // Keep the frame of reference fixed while strafing or running toward the
-  // camera. Feeding the new heading straight back into A/D makes a circle.
-  if (!turn && gas >= 0) gait.view += sin(yaw - gait.view) * 1.6 * Math.min(1, velocity / 3) * dt;
-  gait.yaw = yaw;
+  if (velocity === 0) g.vx = g.vz = 0;
+  g.px = s.x;
+  g.pz = s.y;
+
+  const input = Math.hypot(turn, gas), speed = Math.hypot(g.vx, g.vz), airborne = hop > 0;
+  const crouching = isCrouching(), sprinting = !crouching && !!keys.shift;
+  const pace = crouching ? 2 : sprinting ? 9 : 4.5;
+  const heading = camYaw + (useOrbitView() ? orbitLook.azimuth : 0);
+  const aheadX = sin(heading), aheadZ = -cos(heading);
+  const aimX = input ? (gas * aheadX - turn * aheadZ) / input : 0;
+  const aimZ = input ? (gas * aheadZ + turn * aheadX) / input : 0;
+  const top = airborne ? Math.max(pace, speed) : pace;
+  if (airborne && !input) {
+    // Let go in mid-air without killing the momentum of the takeoff.
+    const drag = Math.exp(-dt * 0.18);
+    g.vx *= drag;
+    g.vz *= drag;
+  } else {
+    const dx = aimX * top - g.vx, dz = aimZ * top - g.vz;
+    const change = Math.hypot(dx, dz), along = aimX * g.vx + aimZ * g.vz;
+    // Plant and turn on the ground; in the air you can nudge a jump, not reverse it.
+    const rate = airborne ? 4.5 : !input ? 26 : along < speed * 0.78 ? 34 :
+      speed > pace ? 26 : sprinting && speed >= 4.35 ? 10 : 24;
+    const blend = change > 0 ? Math.min(1, rate * dt / change) : 0;
+    g.vx += dx * blend;
+    g.vz += dz * blend;
+  }
+
+  velocity = Math.hypot(g.vx, g.vz);
+  let spinRate = 0;
+  if (velocity > 0.16 || input) {
+    const face = velocity > 0.16 ? Math.atan2(g.vx, -g.vz) : Math.atan2(aimX, -aimZ);
+    const gap = angleGap(face, yaw);
+    spinRate = within(gap * 16, airborne ? 5 : 14 - Math.min(5, velocity * 0.5));
+    yaw += Math.abs(spinRate * dt) >= Math.abs(gap) ? gap : spinRate * dt;
+  }
+  g.turn += (spinRate - g.turn) * (1 - Math.exp(-dt * 10));
+  g.yaw = yaw;
+  return g;
 }
-// What the camera follows, and where the hero's chest points.
+
+function settleFootMotion(x, z, dt) {
+  if (!dt) return;
+  // Feed back only the motion that really happened. Walls and pedestrians
+  // remove the blocked component but keep the motion along their edge.
+  const g = gait, dx = x - s.x, dz = z - s.y;
+  if (Math.abs(dx - g.vx * dt) + Math.abs(dz - g.vz * dt) > 1e-8) {
+    g.vx = dx / dt;
+    g.vz = dz / dt;
+  }
+  g.px = x;
+  g.pz = z;
+  velocity = Math.hypot(g.vx, g.vz);
+}
+
+// Keep the movement frame stable during a strafe, backpedal or 180° pivot.
 const lookYaw = () => (onOwnFeet() && gait.yaw === yaw ? gait.view : yaw);
 function heroYaw(dt) {
   if (!onOwnFeet()) return (gait.shown = camYaw);

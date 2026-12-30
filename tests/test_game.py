@@ -324,7 +324,7 @@ with sync_playwright() as pw:
                 s.money=0;act()
                 if(s.money!==0||s.stage!==0)throw Error('empty pocket')
                 // Hitting a wall at an angle slides along it instead of sticking.
-                mountBike();s.foot=true;[s.x,s.y]=[773.6,226];yaw=.9;keys.w=true
+                mountBike();s.foot=true;[s.x,s.y]=[773.6,226];yaw=camYaw=.9;keys.w=true
                 const from=s.x
                 for(let i=0;i<60;i++)update(.02)
                 keys={};velocity=0
@@ -1145,7 +1145,12 @@ with sync_playwright() as pw:
             page.evaluate("""() => {
                 const real=structuredClone(s),stop=text=>{throw Error('Walk '+text)}
                 const walk=(sec,held,each)=>{for(let i=0;i<sec*60;i++){keys={...held};for(let n=0;n<3;n++)update(1/180);updateHop(1/60);animatePlayer(1/60);each?.()}keys={}}
-                const start=()=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=[822,246];yaw=camYaw=pi/2;velocity=hop=0;walk(.5,{})}
+                const start=(heading=pi/2, orbit=0)=>{
+                    s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=[822,246]
+                    yaw=camYaw=heading;gait.yaw=null;velocity=hop=0
+                    Object.assign(orbitLook,{azimuth:orbit,toAzimuth:orbit,pitch:0,toPitch:0})
+                    walk(.5,{})
+                }
                 if(firstPerson)toggleFirstPerson()
                 // W follows the camera, S runs towards it, A and D go sideways first.
                 start();walk(1,{w:true});if(s.x<825||Math.abs(s.y-246)>.1)stop('forward')
@@ -1156,6 +1161,30 @@ with sync_playwright() as pw:
                 start();[s.x,s.y]=[750,272];yaw=camYaw=0;walk(.1,{})
                 walk(4,{d:true})
                 if(s.x<765||Math.abs(angleGap(camYaw,0))>.12)stop('strafe drift')
+                // At a settled east-facing orbit, every key uses the visible camera axes.
+                // Turning the hero must not move that frame of reference.
+                for(const [key,dx,dz] of [['w',1,0],['s',-1,0],['a',0,-1],['d',0,1]]){
+                    start(0,pi/2);walk(1.05,{[key]:true})
+                    const x=s.x-822,z=s.y-246,look=camera.getWorldDirection(new T.Vector3())
+                    if(x*dx+z*dz<2.6||Math.abs(x*dz-z*dx)>.7)stop('orbit direction '+key)
+                    if(Math.abs(angleGap(yaw,Math.atan2(dx,-dz)))>.26||look.x<.75)stop('orbit facing '+key)
+                }
+                start(0,pi/2);walk(.85,{w:true})
+                const straight=velocity
+                start(0,pi/2);walk(.85,{w:true,d:true})
+                const dx=s.x-822,dz=s.y-246
+                if(Math.min(dx,dz)<1.5||Math.abs(dx-dz)>.45||Math.abs(velocity-straight)>.35)stop('diagonal pace')
+                // A fast direction reversal keeps a little forward momentum before moving back.
+                start(0,pi/2);walk(.8,{w:true})
+                const turnAt=s.x
+                walk(1/60,{s:true});if(s.x<turnAt)stop('instant reversal')
+                walk(.9,{s:true});if(s.x>turnAt-1||Math.abs(angleGap(yaw,-pi/2))>.3)stop('reverse direction')
+                // Jog diagonally into a wall: keep sliding along its face, never through it.
+                start(0,pi/2);obstacles.push([824,246,.3,7])
+                try {
+                    walk(1.3,{w:true,d:true},()=>{if(blocked(s.x,s.y))stop('wall penetration')})
+                    if(s.x>823.701||s.y<248.5)stop('wall slide')
+                } finally { obstacles.pop() }
                 // A sprint builds up, and stopping takes a few steps.
                 start();walk(.4,{w:true,shift:true});if(velocity>7)stop('sprint starts too fast')
                 walk(1,{w:true,shift:true});if(velocity<8.5)stop('sprint '+velocity)
@@ -1222,7 +1251,7 @@ with sync_playwright() as pw:
                 s=real;keys={};until=0;velocity=hop=0
             }""")
             page.evaluate("""()=>{
-                const saved = {s, keys, route, velocity, yaw, hop}, x=754, z=270;
+                const saved = {s, keys, route, velocity, yaw, camYaw, hop}, x=754, z=270;
                 const walker = scene.children.find(o=>o.name==='Jalutaja');
                 for(const g of [officer.g, liida.person.g, walker, rider3.g]){
                   const pos=g.position.clone(), visible=g.visible, off=officer.off;
@@ -1230,7 +1259,7 @@ with sync_playwright() as pw:
                   officer.off=false;
                   const run=(offset=0,show=true,height=0)=>{
                     s={...saved.s,foot:true,ride:false,car:false,scooter:false,x:x+offset,y:z+1.6};
-                    velocity=yaw=0;gait.yaw=null;hop=height;keys={w:true,shift:true};route=[];g.visible=show;
+                    velocity=yaw=camYaw=0;gait.yaw=null;hop=height;keys={w:true,shift:true};route=[];g.visible=show;
                     for(let n=0;n<36;n++)update(.03);
                   }
                   run();
@@ -1254,7 +1283,7 @@ with sync_playwright() as pw:
                   }
                   g.position.copy(pos);g.visible=visible;officer.off=off;
                 }
-                ;({s,keys,route,velocity,yaw,hop}=saved)
+                ;({s,keys,route,velocity,yaw,camYaw,hop}=saved)
               }""")
             page.evaluate("""() => {
                 const saved = {s, keys, route, velocity, yaw, camYaw, firstPerson, hop, hopSpeed, heroFall};

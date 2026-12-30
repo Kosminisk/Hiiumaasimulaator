@@ -147,7 +147,8 @@ function hud() {
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
   }
-  // Keep the minimap facing the movement heading, even when looking around.
+  // On foot, align the map with the camera-relative movement controls.
+  const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
   const y = H - mini.h - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
   ctx.save();
   ctx.beginPath();
@@ -157,10 +158,10 @@ function hud() {
   ctx.clip();
   ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
   ctx.scale(k, k);
-  ctx.rotate(-camYaw);
+  ctx.rotate(-miniYaw);
   ctx.translate(-s.x, -s.y);
   ctx.drawImage(bg, 0, -45, 1100, 940);
-  mapMarks(k, camYaw);
+  mapMarks(k, miniYaw);
   playerArrow(k, yaw);
   ctx.restore();
   ctx.beginPath();
@@ -169,7 +170,7 @@ function hud() {
   ctx.strokeStyle = "rgba(8,15,18,.85)";
   ctx.stroke();
   // Intersect the true north ray from the rider with the inset map border.
-  const nx = -sin(camYaw), ny = -cos(camYaw), riderY = mini.h * 0.66;
+  const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
   const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
     ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
   shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");

@@ -1382,6 +1382,7 @@ THE SOFTWARE.
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
       const turn = mapOpen || s.foot || s.ride ? u : u * prefs.steering * (prefs.invert ? -1 : 1),
         gas = -v;
+      let manualFoot = false;
       if (!mapOpen) {
         if (turn || gas || keys[" "]) route = [];
         if (!route.length && s.car) {
@@ -1393,9 +1394,10 @@ THE SOFTWARE.
           u = Math.sin(yaw) * velocity;
           v = -Math.cos(yaw) * velocity;
         } else if (!route.length && onOwnFeet()) {
-          walkHero(turn, gas, dt);
-          u = Math.sin(yaw) * velocity;
-          v = -Math.cos(yaw) * velocity;
+          const motion = walkHero(turn, gas, dt);
+          u = motion.vx;
+          v = motion.vz;
+          manualFoot = true;
         } else if (!route.length) {
           yaw += turn * dt * 2.35;
           const aim =
@@ -1410,6 +1412,7 @@ THE SOFTWARE.
           u = a - s.x;
           v = b - s.y;
           if (u || v) yaw = Math.atan2(u, -v);
+          if (onOwnFeet()) gait.yaw = null;
           velocity = 0;
         }
       } else if (u || v) route = [];
@@ -1450,7 +1453,7 @@ THE SOFTWARE.
         }
         if (side) y = s.y;
         else x = s.x;
-        velocity *= Math.exp(-dt * 2.5);
+        if (!manualFoot) velocity *= Math.exp(-dt * 2.5);
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       let reached = step === d;
@@ -1459,8 +1462,9 @@ THE SOFTWARE.
       if (route.length && reached) route.pop();
       if (u) face = Math.sign(u);
       const travelled = Math.hypot(x - s.x, y - s.y);
-      // A full stop against a pedestrian must not store sprint momentum.
-      if (s.foot && !s.car && !s.scooter && !route.length && dt > 0 && travelled < 1e-8) velocity = 0;
+      if (manualFoot) settleFootMotion(x, y, dt);
+      // First person keeps its original scalar stop at a pedestrian.
+      else if (s.foot && !s.car && !s.scooter && !route.length && dt > 0 && travelled < 1e-8) velocity = 0;
       // Keep height instead of snapping feet down across a steep edge.
       if (renderer && s.foot && !s.car && !s.scooter && !rampHeight(s.x, s.y)) {
         const drop = ground(s.x, s.y) - ground(x, y);
@@ -2048,7 +2052,22 @@ function player() {
   for (const f of [-1, 1]) pedals.push([f, model(bike, cube, navy, 0, 0, 0, 0.1, 0.025, 0.09)]);
   pedalParts.push(...bike.children);
 }
-let cameraHeight = null;
+let cameraHeight = null, footCamera = null;
+function trackFootCamera(dt, walking) {
+  if (!walking) {
+    footCamera = null;
+    return null;
+  }
+  // Do not fly across the island or keep the old arm after a view switch.
+  if (!footCamera || footCamera.owner !== s || cameraHeight === null ||
+      Math.hypot(s.x - footCamera.x, s.y - footCamera.z) > 4)
+    footCamera = { owner: s, x: s.x, z: s.y, sprint: 0, distance: null, targetY: null };
+  footCamera.x = s.x;
+  footCamera.z = s.y;
+  const sprint = T.MathUtils.smoothstep(Math.abs(velocity), 4.5, 9);
+  footCamera.sprint += (sprint - footCamera.sprint) * (1 - Math.exp(-dt * 5));
+  return footCamera;
+}
 // Clip the camera arm at the near face of a wall, even when the player
 // is closer to it than the first regular camera sample.
 function clippedCameraDistance(distance, heading) {
@@ -2085,8 +2104,10 @@ function animatePlayer(dt) {
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
-  const eye = useEyeView();
-  const lens = (eye ? 76 : 57) + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 0);
+  const eye = useEyeView(), walking = onOwnFeet();
+  const follow = trackFootCamera(dt, walking && !inShop() && !s.jail && !intro);
+  const sprint = follow?.sprint ?? 0;
+  const lens = (eye ? 76 : 57) + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 4 * sprint);
   if (Math.abs(lens - camera.fov) > 0.1) {
     camera.fov += (lens - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
@@ -2102,9 +2123,16 @@ function animatePlayer(dt) {
   const dx = sin(heading), dz = cos(heading);
   const orbiting = orbitYaw !== 0 || tilt !== 0;
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
-  distance *= prefs.distance * cos(tilt);
-  const normalDistance = distance, walking = onOwnFeet();
+  distance = (distance + 0.7 * sprint) * prefs.distance * cos(tilt);
+  const normalDistance = distance;
   if (walking || orbiting) distance = clippedCameraDistance(distance, heading);
+  if (follow) {
+    // Pull in instantly at a wall, but ease back out when the ray clears.
+    if (follow.distance === null || dt === 0 || distance < follow.distance)
+      follow.distance = distance;
+    else follow.distance += (distance - follow.distance) * (1 - Math.exp(-dt * 9));
+    distance = follow.distance;
+  }
   if (!walking) for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - dx * d, s.y + dz * d)) {
       distance = orbiting ? Math.max(0, d - 0.3) : d;
@@ -2122,17 +2150,19 @@ function animatePlayer(dt) {
   const height = Math.max(floor + lift + rise + close + Math.tan(tilt) * distance, clearance);
   const eased = cameraHeight === null || Math.abs(height - cameraHeight) > 12
     ? height
-    : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow);
-  camera.position.set(cx, orbiting ? Math.max(eased, clearance) : eased, cz);
+    : cameraHeight + (height - cameraHeight) * (follow ? 1 - Math.exp(-dt * 9 * prefs.follow) : Math.min(1, dt * 9 * prefs.follow));
+  camera.position.set(cx, follow || orbiting ? Math.max(eased, clearance) : eased, cz);
   cameraHeight = camera.position.y;
   const ahead = 0.3 + 4.7 * (1 - focus) ** 4,
     ax = s.x + dx * ahead,
     az = s.y - dz * ahead;
-  camera.lookAt(
-    ax,
-    (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3) - close * 0.35,
-    az,
-  );
+  let targetY = (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3) - close * 0.35;
+  if (follow) {
+    if (follow.targetY === null || dt === 0) follow.targetY = targetY;
+    else follow.targetY += (targetY - follow.targetY) * (1 - Math.exp(-dt * 13));
+    targetY = follow.targetY;
+  }
+  camera.lookAt(ax, targetY, az);
 }
 function bell() {
   try {
@@ -2485,8 +2515,8 @@ function setupWorld() {
   toggleMap();
 }
 
-// Free look changes the lens, not the walking or steering direction. In first
-// person it springs back; in third person it keeps the selected orbit.
+// Free look does not move the character or steer the car. Third-person WASD
+// uses the selected orbit; first-person look still springs back on release.
 let firstPerson = false, crouchAmount = 0;
 const eyeLook = { id: null, azimuth: 0, pitch: 0 };
 const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
@@ -10711,11 +10741,11 @@ const { setupSigns, updateSigns } = (() => {
   return { setupSigns, updateSigns };
 })();
 
-// How the hero moves on foot: weight, turning, and feet that stay where they were put down.
-// Steering is relative to the camera, which then swings round slowly behind the hero.
-// First person keeps the older steering, where A and D turn the view.
+// Third-person movement uses a world-space velocity. The camera gives WASD
+// its axes; the character can turn without dragging those axes along.
 const gait = {
-  yaw: null, view: 0, shown: 0, turn: 0, // steering
+  yaw: null, view: 0, shown: 0, turn: 0, // steering and pose
+  owner: null, vx: 0, vz: 0, px: 0, pz: 0, // manual movement between collision checks
   active: false, x: 0, z: 0, speed: 0, push: 0, phase: 0, // measured movement
   sink: 0, sinkSpeed: 0, slope: 0, wasUp: false, // hips
   feet: [-1, 1].map((f) => ({ f, held: false, q: 1, at: [f * 0.1, 0], from: [f * 0.1, 0], y: 0 })), // at: world when held, else sideways and forward
@@ -10725,27 +10755,73 @@ const within = (v, limit) => Math.max(-limit, Math.min(limit, v));
 const onOwnFeet = () => !!renderer && !craft && s.foot && !s.car && !s.scooter && !firstPerson;
 
 function walkHero(turn, gas, dt) {
-  // Anything else that turned the hero, such as a mission or a punch, also turns the camera.
-  if (gait.yaw !== yaw) gait.view = yaw;
-  const top = isCrouching() ? 2 : keys.shift ? 9 : 4.5, grip = hop > 0 ? 0.25 : 1;
-  let aim = 0, spinRate = 0;
-  if (turn || gas) {
-    const gap = angleGap(gait.view + Math.atan2(turn, gas), yaw);
-    // The faster you run, the wider the turn. A sharp one costs speed first.
-    spinRate = within(gap * 11, (12 / (1 + Math.abs(velocity) * 0.13)) * grip);
-    yaw += Math.abs(spinRate * dt) > Math.abs(gap) ? gap : spinRate * dt;
-    aim = top * Math.max(0.2, cos(gap));
+  const g = gait;
+  // A scripted turn, seat change or teleport must not inherit walking momentum.
+  const relocated = Math.hypot(g.px - s.x, g.pz - s.y) > 0.45;
+  if (g.owner !== s || g.yaw !== yaw || relocated) {
+    // An in-place scripted turn sets a new reference; after a view/seat switch,
+    // start from the camera the player actually sees, even while it is easing.
+    if (!relocated && g.owner === s && g.yaw !== null && g.yaw !== yaw) camYaw = yaw;
+    g.owner = s;
+    g.view = camYaw;
+    g.vx = g.vz = 0;
   }
-  // Walking pace comes at once, a sprint takes about a second to build.
-  const rate = (aim > velocity ? (velocity < 4.4 ? 15 : 6.5) : aim ? 13 : 18) * grip;
-  velocity += within(aim - velocity, rate * dt);
-  gait.turn += (spinRate - gait.turn) * Math.min(1, dt * 9);
-  // Keep the frame of reference fixed while strafing or running toward the
-  // camera. Feeding the new heading straight back into A/D makes a circle.
-  if (!turn && gas >= 0) gait.view += sin(yaw - gait.view) * 1.6 * Math.min(1, velocity / 3) * dt;
-  gait.yaw = yaw;
+  if (velocity === 0) g.vx = g.vz = 0;
+  g.px = s.x;
+  g.pz = s.y;
+
+  const input = Math.hypot(turn, gas), speed = Math.hypot(g.vx, g.vz), airborne = hop > 0;
+  const crouching = isCrouching(), sprinting = !crouching && !!keys.shift;
+  const pace = crouching ? 2 : sprinting ? 9 : 4.5;
+  const heading = camYaw + (useOrbitView() ? orbitLook.azimuth : 0);
+  const aheadX = sin(heading), aheadZ = -cos(heading);
+  const aimX = input ? (gas * aheadX - turn * aheadZ) / input : 0;
+  const aimZ = input ? (gas * aheadZ + turn * aheadX) / input : 0;
+  const top = airborne ? Math.max(pace, speed) : pace;
+  if (airborne && !input) {
+    // Let go in mid-air without killing the momentum of the takeoff.
+    const drag = Math.exp(-dt * 0.18);
+    g.vx *= drag;
+    g.vz *= drag;
+  } else {
+    const dx = aimX * top - g.vx, dz = aimZ * top - g.vz;
+    const change = Math.hypot(dx, dz), along = aimX * g.vx + aimZ * g.vz;
+    // Plant and turn on the ground; in the air you can nudge a jump, not reverse it.
+    const rate = airborne ? 4.5 : !input ? 26 : along < speed * 0.78 ? 34 :
+      speed > pace ? 26 : sprinting && speed >= 4.35 ? 10 : 24;
+    const blend = change > 0 ? Math.min(1, rate * dt / change) : 0;
+    g.vx += dx * blend;
+    g.vz += dz * blend;
+  }
+
+  velocity = Math.hypot(g.vx, g.vz);
+  let spinRate = 0;
+  if (velocity > 0.16 || input) {
+    const face = velocity > 0.16 ? Math.atan2(g.vx, -g.vz) : Math.atan2(aimX, -aimZ);
+    const gap = angleGap(face, yaw);
+    spinRate = within(gap * 16, airborne ? 5 : 14 - Math.min(5, velocity * 0.5));
+    yaw += Math.abs(spinRate * dt) >= Math.abs(gap) ? gap : spinRate * dt;
+  }
+  g.turn += (spinRate - g.turn) * (1 - Math.exp(-dt * 10));
+  g.yaw = yaw;
+  return g;
 }
-// What the camera follows, and where the hero's chest points.
+
+function settleFootMotion(x, z, dt) {
+  if (!dt) return;
+  // Feed back only the motion that really happened. Walls and pedestrians
+  // remove the blocked component but keep the motion along their edge.
+  const g = gait, dx = x - s.x, dz = z - s.y;
+  if (Math.abs(dx - g.vx * dt) + Math.abs(dz - g.vz * dt) > 1e-8) {
+    g.vx = dx / dt;
+    g.vz = dz / dt;
+  }
+  g.px = x;
+  g.pz = z;
+  velocity = Math.hypot(g.vx, g.vz);
+}
+
+// Keep the movement frame stable during a strafe, backpedal or 180° pivot.
 const lookYaw = () => (onOwnFeet() && gait.yaw === yaw ? gait.view : yaw);
 function heroYaw(dt) {
   if (!onOwnFeet()) return (gait.shown = camYaw);
@@ -13855,7 +13931,8 @@ function hud() {
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
   }
-  // Keep the minimap facing the movement heading, even when looking around.
+  // On foot, align the map with the camera-relative movement controls.
+  const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
   const y = H - mini.h - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
   ctx.save();
   ctx.beginPath();
@@ -13865,10 +13942,10 @@ function hud() {
   ctx.clip();
   ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
   ctx.scale(k, k);
-  ctx.rotate(-camYaw);
+  ctx.rotate(-miniYaw);
   ctx.translate(-s.x, -s.y);
   ctx.drawImage(bg, 0, -45, 1100, 940);
-  mapMarks(k, camYaw);
+  mapMarks(k, miniYaw);
   playerArrow(k, yaw);
   ctx.restore();
   ctx.beginPath();
@@ -13877,7 +13954,7 @@ function hud() {
   ctx.strokeStyle = "rgba(8,15,18,.85)";
   ctx.stroke();
   // Intersect the true north ray from the rider with the inset map border.
-  const nx = -sin(camYaw), ny = -cos(camYaw), riderY = mini.h * 0.66;
+  const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
   const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
     ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
   shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");

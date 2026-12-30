@@ -1190,6 +1190,7 @@
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
       const turn = mapOpen || s.foot || s.ride ? u : u * prefs.steering * (prefs.invert ? -1 : 1),
         gas = -v;
+      let manualFoot = false;
       if (!mapOpen) {
         if (turn || gas || keys[" "]) route = [];
         if (!route.length && s.car) {
@@ -1201,9 +1202,10 @@
           u = Math.sin(yaw) * velocity;
           v = -Math.cos(yaw) * velocity;
         } else if (!route.length && onOwnFeet()) {
-          walkHero(turn, gas, dt);
-          u = Math.sin(yaw) * velocity;
-          v = -Math.cos(yaw) * velocity;
+          const motion = walkHero(turn, gas, dt);
+          u = motion.vx;
+          v = motion.vz;
+          manualFoot = true;
         } else if (!route.length) {
           yaw += turn * dt * 2.35;
           const aim =
@@ -1218,6 +1220,7 @@
           u = a - s.x;
           v = b - s.y;
           if (u || v) yaw = Math.atan2(u, -v);
+          if (onOwnFeet()) gait.yaw = null;
           velocity = 0;
         }
       } else if (u || v) route = [];
@@ -1258,7 +1261,7 @@
         }
         if (side) y = s.y;
         else x = s.x;
-        velocity *= Math.exp(-dt * 2.5);
+        if (!manualFoot) velocity *= Math.exp(-dt * 2.5);
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       let reached = step === d;
@@ -1267,8 +1270,9 @@
       if (route.length && reached) route.pop();
       if (u) face = Math.sign(u);
       const travelled = Math.hypot(x - s.x, y - s.y);
-      // A full stop against a pedestrian must not store sprint momentum.
-      if (s.foot && !s.car && !s.scooter && !route.length && dt > 0 && travelled < 1e-8) velocity = 0;
+      if (manualFoot) settleFootMotion(x, y, dt);
+      // First person keeps its original scalar stop at a pedestrian.
+      else if (s.foot && !s.car && !s.scooter && !route.length && dt > 0 && travelled < 1e-8) velocity = 0;
       // Keep height instead of snapping feet down across a steep edge.
       if (renderer && s.foot && !s.car && !s.scooter && !rampHeight(s.x, s.y)) {
         const drop = ground(s.x, s.y) - ground(x, y);

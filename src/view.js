@@ -1,5 +1,5 @@
-// Free look changes the lens, not the walking or steering direction. In first
-// person it springs back; in third person it keeps the selected orbit.
+// Free look does not move the character or steer the car. Third-person WASD
+// uses the selected orbit; first-person look still springs back on release.
 let firstPerson = false, crouchAmount = 0;
 const eyeLook = { id: null, azimuth: 0, pitch: 0 };
 const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };

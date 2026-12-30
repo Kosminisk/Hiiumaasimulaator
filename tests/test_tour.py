@@ -1,4 +1,4 @@
-"""Drive story 7 using actual keys, with deterministic ticks between inputs."""
+"""Exercise camera and character controls, then drive story 7 with actual input."""
 import os
 from pathlib import Path
 
@@ -53,17 +53,43 @@ def test_tour():
         assert max(abs(a - b) for a, b in zip(front, ev("camera.position.toArray()"))) < .001
         assert ev("""() => {
             obstacles.push([822, 244.7, .6, .35]);
-            finishLook();
+            animatePlayer(1/60);
+            const clipped = camera.position.z;
             const outside = camera.position.z > 245.05 && camera.position.z < 245.6
                 && !blocked(camera.position.x, camera.position.z);
             obstacles.pop();
-            return outside;
-        }"""), "Orbit camera must clip at the wall on the rotated arm"
+            animatePlayer(1/60);
+            const recovering = camera.position.z;
+            finishLook();
+            const settled = camera.position.z;
+            return outside && settled < 244 && recovering < clipped
+                && recovering > (clipped + settled) / 2;
+        }"""), "Orbit camera must pull in immediately at a wall and ease out once clear"
         right_drag(527, 0)
         ev("finishLook()")
         assert max(abs(a - b) for a, b in zip(behind, ev("camera.position.toArray()"))) < .03, (
             "A full turn must return behind the character, without a yaw limit or a release snap"
         )
+        assert ev("""() => {
+            const read = () => ({ fov: camera.fov, arm: Math.hypot(camera.position.x-s.x,camera.position.z-s.y) });
+            const idle = read();
+            velocity = 9;
+            animatePlayer(1/60);
+            const starting = read();
+            finishLook();
+            const sprinting = read();
+            velocity = 0;
+            animatePlayer(1/60);
+            const easing = read();
+            finishLook();
+            finishLook();
+            const stopped = read();
+            return starting.fov > idle.fov && starting.fov < idle.fov + 1
+                && starting.arm > idle.arm && starting.arm < idle.arm + .2
+                && sprinting.fov > idle.fov + 2.7 && sprinting.arm > idle.arm + .5
+                && easing.arm > idle.arm + .35 && easing.fov > idle.fov + 2
+                && Math.abs(stopped.arm-idle.arm) < .02 && Math.abs(stopped.fov-idle.fov) < .15;
+        }"""), "Sprint framing should widen and settle gradually, not snap"
         right_drag(0, 325)
         ev("finishLook()")
         assert ev("orbitLook.pitch === .64") and ev("camera.position.y") > behind[1] + 1
@@ -95,6 +121,30 @@ def test_tour():
         assert max(abs(a - b) for a, b in zip(eye, ev("camera.position.toArray()"))) < .05
         ev("finishLook()")
         assert ev("Math.abs(camera.rotation.y) < .001"), "First-person look should smoothly recenter"
+        press("F1")
+        # Turn the real third-person camera east, then walk in the direction
+        # the camera is facing rather than the direction the hero started in.
+        right_drag(262, 0)
+        ev("""() => {
+            finishLook();
+            window.advanceWalk = frames => {
+                for (let n = 0; n < frames; n++) {
+                    for (let i = 0; i < 3; i++) update(1/180);
+                    updateHop(1/60);
+                    animatePlayer(1/60);
+                }
+            };
+        }""")
+        assert ev("orbitLook.azimuth > 1.55 && orbitLook.azimuth < 1.59 && Math.abs(yaw) < .01")
+        page.keyboard.down("w")
+        ev("advanceWalk(60)")
+        page.keyboard.up("w")
+        assert ev("s.x > 824.6 && Math.abs(s.y - 246) < .85 && Math.abs(angleGap(yaw, pi/2)) < .22"), (
+            "W should move east and turn the hero toward travel after a mouse orbit"
+        )
+        ev("advanceWalk(50)")
+        assert ev("Math.abs(velocity) < .05"), "Releasing W must bring the hero to rest"
+        press("F1")
         press("F1")
         ev("""() => {
             Object.assign(s, cameraTest.s);

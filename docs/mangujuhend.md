@@ -11,8 +11,8 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | Klahv | Tegevus 3D-vaates |
 | --- | --- |
 | W ja S | Edasi ja tagasi. Tagurdamiseks hoia S või ↓ all. Auto pidurdab esmalt hoo maha. Vabasta käsipidur. Tagurdamisel ilmub kiiruse kõrvale R. |
-| A ja D | Pööra vasakule ja paremale. Jalgsi liigud kaamera suhtes: A ja D viivad küljele, S kaamera poole ning vaade keerab rahulikult järele |
-| Shift | Jookse, vänta kiiremini või anna täisgaasi |
+| A ja D | Sõidukis pööra vasakule ja paremale. Jalgsi kolmandas isikus liigu kaamera suhtes külgedele, ka pärast hiirega vaate pööramist. Esimeses isikus pööravad A ja D vaadet nagu varem |
+| Shift | Jalgsi kiirenda sprindini; rattal vänta kiiremini, autos anna täisgaasi |
 | G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
@@ -40,6 +40,8 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | 8 | Kui telefon on kinni, sõida Samaaria riidepoodi. Ukse ees vajuta jalgsi E |
 | Ä | Sõida Kärdla autopoodi. Kohal vajuta uuesti Ä. USA klaviatuuril kasuta ülakoma |
 | Tab | Näita klahve |
+
+Jalgsi kolmanda isiku vaade annab sprindil veidi rohkem ruumi ette näha. Sein tõmbab kaamera kohe lähemale, aga vabale alale jõudes liigub kaamera rahulikult tagasi.
 
 ## Seaded
 
