@@ -342,6 +342,9 @@ with sync_playwright() as pw:
                 s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
                 if(storyDrives.length!==67||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
+                // Every later story is spoken from the offer to the ending.
+                for(const {title,offer,steps} of storyDrives.slice(28))for(const line of [offer,steps.at(-1).say])
+                    if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+title)
                 if(storyDrives[27].title!=='Kadunud paat'||storyDrives[28].title!=='Meretähe hommik')throw Error('Original chapter order changed')
                 const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
                 if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
