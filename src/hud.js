@@ -221,7 +221,8 @@ function hud() {
     ctx.scale(k, k);
     ctx.rotate(-miniYaw);
     ctx.translate(-s.x, -s.y);
-    ctx.drawImage(bg, 0, -45, 1100, 940);
+    drawSheet(ctx, bg);
+    roadLines(ctx, k, false, 0.6);
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
@@ -366,7 +367,7 @@ function newGame() {
   roadside.reset();
   applyHelmet();
   yaw = velocity = boost = 0;
-  Object.assign(view, { zoom: 1, x: 550, y: 425 });
+  Object.assign(view, { zoom: 1, ...sheetCentre });
   route = [];
   waypoint = gps = null;
   until = 0;

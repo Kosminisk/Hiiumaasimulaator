@@ -13,6 +13,7 @@ scripts = ["economy.js", "world.js", "view.js", "sculpt.js", "moves.js", "pose.j
            "story.js", "tables.js", "puzzles.js", "arcade.js", "journal.js", "traffic.js", "atmosphere.js", "settings.js", "shoproom.js", "workbench.js", "work.js", "wildlife-model.js", "wildlife.js", "community.js", "opening.js", "menu.js"]
 html = read("game.html")
 html = html.replace("/* THREE */", read("three.min.js", "vendor") + "\n/*\n" + read("THREE-LICENSE", "vendor") + "\n*/")
+html = html.replace("/* SCALE */", read("scale.js"))
 html = html.replace("<!-- JOURNAL -->", read("journal.html"))
 html = html.replace("<!-- SETTINGS -->", read("settings.html") + read("menu.html"))
 html = html.replace("/* SCRIPTS */", "\n".join(map(read, scripts)))

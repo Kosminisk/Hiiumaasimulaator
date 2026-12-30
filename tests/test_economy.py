@@ -68,7 +68,7 @@ check = """() => {
     if (s.money || carDamage() < 38 || carDamage() > 42) stop('Half a repair', carDamage())
     // Towing for nothing, and the car brought to a player in the woods.
     sit(...road); s.money = -20; openAid(); aidKey('2'); if (s.money !== -20 || !inGarageBay()) stop('Tow in debt')
-    Object.assign(s, {car: false, foot: true, x: 488, y: 452, money: 200, carAt: [81, 350, 0]}); openAid(); aidKey('1')
+    Object.assign(s, {car: false, foot: true, x: worldAt(488, 452)[0], y: worldAt(488, 452)[1], money: 200, carAt: [...worldAt(81, 350), 0]}); openAid(); aidKey('1')
     if (s.money !== 50 || dist(...s.carAt) > 60 || blocked(...s.carAt)) stop('Bring the car', s.carAt, s.money)
     // A two-wheeler needs no petrol.
     s.car = true; const mine = myCar; myCar = parked.find(c => c.userData.kit?.bike); fuelTick(1); if (outOfFuel()) stop('Bike fuel'); myCar = mine

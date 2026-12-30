@@ -1,7 +1,7 @@
 // Every price, wage and fine in one place, plus fuel, petrol stations, repairs and towing.
 const economy = {
   story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
-  courier: (far) => Math.round(40 + far / 9), taxi: (far) => Math.round(45 + far / 8),
+  courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
   jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
   mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
   sight: 25, drift: { points: 600, most: 40 },
@@ -67,7 +67,7 @@ const stations = [
   { name: "Hiiu Kütus Emmaste", road: [513.7, 683.6], turn: 1.27, side: 1 },
 ];
 for (const one of stations) {
-  const { road: [x, z], turn, side } = one, c = Math.cos(turn), n = Math.sin(turn);
+  const { turn, side } = one, [x, z] = (one.road = worldAt(...one.road)), c = Math.cos(turn), n = Math.sin(turn);
   one.spot = (along, out) => [x + c * along - n * side * out, z + n * along + c * side * out];
   one.at = one.spot(0, 5.9);
   one.pumps = [one.spot(-3, 8.4), one.spot(3, 8.4)];

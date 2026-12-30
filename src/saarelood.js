@@ -1,6 +1,6 @@
 // Append only, after Liis's surf wagon. Save files store the number of completed stories.
 // work: press E to start an interactive task while stopped. cycle: pedal a bicycle. speed: minimum km/h.
-const fishingBank = [682,122];
+const fishingBank = widen([682,122]);
 storyDrives.push(
   // 8–13. A message washed ashore leads to an old coastal radio network.
   {

@@ -104,7 +104,7 @@ const sideDrives = {
       pay: economy.jobs.network,
       steps: [
         { text: "Kontrolli Selveri kassaterminali", to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
-        { text: "Mõõda signaali Tubalas", to: [720,338], prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
+        { text: "Mõõda signaali Tubalas", to: worldAt(720,338), prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
         { text: "Võta Sassilt võrgukaabel", to: 2, prop: "box", work: 2 },
         { text: "Ühenda Keskväljaku võrgusõlm", to: squareStop, prop: "terminal", work: 3 },
         { text: "Tee Selveris proovimakse", payment: true, to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
@@ -117,7 +117,7 @@ const sideDrives = {
       pay: economy.jobs.backup,
       steps: [
         { text: "Ühenda Selveri varuaku dünamoga", to: 0, prop: "battery", work: 2, say: "Joonas • Jäätis juba tilgub! Ainult rattaga vändatud meetritest tuleb voolu." },
-        { text: "Vänta Tubala poole", to: [720,338], cycle: true, charge: true, time: 95 },
+        { text: "Vänta Tubala poole", to: worldAt(720,338), cycle: true, charge: true, time: 95 },
         { text: "Näita dünamot Sassile", to: 2, cycle: true, charge: true, prop: "wheel", work: 2, say: "Sass • Tuli juba vilgub. Mine kooli kaudu tagasi!" },
         { text: "Vänta kooli eest läbi", to: 1, cycle: true, charge: true, time: 110 },
         { text: "Vii täis aku Selverisse", to: 0, cycle: true, charge: true, full: true, prop: "battery", work: 2, say: "Joonas • Sügavkülm müriseb! Üks pulgajäätis on sulle ka." },
@@ -141,7 +141,7 @@ const sideDrives = {
       pay: economy.courier(pick.far),
       steps: [
         { text: "Võta Selverist kotid", to: 0, stop: true, say: "Kotid on peal. Kohuke on üleval!" },
-        { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Aitäh, isegi munad on terved!" },
+        { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / (9 * WORLD_SCALE)), say: "Klient • Aitäh, isegi munad on terved!" },
       ],
     }),
   },
@@ -152,7 +152,7 @@ const sideDrives = {
       pay: economy.taxi(pick.far),
       steps: [
         { text: "Võta klient peale", to: pick.start, car: true, stop: true, passenger: true, say: "Klient • " + pick.name + ", palun. Aga ruttu!" },
-        { text: "Vii klient: " + pick.name, to: pick.place, car: true, stop: true, time: Math.round(35 + pick.far / 9), say: "Klient • Jäta tagasiraha endale." },
+        { text: "Vii klient: " + pick.name, to: pick.place, car: true, stop: true, time: Math.round(35 + pick.far / (9 * WORLD_SCALE)), say: "Klient • Jäta tagasiraha endale." },
       ],
     }),
   },
@@ -168,3 +168,20 @@ const sideDrives = {
     }),
   },
 };
+
+// Move the positions of the stories onto the real island. Runs once, at startup.
+function widenStories() {
+  for (const story of storyDrives) {
+    if (Array.isArray(story.at)) widen(story.at);
+    for (const step of story.steps) {
+      if (Array.isArray(step.to)) widen(step.to);
+      if (Array.isArray(step.from)) widen(step.from);
+    }
+  }
+}
+// Time limits were set for the small map. Longer legs give more seconds.
+function stepTime(step, before) {
+  if (!step.time) return null;
+  const spot = (to) => Number.isInteger(to) ? places[to] : to;
+  return Math.round(step.time * mapDistance(spot(before), spot(step.to)));
+}

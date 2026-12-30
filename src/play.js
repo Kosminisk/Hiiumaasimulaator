@@ -547,7 +547,8 @@ function nextStep() {
     return;
   }
   const step = drive.steps[drive.step];
-  drive.left = step.time || null;
+  const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
+  drive.left = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
