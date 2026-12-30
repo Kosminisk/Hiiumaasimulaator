@@ -1149,6 +1149,7 @@
     function routeSpeed() {
       if (mapOpen) return s.ride ? 150 : 96;
       if (s.foot) return 9;
+      if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
       return clock < boost ? 36 : s.ride ? 30 : 24;
     }
@@ -1191,6 +1192,9 @@
         u = a - s.x;
         v = b - s.y;
       }
+      // Count uninterrupted throttle against a wall, signed by driving direction.
+      const previousStop = ride.stuck;
+      ride.stuck = 0;
       let d = Math.hypot(u, v);
       if (!d) {
         if (route.length) route.pop();
@@ -1201,20 +1205,17 @@
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
       const caught = blocked(s.x, s.y);
-      const free = (a, b) => inside(a, b) && (caught || !blocked(a, b));
+      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b));
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.
         const side = Math.abs(x - s.x) > step * 0.25 && free(x, s.y),
           along = Math.abs(y - s.y) > step * 0.25 && free(s.x, y);
+        const pressing = s.car && gas && !keys[" "] && ride.air < 0.05 && gas * velocity > 0;
+        // Keep steering while creeping along a wall after a head-on stop.
+        if (pressing && turn && (!(side || along) || d < 2)) yaw += turn * gas * dt;
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
-          else if (s.car) {
-            // A head-on stop removes all speed, so normal steering has no grip.
-            // Let the driver turn away without crossing the collision boundary.
-            if (gas && turn && !keys[" "] && ride.air < 0.05) yaw += turn * gas * dt;
-            const hint = velocity > 0 ? "Tee on kinni  •  S tagurdab" : "Tee on kinni  •  W sõidab edasi";
-            if ((gas || Math.abs(velocity) > 1) && (message !== hint || clock >= until)) say(hint);
-          }
+          else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;

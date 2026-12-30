@@ -7,7 +7,7 @@ const fleet = {
   van: { name: "Kaubik", top: 30, pull: 5.6, base: 2.95, tone: 0.65, wheel: 0.33, L: 2.38, W: 0.92, belt: 1.05, nose: 0.9, tail: 1.05, roof: 2.02, axles: [-1.5, 1.42], cab: [-1.72, -0.98, 2.24, 2.36], glass: [[0.06, 0.27]], blind: true },
   pickup: { name: "Pikap", top: 34, pull: 7.6, base: 3.05, tone: 0.7, wheel: 0.37, L: 2.55, W: 0.93, belt: 1.08, nose: 1.0, tail: 1.06, roof: 1.76, axles: [-1.58, 1.46], cab: [-0.92, -0.32, 0.6, 0.82], glass: [[0.08, 0.48], [0.54, 0.88]], bed: true, grip: 1.35 },
   scooter: { name: "Roller", top: 17, pull: 5, base: 1.28, tone: 1.9, wheel: 0.22, bike: true, seat: [0.87, 0.3], feet: [0.13, 0.33, -0.12], hands: [0.3, 1.05, -0.36], lean: 0.02 },
-  moto: { name: "Mootorratas", top: 45, pull: 12.5, base: 1.45, tone: 1.35, wheel: 0.31, bike: true, seat: [0.9, 0.24], feet: [0.17, 0.41, 0.2], hands: [0.32, 1.04, -0.42], lean: 0.3 },
+  moto: { name: "Mootorratas", top: 25, pull: 4.2, base: 1.45, tone: 1.35, wheel: 0.31, bike: true, seat: [0.9, 0.24], feet: [0.17, 0.41, 0.2], hands: [0.32, 1.04, -0.42], lean: 0.3 },
 };
 // Colour, plate, kind, wanted place and heading. Free ones have the key in and bring no police.
 const fleetSpots = [

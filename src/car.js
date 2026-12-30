@@ -491,9 +491,9 @@ function leaveCar() {
   save();
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
-  steerNow = 0;
+  steerNow = ride.stuck = 0;
   lastSpot = null;
   Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
 }
@@ -503,9 +503,10 @@ function driveCar(turn, gas, dt) {
   const kit = myCar.userData.kit || { top: 36, pull: 8, base: 2.7 },
     rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
     brake = keys[" "],
-    top = (kit.top * (keys.shift ? 1.39 : 1) + 2 * (s.tune || 0)) * (rough ? 0.62 * (kit.grip || 1) : 1),
+    tune = kit.bike ? 0 : s.tune || 0,
+    top = (kit.top * (keys.shift ? 1.39 : 1) + 2 * tune) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
-    pull = kit.pull * (keys.shift ? 1.3 : 1) + 0.6 * (s.tune || 0);
+    pull = kit.pull * (keys.shift ? 1.3 : 1) + 0.6 * tune;
   // Opposite throttle brakes to a full stop before engaging the other
   // direction. A held handbrake must never pull a stopped vehicle backwards.
   const changing = velocity * gas < 0;
