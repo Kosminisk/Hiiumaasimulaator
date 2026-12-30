@@ -37,8 +37,12 @@
 #options .adjust button {min-width:1.8em;height:1.8em;font-size:1.16em;font-weight:800;border-radius:4px}
 #options .adjust button:hover {background:#a991762f}
 #options button.value {font-size:.96em;min-width:7.3em;font-weight:700}
-#options .adjust input {width:clamp(88px,11vw,195px);height:22px;cursor:pointer;accent-color:var(--gold);margin:0}
-#options .selected input {accent-color:#c0552a}
+#options .adjust input {appearance:none;width:clamp(88px,11vw,195px);height:22px;cursor:pointer;margin:0;background:linear-gradient(90deg,var(--gold),var(--peach)) 0/var(--fill,50%) 6px no-repeat,linear-gradient(#ffffff38,#ffffff38) 0/100% 6px no-repeat;background-position:0 50%;border-radius:3px}
+#options .adjust input::-webkit-slider-thumb {appearance:none;width:9px;height:20px;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
+#options .adjust input::-moz-range-thumb {width:9px;height:20px;border:0;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
+#options .selected .adjust input {background-image:linear-gradient(90deg,#ff976e,#c0552a),linear-gradient(#101c2933,#101c2933)}
+#options .selected input::-webkit-slider-thumb {background:var(--ink)}
+#options .selected input::-moz-range-thumb {background:var(--ink)}
 #options output {font-size:.93em;font-weight:700;min-width:3.35em;text-align:right;font-variant-numeric:tabular-nums}
 #options .switch {width:2.55em;height:1.35em!important;background:#75868d!important;border-radius:2em!important;position:relative;font-size:1em!important}
 #options .switch::after {content:"";position:absolute;inset:.19em auto auto .2em;width:.97em;height:.97em;border-radius:50%;background:white}
@@ -97,9 +101,6 @@
   <main>
     <h1>Seaded<span>.</span></h1>
     <nav aria-label="Seadete rühmad">
-      <button><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M7 21h10"/></svg>Graafika</button>
-      <button><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Heli</button>
-      <button><svg viewBox="0 0 24 24"><path d="M8 6h8c4 0 5 4 6 11q0 5-6-1H8q-6 6-6 1C3 10 4 6 8 6Z M6 11h4m-2-2v4m7-2h.3m2-2h.3"/></svg>Juhtimine</button>
     </nav>
     <div class="choices"></div>
   </main>

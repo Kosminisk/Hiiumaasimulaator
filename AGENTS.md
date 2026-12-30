@@ -139,6 +139,8 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
 - **A recorded movement:** add a clip to `clips` in `tools/make_moves.py`, run it, then `playMove(person, "name", dt)` each frame. `person` returns what it needs, and `heroRig()` gives the same for the hero. `getUpBack` and `getUpFront` are ready for getting up after a fall. Keep the CMU credit at the top of `moves.js`.
 - **A spoken line:** write it as `Name • text`, give new speakers a voice in `cast` in `make_voices.py`, run `python3 tools/make_voices.py`, then `python3 tools/pack.py`. Lines without a clip stay silent.
+- **A setting:** add one row to `groups` in `settings.js` and read it as `prefs.id`. The comment above `sections` explains the fields and how to add a group.
+- **Screen texts:** use the colours in `ui` and the fonts `uiFont` and `uiTitle`. `keycap`, `promptRow`, `title` and `goalCard` in `hud.js` draw the shared shapes, and `appIcons` in `phone.js` holds the phone icons.
 - **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab and 1–4. J and V are for the journal and its activities. Escape and comma open settings during play.
 
 ## Agreed limits

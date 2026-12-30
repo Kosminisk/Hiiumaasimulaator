@@ -125,10 +125,10 @@ const roadside = (() => {
   function hud(W,H){
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
-      box(W/2-210,H-282,420,50,ui.dark,10);
-      txt(s.car||!s.foot?"G    Tule sõidukist välja":"E    Paranda mootor   +35 €",W/2,H-250,20,ui.cream,"center");
+      const out=s.car||!s.foot;
+      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +35 €",W/2-140,H-282,280);
     }else if(!drive&&!stars){
-      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,146,17,ui.gold,"right");
+      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,154,17,ui.gold,"right");
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}

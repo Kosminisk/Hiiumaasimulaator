@@ -3,7 +3,22 @@ const optionsPanel = document.getElementById("options");
 let pausedMillis = 0;
 const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoice } = (() => {
   const panel = optionsPanel, list = panel.querySelector(".choices"),
-    note = panel.querySelector(".note"), tabs = [...panel.querySelectorAll("nav button")];
+    note = panel.querySelector(".note"), nav = panel.querySelector("nav");
+  // A new setting is one row: [id, title, default, help, then nothing for a switch,
+  // a list of choices, or the lowest and highest value]. Read it as prefs.id.
+  // A new group also needs a name and an icon in `sections`.
+  const sections = [
+    ["Graafika", '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M7 21h10"/>'],
+    ["Heli", '<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/>'],
+    ["Juhtimine", '<path d="M8 6h8c4 0 5 4 6 11q0 5-6-1H8q-6 6-6 1C3 10 4 6 8 6Z M6 11h4m-2-2v4m7-2h.3m2-2h.3"/>'],
+    ["Liides", '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 8h6M5 11h4M13 16h6v-4h-6z"/>'],
+  ];
+  const tabs = sections.map(([name, icon]) => {
+    const button = document.createElement("button");
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + "</svg>" + name;
+    nav.append(button);
+    return button;
+  });
   const groups = [
     [
       ["quality", "Pildi kvaliteet", 0, "Automaatne režiim valib arvutile sobiva kvaliteedi. Säästlik režiim vähendab varje ja peegeldusi.", ["Automaatne","Detailne","Säästlik"]],
@@ -26,6 +41,11 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["distance", "Kaamera kaugus", 1, "Muuda selja tagant vaate kaugust. Seina ees liigub kaamera ise lähemale. F1 vahetab vaadet.", .8, 1.35],
       ["follow", "Kaamera jälgimiskiirus", 1, "Suurem väärtus pöörab kaamera kiiremini liikumise suunda.", .65, 1.5],
       ["mouseLook", "Hiire tundlikkus", 1, "Muuda hiirega ringivaatamise kiirust nii esimese kui kolmanda isiku vaates.", .5, 1.8],
+    ], [
+      ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
+      ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
+      ["tips", "Klahvide meeldetuletus", 0, "Üleval paremal olev klahvirida. Algul näidatakse kõiki klahve ühe minuti.", ["Algul","Alati","Peidus"]],
+      ["counters", "Kogumise loendur", true, "Näita minikaardi kõrval leitud kristalle ja külastatud paiku."],
     ],
   ];
   const prefs = {}, all = groups.flat();
@@ -52,6 +72,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     const low = n ? n === 2 : autoLite;
     if (low !== lite) quality(low);
   }
+  function layout() {
+    [mini.w, mini.h] = prefs.map === 1 ? [366, 228] : [282, 176];
+    if (renderer) resize();
+  }
   function mixSound() {
     applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech);
   }
@@ -62,6 +86,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     addEventListener("resize", () => { if (panel.open) preview("resize"); });
     setQualityChoice(prefs.quality);
     mixSound();
+    layout();
   }
   function preview(id) {
     if (!renderer) return;
@@ -107,6 +132,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (id === "quality") setQualityChoice(prefs.quality);
     if (id === "voices" && prefs.voices === voiceOff) toggleVoice();
     if (tab === 1) mixSound();
+    else if (tab === 3) layout();
     else if (tab === 0 || id === "distance") preview(id);
     savePrefs();
     refresh();
@@ -122,7 +148,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button.setAttribute("aria-label", groups[tab][i][1] + ", " + min[value]);
       } else if (typeof value === "boolean") row.querySelector(".switch").setAttribute("aria-checked", String(value && !disabled));
       else {
-        row.querySelector("input").value = value;
+        const input = row.querySelector("input");
+        input.value = value;
+        input.style.setProperty("--fill", (value - min) / (input.max - min) * 100 + "%");
         row.querySelector("output").textContent = Math.round(value * 100) + "%";
       }
     });
@@ -216,7 +244,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       } else if (k === "ArrowLeft" || k === "ArrowRight") {
         e.preventDefault();
         change(selected,k === "ArrowLeft" ? -1 : 1);
-      } else if (k === "1" || k === "2" || k === "3") showTab(+k-1);
+      } else if (tabs[k - 1]) showTab(k - 1);
       return true;
     }
     // A held movement key must be pressed again after closing the menu.
@@ -246,6 +274,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (voiceOff) toggleVoice();
     setQualityChoice(0);
     mixSound();
+    layout();
     preview();
     cancelReset();
     refresh();
