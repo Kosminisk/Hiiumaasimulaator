@@ -1,0 +1,33 @@
+<style>
+#book{border:0;border-radius:22px;background:#102e39;color:#fff4d8;width:min(856px,96vw);padding:0;max-height:95dvh;overflow:auto;box-shadow:0 28px 80px #061b2b80;font:16px/1.4 system-ui;scrollbar-color:#75b9ad #153947}
+#book::backdrop{background:#071d2ddb}
+#book header,#book footer,.logrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#book header{background:#204657;padding:13px 24px;font-size:13px;font-weight:800;letter-spacing:2px;color:#92e7cf}
+#book main{padding:18px 28px 22px}
+#book h1{font:700 clamp(23px,3vw,34px)/1.2 Georgia;margin:5px 0 10px}
+#book p{margin:8px 0 14px;max-width:74ch;color:#e0eae7}
+#book .action{border:0;border-radius:10px;padding:11px 17px;font:bold 15px system-ui;cursor:pointer;background:#305668;color:white;transition:background .12s}
+#book .action.primary{background:#ffcf57;color:#162f3c}
+#book .action:hover{filter:brightness(1.16)}
+#book .action:disabled{opacity:.55;cursor:default}
+#book button:focus-visible{outline:3px solid #5ae6ce}
+#book .tag{font:bold 13px/1.3 system-ui;letter-spacing:1.6px;text-transform:uppercase;color:#ffcf57}
+#book .page{display:grid;grid-template-columns:1fr 1.18fr;gap:24px;align-items:center}
+#book .poster{position:relative;width:100%;height:auto;cursor:default;border-radius:14px}
+#book .strip{display:flex;gap:4px;padding:12px 0}
+#book .strip button{padding:9px 0;flex:1;min-width:0}
+#book .stops{margin:12px 0;display:grid;gap:3px}
+#book .stop{display:flex;justify-content:space-between;gap:5px;font-size:14px;color:#a8bec3;padding:6px 9px;border-radius:6px}
+#book .now{background:#ffd65d;color:#112e39;font-weight:bold}
+#book .past{color:#8debd0;background:#163b47}
+#book footer{border-top:1px solid #38606a;margin-top:12px;padding-top:14px}
+#book #playfield{width:min(100%,760px);margin:auto;min-height:min(350px,38vh);display:grid;justify-items:center;align-content:center;gap:14px}
+#book #playfield>*{min-width:0}
+#book .deck{display:grid;gap:7px;width:100%;max-width:650px}
+#book .tile{font:bold clamp(18px,3.8vw,33px)/1 system-ui;height:clamp(44px,9vh,65px);padding:2px;color:#ffe7ab;background:repeating-linear-gradient(45deg,#326072 0 6px,#376777 6px 10px);border:1px solid #6b99a7}
+#book .up{background:#fbf0d0;color:#153542}
+#book .lit{background:#ffcf57;color:#143446;opacity:1!important;box-shadow:0 0 20px #ffc83870}
+#book .receipt{padding:15px 20px;border-radius:12px;background:#f8edcd;color:#173c4a;font-size:19px;text-align:center}
+@media(max-width:680px){#book .page{grid-template-columns:1fr;gap:6px}#book .poster{display:none}#book main{padding:12px}#book header{padding:8px 12px;letter-spacing:0}#book .stop{font-size:12px}}
+</style>
+<dialog id="book" aria-label="Hiiumaa reisipäevik"></dialog>

@@ -20,7 +20,11 @@ jobs:
       - name: Play through the game
         env:
           CHROMIUM: /usr/bin/google-chrome
-        run: python3 test_game.py
+        run: |
+          python3 test_game.py
+          python3 test_puzzles.py
+          python3 test_arcade.py
+          python3 test_campaign.py
       - name: Build the Windows EXE
         run: ZIG="python -m ziglang" sh build.sh
       - uses: actions/upload-artifact@v4

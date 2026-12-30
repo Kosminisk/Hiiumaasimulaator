@@ -25,11 +25,21 @@ Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Sprind
 
 Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja teede paigutus ning vahemaad on ligikaudsed. Kaart ei sobi navigeerimiseks.
 
+## Reisipäevik
+
+Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** viib järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Sõidutee leiad mängu minikaardilt.
+
+Aita Maril korraldada Kärdla Põhikoolis Hiiumaa näitus. Kümnes peatükis ootab kokku 60 ülesannet. Igas ülesandes on neli vooru, kolmandas proovid teist tegevust. Ülesannete seas on rannalindude pildistamine, kohviku tellimused, praamikauba sortimine, takistussõit, kalapüük, purjetamine, mustri kudumine, vooluringid, märgutuled, kaardipusle ja pildipaarid. Peatüki lõpetamisel saad albumisse mälestuse ja 3D-vaatesse uue kiivrivärvi.
+
+Brauser salvestab iga lõpetatud vooru. Pooleli jäänud voor algab uuesti. Enne mängufaili või arvuti vahetamist vali päevikust **Laadi varukoopia alla**. Seejärel ava uues mängus **J → Taasta failist** ja vali JSON-fail. Taastamine asendab praeguse mänguseisu pärast kinnitamist.
+
 ## Arendus
 
-Muuda lähtefaile `game.html` ja `world.js`. Käsk `python3 pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis `THREE-LICENSE` ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python3 test_game.py` (Python Playwright ja Chromium).
+Muuda lähtefaile `game.html` ja `world.js`. Kampaania peatükid on failis `story.js`, päevik failides `journal.html` ja `journal.js`, minimängud failides `arcade.js`, `puzzles.js` ja `tables.js`. Käsk `python3 pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis `THREE-LICENSE` ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python3 test_game.py` (Python Playwright ja Chromium).
 
 Codexi ja Claude'i ühised tööreeglid on failis [AGENTS.md](AGENTS.md).
+
+Kampaania kontrollimiseks käivita pärast pakkimist `python3 test_arcade.py`, `python3 test_puzzles.py` ja `python3 test_campaign.py`. Viimane test alustab pärast dünamoülesannet ning kasutab voorude läbimiseks simuleeritud aega, ideaalseid sisendeid ja mõistatuste vihjeid. See ei mõõda inimese mänguaega.
 
 ## Kaart
 
