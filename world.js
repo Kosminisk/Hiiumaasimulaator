@@ -448,6 +448,8 @@ function renderWorld(dt) {
   animatePlayer(dt);
   updateCars(dt);
   updatePeople(dt);
+  trafficTick(dt);
+  roadside.tick(dt);
   updateMissions(dt);
   updateGps();
   updateLook();
@@ -464,6 +466,7 @@ function renderWorld(dt) {
       Math.hypot(s.x - b.center.x, s.y - b.center.z) <
       (lite ? 120 : 260) + b.radius;
   }
+  atmosphereTick(dt);
   present();
   hud();
 }
@@ -593,6 +596,8 @@ function setupWorld() {
     antialias: true,
   });
   canvas.before(surface);
+  const gpuInfo = gl.getExtension("WEBGL_debug_renderer_info");
+  lite = !!gpuInfo && /swiftshader|llvmpipe|software/i.test(gl.getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
   makeSky();
@@ -626,7 +631,7 @@ function setupWorld() {
     s.x = 754;
     s.y = 270;
   }
-  resize();
+  quality(lite);
   window.addEventListener("resize", resize);
   toggleMap();
 }

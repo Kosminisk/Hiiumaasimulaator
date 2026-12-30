@@ -1,0 +1,182 @@
+// Cars and gulls already live in car.js and look.js. Only add pedestrians and ferries.
+let trafficTick = () => {};
+function setupTraffic() {
+  if (!renderer) return;
+  const walkers = [],
+    ferries = [];
+  const coats = [0xdea638, 0x7d3445, 0x26604e, 0x384579, 0xbb5427];
+
+  function walker(x, z, dx, dz) {
+    // Share geometry with the walking player but keep each skeleton independent.
+    // Avoid cloning hero.userData, which contains live references to the joints.
+    const obj = new T.Group(),
+      copies = new Map();
+    function copy(part) {
+      const clone = part.clone(false);
+      copies.set(part, clone);
+      for (const child of part.children) clone.add(copy(child));
+      return clone;
+    }
+    for (const part of hero.children) obj.add(copy(part));
+    const limbs = hero.userData.limbs.map(({ f, leg, arm, shin, fore }) => ({
+      f,
+      leg: copies.get(leg),
+      arm: copies.get(arm),
+      shin: copies.get(shin),
+      fore: copies.get(fore),
+    }));
+    const i = walkers.length;
+    obj.name = "Jalutaja";
+    obj.scale.setScalar(0.91 + 0.04 * (i % 4));
+    obj.traverse((m) => {
+      if (m.isMesh && m.material === mat(0x1d566b))
+        m.material = mat(coats[i % coats.length]);
+    });
+    obj.position.set(x, ground(x, z), z);
+    scene.add(obj);
+    walkers.push({ obj, limbs, x, z, dx, dz, phase: i * 1.3 });
+  }
+
+  // Keep the entire walk beside the asphalt and clear of local characters,
+  // buildings, parked cars, horses and the waterline.
+  for (const [index, [a, b]] of places.entries()) {
+    let count = 0;
+    for (const [x, z, u, v, L] of segments) {
+      const dx = u / L,
+        dz = v / L;
+      for (let k = 8; k < L - 7 && count < 2; k += 5) {
+        const cx = x + k * dx,
+          cz = z + k * dz;
+        if (Math.hypot(a - cx, b - cz) > 15) continue;
+        for (const side of [1, -1]) {
+          const px = cx - dz * side * 5.25,
+            pz = cz + dx * side * 5.25;
+          if (
+            count >= 2 ||
+            walkers.some((w) => Math.hypot(px - w.x, pz - w.z) < 10)
+          )
+            continue;
+          const clear = [-4, -3, -2, -1, 0, 1, 2, 3, 4].every((t) => {
+            const X = px + t * dx,
+              Z = pz + t * dz;
+            return (
+              Math.hypot(X - a, Z - b) < 17 &&
+              inside(X, Z) &&
+              ground(X, Z) >= -0.05 &&
+              offRoad(X, Z) > 4 &&
+              !obstacles.some(
+                ([ox, oz, w, d]) =>
+                  Math.abs(X - ox) < w + 0.75 && Math.abs(Z - oz) < d + 0.75,
+              ) &&
+              !people.some(
+                (p) => Math.hypot(p.x - X, p.z - Z) < (p.look.bottle ? 3 : 1.6),
+              ) &&
+              !(index === 3 && X < a + 1 && Z < b + 3)
+            );
+          });
+          if (clear) {
+            walker(px, pz, dx, dz);
+            count++;
+          }
+        }
+      }
+    }
+  }
+  // Double-ended ferries shuttle beyond Heltermaa and Sõru.
+  function ferry(x, z, dx, dz) {
+    const obj = new T.Group();
+    obj.name = "Parvlaev";
+    scene.add(obj);
+    obj.rotation.y = Math.atan2(dx, dz);
+    model(obj, cube, navy, 0, 0.42, 0, 6, 1.05, 22);
+    model(obj, cube, 0xfff8eb, 0, 1.7, 0, 6.1, 1.8, 20);
+    model(obj, cube, 0x239db7, 0, 1.12, 0, 6.2, 0.42, 20.2);
+    model(obj, cube, 0xfff8eb, 0, 3.2, 0, 5.6, 1.4, 12);
+    model(obj, cube, navy, 0, 3.35, 0, 5.7, 0.63, 12.1);
+    model(obj, cube, 0xffe6c1, 0, 4.15, 0, 4, 0.52, 6);
+    model(obj, trunk, navy, 0, 5.4, 0, 0.1, 2.4, 0.1);
+    for (let f of [-1, 1]) {
+      model(obj, trunk, 0xd94731, 1.86 * f, 4.5, 2, 0.61, 2, 0.61);
+      model(obj, trunk, navy, 1.86 * f, 5.55, 2, 0.62, 0.27, 0.62);
+      model(obj, cube, 0x8cdfeb, f * 3.4, 0.01, 0, 0.95, 0.05, 19);
+      model(obj, cube, 0xfaf3d9, 0, 2.6, f * 9.3, 6, 0.35, 1.5);
+    }
+    for (let side of [-1, 1]) {
+      for (let i = -4; i <= 4; i++) {
+        model(
+          obj,
+          cube,
+          0x183842,
+          side * 3.06,
+          1.93,
+          i * 1.86,
+          0.06,
+          0.52,
+          1.38,
+        );
+        model(
+          obj,
+          cube,
+          0xfff8eb,
+          side * 2.88,
+          3.35,
+          i * 1.22,
+          0.08,
+          0.72,
+          0.12,
+        );
+      }
+    }
+    compact(obj);
+    ferries.push({ obj, x, z, dx, dz });
+  }
+  ferry(1069, 468, 17, 30);
+  ferry(598, 858, 41, -2);
+
+  let time = 0;
+  trafficTick = function (dt) {
+    time += dt;
+    for (const w of walkers) {
+      const { obj, x, z, dx, dz } = w;
+      obj.visible = dist(x, z) < (lite ? 30 : 55);
+      if (!obj.visible) continue;
+      const offset = 3.8 * sin(w.phase),
+        direction = cos(w.phase);
+      const px = x + dx * offset,
+        pz = z + dz * offset;
+      const close = dist(px, pz) < (s.car ? 3.7 : 1.3);
+      if (!close) w.phase += dt * 0.42;
+      const reach = close ? 0 : 0.39 * Math.abs(direction);
+      const stride = offset * 4.8;
+      for (const { f, leg, arm, shin, fore } of w.limbs) {
+        const swing = sin(stride) * f * reach;
+        leg.rotation.x = swing;
+        shin.rotation.x = -Math.max(0, cos(stride) * f) * reach * 1.25;
+        arm.rotation.x = -swing * 0.82;
+        fore.rotation.x = 0.22;
+      }
+      obj.position.set(
+        px,
+        ground(px, pz) + Math.abs(sin(stride)) * reach * 0.05,
+        pz,
+      );
+      const target = close
+        ? Math.atan2(px - s.x, pz - s.y)
+        : Math.atan2(-dx * direction, -dz * direction);
+      const delta = target - obj.rotation.y;
+      obj.rotation.y +=
+        Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
+    }
+    for (const { obj, x, z, dx, dz } of ferries) {
+      const wave = sin(time * 0.084);
+      obj.position.set(
+        x + dx * wave,
+        SEA + 0.05 + sin(time * 1.4) * 0.06,
+        z + dz * wave,
+      );
+      obj.rotation.z = 0.014 * sin(time * 1.1);
+      obj.visible = dist(obj.position.x, obj.position.z) < (lite ? 135 : 240);
+    }
+  };
+  trafficTick(0);
+}

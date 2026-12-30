@@ -21,8 +21,11 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width": 960, "height": 627})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(url)
+        page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        if "disable" not in mode:
+            assert page.evaluate("!classicMode && !book.open")
+            page.keyboard.press("F9")
         # Free play must be available on a clean save, before the first quest.
         page.keyboard.press("v")
         assert page.locator("#trips button").count() == 11
@@ -40,6 +43,8 @@ with sync_playwright() as pw:
         page.keyboard.press("Escape")
         assert page.evaluate("!book.open && s.stage===0 && progress().task===0")
         if "disable" not in mode:
+            page.keyboard.press("F9")
+            assert page.evaluate("!classicMode")
             page.wait_for_function("renderer.info.render.frame > 1")
             print("Draw stats", page.evaluate("renderer.info.render"))
             page.keyboard.press("m")
@@ -66,8 +71,11 @@ with sync_playwright() as pw:
                 s.x=s.carAt[0];s.y=s.carAt[1]
                 toggleCar()
                 if(!s.car)throw Error('car')
-                yaw=Math.PI;keys.w=true
+                // Straight ahead from the parking space must lead to the road, not into the sea.
+                if(!s.car)throw Error('car')
+                keys.w=true
                 for(let i=0;i<60;i++)update(.02)
+                if(offRoad(s.x,s.y)>8&&!paved(s.x,s.y))throw Error('Car faces the wrong way')
                 if(velocity<5||s.power)throw Error('drive '+velocity)
                 keys={};toggleCar()
                 if(s.car||Math.hypot(s.x-s.carAt[0],s.y-s.carAt[1])>4)throw Error('exit')
@@ -78,6 +86,12 @@ with sync_playwright() as pw:
                 if(s.money!==before-1)throw Error('coin')
                 s.money=0;act()
                 if(s.money!==0||s.stage!==0)throw Error('empty pocket')
+                // Hitting a wall at an angle slides along it instead of sticking.
+                mountBike();s.foot=true;[s.x,s.y]=[773.6,226];yaw=.9;keys.w=true
+                const from=s.x
+                for(let i=0;i<60;i++)update(.02)
+                keys={};velocity=0
+                if(s.x-from<1)throw Error('Stuck on the shore')
                 // Leaving the car puts you on foot; the bike comes back with B.
                 if(!s.foot)throw Error('foot')
                 mountBike()
@@ -157,6 +171,24 @@ with sync_playwright() as pw:
                 if(!gps?.path.length)throw Error('GPS')
                 newGame()
                 if(myCar.userData.look[1]!=='036 HIU'||s.story||waypoint)throw Error('New game')
+                if(classicMode)throw Error('Expected open world')
+                s.foot=true
+                const funds=s.money
+                for(let i=0;i<10;i++){
+                    islandKey('v')
+                    const [x,z]=waypoint
+                    go(x,z)
+                    if(!route.length)throw Error('No route to repair '+i)
+                    route=[];s.x=x;s.y=z;keys.e=true
+                    for(let j=0;j<30;j++)roadside.tick(.1)
+                    if(s.repairs!==i+1||s.money!==funds+35*(i+1))throw Error('Repair '+i)
+                    keys={};roadside.tick(9)
+                }
+                s.foot=false;s.car=true
+                for(let i=0;i<5;i++)islandKey('j')
+                if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
+                newGame()
+                if(s.tune||s.repairs)throw Error('Reset')
                 s=real;s.carLook=null;s.x=754;s.y=270
             }""")
         result = page.evaluate("""() => {
@@ -180,7 +212,7 @@ with sync_playwright() as pw:
         page.reload()
         if "disable" not in mode:
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
-            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 7, plates
+            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 8, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         assert not errors, errors
         print("OK", mode)

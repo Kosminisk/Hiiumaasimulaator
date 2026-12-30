@@ -4,7 +4,7 @@
 // offer: what the giver says. steps run in order. pay: euros at the end.
 // Each step has a `text` and any of these:
 //   to      drive here (place index or [x, z]); `stop: true` also asks you to stop
-//   take    get into the car with this number plate; `from: [x, z]` is where it waits
+//   take    get into the car with this number plate; `from: [x, z, heading]` is where it waits
 //   car     true: the step only counts while you are in a car
 //   time    seconds for this step; running out fails the mission
 //   bottles collect this many bottles around `to`

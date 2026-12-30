@@ -904,7 +904,7 @@
       money: 3,
       given: 0,
       car: false,
-      carAt: [773.6, 247.8, 0],
+      carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
       jobs: 0,
@@ -920,6 +920,8 @@
       reset = false;
     try {
       Object.assign(s, JSON.parse(localStorage.hiiu1 || "{}"));
+      // Older saves parked the car facing the sea.
+      if (s.carAt[0] === 773.6 && s.carAt[1] === 247.8) s.carAt[2] = Math.PI;
     } catch {}
     function save() {
       try {
@@ -983,7 +985,7 @@
         );
         s.stage++;
         if (s.stage === 5) s.money += 10;
-        if (s.stage === 5) say("Jäätis päästetud! J • Ava reisipäevik");
+        if (s.stage === 5) say(classicMode || !renderer ? "Jäätis päästetud! J • Ava reisipäevik" : "Jäätis päästetud! P • Vaata tööotsi");
         if (s.stage === 3) s.ride = false;
       } else if (i === 3 && s.car) {
         say("Aadu • Autoga talli ei tule!");
@@ -1171,11 +1173,21 @@
       );
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
-      if (!inside(x, y) || blocked(x, y)) {
-        if (route.length) say("Vali uus siht kaardilt.");
-        route = [];
-        velocity = 0;
-        return;
+      const free = (a, b) => inside(a, b) && !blocked(a, b);
+      if (!free(x, y)) {
+        // Slide along a wall or the shore; stop only when driving straight into it.
+        const side = Math.abs(x - s.x) > step * 0.25 && free(x, s.y),
+          along = Math.abs(y - s.y) > step * 0.25 && free(s.x, y);
+        if (route.length || !(side || along)) {
+          if (route.length) say("Vali uus siht kaardilt.");
+          else if (s.car && Math.abs(velocity) > 1) say(velocity > 0 ? "Tee on kinni  •  S tagurdab" : "Tee on kinni  •  W sõidab edasi");
+          route = [];
+          velocity = 0;
+          return;
+        }
+        if (side) y = s.y;
+        else x = s.x;
+        velocity *= Math.exp(-dt * 2.5);
       }
       if (route.length && step === d) route.pop();
       if (u) face = Math.sign(u);
@@ -1413,6 +1425,16 @@
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
+      if (!e.repeat && k === "f9" && renderer && !drive && !race) {
+        classicMode = !classicMode;
+        phone = false;
+        say(classicMode ? "Album • J päevik, V minimängud" : "Vaba saar • N lugu, P telefon");
+        return;
+      }
+      if (!classicMode && renderer && (k === "v" || k === "j")) {
+        if (!e.repeat) islandKey(k);
+        return;
+      }
       if (k === "j" && !e.repeat) { journal(); return; }
       if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
@@ -1443,7 +1465,8 @@
       if (k === "h") bell();
       if (k === "x") route = [];
 
-      if (k === "e" || k === " ") act();
+      if (k === "e" && roadside.near()) return;
+      if (k === "e" || (k === " " && !s.car)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");
         else if (s.foot) mountBike();
@@ -1503,6 +1526,7 @@
     };
     /* SCRIPTS */
     setupWorld();
+    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();}
     if (!renderer) s.car = s.foot = false;
     applyHelmet();
     let last = 0;

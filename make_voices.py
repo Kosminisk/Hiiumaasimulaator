@@ -56,7 +56,7 @@ def collect():
     lines = {}
     game, town = read("game.html"), read("town.js")
     places = re.findall(r'\[\d+, \d+, "([^"]+)", "[^"]+", "[^"]+"\]', game)
-    sources = "\n".join([game, town, read("missions.js"), read("play.js")])
+    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("play.js")])
     for text, speaker in unnamed.items():
         if text in sources:
             lines[text] = speaker
@@ -72,6 +72,8 @@ def collect():
         lines[text] = "Vello"
     # "Name • text", also when the text contains the name of a place.
     for speaker, text, rest in re.findall(r'"(\w+) • ([^"]*)"(?: \+ pick\.name \+ "([^"]*)")?', sources):
+        if speaker == "Album":
+            continue  # a menu label, not a person
         if speaker not in cast:
             sys.exit(f"{speaker} has no voice yet. Add a row to `cast`.")
         for full in [text + place + rest for place in places] if rest else [text]:

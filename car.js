@@ -374,7 +374,7 @@ function e36(colour, plate) {
   scene.add(car);
   return car;
 }
-const carStart = [773.6, 247.8, 0];
+const carStart = [773.6, 247.8, pi]; // Nose towards the road, not the sea.
 let myCar,
   engine,
   steerNow = 0;
@@ -382,15 +382,12 @@ const parked = [],
   traffic = [];
 function makeCars() {
   carMaterials();
-  myCar = e36(...(s.carLook || [0x8c0b14, "036 HIU"]));
+  setupVehicles();
   const mine = myCar.userData.look[1];
-  // The red car waits outside Selver while you use a borrowed one.
-  const homeX = Math.hypot(s.carAt[0] - 773.6, s.carAt[1] - 247.8) < 4 ? 770.5 : 773.6;
   // Estoril blue, Boston green and arctic silver outside the shop and at the harbour.
   for (const [colour, plate, x, z, a] of [
-    [0x8c0b14, "036 HIU", homeX, 247.8, 0],
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
-    [0x0b4a45, "325 KRD", 767.5, 247.9, 0],
+    [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
     [0xb4b9bd, "320 HEL", 977, 483.5, 1.9],
   ]) {
     if (mine !== plate) parkCar(e36(colour, plate), x, z, a);
@@ -440,7 +437,11 @@ function toggleCar() {
   }
   const found = nearCar();
   if (found) takeCar(found);
-  else if (s.foot) say("Auto on kaardil punane täpp  •  B toob ratta");
+  else if (s.foot) {
+    // Lead the way instead of only saying that the car is far.
+    if (!drive) setWaypoint(s.carAt[0], s.carAt[1]);
+    say("Auto on " + Math.round(dist(s.carAt[0], s.carAt[1])) + " m kaugusel  •  " + (drive ? "punane täpp kaardil" : "R viib kohale"));
+  }
   else {
     // Step off the bike or the horse and walk.
     s.foot = true;
@@ -469,12 +470,13 @@ function leaveCar() {
 function driveCar(turn, gas, dt) {
   // Slow build-up, strong brakes, and grass that eats speed.
   const rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
-    limit = (keys.shift ? 50 : 34) * (rough ? 0.42 : 1),
+    limit = ((keys.shift ? 50 : 34) + 2 * (s.tune || 0)) * (rough ? 0.42 : 1),
     aim = gas > 0 ? limit : gas < 0 ? (velocity > 0.5 ? 0 : -8) : 0,
     rate = gas < 0 && velocity > 0.5 ? 2.6 : gas ? (rough && velocity > limit ? 2.4 : 0.55) : 0.4;
   velocity += (aim - velocity) * (1 - Math.exp(-dt * rate));
   if (Math.abs(velocity) < 0.05) velocity = 0;
   steerNow += (turn - steerNow) * Math.min(1, dt * 6);
+  if (keys[" "]) velocity *= Math.exp(-dt * 5);
   const grip = Math.min(1, Math.abs(velocity) / 7) / (1 + Math.abs(velocity) * 0.028);
   yaw += steerNow * Math.sign(velocity) * grip * 1.75 * dt;
 }
@@ -511,6 +513,7 @@ function engineSound() {
 }
 let lastSpot = null;
 function updateCars(dt) {
+  vehicleTick(dt);
   engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;

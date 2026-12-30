@@ -29,6 +29,10 @@ Read both sides and keep the intent of both. Never take a whole file from one si
 | File | What it is |
 |---|---|
 | `game.html` | Source: data, rules, quest, input, 2D map |
+| `island.js` | Open world controls, roadside events, engine upgrades and album mode switch |
+| `traffic.js` | Pedestrians and ferries |
+| `atmosphere.js` | Island clock, weather and night lighting |
+| `vehicle.js` | Surf wagon and Liis's driving mission, loaded after missions.js |
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |

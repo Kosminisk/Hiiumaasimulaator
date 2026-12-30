@@ -78,7 +78,7 @@ function unpark(car) {
 }
 function nearCar() {
   // The closest car you could get into, with its kind.
-  let best = null, reach = 4.4;
+  let best = null, reach = 6;
   const check = (car, x, z, kind, extra) => {
     const d = dist(x, z);
     if (d < reach) {
@@ -425,9 +425,9 @@ function nextStep() {
       const slot = traffic.findIndex((t) => t.car === car);
       if (slot >= 0) traffic.splice(slot, 1);
       else unpark(car);
-      parkCar(car, ...step.from, 0);
+      parkCar(car, ...step.from.slice(0, 2), step.from[2] ?? pi);
     }
-    if (!car) parkCar(e36(0x0b4a45, step.take), ...step.from, 0);
+    if (!car) parkCar(e36(0x0b4a45, step.take), ...step.from.slice(0, 2), step.from[2] ?? pi);
   }
   if (step.bottles) {
     const [x, z] = spotOf(step.to);
@@ -483,7 +483,7 @@ function sideJob(kind) {
 }
 function startStory() {
   const spot = giverSpot();
-  if (!spot || drive || race || dist(...spot) > 5) return false;
+  if (!spot || drive || race || dist(...spot) > storyRange()) return false;
   startDrive(storyDrives[s.story], "story");
   return true;
 }
@@ -597,6 +597,8 @@ function driveSave(g) {
   // Open-world part of a restored backup. Older backups do not have these fields.
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
   return {
+    tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
+    islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: count(g.money, 3, 1e6),
     given: count(g.given, 0, 1e6),
     story: count(g.story, 0, storyDrives.length),

@@ -326,7 +326,7 @@ function makeHeights() {
 
 // ---- Sky ----
 function makeSky() {
-  const cube = new T.WebGLCubeRenderTarget(1024, {
+  const cube = new T.WebGLCubeRenderTarget(lite ? 128 : 512, {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,

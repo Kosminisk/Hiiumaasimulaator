@@ -112,7 +112,7 @@ if __name__ == "__main__":
         page.on("console", lambda m: print(m.text, flush=True) if m.text.startswith("Chapter") else None)
         page.route("http://localhost/game", lambda r: r.fulfill(
             content_type="text/html; charset=utf-8", body=html.replace(marker, OBSERVE + marker)))
-        page.goto("http://localhost/game")
+        page.goto("http://localhost/game#classic", timeout=120000)
         result = page.evaluate(simulation)
         print(result)
         assert sum(v["rounds"] for v in result["stats"].values()) == 240

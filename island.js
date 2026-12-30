@@ -1,0 +1,125 @@
+// Album games remain opt-in for old saves. Normal 3D play never opens a puzzle.
+let classicMode = location.hash === "#classic";
+function storyRange() { return s.story === 0 ? 13 : 5; }
+
+function islandKey(k) {
+  if (race || !renderer) return;
+  phone = false;
+  if (k === "v") {
+    roadside.track();
+    return;
+  }
+  if (!s.car) return say("Istu autosse, et tellida mootori täiustus.");
+  if (Math.abs(velocity) > 1 || route.length) return say("Peatu enne mootori tuunimist.");
+  if (s.money < 30) return say("Mootori täiustus maksab 30 €.");
+  if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
+  s.money -= 30;
+  s.tune = (s.tune || 0) + 1;
+  save();
+  say("Mootori tase " + s.tune + " / 4   −30 €");
+}
+
+// A call takes place even if the player never opens the phone. The marker is
+// independent of the driving story so that passing drivers can help by chance.
+const roadside = (() => {
+  const sites = [
+    [797, 267, "Kärdla"], [621, 170, "Tahkuna"], [311, 366, "Kõpu tee"],
+    [749, 427, "Käina tee"], [889, 510, "Heltermaa tee"], [531, 738, "Sõru tee"],
+    [133, 366, "Ristna"], [645, 265, "Kärdla tee"], [919, 340, "Lennujaama tee"],
+    [520, 552, "Emmaste tee"]
+  ];
+  let wreck, smoke, hazards, point, heading, elapsed = 0, repair = 0, phase = "waiting";
+  function setup() {
+    // Match the nearest curved stretch of asphalt rather than the map polyline.
+    for (const site of sites) {
+      let best = Infinity;
+      for (const road of smoothRoads) for (let i=1;i<road.length;i++) {
+        const [x,z]=road[i-1], dx=road[i][0]-x, dz=road[i][1]-z;
+        const L=Math.hypot(dx,dz);
+        if (!L) continue;
+        const t=Math.max(0,Math.min(1,((site[0]-x)*dx+(site[1]-z)*dz)/(L*L)));
+        for (const side of [-1,1]) {
+          const a=x+t*dx+side*dz/L*4.8, b=z+t*dz-side*dx/L*4.8;
+          const d=Math.hypot(a-site[0],b-site[1]);
+          if (d>=best || !inside(a,b) || blocked(a,b) || sample(shoreGap,a,b)<5) continue;
+          best=d;
+          site.spot=[a,b,Math.atan2(dx,-dz)];
+        }
+      }
+    }
+    wreck=e36(0xd26b21,"911 ABI");
+    hazards=new T.MeshBasicMaterial({color:0xffae21});
+    for(const side of [-1,1])model(wreck,cube,hazards,side*.72,.76,2.24,.22,.11,.08);
+    smoke=Array.from({length:9},()=>model(wreck,round,new T.MeshBasicMaterial({
+      color:0x454749,transparent:true,opacity:.45,depthWrite:false
+    }),0,0,0));
+    reset();
+  }
+  function reset(){
+    if(!wreck)return;
+    const site=sites[(s.repairs||0)%sites.length];
+    const [x,z,a]=site.spot;
+    point=[x,z,site[2]];heading=a;
+    elapsed=repair=0;phase="waiting";
+    placeCar(wreck,x,z,a);
+  }
+  function near(){
+    return !!wreck && !classicMode && !mapOpen && !race && phase==="waiting" && dist(...point)<5;
+  }
+  function tracking(){
+    return !!(point && waypoint && waypoint[0]===point[0] && waypoint[1]===point[1]);
+  }
+  function track(){
+    if (drive) return say("Lõpeta esmalt pooleliolev töö.");
+    if (phase!=="waiting") return say("Eelmine auto on teel. Uus kutse tuleb peagi.");
+    if (mapOpen)toggleMap();
+    setWaypoint(point[0],point[1]);
+    say("Teeabi • "+point[2]+"   R   Sõida kohe");
+  }
+  function tick(dt){
+    elapsed+=dt;
+    const [x,z]=point;
+    const waiting=phase==="waiting";
+    wreck.visible=!classicMode&&dist(x,z)<160;
+    if(!waiting){
+      if(elapsed>8){reset();return}
+      const d=Math.min(24,elapsed*elapsed);
+      const a=x+sin(heading)*d,b=z-cos(heading)*d;
+      if(inside(a,b)&&!blocked(a,b))placeCar(wreck,a,b,heading,dt);
+      turnWheels(wreck,Math.min(2*elapsed,10)*dt,0);
+      if(elapsed>5)wreck.visible=false;
+      return;
+    }
+    hazards.color.setHex(elapsed%1<.48?0xffbd20:0x783904);
+    smoke.forEach((m,i)=>{
+      const t=(elapsed*.45+i/smoke.length)%1;
+      m.visible=true;
+      m.position.set(.35*sin(i)+t*t,1+3*t,-1.35+.3*cos(i));
+      m.material.opacity=(1-t)*.48;
+      m.scale.setScalar(.16+t*.57);
+    });
+    const working=near()&&s.foot&&!s.car&&keys.e&&Math.abs(velocity)<1;
+    repair=working?Math.min(1,repair+dt/2.5):0;
+    if(repair===1){
+      s.money+=35;
+      s.repairs=(s.repairs||0)+1;
+      phase="leaving";elapsed=0;
+      smoke.forEach(m=>m.visible=false);
+      if(tracking())waypoint=gps=null;
+      banner={top:"Auto sõidab jälle",low:"+35 €   •   Teeabi "+s.repairs,until:clock+4};
+      bell();save();
+    }
+  }
+  function hud(W,H){
+    if(phone||keysOpen||phase!=="waiting")return;
+    if(near()){
+      box(W/2-210,H-282,420,50,ui.dark,10);
+      txt(s.car||!s.foot?"G    Tule sõidukist välja":"Hoia E    Paranda mootor   +35 €",W/2,H-250,20,ui.cream,"center");
+      if(repair)box(W/2-204,H-240,408*repair,6,ui.gold,3);
+    }else if(!drive&&!stars){
+      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,146,17,ui.gold,"right");
+    }
+  }
+  function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
+  return {setup,reset,tick,track,tracking,near,hud,map};
+})();
