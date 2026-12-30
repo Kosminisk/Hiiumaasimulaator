@@ -212,7 +212,8 @@ function animatePlayer(dt) {
     cz = s.y + cos(camYaw) * distance,
     rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
-  const height = Math.max(floor + rise, ground(cx, cz) + 0.9);
+  const lift = s.car ? ride.air : 0;
+  const height = Math.max(floor + lift + rise, ground(cx, cz) + 0.9);
   camera.position.set(
     cx,
     cameraHeight === null || Math.abs(height - cameraHeight) > 12
@@ -225,7 +226,7 @@ function animatePlayer(dt) {
     az = s.y - cos(camYaw) * 5;
   camera.lookAt(
     ax,
-    (floor + ground(ax, az)) / 2 + (wide ? 1.2 : s.car ? 0.85 : 1.3),
+    (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3),
     az,
   );
   const lens = 57 + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 0);
@@ -356,10 +357,10 @@ function renderWorld(dt) {
     sy = Math.round(ground(sx, sz));
   sun.target.position.set(sx, sy, sz);
   sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
+  updateCars(dt);
   animatePlayer(dt);
   poseHands(dt);
   animateScooters(dt);
-  updateCars(dt);
   updatePeople(dt);
   trafficTick(dt);
   roadside.tick(dt);

@@ -528,19 +528,33 @@ function tyreSmoke(dt) {
   }
 }
 function carHeight(dt) {
-  // Follow the ground, and fly when it drops away faster than the car can fall.
-  const floor = ground(s.x, s.y) + rampHeight(s.x, s.y, yaw);
-  if (ride.y === null || Math.abs(ride.y - floor) > 9) Object.assign(ride, { y: floor, vy: 0, air: 0 });
-  const step = Math.max(dt, 0.001), fly = ride.y + ride.vy * dt - 7 * dt * dt;
-  if (fly > floor + 0.03) {
-    ride.vy -= 14 * dt;
-    ride.y = fly;
-  } else {
-    if (ride.air > 0.35) ride.push = -14; // The nose dips on landing.
-    ride.vy = Math.max(-9, Math.min(8, (floor - ride.y) / step));
-    ride.y = floor;
+  // Sample the climb even if a slow frame carries us across a crest or a ramp.
+  const dx = s.x - ride.x, dz = s.y - ride.z;
+  if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
+    ride.y = ground(s.x, s.y) + rampHeight(s.x, s.y, yaw);
+    ride.vy = ride.air = ride.pitch = 0;
+  } else if (dt > 0) {
+    const steps = Math.ceil(dt * 120), h = dt / steps;
+    const speed = Math.hypot(dx, dz) / dt;
+    for (let i = 1; i <= steps; i++) {
+      const x = ride.x + dx * i / steps, z = ride.z + dz * i / steps;
+      const floor = ground(x, z) + rampHeight(x, z, yaw);
+      const fly = ride.y + ride.vy * h - 4.905 * h * h;
+      // The suspension absorbs small bumps at town speeds. Once airborne,
+      // keep momentum until contact, even if the road drops more than 9 m.
+      if ((ride.air > 0 || speed >= 18) && fly > floor + 0.0001) {
+        ride.vy -= 9.81 * h;
+        ride.y = fly;
+      } else {
+        if (ride.air > 0.35) ride.push = -14;
+        ride.vy = Math.max(-12, Math.min(12, (floor - ride.y) / h));
+        ride.y = floor;
+      }
+      ride.air = ride.y - floor;
+    }
   }
-  ride.air = ride.y - floor;
+  ride.x = s.x;
+  ride.z = s.y;
   return ride.y - ground(s.x, s.y);
 }
 function engineSound() {
@@ -592,7 +606,8 @@ function updateCars(dt) {
     myCar.position.y += lift;
     const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : lift > 0.02 ? 0.21 : 0;
     ride.pitch += (slope - ride.pitch) * Math.min(1, dt * 7);
-    myCar.rotation.x += ride.pitch * Math.min(1, dt * 8);
+    if (ride.air > 0.1) myCar.rotation.x = ride.pitch;
+    else myCar.rotation.x += ride.pitch * Math.min(1, dt * 8);
     // Two-wheelers lean into the corner instead.
     if (myCar.userData.kit?.bike) {
       shell.rotation.z = shell.rotation.x = 0;
@@ -603,6 +618,7 @@ function updateCars(dt) {
     placeCar(myCar, ...s.carAt, dt);
     myCar.rotation.z = myCar.userData.kit?.bike ? 0.15 : 0;
     ride.y = null;
+    ride.air = ride.vy = 0;
     ride.side = 0;
   }
   tyreSmoke(dt);

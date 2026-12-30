@@ -10,7 +10,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 
 | Klahv | Tegevus 3D-vaates |
 | --- | --- |
-| W ja S | Edasi ja tagasi |
+| W ja S | Edasi ja tagasi. Tagurdamiseks hoia S või ↓ all. Auto pidurdab esmalt hoo maha. |
 | A ja D | Pööra vasakule ja paremale |
 | Shift | Jookse, vänta kiiremini või anna täisgaasi |
 | G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
@@ -58,6 +58,7 @@ Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korr
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
 - **Lood.** Seitse autoga sõidetavat lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Iga lugu avab järgmise.
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
+- **Hüpped.** Kiiresti üle künka või hüpperambi sõites jääb auto õhku. Rooli ja pidurda uuesti pärast maandumist.
 - **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad trahvi.
 - **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Igaüks sõidab erinevalt.
 - **Selver.** Kõnni uksest sisse ja vajuta E. Kohuke ja kohv annavad kiirenduse, kartulid on kartulipüssile ja parkimiskell võtab maha ühe politseitähe.

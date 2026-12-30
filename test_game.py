@@ -71,6 +71,40 @@ with sync_playwright() as pw:
                 s.x=s.carAt[0];s.y=s.carAt[1]
                 toggleCar()
                 if(!s.car)throw Error('car')
+                // Each rendered frame runs three physics steps. Small inputs must build speed.
+                for(const hz of [30,60,144])for(const key of ['s','arrowdown']){
+                    keys={[key]:true}
+                    for(let n=0;n<3*hz;n++)update(1/(3*hz))
+                    if(velocity>=0||s.y>=s.carAt[1]-1)throw Error('Reverse '+key+' at '+hz+' fps')
+                    s.y=s.carAt[1];velocity=0
+                }
+                velocity=5
+                for(let n=0;n<90;n++)update(1/180)
+                if(velocity<=0||velocity>=5)throw Error('Brake before reversing')
+                for(let n=0;n<270;n++)update(1/180)
+                if(velocity>=0)throw Error('Reverse after braking')
+                keys={};s.y=s.carAt[1];velocity=.04
+                update(1/180)
+                if(velocity)throw Error('Coasting to a stop')
+                // Drive over a real crest at three render rates, without a ramp.
+                const originalYaw=yaw
+                for(const hz of [30,60,144]){
+                    s.x=570;s.y=300;yaw=Math.atan2(128,62);ride.y=null;velocity=45
+                    keys={w:true,shift:true}
+                    let flight=0,peak=0
+                    for(let frame=0;frame<5*hz;frame++){
+                        for(let i=0;i<3;i++)update(1/(3*hz))
+                        carHeight(1/hz)
+                        if(ride.air>.05){flight+=1/hz;peak=Math.max(peak,ride.air)}
+                        else if(flight&&ride.air===0)break
+                    }
+                    if(peak<5||flight<1.6||flight>2.5||ride.air)throw Error('Hill jump '+hz+' '+peak+' '+flight)
+                    const before=velocity,angle=yaw
+                    driveCar(1,-1,.03)
+                    if(velocity>=before||yaw===angle)throw Error('Landing controls')
+                    steerNow=ride.side=0
+                }
+                ;[s.x,s.y]=s.carAt;yaw=originalYaw;ride.y=null;velocity=0;keys={}
                 // Straight ahead from the parking space must lead to the road, not into the sea.
                 if(!s.car)throw Error('car')
                 keys.w=true
