@@ -76,6 +76,9 @@ def collect():
         lines[text] = "Vello"
     for text in re.findall(r'b\.name \+ " • ([^"]+)"', town):
         lines[text] = "Vello"
+    # Later stories: `add` lets whoever made the offer speak the ending too.
+    for speaker, ending in re.findall(r'^  add\("[^"]*".*?"(\w+) • .*?^    \], "([^"]+)"\);', read("saarelood.js"), re.M | re.S):
+        lines[ending] = speaker
     # "Name • text", also when the text contains the name of a place.
     for speaker, text, rest in re.findall(r'"(\w+) • ([^"]*)"(?: \+ pick\.name \+ "([^"]*)")?', sources):
         if speaker == "Album":

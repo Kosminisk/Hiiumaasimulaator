@@ -223,6 +223,8 @@ def test_tour():
         assert ev("!wide && !phone && !mapOpen && !pointerLockTest.punches && pointerLockTest.calls === 1"), (
             "Activating or clicking during mouse lock must not punch, zoom, or open a HUD overlay"
         )
+        # The clicks above moved the locked mouse. Start from straight ahead.
+        ev("orbitLook.azimuth = orbitLook.pitch = orbitLook.toAzimuth = orbitLook.toPitch = 0")
         ev("moveFreeMouse(262); finishLook()")
         assert ev("orbitLook.azimuth > 1.53 && orbitLook.azimuth < 1.62 && Math.abs(yaw) < .01"), (
             "Relative mouse movement with no button held must turn the camera, not the idle hero"
