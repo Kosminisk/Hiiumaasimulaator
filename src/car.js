@@ -111,7 +111,8 @@ function e36(colour, plate) {
     shell = new T.Group();
   car.add(shell);
   const P = carParts;
-  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.42, metalness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.05, envMapIntensity: 0.85 });
+  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.36, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1 });
+  detailMaterials();
   const lerp = (a, b, t) => a + (b - a) * t;
   const curve = (points, z) => {
     for (let i = 1; i < points.length; i++)
@@ -204,7 +205,7 @@ function e36(colour, plate) {
     for (const f of [-1, 1])
       patchMesh(shell, material, 8, 8, (u, v) => cabin(f, lerp(a, b, u), lerp(lo, hi, v), out));
   };
-  strip(P.glass, 0, 1, 0, 1, 0);
+  strip(clearGlass, 0, 1, 0, 1, 0);
   strip(paint, 0, 0.05, 0, 1, 0.008);
   strip(paint, 0.79, 1, 0, 1, 0.008);
   strip(paint, 0, 1, 0.94, 1, 0.008);
@@ -218,8 +219,10 @@ function e36(colour, plate) {
         x = lerp(x0, x1, u);
       return [x * w, y + lift + (1 - x * x) * 0.03 * h, z + bow * (1 - x * x) * (1 - h * 0.45)];
     });
-  pane(0, -0.12, P.glass, -1, 1, 0, 1);
-  pane(1, 0.11, P.glass, -1, 1, 0, 1);
+  pane(0, -0.12, clearGlass, -1, 1, 0, 1);
+  pane(1, 0.11, clearGlass, -1, 1, 0, 1);
+  const room = { belt: 0.94, roof: 1.34, dash: -0.6, front: 0.2, rear: 0.94, back: 1.4, w: 0.68 };
+  carInterior(shell, room);
   for (const [t, bow] of [[0, -0.12], [1, 0.11]]) {
     pane(t, bow, paint, -1, -0.91, 0, 1, 0.006);
     pane(t, bow, paint, 0.91, 1, 0, 1, 0.006);
@@ -310,6 +313,19 @@ function e36(colour, plate) {
       model(b, g, k % 2 ? P.white : P.blue, 0, 0.004, 0);
     }
   };
+  // Gaps around the bonnet and the boot lid, wheel housings and aerial.
+  const skin = (a, z) => [a * flank(z, shoulder(z)), lerp(shoulder(z), top(z), Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 5))) + (1 - a * a) * 0.018 + (z < -0.7 ? 0.012 * Math.exp(-(((Math.abs(a) - 0.45) / 0.1) ** 2)) : 0), z];
+  const run = (n, fn) => Array.from({ length: n + 1 }, (_, i) => skin(...fn(i / n)));
+  for (const f of [-1, 1]) {
+    seam(shell, run(16, (q) => [f * 0.87, lerp(-2.12, -0.9, q)]));
+    seam(shell, run(8, (q) => [f * 0.86, lerp(1.62, 2.17, q)]));
+    for (const z of AXLES) wheelArch(shell, f * 0.68, 0.31, z, 0.372);
+    // Clear lens over both round lamps.
+    model(shell, rounded(0.36, 0.135, 0.012, 0.02), cabinTone.lens, f * 0.395, 0.645, -2.262).rotation.y = f * -0.1;
+  }
+  seam(shell, run(18, (q) => [lerp(-0.87, 0.87, q), -2.12]));
+  seam(shell, run(18, (q) => [lerp(-0.86, 0.86, q), 1.62]));
+  rod(shell, P.trim, [0.42, 0.95, 1.72], [0.46, 1.42, 1.98], 0.005);
   badge(0, 0.792, -2.16, -0.4);
   badge(0, 0.9, 2.268, pi / 2);
   compact(shell);
@@ -370,7 +386,7 @@ function e36(colour, plate) {
     }),
   );
   contact(car, 2.15, 4.9, 0.85);
-  car.userData = { wheels: wheelSet, shell, look: [colour, plate] };
+  car.userData = { wheels: wheelSet, shell, look: [colour, plate], driver: carDriver(car, room, plate.charCodeAt(0) + plate.length) };
   scene.add(car);
   return car;
 }
@@ -663,6 +679,7 @@ function engineSound() {
 }
 let lastSpot = null;
 function updateCars(dt) {
+  showDrivers();
   vehicleTick(dt);
   engineSound();
   if (s.car) {

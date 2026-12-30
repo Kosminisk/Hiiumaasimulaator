@@ -306,7 +306,11 @@ function makeHeights() {
       let near = 1e9;
       for (const [a, b] of places)
         near = Math.min(near, Math.hypot(a - x, b - z));
+      for (const [a, b, extra] of flatSpots)
+        near = Math.min(near, Math.hypot(a - x, b - z) + 8 - extra * 1.5);
       const flat = smooth(44, 100, near);
+      // The hill of crosses keeps its hill, only the trees give way.
+      near = Math.min(near, Math.hypot(landmarks[4].at[0] - x, landmarks[4].at[1] - z) + 8);
       let h = c < 0 ? Math.max(-4, SEA + c * 0.12) : Math.min(0, SEA + c * 0.1);
       const hill = Math.max(0, fbm(x / 130 + 3, z / 130 + 8, 3) - 0.36) * 27;
       h += hill * smooth(12, 70, c) * flat;
@@ -737,6 +741,8 @@ function makeRoads() {
             wall < 0.63 ||
             offRoad(u, v) < 5.4 ||
             sample(shoreGap, u, v) < 8 ||
+            Math.hypot(u - jailhouse[0], v - jailhouse[1]) < 44 ||
+            obstacles.some(([p, q, w, d]) => Math.abs(p - u) < w + 1 && Math.abs(q - v) < d + 1) ||
             places.some(([p, q]) => Math.hypot(p - u, q - v) < 44)
           )
             continue;
@@ -775,6 +781,8 @@ function makeRoads() {
     if (
       sample(shoreGap, x, z) < -3 ||
       offRoad(x, z) < 6 ||
+      paved(x, z) ||
+      obstacles.some(([p, q, e, f]) => Math.abs(p - x) < e + w && Math.abs(q - z) < f + w) ||
       places.some(([p, q]) => Math.hypot(p - x, q - z) < 30)
     )
       continue;

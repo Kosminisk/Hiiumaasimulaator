@@ -299,7 +299,7 @@ function clearPolice() {
 }
 function busted() {
   const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-  const fine = Math.ceil(stars) * 10;
+  const fine = Math.ceil(stars) * 10, level = Math.ceil(stars);
   s.money -= fine;
   clearPolice();
   failDrive("");
@@ -308,6 +308,7 @@ function busted() {
   route = [];
   showOfficer(patrol);
   say("Kinni peetud! Trahv " + fine + " €  •  Sul on " + s.money + " €");
+  if (level > 1) sendToJail(level);
   save();
 }
 function updatePolice(dt) {
@@ -666,6 +667,7 @@ function driveSave(g) {
     given: count(g.given, 0, 1e6),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),
+    jail: count(Math.floor(g.jail), 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: count(g.story, 0, storyDrives.length),

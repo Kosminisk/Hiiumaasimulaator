@@ -2,7 +2,7 @@
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
 function paved(x, z) {
   return (
-    Math.abs(x - lot[0]) < lot[2] + 0.4 && Math.abs(z - lot[1]) < lot[3] + 0.4
+    [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
   );
 }
 const gable = (() => {
@@ -352,6 +352,7 @@ function town() {
       }
   });
   bench(beggars[0].x + 0.4, beggars[0].z - 0.9);
+  makeVillages();
 }
 
 // ---- People ----

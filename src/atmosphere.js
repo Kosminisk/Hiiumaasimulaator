@@ -315,6 +315,7 @@ const { setupAtmosphere, atmosphereTick, islandTime } = (() => {
       scene.fog.density =
         (lite ? 0.0062 : 0.0042) + 0.003 * cover + 0.009 * mist;
       sky.position.copy(camera.position);
+      scene.userData.sky = sky;
       u.daylight.value = daylight;
       u.sunset.value = dusk;
       u.overcast.value = Math.max(cover, mist * 0.54);
