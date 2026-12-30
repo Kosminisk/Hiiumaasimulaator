@@ -33,6 +33,8 @@ Kõik pildid on tehtud mängus.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
 
+Uuemate [väljalasete](https://github.com/maidla63/Hiiumaasimulaator/releases) juurest leiad ka ZIP-paki, kus Windowsi ja brauseri failid on koos kontrollsummadega.
+
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
 Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada menüüs **Esc → Graafika → Näita introt**. Säästlikus ja 2D-vaates kuvatakse ainult tiitel.
