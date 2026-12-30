@@ -15,10 +15,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install playwright ziglang==0.13.0
-      - run: python -m playwright install --with-deps chromium
       - name: Check that Hiiumaa.html matches its sources
         run: python3 pack.py && git diff --exit-code -- Hiiumaa.html
       - name: Play through the game
+        env:
+          CHROMIUM: /usr/bin/google-chrome
         run: python3 test_game.py
       - name: Build the Windows EXE
         run: ZIG="python -m ziglang" sh build.sh
