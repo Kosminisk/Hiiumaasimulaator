@@ -491,9 +491,9 @@ function leaveCar() {
   save();
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
-  steerNow = 0;
+  steerNow = ride.stuck = 0;
   lastSpot = null;
   Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
 }
