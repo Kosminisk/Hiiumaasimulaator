@@ -38,6 +38,8 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 
 Vajuta **O** ja jõuad Selveri vastas asuvale müügiplatsile. Kui oled autos, välju G-ga. Vajuta kohapeal **O**, vaata pöörlevaid mudeleid nooltega **← →** ja osta **Enteriga**. Esc sulgeb poe. Varem ostetud rolleri saad poes tasuta uuesti valida. **L** toob valitud rolleri sinu juurde ja **B** vahetab selle jalgratta vastu.
 
+Poevaates on müügiplatsile pargitud auto peidetud, et see ei varjaks rollerit. Poest väljudes leiad auto samast kohast.
+
 | Roller | Mänguraha | Tippkiirus mängus |
 | --- | ---: | ---: |
 | Aprilia SR 50 | 35 € | 65 km/h |

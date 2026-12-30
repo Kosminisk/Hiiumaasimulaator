@@ -646,8 +646,10 @@ function updateCars(dt) {
   }
   tyreSmoke(dt);
   lastSpot = [s.x, s.y];
-  myCar.visible = s.car || dist(s.carAt[0], s.carAt[1]) < 260;
-  for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200;
+  // The dealer's automatic stop is directly in front of the preview camera.
+  const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;
+  myCar.visible = s.car || (dist(s.carAt[0], s.carAt[1]) < 260 && !inShopView(myCar));
+  for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200 && !inShopView(car);
   for (const t of traffic) {
     const [x, z, dx, dz] = along(smoothRoads[0], t.at),
       px = x - dz * 1.6 * t.way,
