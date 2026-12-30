@@ -135,7 +135,7 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Tupikteed.** Sinine T-märk hoiatab tee lõpu eest. Punavalgete tõkete ja vilkurite juures pööra tagasi. Rambi peale sõida madalast otsast.
 - **Trahv missiooni ajal.** Saad jätkata samast kohast ja sama sõidukiga. Aeg jookseb edasi. Kui ülesanne nõuab politsei eest põgenemist, algab tagaajamine üheksa sekundi pärast uuesti.
 - **Automaatsõit.** Auto ja rolleri spidomeeter näitab kiirust ka automaatsõidu ajal.
-- **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale.
+- **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale. Autode omavaheline kokkupõrge arvestab kummagi kere pikkust, laiust ja pöördenurka. Külgriive korral ei kao kogu edasiliikumise hoog.
 - **Hüpped.** Rambi servalt läheb auto õhku ka väiksel kiirusel. Laugelt künkalt hüppamiseks võta hoogu. Rooli ja pidurda uuesti pärast maandumist.
 - **Autod.** Sinu punane BMW E36 seisab Selveri parklas. BMW kiirendus väheneb kiiruse kasvades. Täisgaasiks hoia korraga all W ja Shift. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad iga tähe eest 10 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
 - **Triiv.** Hoia kurvis Shifti ja W-d või tõmba Tühikuga käsipidurit, siis tuleb auto taga lahti. Keera vastu, et see tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 1 €, ühe triivi eest saab kuni 10 €. Rekord on kaardil.

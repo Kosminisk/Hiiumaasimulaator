@@ -594,6 +594,17 @@ with sync_playwright() as pw:
                 for(let i=0;i<4;i++)islandKey('j')
                 if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
                 s.car=false
+                // Vehicle bodies use oriented outlines, not a circle around the centre.
+                const ownHull=vehicleFootprint(myCar,754,270,0)
+                const van=findPlate('612 KAU')
+                const vanNose=vehicleFootprint(van,754,265.45,0)
+                const nose=vehicleContact(ownHull,vanNose)
+                if(!nose||nose.nz<.99||nose.depth<=0)throw Error('Van nose overlap missed')
+                if(vehicleContact(ownHull,vehicleFootprint(van,756.27,270,0)))throw Error('False hit next to the van')
+                const turnVan=vehicleContact(ownHull,vehicleFootprint(van,756.27,270,pi/2))
+                if(!turnVan||turnVan.nx>-.99)throw Error('Rotated van not detected')
+                const separated={...ownHull,x:ownHull.x+turnVan.nx*(turnVan.depth+.025),z:ownHull.z+turnVan.nz*(turnVan.depth+.025)}
+                if(vehicleContact(separated,vehicleFootprint(van,756.27,270,pi/2)))throw Error('Vehicle separation left an overlap')
                 // No building or parked car stands on the asphalt.
                 for(const [x,z,w,d] of obstacles)for(const a of [-1,0,1])for(const b of [-1,0,1])
                     if(offRoad(x+a*w,z+b*d)<3)throw Error('On the road: '+x+' '+z)

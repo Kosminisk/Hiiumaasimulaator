@@ -11385,34 +11385,76 @@ const storyPlates = storyDrives.flatMap((d) => d.steps.map((p) => p.take).filter
 function findPlate(plate) {
   return [myCar, ...parked, ...traffic.map((t) => t.car)].find((c) => c.userData.look[1] === plate);
 }
+// Half-extents from the body models, excluding wheel-turn and visual effects.
+const bmwFootprints = {
+  e36: [.90, 2.23], e46: [.93, 2.20], e60: [.97, 2.37],
+  e92: [.94, 2.27], z3: [.94, 2.07],
+};
+function vehicleFootprint(car, x = car.position.x, z = car.position.z, heading = -car.rotation.y) {
+  const kit = car.userData.kit, kind = car.userData.look?.[2];
+  const [width, length] = kit?.bike ? [.39, kit.base / 2 + kit.wheel + .08] :
+    kit?.W && kit?.L ? [kit.W + .045, kit.L + .045] :
+    bmwFootprints[kind] || bmwFootprints.e36;
+  const c = cos(heading), s = sin(heading);
+  return { x, z, width, length, side: [c, s], forward: [s, -c] };
+}
+function vehicleContact(a, b) {
+  const dx = a.x - b.x, dz = a.z - b.z;
+  let depth = Infinity, nx = 0, nz = 0;
+  // Separating-axis test. The shallowest shared projection is the contact
+  // normal: a bumper blocks forward travel, while a side swipe can slide.
+  for (const [x, z] of [a.side, a.forward, b.side, b.forward]) {
+    const radius = (body) =>
+      body.width * Math.abs(body.side[0] * x + body.side[1] * z) +
+      body.length * Math.abs(body.forward[0] * x + body.forward[1] * z);
+    const gap = dx * x + dz * z, overlap = radius(a) + radius(b) - Math.abs(gap);
+    if (overlap <= 0) return null;
+    if (overlap < depth) {
+      depth = overlap;
+      const sign = gap < 0 ? -1 : 1;
+      nx = x * sign;
+      nz = z * sign;
+    }
+  }
+  return { nx, nz, depth };
+}
 let bumpAt = 0;
 function carBumps() {
-  // Cars push back instead of passing through each other.
   if (!s.car) return;
-  for (const car of [...traffic.map((t) => t.car), ...cops.filter((c) => c.on).map((c) => c.car)]) {
-    const dx = s.x - car.position.x, dz = s.y - car.position.z, d = Math.hypot(dx, dz);
-    if (d > 2.7 || !d) continue;
-    const x = s.x + (dx / d) * (2.75 - d), z = s.y + (dz / d) * (2.75 - d);
+  const body = vehicleFootprint(myCar, s.x, s.y, yaw);
+  const contact = (car, moving) => {
+    if (!car || car === myCar || Math.abs(body.x - car.position.x) > 5.6 ||
+        Math.abs(body.z - car.position.z) > 5.6) return;
+    if (ride.air > .2 && myCar.position.y > car.position.y + (car.userData.kit?.roof || 1.4)) return;
+    const hit = vehicleContact(body, vehicleFootprint(car));
+    if (!hit) return;
+    const { nx, nz, depth } = hit;
+    const x = s.x + nx * (depth + .025), z = s.y + nz * (depth + .025);
     if (inside(x, z) && !blocked(x, z)) {
-      s.x = x;
-      s.y = z;
+      body.x = s.x = myCar.position.x = s.carAt[0] = x;
+      body.z = s.y = myCar.position.z = s.carAt[1] = z;
     }
-    // Resolve only the closing velocity along the contact normal. Glancing
-    // impacts preserve forward motion, and separating cars do not bounce twice.
-    const forward = (dx*sin(yaw)-dz*cos(yaw))/d, lateral = (dx*cos(yaw)+dz*sin(yaw))/d;
-    const closing = -(velocity*forward + ride.side*lateral);
-    if (closing<=0) continue;
-    const impulse = closing*(closing>6 ? 1.16 : 1);
-    velocity += impulse*forward;
-    ride.side += impulse*lateral;
-    ride.push = -Math.min(16,closing);
-    if (clock - bumpAt > 3 && closing > 9) {
+    const forward = nx * body.forward[0] + nz * body.forward[1];
+    const lateral = nx * body.side[0] + nz * body.side[1];
+    const closing = -(velocity * forward + ride.side * lateral);
+    if (closing <= 0) return;
+    const impulse = closing * (moving && closing > 6 ? 1.16 : 1);
+    velocity += impulse * forward;
+    ride.side += impulse * lateral;
+    ride.push = -Math.min(16, closing);
+    if (moving && clock - bumpAt > 3 && closing > 9) {
       bumpAt = clock;
       bell();
       if (car.userData.police) crime(1, "Politseiauto on mõlkis!");
       else crime(1, "Avarii! Keegi helistas politseisse.");
     }
-  }
+  };
+  for (const { car } of traffic) contact(car, true);
+  for (const patrol of cops) if (patrol.on) contact(patrol.car, true);
+  // Mission cars parked on the exact objective retain their existing exception.
+  for (const car of parked)
+    if (car.userData.wall && obstacles.includes(car.userData.wall)) contact(car, false);
+  if (z3Route?.car) contact(z3Route.car, false);
 }
 
 // ---- Police ----
