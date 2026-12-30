@@ -37,7 +37,7 @@ jobs:
   publish:
     needs: check
     if: >-
-      github.repository == 'Kosminisk/Hiiumaasimulaator' &&
+      github.repository_id == '1518095621' &&
       (github.event_name == 'push' ||
        (github.event.pull_request.base.ref == 'main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&

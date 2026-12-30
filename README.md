@@ -5,8 +5,8 @@
 <p align="center"><b>Avatud maailma mäng Hiiumaast. Sõida, lenda, ratsuta ja päästa Selveri külmikud.</b></p>
 
 <p align="center">
-<a href="https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe"><b>Laadi alla Windowsile</b></a> &nbsp;·&nbsp;
-<a href="https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html"><b>Laadi alla brauserimäng</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/maidla63/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe"><b>Laadi alla Windowsile</b></a> &nbsp;·&nbsp;
+<a href="https://github.com/maidla63/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html"><b>Laadi alla brauserimäng</b></a> &nbsp;·&nbsp;
 <a href="docs/mangujuhend.md"><b>Mängujuhend</b></a>
 </p>
 

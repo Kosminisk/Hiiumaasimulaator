@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   release:
-    if: github.repository == 'maidla63/Hiiumaasimulaator'
+    if: github.repository_id == '1518095621'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
