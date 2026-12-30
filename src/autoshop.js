@@ -6,7 +6,7 @@ const bmwShop = [
   { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: 440, paint: "Jäävalge" },
   { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: 355, paint: "Grafiithall" },
   { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: 95, paint: "Metsaroheline" },
-  { kind: "passat", name: "Volkswagen Passat", plate: "190 VW", colour: 0x69374a, price: 145, paint: "Bordoopunane" },
+  { kind: "passat", name: "VW Passat 1.9 TDI", plate: "190 VW", colour: 0x85898d, price: 145, paint: "Metallikhall" },
 ];
 let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };

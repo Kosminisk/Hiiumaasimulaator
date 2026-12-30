@@ -641,6 +641,50 @@ function tyreSmoke(dt) {
     p.m.material.opacity = Math.max(0, 0.42 - p.age * 0.47);
   }
 }
+// A small ring of reusable soot sprites shares the soft tyre smoke texture.
+// Keep each puff in world space after it leaves the moving tailpipe.
+const soot = { pool: [], next: 0, wait: 0 };
+function dieselThrottle() {
+  return s.car && myCar.userData.kit?.diesel && !keys[" "] &&
+    ((velocity >= 0 && (keys.w || keys.arrowup)) || (velocity <= 0 && (keys.s || keys.arrowdown)));
+}
+function dieselSmoke(dt) {
+  const pulling = dieselThrottle();
+  if (pulling && !soot.pool.length) {
+    for (let i = 0; i < 22; i++) {
+      const m = new T.Sprite(new T.SpriteMaterial({
+        map: puffs[0].m.material.map, color: 0x161518, transparent: true, depthWrite: false,
+      }));
+      m.visible = false;
+      scene.add(m);
+      soot.pool.push({ m, age: 1 });
+    }
+  }
+  for (const p of soot.pool) {
+    if (!p.m.visible) continue;
+    p.age += dt;
+    if (p.age >= 0.95) { p.m.visible = false; continue; }
+    p.m.position.x += dt * p.dx;
+    p.m.position.z += dt * p.dz;
+    p.m.position.y += dt * (0.32 + p.age * 0.6);
+    p.m.scale.setScalar(0.23 + p.age * 1.54);
+    p.m.material.opacity = p.density * (1 - p.age / 0.95) ** 2;
+  }
+  if (!pulling) { soot.wait = 0; return; }
+  soot.wait -= dt;
+  if (soot.wait > 0) return;
+  const p = soot.pool[soot.next], { shell, outlet } = myCar.userData;
+  soot.next = (soot.next + 1) % soot.pool.length;
+  soot.wait += keys.shift ? 0.045 : 0.07;
+  p.age = 0;
+  p.density = keys.shift ? 0.88 : 0.62;
+  p.dx = -sin(yaw) * 1.8 + Math.random() - 0.5;
+  p.dz = cos(yaw) * 1.8 + Math.random() - 0.5;
+  shell.localToWorld(p.m.position.copy(outlet));
+  p.m.scale.setScalar(0.23);
+  p.m.material.opacity = p.density;
+  p.m.visible = true;
+}
 function carHeight(dt) {
   // Sample the climb even if a slow frame carries us across a crest or a ramp.
   const dx = s.x - ride.x, dz = s.y - ride.z;
@@ -678,6 +722,31 @@ function carHeight(dt) {
   ride.z = s.y;
   return ride.y - ground(s.x, s.y);
 }
+// Two combustion pulses per revolution. The first oscillator supplies the
+// exhaust thump, the second the sharp injector clatter, the third the crank.
+function dieselSound() {
+  const now = audioCtx.currentTime, speed = Math.abs(velocity);
+  if (!engine.diesel) {
+    const real = new Float32Array(33), imag = new Float32Array(33);
+    for (let h = 1; h <= 32; h++) {
+      real[h] = Math.exp(-h * 0.12);
+      imag[h] = Math.sin(h * 0.57) * Math.exp(-h * 0.18);
+    }
+    engine.pulse ??= audioCtx.createPeriodicWave(real, imag);
+    engine.notes[0][0].type = "triangle";
+    engine.notes[1][0].setPeriodicWave(engine.pulse);
+    engine.notes[2][0].type = "sine";
+    engine.diesel = true;
+  }
+  const load = dieselThrottle() ? (keys.shift ? 1 : 0.7) : 0;
+  const gear = velocity < 0 ? 0 : speed < 8 ? 0 : speed < 15 ? 1 : speed < 23 ? 2 : speed < 33 ? 3 : 4;
+  const rpm = Math.min(4650, Math.max(880 + 540 * load, speed * [425, 246, 163, 115, 86][gear]));
+  const firing = rpm / 30;
+  for (const [i, ratio] of [1, 2, 0.5].entries())
+    engine.notes[i][0].frequency.setTargetAtTime(firing * ratio, now, 0.075);
+  engine.filter.frequency.setTargetAtTime(810 + load * 900 + rpm * 0.13, now, 0.07);
+  engine.gain.gain.setTargetAtTime(0.031 + load * 0.022, now, 0.07);
+}
 function engineSound() {
   const scooter = ridingScooter();
   if (!s.car && !scooter && !craft?.tone) {
@@ -700,6 +769,12 @@ function engineSound() {
       filter.type = "lowpass";
       filter.connect(gain).connect(audioGroups.engine);
       engine = { gain, filter, notes };
+    }
+    if (s.car && !craft && myCar.userData.kit?.diesel) return dieselSound();
+    if (engine.diesel) {
+      for (const [o] of engine.notes) o.type = "sawtooth";
+      engine.filter.frequency.cancelScheduledValues(audioCtx.currentTime);
+      engine.diesel = false;
     }
     // Five gears: the note climbs, then drops on each change.
     const v = Math.abs(velocity) / 10,
@@ -764,6 +839,7 @@ function updateCars(dt) {
     ride.side = 0;
   }
   tyreSmoke(dt);
+  dieselSmoke(dt);
   lastSpot = [s.x, s.y];
   // The dealer's automatic stop is directly in front of the preview camera.
   const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;

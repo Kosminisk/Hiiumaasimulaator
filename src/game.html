@@ -1239,7 +1239,7 @@
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
       const caught = blocked(s.x, s.y);
-      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b)) &&
+      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
         !rampBlocks(s.x, s.y, a, b, s.car ? 0.95 : 0.25);
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.

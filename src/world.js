@@ -407,6 +407,7 @@ function renderWorld(dt) {
   sun.target.position.set(sx, sy, sz);
   sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
   updateCars(dt);
+  updateZ3Route(dt);
   animatePlayer(dt);
   if (!heroControlsLocked()) poseHands(dt);
   animateScooters(dt);
@@ -598,6 +599,7 @@ function setupWorld() {
   makeHero();
   makeCops();
   makeMissions();
+  setupZ3Route();
   setupLiida();
   setupAngling();
   makePhone();

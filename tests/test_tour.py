@@ -45,6 +45,17 @@ def test_tour():
             yaw = camYaw = -pi/2
             updateCars(1/60)
         }""")
+        assert ev("""() => {
+            const saved=s.islandSeconds, r=z3Route
+            const at=h=>{s.islandSeconds=(h+24-15-1/3)*25;updateZ3Route(0)}
+            at(21.99)
+            const ready=r.parked && obstacles.includes(r.wall) && !r.car.userData.driver.visible
+            at(23)
+            const out=!r.parked && !obstacles.includes(r.wall) && r.car.userData.driver.visible && r.car.position.x>800
+            at(6.01)
+            s.islandSeconds=saved
+            return ready && out && r.parked && r.car.position.z===247.8
+        }""")
         before = ev("s.money")
         press("n")
         assert ev("intro?.name === 'Liis' && drive?.step === 0")
@@ -217,6 +228,8 @@ def test_tour():
             start = ev("[s.x, s.y]")
             page.keyboard.down("w")
             ev("advanceTour(18)")
+            if kind == "passat":
+                assert ev("myCar.userData.look[0]===0x85898d && engine.diesel && soot.pool.some(p=>p.m.visible)")
             page.keyboard.up("w")
             assert ev("start => velocity > 0 && dist(...start) > .05", start), kind
             page.keyboard.down("s")

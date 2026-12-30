@@ -13,7 +13,7 @@ const dealerFleet = {
     glass: [[.067, .453], [.495, .793], [.825, .933]],
   },
   passat: {
-    name: "Volkswagen Passat", top: 37, pull: 5.5, base: 2.703, tone: .77, wheel: .314,
+    name: "Volkswagen Passat 1.9 TDI", diesel: true, top: 37, pull: 5.5, base: 2.703, tone: .77, wheel: .314,
     L: 2.345, W: .875, belt: .95, nose: .798, tail: .96, roof: 1.5,
     axles: [-1.39, 1.313], cab: [-1.195, -.48, 1.82, 2.165],
     glass: [[.064, .397], [.44, .727], [.759, .95]],
@@ -43,6 +43,7 @@ const fleetSpots = [
 function vehicle([colour, plate, kind]) {
   const spec = Object.hasOwn(fleet, kind) ? fleet[kind] : Object.hasOwn(dealerFleet, kind) ? dealerFleet[kind] : null;
   if (!spec) return e36(colour, plate);
+  if (spec.diesel && colour === 0x69374a) colour = 0x85898d; // Previous dealer paint.
   const build = { e36, e46: coupe46, e60: sedan60, e92: coupe92 }[kind];
   const car = build ? build(colour, plate) : spec.bike ? twoWheeler(colour, plate, kind, spec) : plainCar(colour, plate, spec);
   car.userData.look = [colour, plate, kind];
@@ -227,8 +228,15 @@ function plainCar(colour, plate, k) {
     });
     if (k.bed) model(shell, rounded(0.09, 0.05, 1.3, 0.02), P.chrome, f * (W + 0.03), sill - 0.02, -0.1);
   }
-  const pipe = model(shell, trunk, P.chrome, -W * 0.6, sill + 0.02, L + 0.03, 0.028, 0.16, 0.028);
-  pipe.rotation.x = pi / 2;
+  let outlet;
+  if (k.diesel) {
+    outlet = new T.Vector3(-W * 0.6, sill - 0.035, L + 0.161);
+    model(shell, trunk, P.chrome, outlet.x, outlet.y, outlet.z - 0.12, 0.039, 0.24, 0.039).rotation.x = pi / 2;
+    model(shell, trunk, P.dark, outlet.x, outlet.y, outlet.z, 0.033, 0.004, 0.033).rotation.x = pi / 2;
+  } else {
+    const pipe = model(shell, trunk, P.chrome, -W * 0.6, sill + 0.02, L + 0.03, 0.028, 0.16, 0.028);
+    pipe.rotation.x = pi / 2;
+  }
   bone(shell, P.trim, [W * 0.75, belt, cab[0] - 0.1], [W * 0.72, belt + 0.62, cab[0] + 0.2], 0.005);
   for (const f of [-1, 1]) {
     const lampY = deck(-L) - 0.14, tailY = deck(L) - 0.18, x = W * 0.72;
@@ -301,7 +309,7 @@ function plainCar(colour, plate, k) {
     return { steer: z < 0 ? steer : null, wheel: k.square || k.blind ? plainWheel(steer, R, f) : alloyWheel(steer, R, f, k.bed ? 0.13 : 0.105, k.bed ? 6 : 8) };
   }));
   contact(car, W * 2.5, L * 2.25, 0.85);
-  car.userData = { wheels, shell, driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
+  car.userData = { wheels, shell, outlet, driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;

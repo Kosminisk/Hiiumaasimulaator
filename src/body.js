@@ -175,7 +175,7 @@ function startHeroFall(dx, dz, strength, hard) {
 
 function heroFallClear(x, z) {
   if (!dryGround(x, z) || blocked(x, z)) return false;
-  for (const car of [myCar, ...parked, ...traffic.map(({ car }) => car)]) {
+  for (const car of [myCar, z3Route?.car, ...parked, ...traffic.map(({ car }) => car)]) {
     if (!car) continue;
     const dx = x - car.position.x, dz = z - car.position.z;
     if (Math.abs(dx) > 3.2 || Math.abs(dz) > 3.2) continue;

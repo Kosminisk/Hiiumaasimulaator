@@ -125,3 +125,5 @@ Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad p�
 </table>
 
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)
+
+Joonase helesinine BMW Z3 seisab kell 06–22 Selveri parklas. Öösel sõidab ta Heltermaa, Käina ja Sõru kaudu tagasi Kärdlasse. Autopoe hall Volkswagen Passat 1.9 TDI teeb diislihäält ja kiirendades tuleb summutist tahma.
