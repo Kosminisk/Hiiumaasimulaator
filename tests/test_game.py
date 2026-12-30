@@ -276,6 +276,29 @@ with sync_playwright() as pw:
                     updatePolice(.02)
                 }
                 if(stars||s.money!==15)throw Error('Escape')
+                // A fine keeps the timed delivery active and the player at the wheel.
+                newGame()
+                s.car=true;[s.x,s.y]=s.carAt
+                startDrive(storyDrives[0],"story")
+                updateMissions(.02)
+                drive.left=21;stars=1;ride.side=3;ride.spin=.5
+                busted();updateMissions(.1)
+                if(!s.car||stars||ride.side||ride.spin||s.money!==-7||drive?.step!==1||Math.abs(drive.left-20.9)>.001)throw Error('Interrupted delivery')
+                ;[s.x,s.y]=driveTarget()
+                updateMissions(.02)
+                if(drive||s.story!==1||s.money!==8)throw Error('Delivery after fine')
+                // During the escape objective, a fine grants a head start, never a free pass.
+                s.story=4
+                startDrive(storyDrives[s.story],"story")
+                nextStep()
+                busted()
+                for(let i=0;i<80;i++)updateMissions(.1)
+                if(stars||drive?.step!==1||s.money!==-12)throw Error('Chase grace period')
+                for(let i=0;i<12;i++)updateMissions(.1)
+                if(stars!==2||drive?.step!==1||s.money!==-12)throw Error('Chase restart')
+                clearPolice();updateMissions(.02)
+                if(drive?.step!==2)throw Error('Escape after fine')
+                newGame()
                 // Police charge the full fine even with an empty wallet or debt.
                 for (const [balance,wanted,expected] of [[0,1,-10],[-10,2,-30],[3,3,-27]]) {
                     s.money=balance;stars=wanted

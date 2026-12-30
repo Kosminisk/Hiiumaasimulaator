@@ -302,9 +302,11 @@ function busted() {
   const fine = Math.ceil(stars) * 10;
   s.money -= fine;
   clearPolice();
-  failDrive("");
-  if (s.car) leaveCar();
+  // Keep the current job, vehicle and remaining time. Paying is not an escape.
+  if (drive?.steps[drive.step].lose) drive.retryChase = 9;
+  if (!drive && s.car) leaveCar();
   velocity = 0;
+  ride.side = ride.spin = 0;
   route = [];
   showOfficer(patrol);
   say("Kinni peetud! Trahv " + fine + " €  •  Sul on " + s.money + " €");
@@ -582,7 +584,16 @@ function updateMissions(dt) {
   });
   let done;
   if (step.take) done = s.car && myCar.userData.look[1] === step.take;
-  else if (step.lose) done = stars === 0;
+  else if (step.lose) {
+    if (drive.retryChase > 0) {
+      drive.retryChase -= dt;
+      if (drive.retryChase <= 0) {
+        stars = Math.max(stars, step.stars || 1);
+        calm = held = 0;
+        copDue = clock;
+      }
+    } else done = stars === 0;
+  }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else done = dist(...goal) < (step.stop ? 9 : 11) && (!step.car || s.car) && (!step.stop || Math.abs(velocity) < 3);
   if (done) {
