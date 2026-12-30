@@ -310,7 +310,7 @@ function busted() {
   route = [];
   showOfficer(patrol);
   say("Kinni peetud! Trahv " + fine + " €  •  Sul on " + s.money + " €");
-  if (level > 1) sendToJail(level);
+  if (level > 1 && !drive) sendToJail(level);
   save();
 }
 function updatePolice(dt) {

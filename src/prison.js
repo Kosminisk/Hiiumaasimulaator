@@ -1,4 +1,4 @@
-// Kärdla prison. Two or more stars lead here: wait, pay bail or saw through the bars.
+// Kärdla prison. Being caught with two or more stars outside a mission leads here: wait, pay bail or saw through the bars.
 const myCell = [jailhouse[0], jailhouse[1] - 12]; // Middle of the player's cell.
 const prison = { saw: 0, alarm: 0, gate: 0, bars: [myCell[0], myCell[1] + 3, 2.3, 0.35], lamps: [] };
 const bail = 30;
