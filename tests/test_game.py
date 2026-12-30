@@ -355,11 +355,18 @@ with sync_playwright() as pw:
                 for(const kind of Object.keys(fleet)){
                     const car=parked.find(c=>c.userData.look[2]===kind)
                     s.foot=true;[s.x,s.y]=[car.position.x,car.position.z]
+                    // Enter before the next render clears the previous car's jump.
+                    steerNow=1;ride.air=.4;ride.vy=2;ride.side=3;ride.spin=.2
                     takeCar({car,x:s.x,z:s.y,kind:'parked'})
                     if(s.carLook[2]!==kind||!s.car)throw Error('Vehicle '+kind)
-                    ride.air=0
+                    if(velocity||steerNow||ride.air||ride.vy||ride.side||ride.spin)throw Error('Inherited motion '+kind)
                     for(let i=0;i<150;i++)driveCar(0,1,.02)
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
+                    velocity=8;keys={' ':true,shift:true}
+                    for(let i=0;i<100;i++)driveCar(0,1,.02)
+                    if(velocity!==0)throw Error('Throttle overrode handbrake '+kind)
+                    keys={shift:true};driveCar(0,1,.02)
+                    if(velocity<=0)throw Error('Handbrake release '+kind)
                     velocity=12;keys={}
                     for(let i=0;i<110;i++)driveCar(0,-1,.02)
                     if(velocity>=-1)throw Error('Reverse '+kind)

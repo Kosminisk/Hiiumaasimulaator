@@ -10,4 +10,6 @@ Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…
 
 **Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **M** avab kaardi ning **Tab** näitab teisi klahve.
 
+**Tühik** rakendab käsipiduri ka siis, kui hoiad gaasi all. Sõidu jätkamiseks vabasta käsipidur.
+
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)

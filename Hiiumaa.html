@@ -5091,9 +5091,7 @@ function resetCars() {
     car.userData.shell.rotation.x = car.userData.shell.rotation.z = 0;
     turnWheels(car, 0, 0);
   }
-  steerNow = 0;
-  lastSpot = null;
-  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  resetCarMotion();
   myCar = byPlate.get("036 HIU");
   placeCar(myCar, ...carStart);
   parkCar(islandVehicles.car, ...surfAt);
@@ -5188,6 +5186,11 @@ function leaveCar() {
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
 const ride = { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+function resetCarMotion() {
+  steerNow = 0;
+  lastSpot = null;
+  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+}
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
   if (ride.air > 0.12) return; // No grip in the air.
@@ -5200,6 +5203,7 @@ function driveCar(turn, gas, dt) {
   // Opposite throttle brakes to a full stop before engaging the other
   // direction. A held handbrake must never pull a stopped vehicle backwards.
   const changing = velocity * gas < 0;
+  if (brake && !changing) gas = 0;
   let force = 0;
   if (changing) force = gas * 15;
   else if (gas > 0 && !myCar.userData.kit && myCar !== islandVehicles.car) {
@@ -5207,7 +5211,7 @@ function driveCar(turn, gas, dt) {
     const launch = (keys.shift ? 5.4 : 5) + 0.25 * (s.tune || 0);
     force = Math.max(-5, Math.min(launch / (1 + speed * 0.052), (top - speed) * 1.4));
   } else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
-  else if (gas < 0 && !brake) {
+  else if (gas < 0) {
     // Push two-wheelers back at walking pace; cars have a powered reverse.
     const reverse = kit.bike ? 3 : 9;
     force = -(kit.bike ? 4 : 6) * (1 - speed / reverse);
@@ -6224,7 +6228,7 @@ function takeCar(found) {
   }
   s.scooter = false;
   s.car = true;
-  Object.assign(ride, { side: 0, spin: 0, points: 0, held: 0 });
+  resetCarMotion();
   s.foot = false;
   s.ride = false;
   route = [];

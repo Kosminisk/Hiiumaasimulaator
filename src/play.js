@@ -137,7 +137,7 @@ function takeCar(found) {
   }
   s.scooter = false;
   s.car = true;
-  Object.assign(ride, { side: 0, spin: 0, points: 0, held: 0 });
+  resetCarMotion();
   s.foot = false;
   s.ride = false;
   route = [];
