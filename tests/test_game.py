@@ -1376,6 +1376,22 @@ with sync_playwright() as pw:
             assert page.evaluate("s.foot && yaw===pi && camYaw===pi")
         page.keyboard.press("1")
         assert page.evaluate("!s.jail && s.money===11 && prison.bars[2]<0 && dist(jailhouse[0],jailhouse[1]+20)<.1")
+        # A partial, valid-JSON save must boot without discarding healthy progress.
+        page.add_init_script("""localStorage.hiiu1=JSON.stringify({
+            x:null, y:9999, stage:999, car:true, carAt:[null,247.8,0], carLook:{plate:'broken'},
+            seen:null, gems:{}, times:1, money:"cash", story:6,
+            bmws:["e46"], outfits:[0,2], outfit:2, tune:3,
+            journal:{task:12,round:0,seconds:0,finished:[],paint:999}
+        })""")
+        page.reload(timeout=120000)
+        assert page.evaluate("""() => {
+            const p=progress();
+            return !s.car && s.carAt.length===3 && s.carAt[0]===773.6 && s.carAt[1]===247.8 &&
+                dist(754,270)<4 && s.stage===0 && s.seen.length===0 && s.money===3 &&
+                !s.carLook && !s.gems?.length && !s.times && p.task===0 && p.paint===0 &&
+                s.story===6 && s.bmws.includes("e46") && s.outfits.includes(2) &&
+                s.outfit===2 && s.tune===3;
+        }""")
         assert not errors, errors
         print("OK", mode)
         browser.close()
