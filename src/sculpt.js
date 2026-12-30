@@ -204,7 +204,8 @@ function bodyGeo(part, look) {
     for (const f of [-1, 1])
       list.push(
         [tone, [f * 0.086, 0.012, -0.004], [f * 0.088, -0.02, 0.002], 0.017, 0.011, 0.008, 1, 0.6],
-        [hair, [f * 0.018, 0.043, 0.095], [f * 0.052, 0.045, 0.079], 0.0068, 0.0055, 0.004],
+        // The ridge only. The hair of the brows is a separate part, because it moves.
+        [tone, [f * 0.018, 0.043, 0.095], [f * 0.052, 0.045, 0.079], 0.0068, 0.0055, 0.004],
         [hair, [f * 0.07, 0.06, -0.01], [f * 0.075, 0.02, -0.01], 0.034, 0.018, 0.01, 1, 0.75],
       );
     list.push(
@@ -223,7 +224,16 @@ function bodyGeo(part, look) {
     return list;
   });
 }
-function headExtras(head, look) {
+function addBrows(head, look) {
+  return [-1, 1].map((f) => {
+    const brow = model(head, round, look.hair ?? 0x4a3424, f * 0.035, 0.0435, 0.0935, 0.0195, 0.0042, 0.008);
+    brow.rotation.y = f * 0.36;
+    return brow;
+  });
+}
+// Pass brows: false when addLids follows. It adds brows that move.
+function headExtras(head, look, brows = true) {
+  if (brows) addBrows(head, look);
   const lid = new T.Color(look.tone ?? 0xc98f6b).multiplyScalar(0.62).getHex();
   // Eyes, sunglasses and hats stay separate so that they keep sharp edges.
   for (const f of [-1, 1]) {

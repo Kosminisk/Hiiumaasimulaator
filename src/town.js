@@ -458,7 +458,7 @@ function person(x, z, look) {
     flesh(thigh, bodyGeo("thigh", look));
     flesh(shin, bodyGeo("shin", look));
   }
-  headExtras(head, look);
+  headExtras(head, look, false);
   if (look.badge) model(still, cube, 0xf2efe6, 0.09, 1.31, 0.128, 0.08, 0.035, 0.012);
   const arms = [-1, 1].map((f) => {
     const arm = new T.Group(), fore = new T.Group();
@@ -639,6 +639,7 @@ const admireCar = (() => {
     if (visit && clock < visit.until && bubble?.d !== 0) {
       const {who,text} = visit, at = who.g.position.clone();
       at.y += who.move === "sit" ? 1.65 : 2.05;
+      feel(who, "glad", 1.5);
       bubble = {who, text, at, d:distance, shout:true};
     }
     return distance < 16;
@@ -656,12 +657,14 @@ function updatePeople(dt) {
     if (!p.g.visible) continue;
     p.head.rotation.set(sin(clock * 0.9 + p.phase) * 0.05, 0, 0);
     const turn = Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z);
+    if (p.ouch > clock) feel(p, p.ouch - clock > 1.6 ? "shock" : "angry");
     if (p.ouch > clock) bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Ai! Kes seda tegi?", who: p };
     if (s.car && d < 4.5 && Math.abs(velocity) > 5) {
       // Everyone hops out of the way of a moving car.
       const side = (p.g.position.x - s.x) * cos(yaw) + (p.g.position.z - s.y) * sin(yaw) < 0 ? -1 : 1;
       p.g.position.x += cos(yaw) * side * dt * 7;
       p.g.position.z += sin(yaw) * side * dt * 7;
+      feel(p, "angry", 2);
       bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Hei! Vaata, kuhu sõidad!", who: p };
     } else if (!p.look.bottle && p !== rider3) {
       const x = p.g.position.x + (p.x - p.g.position.x) * Math.min(1, dt),
@@ -683,6 +686,7 @@ function updatePeople(dt) {
   for (const b of beggars) {
     const { g, arms, phase } = b.body;
     if (!g.visible) continue;
+    if (clock < (b.thanks || 0)) feel(b.body, "glad");
     // Recorded movement: wait unsteadily, take a sip now and then, and stagger towards someone close by.
     const d = dist(g.position.x, g.position.z),
       asks = d < 8 && !race;

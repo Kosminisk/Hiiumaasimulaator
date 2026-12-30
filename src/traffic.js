@@ -44,7 +44,7 @@ function setupTraffic() {
     // Their own eyes, instead of a copy of the player's sunglasses and hat.
     const look = walkerLooks[i % walkerLooks.length], extras = copies.get(heroHead.children.find((part) => !part.isMesh));
     extras.clear();
-    headExtras(extras, look);
+    headExtras(extras, look, false);
     compact(extras);
     walkers.push({ g: obj, blink: i * 1.3, ...addLids(extras, look), obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
   }
@@ -223,6 +223,8 @@ function setupTraffic() {
       const delta = target - obj.rotation.y;
       obj.rotation.y +=
         Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
+      // A smile for someone passing on foot, a fright from a car.
+      if (s.car ? close : dist(px, pz) < 4) feel(w, s.car ? "shock" : "glad");
       liveFace(w, dist(px, pz), dt);
     }
     for (const ship of ferries) {

@@ -110,7 +110,7 @@ Search for these names, since line numbers move.
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
 | Walking and running | `gait`, `walkHero` (steering), `strideHero` (legs, arms, hips) in `body.js`; `animateHero` picks between it, crouching and riding |
 | The men outside Selver | `beggars`, `restBeggar`, `updatePeople` in `town.js`; `rest` says how one sits or sleeps while nobody is near |
-| Blinking, talking and looking at the player | `liveFace`, `addLids` in `pose.js`. `updatePeople` calls it for everyone in `people`, `trafficTick` for walkers. Pass the speaker to `speak` or as `who` in `bubble`, and their mouth follows the voice |
+| Blinking, talking, expressions and looking at the player | `liveFace`, `addLids`, `feel`, `moods` in `pose.js`. `feel(person, "glad")` (or `shock`, `angry`) shows a mood; call it every frame or give it a time. `updatePeople` calls it for everyone in `people`, `trafficTick` for walkers. Pass the speaker to `speak` or as `who` in `bubble`, and their mouth follows the voice |
 | Looks of people | `heroLook` in `play.js`, `bodyGeo` in `sculpt.js`, `giverLooks` in `action.js` |
 | Shop, weapons, places | `goods`, `gadgets`, `sights`, `clearSpot` in `action.js` |
 | Missions | `storyDrives`, `sideDrives` in `missions.js`; `startDrive`, `updateMissions` in `play.js` |

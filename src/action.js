@@ -751,6 +751,7 @@ function introCamera(dt) {
   else from(angle + 0.9 + slow * 2, 6.5 + (at - cutAt * 2), 2.6, ...mid, 1.3); // Pull back for the title.
   if (giverMan) {
     giverMan.g.rotation.y = angle;
+    feel(giverMan, "glad");
     giverMan.arms[1].arm.rotation.z = 0;
     giverMan.arms[1].arm.rotation.x = -0.5 - Math.max(0, sin(at * 3.2)) * 0.5;
     giverMan.arms[1].fore.rotation.x = -0.8;

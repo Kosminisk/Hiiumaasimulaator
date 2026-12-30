@@ -90,9 +90,16 @@ function aimBottle({ g, head, bottle }) {
   poseUpper.set(0, 1, 0).lerp(bottleLips.normalize(), k).normalize();
   bottle.quaternion.setFromUnitVectors(poseSide.set(0, 1, 0), poseUpper).premultiply(bottle.parent.getWorldQuaternion(bottleTurn).invert());
 }
+// Expressions: how far the brows rise and tilt, and how the closed mouth curves.
+const moods = { calm: [0, 0, 0], glad: [0.004, -0.12, 1], shock: [0.011, -0.2, 0], angry: [-0.0045, 0.42, -0.8] };
+// Show a mood for a while. Call it every frame for as long as the reason lasts, or once with a longer time.
+function feel(p, mood, time = 0.3) {
+  p.mood = mood;
+  p.moodEnd = clock + time;
+}
 // Blinking, a mouth that moves with the voice, and a head that follows the player. Call it once the body has its pose for this frame.
 const faceTurn = new T.Quaternion(), faceUp = new T.Vector3(0, 1, 0);
-let shutLids;
+let shutLids, lipLine;
 function addLids(head, look) {
   if (!shutLids) {
     const pair = new T.Group();
@@ -105,17 +112,38 @@ function addLids(head, look) {
   // The inside of an open mouth, drawn only while a line is heard.
   const mouth = model(head, round, 0x2b0f0d, 0, -0.0555, 0.0985, 0.019, 0.004, 0.0085);
   mouth.visible = false;
+  if (!lipLine) {
+    // A line whose ends turn up. Its height sets a smile, and a negative one a frown.
+    const points = [-1, -0.6, -0.2, 0.2, 0.6, 1].map((x) => new T.Vector3(x * 0.023, x * x * 0.013 - 0.004, -x * x * 0.0045));
+    lipLine = new T.TubeGeometry(new T.CatmullRomCurve3(points), 12, 0.0017, 5);
+  }
+  const smile = model(head, lipLine, 0x4a201b, 0, -0.0555, 0.1015);
+  smile.visible = false;
   head.add(lids);
-  return { lids, mouth };
+  return { lids, mouth, smile, brows: addBrows(head, look), face: [0, 0, 0] };
 }
 function liveFace(p, d, dt) {
   const asleep = p.move === "sleep" || (p.move === "lieDown" && moveDone(p));
   // Everyone blinks at their own pace, and now and then twice.
   const beat = (clock * 0.27 + (p.blink ?? p.phase) * 1.7) % 1, twice = sin(Math.floor(clock * 0.27 + (p.blink ?? p.phase) * 1.7) * 5.1) > 0.4;
-  p.lids.visible = asleep || beat < 0.035 || (twice && beat > 0.075 && beat < 0.105);
-  p.open = (p.open || 0) + ((voiceWho === p ? voiceLevel() : 0) - (p.open || 0)) * Math.min(1, dt * 22);
+  const mood = !asleep && p.moodEnd > clock ? p.mood : "calm";
+  p.face.forEach((v, i) => (p.face[i] = v + (moods[mood][i] - v) * Math.min(1, dt * 9)));
+  const [lift, tilt, curve] = p.face;
+  p.brows.forEach((brow, i) => {
+    brow.visible = d < 30;
+    brow.position.y = 0.0435 + lift;
+    brow.rotation.z = (i ? 1 : -1) * tilt;
+  });
+  p.lids.visible = asleep || mood !== "shock" && ( beat < 0.035 || (twice && beat > 0.075 && beat < 0.105));
+  // Only a running line eases the mouth. It shuts at once when the line ends or someone else speaks.
+  const talks = voiceNow && voiceWho === p, gape = mood === "shock" && !talks ? 0.75 : 0;
+  if (!talks && !gape) p.open = 0;
+  else p.open = (p.open || 0) + ((gape || voiceLevel()) - (p.open || 0)) * Math.min(1, dt * 22);
   p.mouth.visible = p.open > 0.06;
   p.mouth.scale.y = 0.003 + p.open * 0.009;
+  p.mouth.scale.x = gape ? 0.013 : 0.019;
+  p.smile.visible = d < 20 && !p.mouth.visible && Math.abs(curve) > 0.12;
+  p.smile.scale.y = curve;
   let want = 0;
   if (d < 9 && !asleep && !["lieDown", "getUpBack", "drink"].includes(p.move)) {
     const { x, y, z, w } = p.frame.quaternion, chest = p.g.rotation.y + (p.away ? pi : 0) + Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
