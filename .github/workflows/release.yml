@@ -38,14 +38,36 @@ jobs:
               raise SystemExit("Game and Windows launcher do not match")
           PY
           sha256sum Hiiumaa.exe Hiiumaa.html > SHA256SUMS.txt
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            names=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          # GraphQL resolves both published releases and drafts by exact tag.
+          release_id=$(gh api graphql -f query='
+            query($owner: String!, $repo: String!, $tag: String!) {
+              repository(owner: $owner, name: $repo) {
+                release(tagName: $tag) { databaseId }
+              }
+            }' -f owner="$GITHUB_REPOSITORY_OWNER" -f repo="${GITHUB_REPOSITORY#*/}" -f tag="$tag" |
+            jq -er '
+              if .errors or (.data.repository | type) != "object" or (.data.repository | has("release") | not)
+              then error("Invalid release lookup response")
+              elif .data.repository.release == null then ""
+              else .data.repository.release.databaseId | select(type == "number" and . > 0 and . == floor)
+              end')
+          if [[ -n "$release_id" ]]; then
+            release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id")
+            jq -e --argjson id "$release_id" '
+              .id == $id and (.assets | type) == "array" and all(.assets[]; (.name | type) == "string")
+              ' >/dev/null <<<"$release"
+            names=$(jq -r '.assets[].name' <<<"$release")
             for file in Hiiumaa.exe Hiiumaa.html SHA256SUMS.txt; do
               if ! grep -Fxq "$file" <<<"$names"; then
-                gh release upload "$tag" "$file"
+                gh api --method POST -H 'Content-Type: application/octet-stream' --input "$file" \
+                  "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=$file" >/dev/null
               fi
             done
             exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != push ]]; then
+            echo "No existing release for $tag; manual dispatch cannot create one." >&2
+            exit 1
           fi
           gh release create "$tag" --verify-tag --title "Hiiumaa simulaator 3D $tag" \
             --notes-file "docs/releases/$tag.md" Hiiumaa.exe Hiiumaa.html SHA256SUMS.txt
