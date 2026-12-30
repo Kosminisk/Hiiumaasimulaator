@@ -79,7 +79,7 @@ function taskLines() {
     const step = drive.steps[drive.step];
     const title = drive.kind === "story" ? (s.story + 1) + "/" + storyDrives.length + "  •  " + drive.title : drive.title;
     let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
-    if (craft) hint = craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
+    if (craft) hint = craft.kind === "ladder" ? "Tule tornist alla" : craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
     else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
     else if (!inMissionVehicle(step)) {
       if (step.foot) hint = "G   Astu maha ja jätka jalgsi";
@@ -219,6 +219,7 @@ function prompts(W, H) {
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
   const ship = nearCraft();
+  if (nearLadder() && !found) rows.push(["G", "Roni tuletorni otsa"]);
   if (ship && !found) rows.push(["G", ship.kind === "plane" ? "Istu lennukisse" : "Mine paati"]);
   if (found) rows.push(["G", found.kind === "own" || ownedAuto(found.car) || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : found.car.userData.kit?.bike ? found.car.userData.kit.name + " · võti on ees" : "Võta " + (found.car.userData.kit?.name.toLowerCase() || "auto") + " (politsei!)"]);
   if (nearWardrobe() && !drive && !stars) rows.push(["E", "Samaaria • Proovi riideid"]);

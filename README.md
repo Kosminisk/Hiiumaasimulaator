@@ -26,6 +26,8 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 
 Kärdla lennurajalt saab **G**-ga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga tood merelt välja neli võrku. **M** näitab kaardil sõidukeid ja töö sihtkohti. **G** ilmub paadis siis, kui saad turvaliselt kaldale astuda.
 
+Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdule, vaata ringi ja hüppa **tühikuga** langevarjuga alla.
+
 **M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 30 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.

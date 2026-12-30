@@ -216,12 +216,17 @@ function lighthouse(x, b, i) {
     doorAt(x, b + 2.46, 1, 2.1, 0x5a3d28);
   }
   fixed(trunk, 0x33373a, x, 13.1, b, 2.1, 0.22, 2.1);
-  for (let k = 0; k < 14; k++) {
+  // Kõpu has an opening in the railing, where the ladder comes up.
+  for (let k = i === 4 ? 1 : 0; k < 14; k++) {
     const a = (k / 14) * 6.283;
     block(0x33373a, x + cos(a) * 1.95, 13.65, b + sin(a) * 1.95, 0.05, 1, 0.05);
   }
-  const ring = model(scene, new T.TorusGeometry(1.95, 0.04, 6, 32), mat(0x33373a), x, 14.15, b);
+  const ring = model(scene, new T.TorusGeometry(1.95, 0.04, 6, 32, i === 4 ? pi * 2 * 6 / 7 : pi * 2), mat(0x33373a), x, 14.15, b);
   ring.rotation.x = pi / 2;
+  if (i === 4) {
+    ring.rotation.z = pi / 7;
+    makeLadder(x, b);
+  }
   fixed(trunk, 0xffffff, x, 14.2, b, 0.55, 1.5, 0.55, 0, lampMaterial);
   model(scene, new T.CylinderGeometry(1.15, 1.15, 1.8, 14, 1, true), glassMaterial, x, 14.1, b);
   fixed(new T.ConeGeometry(1.5, 1.2, 20), 0x8f2d26, x, 15.55, b, 1, 1, 1);

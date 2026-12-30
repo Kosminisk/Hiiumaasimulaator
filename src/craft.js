@@ -297,6 +297,7 @@ function landHero(x, z) {
   hop = hopSpeed = 0;
   keys = {};
   cameraHeight = null;
+  loosenHero();
   if (canopy) canopy.visible = false;
   if (footShade) footShade.visible = true;
   heroHead.visible = true;
@@ -348,6 +349,7 @@ function steerCraft(dt) {
   const turn = input * prefs.steering * (prefs.invert ? -1 : 1);
   if (craft.kind === "plane") flyPlane(turn, dt);
   else if (craft.kind === "boat") sailBoat(turn, dt);
+  else if (craft.kind === "ladder") climbLadder(dt);
   else glide(turn, dt);
   if (!craft) return;
   // Turn back gently at the edge of the world.
@@ -640,6 +642,12 @@ function craftTick(dt) {
   avatar.visible = hero.visible = c.kind !== "plane";
   for (const h of helmets) h.visible = false;
   if (footShade) footShade.visible = false;
+  if (c.kind === "ladder") {
+    heroHead.visible = !firstPerson;
+    cameraHeight = null;
+    ladderHero(dt);
+    return ladderCamera(dt);
+  }
   let back = wide ? 21 : 12.5, up = wide ? 6.5 : 3.5, base = c.alt + 1.2;
   if (c.kind === "boat") {
     avatar.position.copy(c.obj.position);
@@ -686,6 +694,10 @@ function craftKey(k, e) {
   // Returns true when the key is used up here.
   if (!craft) {
     if (k !== "g" || e.repeat || phone || mapOpen || intro || shop.open) return false;
+    if (nearLadder() && !nearCar()) {
+      boardLadder();
+      return true;
+    }
     const one = nearCraft();
     if (!one || nearCar()) return false;
     boardCraft(one);
@@ -694,12 +706,20 @@ function craftKey(k, e) {
   if (mapOpen) return false;
   if (k === " " || k.startsWith("arrow")) e.preventDefault();
   if (phone && phoneApps().some(([key]) => key === k)) return false;
+  if (k === " " && onGallery()) {
+    if (!e.repeat) ladderKey(k);
+    return true;
+  }
   if (["w", "a", "s", "d", "shift", " ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
     keys[k] = true;
     return true;
   }
   if (["m", "p", "c", "f", "h", "k", "q", "y", "f1", "tab", "escape"].includes(k)) return false;
   if (e.repeat) return true;
+  if (craft.kind === "ladder") {
+    ladderKey(k);
+    return true;
+  }
   if (k === "g") leaveCraft();
   if (k === "x" && errand) endErrand("Töö katkestatud");
   if (k === "e" && craft.kind !== "chute") {
@@ -710,6 +730,7 @@ function craftKey(k, e) {
 }
 function craftRows() {
   const c = craft, rows = [], help = clock < craftHint;
+  if (c.kind === "ladder") return ladderRows();
   if (c.kind === "chute") return c.open ? [["W", "Kiiremini   •   S järsemalt   •   A D pööra"]] : [["␣", "Ava langevari"]];
   if (c.kind === "plane") {
     if (errand?.kind === "mail" && errand.step < 3 && c.air && !errand.fall) rows.push(["E", "Lase pakk lahti"]);
@@ -730,6 +751,7 @@ function craftLines() {
   if (!errand) {
     if (drive) return null;
     if (craft.kind === "chute") return ["Langevari", craft.open ? "Leia maandumiskoht" : "Vabalangemine", craft.open ? "A D   Pööra" : "Tühik   Ava langevari"];
+    if (craft.kind === "ladder") return ["Kõpu tuletorn", onGallery() ? "Rõdu" : "Redel", onGallery() ? "Tühik   Hüppa langevarjuga" : "W   Roni üles"];
     if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "G   Hüppa vähemalt 28 m kõrguselt"];
     return [craft.name, waypoint ? "Järgi suunamärki" : craft.kind === "boat" ? "Kalavõrgud" : "Õhupost", "Peatu ja vajuta E, et tööd alustada"];
   }
@@ -750,6 +772,10 @@ function craftMarks(mark) {
 function drawCraft(W, H) {
   if (!craft) return;
   const c = craft, x = W - 34;
+  if (c.kind === "ladder") {
+    shade(Math.round(c.alt - tower.base), x - 34, H - 34, 58, ui.cream, "right", 900);
+    return shade("m", x - 26, H - 36, 19, ui.soft);
+  }
   shade(Math.round(Math.abs(c.speed) * 3.6), x - 58, H - 34, 58, ui.cream, "right", 900);
   shade("km/h", x - 48, H - 36, 19, ui.soft);
   if (c.kind !== "boat") {
