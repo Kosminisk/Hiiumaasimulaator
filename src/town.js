@@ -489,9 +489,10 @@ function person(x, z, look) {
   compact(still);
   compact(head);
   flesh(head, bodyGeo("head", look));
+  const lids = addLids(head, look);
   contact(g, 0.95, 0.8, 0.6);
   arms.forEach((pair, i) => Object.assign(limbs[i], pair));
-  const one = { g, frame, limbs, head, arms, bottle, x, z, look, phase: lrnd() * 6 };
+  const one = { g, frame, limbs, head, lids, arms, bottle, x, z, look, phase: lrnd() * 6 };
   people.push(one);
   return one;
 }
@@ -593,7 +594,7 @@ function updatePeople(dt) {
     const d = dist(p.g.position.x, p.g.position.z);
     p.g.visible = d < (lite ? 45 : 80);
     if (!p.g.visible) continue;
-    p.head.rotation.x = sin(clock * 0.9 + p.phase) * 0.05;
+    p.head.rotation.set(sin(clock * 0.9 + p.phase) * 0.05, 0, 0);
     const turn = Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z);
     if (p.ouch > clock) bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Ai! Kes seda tegi?" };
     if (s.car && d < 4.5 && Math.abs(velocity) > 5) {
@@ -653,6 +654,7 @@ function updatePeople(dt) {
         text: clock < (b.thanks || 0) ? b.line : b.ask[Math.floor(clock / 4 + phase) % b.ask.length],
       };
   }
+  for (const p of people) if (p.g.visible) liveFace(p, dist(p.g.position.x, p.g.position.z), dt);
   if (bubble) speak(bubble.text, true);
 }
 function drawBubble(W, H) {
