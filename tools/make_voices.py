@@ -39,6 +39,11 @@ cast = {
     "Uudo": ("m6", 40, 116, "peeter", 0.8),
     "Klient": ("f1", 50, 165, "meelis", 1.05),
     "Liida": ("f5", 40, 145, "vesta", 0.95),
+    "Taavi": ("m3", 50, 160, "tambet", 1.0),
+    "Kärt": ("f3", 66, 165, "liivika", 1.0),
+    "Villu": ("m6", 30, 140, "albert", 1.0),
+    "Marko": ("m3", 60, 170, "meelis", 1.05),
+    "Piret": ("f4", 48, 155, "kylli", 1.05),
     "Juht": ("m3", 66, 185, "tambet", 1.1),
 }
 # Lines whose speaker is not written in the text.
@@ -57,7 +62,7 @@ def collect():
     lines = {}
     game, town = read("game.html"), read("town.js")
     places = re.findall(r'\[\d+, \d+, "([^"]+)", "[^"]+", "[^"]+"\]', game)
-    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("saarelood.js"), read("liida.js"), read("play.js"), read("action.js"), read("prison.js")])
+    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("saarelood.js"), read("liida.js"), read("play.js"), read("action.js"), read("prison.js"), read("traffic.js")])
     for text, speaker in unnamed.items():
         if text in sources:
             lines[text] = speaker

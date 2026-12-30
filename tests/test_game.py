@@ -1085,6 +1085,17 @@ with sync_playwright() as pw:
                     const nose=new T.Vector3()
                     w.obj.updateMatrixWorld(true);nose.set(0,0,1).transformDirection(w.head.children.find(c=>!c.isMesh).matrixWorld)
                     if(Math.abs(w.glance)>=.95||Math.abs(nose.x-nose.z)>.12)stop('pedestrian looks away '+nose.toArray())
+                    // A walker greets once per meeting, waves, and leaves the next line to another time.
+                    {
+                        const was=[s.foot,s.ride,s.car,stars,bubble];[s.foot,s.ride,s.car,stars]=[true,false,false,0]
+                        for(const o of walkers)o.ready=o===w?0:1e9
+                        let said=0,up=0
+                        for(let i=0;i<240;i++){clock+=1/30;[s.x,s.y]=[w.obj.position.x+2,w.obj.position.z+2];bubble=null;trafficTick(1/30);if(bubble){said++;if(bubble.who!==w||bubble.text!==w.hello[0])stop('greeting')}up=Math.max(up,w.wave)}
+                        if(said<60||said>85||up<.95||w.wave>.05)stop('greeting '+[said,up,w.wave])
+                        for(const t of hellos.flat())if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
+                        for(const o of walkers)o.ready=0
+                        ;[s.foot,s.ride,s.car,stars,bubble]=was
+                    }
                     p.move='sleep';liveFace(p,4,1/30);if(!p.lids.visible)stop('sleeps with open eyes')
                     ;[s.x,s.y,p.g.rotation.y,p.move]=keep
                 }
