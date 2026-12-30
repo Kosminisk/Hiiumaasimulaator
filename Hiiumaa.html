@@ -4348,9 +4348,16 @@ function makeRoads() {
 }
 
 // ---- Trees: full models near the player, baked pictures farther away ----
+function ownRandom(n) {
+  // A separate sequence, so new branches never move the trees themselves.
+  return () => (n = (n * 16807) % 2147483647) / 2147483647;
+}
 function leafAtlas() {
   // Four plant pictures in a 2 by 2 grid: pine, spruce, birch, juniper.
-  return canvasTexture(1024, 1024, (g) => {
+  const rand = ownRandom(4711), size = lite ? 1024 : 2048;
+  return canvasTexture(size, size, (g) => {
+    g.scale(size / 1024, size / 1024);
+    g.lineCap = "round";
     const tone = (h, s, l) => `hsl(${h},${s}%,${l}%)`;
     const cell = (x, y, fn) => {
       g.save();
@@ -4361,72 +4368,99 @@ function leafAtlas() {
       fn();
       g.restore();
     };
+    const stroke = (x, y, u, v, width, colour) => {
+      g.strokeStyle = colour;
+      g.lineWidth = width;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(u, v);
+      g.stroke();
+    };
     cell(0, 0, () => {
-      for (let k = 0; k < 46; k++) {
-        const a = lrnd() * 6.28,
-          r = Math.sqrt(lrnd()) * 165,
-          x = Math.cos(a) * r,
-          y = Math.sin(a) * r;
-        for (let i = 0; i < 44; i++) {
-          const b = lrnd() * 6.28,
-            L = 32 + lrnd() * 42;
-          g.strokeStyle = tone(82 + lrnd() * 22, 34, 15 + lrnd() * 21);
-          g.lineWidth = 2.2;
-          g.beginPath();
-          g.moveTo(x, y);
-          g.lineTo(x + Math.cos(b) * L, y + Math.sin(b) * L * 0.8);
-          g.stroke();
+      // Pine: twigs spread from the middle, long needles point forward along each.
+      for (let k = 0; k < 17; k++) {
+        const a = k * 2.4 + rand() * 0.5, long = 80 + rand() * 140, bend = (rand() - 0.5) * 0.7;
+        let x = 0, y = 0;
+        for (let i = 0; i < 26; i++) {
+          const d = a + (bend * i) / 26, u = x + (cos(d) * long) / 26, v = y + (sin(d) * long) / 26, f = i / 26;
+          stroke(x, y, u, v, 3 - f * 1.6, tone(24, 30, 17));
+          for (let n = 0; n < 4; n++) {
+            const side = d + (rand() < 0.5 ? -1 : 1) * (0.2 + rand() * 0.6), L = 20 + rand() * 24;
+            stroke(u, v, u + cos(side) * L, v + sin(side) * L, 1.5, tone(78 + rand() * 26, 26 + rand() * 12, 12 + f * 9 + rand() * 17));
+          }
+          x = u;
+          y = v;
         }
       }
     });
     cell(1, 0, () => {
-      // A drooping bough, stem at the bottom of the picture.
-      for (let k = 0; k < 24; k++) {
-        const y = 240 - k * 19,
-          w = (1 - k / 25) * 225 + 14;
-        for (const side of [-1, 1])
-          for (let i = 0; i < 48; i++) {
-            const t = lrnd(),
-              x = side * t * w,
-              yy = y - t * w * 0.42;
-            g.strokeStyle = tone(88 + lrnd() * 26, 30, 15 + t * 13 + lrnd() * 12);
-            g.lineWidth = 2.6;
-            g.beginPath();
-            g.moveTo(x, yy);
-            g.lineTo(x + side * (8 + lrnd() * 16), yy + (lrnd() - 0.6) * 38);
-            g.stroke();
+      // Spruce: a bough with its stem at the bottom and side twigs that thin out.
+      stroke(0, 252, 0, -235, 4, tone(26, 26, 15));
+      for (let k = 0; k < 19; k++) {
+        const y = 232 - k * 24.5, w = (1 - k / 20) ** 0.8 * (150 + rand() * 90) + 14;
+        for (const side of [-1, 1]) {
+          const rise = 0.55 + rand() * 0.35, n = Math.ceil(w / 4.2);
+          for (let i = 0; i < n; i++) {
+            const f = i / n, x = side * f * w, v = y - f * w * rise + f * f * w * 0.16;
+            if (i % 3 === 0) stroke(x, v, side * (f + 3 / n) * w, v - (3 * w * rise) / n, 1.8, tone(27, 28, 16));
+            for (let j = 0; j < 4; j++)
+              stroke(x, v, x + side * (3 + rand() * 9), v + (j % 2 ? 1 : -1) * (3 + rand() * 6), 1.6,
+                tone(92 + rand() * 26, 24 + rand() * 12, 10 + f * 11 + rand() * 13));
           }
+        }
       }
     });
     cell(0, 1, () => {
-      for (let k = 0; k < 420; k++) {
-        const a = lrnd() * 6.28,
-          r = Math.sqrt(lrnd()) * 225;
-        g.save();
-        g.translate(Math.cos(a) * r, Math.sin(a) * r);
-        g.rotate(lrnd() * 6.28);
-        g.fillStyle = tone(66 + lrnd() * 26, 42, 21 + lrnd() * 24);
-        g.beginPath();
-        g.ellipse(0, 0, 13 + lrnd() * 6, 8, 0, 0, 7);
-        g.fill();
-        g.restore();
+      // Birch: thin twigs hang down with small leaves along them.
+      for (let k = 0; k < 46; k++) {
+        let x = (rand() - 0.5) * 380, y = -225 + rand() * 330;
+        const long = 60 + rand() * 90, sway = (rand() - 0.5) * 2.2, n = Math.ceil(long / 9);
+        for (let i = 0; i < n; i++) {
+          const u = x + sway * 9 + (rand() - 0.5) * 2, v = y + 9;
+          stroke(x, y, u, v, 1.3, tone(20, 22, 20));
+          for (let j = 0; j < 2; j++) {
+            g.save();
+            g.translate(u + (rand() - 0.5) * 24, v + (rand() - 0.3) * 12);
+            g.rotate(rand() * 6.28);
+            g.fillStyle = tone(66 + rand() * 24, 36 + rand() * 12, 17 + rand() * 25);
+            g.beginPath();
+            g.moveTo(-10, 0);
+            g.quadraticCurveTo(-3, -9, 11, 0);
+            g.quadraticCurveTo(-3, 9, -10, 0);
+            g.fill();
+            g.restore();
+          }
+          x = u;
+          y = v;
+        }
       }
     });
     cell(1, 1, () => {
-      for (let k = 0; k < 900; k++) {
-        const a = lrnd() * 6.28,
-          r = Math.sqrt(lrnd()) * 205;
-        const x = Math.cos(a) * r,
-          y = Math.sin(a) * r;
-        g.strokeStyle = tone(96 + lrnd() * 30, 24, 14 + lrnd() * 20);
-        g.lineWidth = 4;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x + (lrnd() - 0.5) * 28, y - 16 - lrnd() * 34);
-        g.stroke();
+      for (let k = 0; k < 2200; k++) {
+        const a = rand() * 6.28, r = Math.sqrt(rand()) * 205, x = cos(a) * r, y = sin(a) * r;
+        stroke(x, y, x + (rand() - 0.5) * 22, y - 12 - rand() * 26, 2.2, tone(96 + rand() * 30, 22, 11 + rand() * 21));
       }
     });
   });
+}
+function barkTexture(birch) {
+  // Grey tone for both colour and bumps. Upright plates for pine, thin dark lines for birch.
+  const map = dataTexture(256, (u, v) => {
+    const grit = noise(u * 64, v * 64, 64) * 0.16;
+    let tone;
+    if (birch) {
+      const line = smooth(0.7, 0.8, noise(u * 8, v * 64, 64)) * smooth(0.45, 0.6, noise(u * 16 + 3, v * 8, 16));
+      const scar = smooth(0.74, 0.86, noise(u * 8 + 40, v * 6 + 9, 64));
+      tone = 0.86 + grit - Math.max(line * 0.6, scar * 0.74);
+    } else {
+      const crack = Math.abs(noise(u * 32 + noise(u * 16, v * 16, 16) * 1.4, v * 9, 32) - 0.5);
+      const small = Math.abs(noise(u * 64, v * 26, 64) - 0.5);
+      tone = 0.5 + 0.24 * smooth(0, 0.3, crack) + 0.12 * smooth(0, 0.3, small) + grit * 1.2 + 0.14 * noise(u * 8, v * 8, 8);
+    }
+    return [tone, tone, tone, 1];
+  });
+  map.wrapT = T.MirroredRepeatWrapping;
+  return map;
 }
 function plantMaterial(options, body, key) {
   // Shared leaf shading: soft normals, wind and light shining through leaves.
@@ -4523,8 +4557,45 @@ function limb(a, b, r1, r2, col, sides = 7) {
   );
   g.applyQuaternion(q);
   g.translate((v.x + w.x) / 2, (v.y + w.y) / 2, (v.z + w.z) / 2);
-  const c = [];
-  for (let i = 0; i < g.attributes.position.count; i++) c.push(...col);
+  const c = [], uv = g.attributes.uv;
+  for (let i = 0; i < g.attributes.position.count; i++) {
+    c.push(...col);
+    uv.setY(i, uv.getY(i) * L * 9);
+  }
+  g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+  return g;
+}
+function stem(path, sides, turns) {
+  // A smooth round trunk through [x, y, z, radius, colour] points. The bark repeats every metre or so.
+  const at = [], n = [], uv = [], c = [], up = 9;
+  const corner = ([x, y, z, r, tone], i) => {
+    const a = (i / sides) * 6.283185;
+    at.push(x + cos(a) * r, y, z + sin(a) * r);
+    n.push(cos(a), 0.05, sin(a));
+    uv.push((i / sides) * turns, y * up);
+    c.push(...tone);
+  };
+  for (let k = 0; k + 1 < path.length; k++)
+    for (let i = 0; i < sides; i++)
+      for (const [p, j] of [[k, i], [k + 1, i], [k + 1, i + 1], [k, i], [k + 1, i + 1], [k, i + 1]]) corner(path[p], j);
+  const g = new T.BufferGeometry();
+  for (const [name, list, size] of [["position", at, 3], ["normal", n, 3], ["uv", uv, 2], ["color", c, 3]])
+    g.setAttribute(name, new T.Float32BufferAttribute(list, size));
+  return g;
+}
+function bough(y, a, long, wide, droop, lift, dark) {
+  // A spruce branch: it sinks under its weight, turns up at the tip and hangs down at the sides.
+  const g = new T.PlaneGeometry(1, 1, lite ? 1 : 2, 2).toNonIndexed(), c = [], out = [cos(a), sin(a)];
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const side = p.getX(i), f = p.getY(i) + 0.5, w = side * wide, d = f * long;
+    p.setXYZ(i, out[0] * d - out[1] * w, y - droop * f + lift * f * f - Math.abs(w) * 0.42, out[1] * d + out[0] * w);
+    const v = new T.Vector3(out[0] * 0.55 - out[1] * side * 0.9, 0.75, out[1] * 0.55 + out[0] * side * 0.9).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+    uv.setXY(i, (1.01 + uv.getX(i) * 0.98) / 2, (1.01 + uv.getY(i) * 0.98) / 2);
+    const shade = dark * (0.42 + 0.58 * f);
+    c.push(shade, shade, shade);
+  }
   g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
   return g;
 }
@@ -4566,88 +4637,207 @@ function treeModels() {
     spruce = { wood: [], leaf: [] },
     birch = { wood: [], leaf: [] },
     juniper = { wood: [], leaf: [] };
-  const grey = [0.2, 0.15, 0.115],
-    rust = [0.52, 0.26, 0.12],
-    white = [0.75, 0.73, 0.68];
+  const rand = ownRandom(1931);
+  const grey = [0.3, 0.235, 0.185],
+    rust = [0.72, 0.36, 0.17],
+    white = [0.86, 0.84, 0.79],
+    twig = [0.3, 0.23, 0.2];
+  const blend = (p, q, f) => p.map((v, i) => v + (q[i] - v) * f);
+  const trunk = (bend, thick, top, colour, sides = 10) => {
+    // Wider at the root, thin at the top, and never quite straight.
+    const path = [];
+    for (const y of [-0.03, 0, 0.018, 0.05, 0.14, 0.26, 0.38, 0.5, 0.62, 0.75, 0.87, top])
+      path.push([sin(y * 5.2) * bend, y, sin(y * 3.7 + 1) * bend - 0.84 * bend,
+        thick * (1 - (y / top) * 0.9) * (1 + 0.55 * Math.max(0, 1 - Math.max(0, y) / 0.05) ** 2), colour(y)]);
+    return { path, geometry: stem(path, sides, 2) };
+  };
+  const on = (path, y) => {
+    const k = Math.max(1, path.findIndex((q) => q[1] >= y)), p = path[k - 1], q = path[k], f = (y - p[1]) / (q[1] - p[1]);
+    return [p[0] + (q[0] - p[0]) * f, y, p[2] + (q[2] - p[2]) * f];
+  };
   // All trees are one unit tall and scaled per instance.
-  pine.wood.push(
-    limb([0, -0.03, 0], [0.008, 0.4, 0], 0.024, 0.016, grey),
-    limb([0.008, 0.4, 0], [0, 0.95, 0.01], 0.016, 0.004, rust),
-  );
-  for (let i = 0; i < 26; i++) {
-    const t = i / 26,
-      y = 0.5 + t * 0.44,
-      a = i * 2.4,
-      r = (0.19 - t * 0.12) * (0.75 + lrnd() * 0.5),
-      x = cos(a) * r,
-      z = sin(a) * r;
-    if (i % 2 === 0)
-      pine.wood.push(
-        limb([0, y - 0.05, 0], [x, y, z], 0.006, 0.002, rust, 4),
-      );
-    for (let k = 0; k < 2; k++)
-      pine.leaf.push(
-        card(x, y, z, 0.24, 0.17, a + k * 1.6, -0.35 + k * 0.5, 0, [0, 0.7, 0, 0.27], lrnd() * 6),
-      );
+  // Pine: grey plates below, red bark above, and needles in separate clouds at the branch ends.
+  const pineTrunk = trunk(0.013, 0.0195, 0.95, (y) => blend(grey, rust, smooth(0.3, 0.56, y)));
+  pine.wood.push(pineTrunk.geometry);
+  const cloud = (x, y, z, r, n, dark) => {
+    for (let k = 0; k < n; k++) {
+      const a = k * 2.4 + rand(), d = r * 0.5 * Math.sqrt((k + 0.4) / n);
+      const g = card(x + cos(a) * d, y + (rand() - 0.4) * r * 0.45, z + sin(a) * d, r * 1.75, r * 1.5, a, -1.15 + rand() * 0.95, 0,
+        [x, y - r * 0.45, z, r * 1.15], rand() * 6);
+      const c = g.attributes.color;
+      for (let i = 0; i < c.array.length; i++) c.array[i] *= dark;
+      pine.leaf.push(g);
+    }
+  };
+  for (let i = 0; i < 13; i++) {
+    const t = i / 13, y = 0.53 + t * 0.4, a = i * 2.4 + rand() * 0.5, r = (0.205 - t * 0.125) * (0.7 + rand() * 0.45);
+    const from = on(pineTrunk.path, y - 0.03), mid = [from[0] + cos(a) * r * 0.55, y + 0.004, from[2] + sin(a) * r * 0.55],
+      end = [from[0] + cos(a + 0.25) * r, y + 0.035 + rand() * 0.015, from[2] + sin(a + 0.25) * r];
+    pine.wood.push(limb(from, mid, 0.0062 - t * 0.003, 0.0042 - t * 0.002, rust, 5), limb(mid, end, 0.0042 - t * 0.002, 0.0014, rust, 4));
+    cloud(...end, 0.062 + (1 - t) * 0.018, 5, 0.86 + t * 0.14);
+    if (i % 3 !== 1) cloud(mid[0] + sin(a) * 0.03, mid[1] + 0.026, mid[2] - cos(a) * 0.03, 0.056, 4, 0.74 + t * 0.2);
   }
-  pine.leaf.push(card(0, 0.95, 0, 0.16, 0.14, 0, 0, 0, [0, 0.7, 0, 0.27]));
-  spruce.wood.push(limb([0, -0.03, 0], [0, 0.97, 0], 0.022, 0.002, grey));
-  for (let ring = 0; ring < 13; ring++) {
-    const t = ring / 13,
-      y = 0.1 + t * 0.85,
-      r = 0.235 * (1 - t) ** 0.85 + 0.03;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * 6.28 + ring * 0.7 + lrnd() * 0.3;
+  cloud(...on(pineTrunk.path, 0.94), 0.062, 5, 1);
+  // Dead branches stay on the shaded part of the trunk.
+  for (let i = 0; i < 7; i++) {
+    const y = 0.22 + i * 0.045, a = i * 2.1 + 1, L = 0.02 + rand() * 0.055, from = on(pineTrunk.path, y);
+    pine.wood.push(limb(from, [from[0] + cos(a) * L, y - 0.004 + rand() * 0.012, from[2] + sin(a) * L], 0.0028, 0.0008, twig, 4));
+  }
+  const spruceTrunk = trunk(0.003, 0.019, 0.985, () => blend(grey, rust, 0.12), 8);
+  spruce.wood.push(spruceTrunk.geometry);
+  for (let ring = 0; ring < 19; ring++) {
+    const t = ring / 19, base = 0.1 + t * 0.85, n = ring < 14 ? 7 : 5;
+    for (let i = 0; i < n; i++) {
+      const long = (0.2 * (1 - t) ** 0.82 + 0.024) * (0.74 + rand() * 0.42);
       spruce.leaf.push(
-        card(0, y + lrnd() * 0.02, 0, r * 0.85, r * 1.2, a, 1.95 - t * 0.6 + (lrnd() - 0.5) * 0.5, 1, [0, y - 0.09, 0, r * 0.95], 0, 0.5),
+        bough(base + (rand() - 0.5) * 0.026, (i / n) * 6.283 + ring * 0.8 + rand() * 0.45, long, long * 0.86 + 0.012,
+          long * (0.62 - t * 0.75), long * 0.22, 0.72 + 0.28 * t),
       );
     }
   }
-  spruce.leaf.push(
-    card(0, 0.93, 0, 0.05, 0.12, 0, 0, 1, [0, 0.9, 0, 0.1]),
-    card(0, 0.93, 0, 0.05, 0.12, 1.57, 0, 1, [0, 0.9, 0, 0.1]),
-  );
-  birch.wood.push(
-    limb([0, -0.03, 0], [0.012, 0.5, 0], 0.018, 0.011, white),
-    limb([0.012, 0.5, 0], [0, 0.93, 0.01], 0.011, 0.002, white),
-  );
-  for (let i = 0; i < 9; i++)
-    birch.wood.push(limb([0.0, 0.05 + i * 0.05, 0], [0.002, 0.056 + i * 0.05, 0], 0.0185 - i * 0.0008, 0.0185 - i * 0.0008, [0.06, 0.055, 0.05]));
-  for (let i = 0; i < 34; i++) {
-    const t = i / 34,
-      y = 0.3 + t * 0.64,
-      a = i * 2.4,
-      r = 0.2 * sin(0.35 + t * 2.6) * (0.55 + lrnd() * 0.55),
-      x = cos(a) * r,
-      z = sin(a) * r;
-    if (i % 3 === 0)
-      birch.wood.push(limb([0, y - 0.09, 0], [x, y, z], 0.005, 0.001, [0.25, 0.2, 0.17], 4));
-    for (let k = 0; k < 2; k++)
-      birch.leaf.push(
-        card(x, y, z, 0.18, 0.18, a + k * 1.57, 0.2, 2, [0, 0.62, 0, 0.32], lrnd() * 6),
-      );
+  for (const turn of [0, 1.57]) spruce.leaf.push(card(0, 0.955, 0, 0.045, 0.1, turn, 0, 1, [0, 0.9, 0, 0.1]));
+  // Bare dead twigs under the lowest boughs.
+  for (let i = 0; i < 6; i++) {
+    const y = 0.035 + i * 0.013, a = i * 2.3;
+    spruce.wood.push(limb([0, y, 0], [cos(a) * 0.06, y - 0.006, sin(a) * 0.06], 0.0022, 0.0006, twig, 4));
   }
+  // Birch: branches climb, then their thin twigs hang.
+  const birchTrunk = trunk(0.016, 0.0145, 0.95, (y) => blend([0.4, 0.37, 0.34], white, smooth(0.0, 0.07, y)));
+  birch.wood.push(birchTrunk.geometry);
+  for (let i = 0; i < 19; i++) {
+    const t = i / 19, y = 0.3 + t * 0.62, a = i * 2.4 + rand() * 0.6, r = 0.19 * sin(0.5 + t * 2.35) * (0.62 + rand() * 0.5);
+    const from = on(birchTrunk.path, y - 0.05), end = [from[0] + cos(a) * r, y + 0.03, from[2] + sin(a) * r];
+    birch.wood.push(limb(from, end, 0.0046 - t * 0.0022, 0.0008, t < 0.5 ? [0.5, 0.45, 0.4] : twig, 4));
+    for (const f of [0.52, 0.98])
+      for (let k = 0; k < 3; k++)
+        birch.leaf.push(
+          card(from[0] + (end[0] - from[0]) * f + (rand() - 0.5) * 0.035, from[1] + (end[1] - from[1]) * f - 0.042, from[2] + (end[2] - from[2]) * f + (rand() - 0.5) * 0.035,
+            0.13 + rand() * 0.05, 0.13 + rand() * 0.05, a + k * 1.05, (rand() - 0.5) * 0.7, 2, [0, 0.6, 0, 0.26], (rand() - 0.5) * 2),
+        );
+  }
+  for (const turn of [0, 1.05, 2.1]) birch.leaf.push(card(0, 0.93, 0, 0.12, 0.14, turn, 0, 2, [0, 0.62, 0, 0.3]));
   juniper.wood.push(limb([0, -0.05, 0], [0, 0.4, 0], 0.03, 0.01, grey, 5));
-  for (let i = 0; i < 20; i++) {
-    const t = i / 20,
-      a = i * 2.4,
-      r = 0.2 * (1 - t);
-    juniper.leaf.push(
-      card(cos(a) * r, 0.16 + t * 0.62, sin(a) * r, 0.42 - t * 0.14, 0.4, a, 0, 3, [0, 0.35, 0, 0.5]),
-    );
+  for (let i = 0; i < 24; i++) {
+    const t = i / 24, a = i * 2.4, r = 0.19 * (1 - t) * (0.7 + rand() * 0.6);
+    juniper.leaf.push(card(cos(a) * r, 0.16 + t * 0.64, sin(a) * r, 0.36 - t * 0.17, 0.42, a, (rand() - 0.5) * 0.3, 3, [0, 0.35, 0, 0.5]));
   }
-  // Tapered roots join the trunk mesh, keeping the same draw calls and seed.
+  // Tapered roots join the trunk mesh, keeping the same draw calls.
   if (!lite)
     for (const tree of [pine, spruce, birch])
-      for (let i = 0; i < 5; i++) {
-        const a = i * 2.45,
-          r = 0.059 + 0.018 * sin(i * 5);
-        tree.wood.push(limb([0, 0.036, 0], [cos(a) * r, -0.009, sin(a) * r], 0.014, 0.003, grey, 4));
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + 0.3, r = 0.05 + 0.016 * sin(i * 5);
+        tree.wood.push(limb([cos(a) * 0.01, 0.026, sin(a) * 0.01], [cos(a) * r, -0.007, sin(a) * r], 0.0115, 0.0025, tree === birch ? [0.4, 0.37, 0.34] : grey, 5));
       }
   return [pine, spruce, birch, juniper].map((t) => ({
     wood: join(t.wood),
     leaf: join(t.leaf),
   }));
+}
+// Ferns and berry plants at the foot of nearby forest trees.
+const underPlants = [], UNDER = 27;
+function makeUnderPlants() {
+  const rand = ownRandom(77);
+  const pictures = canvasTexture(1024, 1024, (g) => {
+    g.lineCap = "round";
+    // Fern frond, stem at the bottom.
+    g.save();
+    g.translate(256, 508);
+    for (let k = 0; k < 44; k++) {
+      const y = -30 - k * 10.6, w = 205 * sin(Math.min(1, (k + 5) / 17) * 1.57) * (1 - k / 46) + 5;
+      for (const side of [-1, 1])
+        for (let i = 0; i < w / 5; i++) {
+          const f = (i * 5) / w, x = side * i * 5, v = y - f * w * 0.32, L = (1 - f) * 11 + 4;
+          g.strokeStyle = `hsl(${84 + rand() * 16},${38 + rand() * 10}%,${19 + rand() * 13}%)`;
+          g.lineWidth = 4.4;
+          g.beginPath();
+          g.moveTo(x, v - L);
+          g.lineTo(x, v + L);
+          g.stroke();
+        }
+    }
+    g.strokeStyle = "hsl(70,30%,24%)";
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, -480);
+    g.stroke();
+    g.restore();
+    // Blueberry twigs.
+    g.save();
+    g.translate(768, 508);
+    for (let k = 0; k < 34; k++) {
+      let x = (rand() - 0.5) * 300, y = 0;
+      const lean = (rand() - 0.5) * 5, high = 26 + rand() * 24;
+      for (let i = 0; i < high; i++) {
+        const u = x + lean + (rand() - 0.5) * 5, v = y - 9;
+        g.strokeStyle = "hsl(60,28%,22%)";
+        g.lineWidth = 2.6;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(u, v);
+        g.stroke();
+        if (i > 5) {
+          g.save();
+          g.translate(u + (rand() - 0.5) * 34, v);
+          g.rotate(rand() * 6.28);
+          g.fillStyle = rand() < 0.035 ? "hsl(232,34%,27%)" : `hsl(${78 + rand() * 26},${34 + rand() * 12}%,${17 + rand() * 17}%)`;
+          g.beginPath();
+          g.ellipse(0, 0, 12, 7, 0, 0, 7);
+          g.fill();
+          g.restore();
+        }
+        x = u;
+        y = v;
+      }
+    }
+    g.restore();
+  });
+  const fern = [], berry = [];
+  for (let i = 0; i < 9; i++) {
+    const g = bough(0, i * 0.698 + rand() * 0.4, 0.62 + rand() * 0.3, 0.34, -0.95, -0.72, 1), uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) - 0.5);
+    fern.push(g);
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i * 2.4, r = 0.3 * Math.sqrt(i / 8);
+    berry.push(card(cos(a) * r, 0.16, sin(a) * r, 0.52, 0.38, a, (rand() - 0.5) * 0.4, 1, [0, -0.2, 0, 0.6]));
+  }
+  const material = plantMaterial(
+    { map: pictures, alphaTest: 0.42, vertexColors: true, alphaToCoverage: true },
+    {
+      vertex: `vec3 up=vec3(instanceMatrix[3]);transformed*=1.-smoothstep(${glsl(UNDER - 8)},${glsl(UNDER - 1)},distance(up.xz,viewer.xz));
+      transformed.x+=sin(time*1.7+up.x+up.z*2.)*.035*position.y;`,
+      glow: 0.8,
+    },
+    "under",
+  );
+  for (const parts of [fern, berry]) {
+    const obj = new T.InstancedMesh(join(parts), material, 420);
+    obj.count = 0;
+    obj.frustumCulled = false;
+    obj.receiveShadow = true;
+    scene.add(obj);
+    underPlants.push(obj);
+  }
+}
+function placeUnderPlants(near) {
+  const count = [0, 0];
+  for (const t of near)
+    for (let k = 0; k < 4; k++) {
+      // The tree's own turn decides everything, so plants stay where they were.
+      const f = (t.turn * (3.7 + k * 2.3)) % 1, a = f * 6.283, r = 0.8 + ((t.turn * (7.1 + k)) % 1) * 1.8;
+      const x = t.x + cos(a) * r, z = t.z + sin(a) * r, kind = f > 0.62 ? 0 : 1;
+      if (sample(forest, x, z) < 0.28 || count[kind] >= 420) continue;
+      tmp.position.set(x, ground(x, z) - 0.02, z);
+      tmp.rotation.set(0, a * 3, 0);
+      tmp.scale.setScalar(0.72 + ((f * 17) % 1) * 0.6);
+      tmp.updateMatrix();
+      underPlants[kind].setMatrixAt(count[kind]++, tmp.matrix);
+    }
+  underPlants.forEach((obj, i) => {
+    obj.count = lite ? 0 : count[i];
+    obj.instanceMatrix.needsUpdate = true;
+  });
 }
 const treeCells = new Map(),
   nearTrees = [];
@@ -4656,7 +4846,11 @@ let treeSpot = null,
 function makeTrees() {
   const list = [],
     models = treeModels(),
-    leaves = leafAtlas();
+    leaves = leafAtlas(),
+    barks = [barkTexture(false), barkTexture(true)];
+  makeUnderPlants();
+  // Where the shared sequence stood when the forest was first planted.
+  lookSeed = 814465738;
   for (let j = 0; j < 890 / 4.6; j++)
     for (let i = 0; i < 1100 / 4.6; i++) {
       const x = (i + lrnd()) * 4.6,
@@ -4704,10 +4898,7 @@ function makeTrees() {
     },
     "leaf",
   );
-  const woodMaterial = new T.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.95,
-  });
+  const woodMaterials = barks.map((map) => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map, bumpMap: map, bumpScale: 2.2 }));
   // Photograph each tree once; distant trees reuse the picture.
   const size = 512,
     atlas = new T.WebGLRenderTarget(size * 4, size * 2, {
@@ -4728,7 +4919,7 @@ function makeTrees() {
     studio.children.splice(1);
     const flat = new T.MeshLambertMaterial({ map: leaves, alphaTest: 0.4, vertexColors: true, side: T.DoubleSide });
     studio.add(
-      new T.Mesh(tree.wood, new T.MeshLambertMaterial({ vertexColors: true })),
+      new T.Mesh(tree.wood, new T.MeshLambertMaterial({ vertexColors: true, map: barks[i === 2 ? 1 : 0] })),
       new T.Mesh(tree.leaf, flat),
     );
     atlas.viewport.set(i * size, 0, size, size * 2);
@@ -4753,7 +4944,8 @@ function makeTrees() {
       normal: `vec2 face=normalize(viewer.xz-spot.xz);
       objectNormal=normalize(vec3(face.y*position.x*2.6+face.x*.5,.55+position.y*.35,-face.x*position.x*2.6+face.y*.5));`,
       vertex: `float hide=step(${glsl(TREE_NEAR)},distance(spot.xz,lodCentre));
-      transformed=spot+vec3(face.y*position.x,position.y,-face.x*position.x)*kind.x*hide;`,
+      float broad=position.x*(.86+.3*fract(kind.z));
+      transformed=spot+vec3(face.y*broad,position.y,-face.x*broad)*kind.x*hide;`,
       glow: 0.7,
     },
     "far",
@@ -4773,7 +4965,7 @@ function makeTrees() {
     g.index = quad.index;
     Object.assign(g.attributes, quad.attributes);
     g.setAttribute("spot", new T.InstancedBufferAttribute(new Float32Array(area.flatMap((t) => [t.x, t.y, t.z])), 3));
-    g.setAttribute("kind", new T.InstancedBufferAttribute(new Float32Array(area.flatMap((t) => [t.h, t.type, Math.floor(t.turn)])), 3));
+    g.setAttribute("kind", new T.InstancedBufferAttribute(new Float32Array(area.flatMap((t) => [t.h, t.type, t.turn])), 3));
     g.instanceCount = area.length;
     const box3 = new T.Box3().setFromPoints(area.map((t) => new T.Vector3(t.x, t.y + 6, t.z)));
     g.boundingSphere = box3.getBoundingSphere(new T.Sphere());
@@ -4782,9 +4974,9 @@ function makeTrees() {
     obj.receiveShadow = false;
     scene.add(obj);
   }
-  for (const m of models) {
+  for (const [i, m] of models.entries()) {
     const pair = [
-      new T.InstancedMesh(m.wood, woodMaterial, 420),
+      new T.InstancedMesh(m.wood, woodMaterials[i === 2 ? 1 : 0], 420),
       new T.InstancedMesh(m.leaf, leafMaterial, 420),
     ];
     for (const obj of pair) {
@@ -4806,6 +4998,7 @@ function updateTrees() {
   treeSpot = [s.x, s.y];
   lodCentre.value.set(s.x, s.y);
   const count = [0, 0, 0, 0],
+    low = [],
     a = Math.floor(s.x / 24),
     b = Math.floor(s.y / 24);
   for (let j = b - 2; j <= b + 2; j++)
@@ -4814,13 +5007,17 @@ function updateTrees() {
         if (Math.hypot(t.x - s.x, t.z - s.y) >= TREE_NEAR || count[t.type] >= 420)
           continue;
         tmp.position.set(t.x, t.y, t.z);
-        tmp.rotation.set(0, t.turn, 0);
-        tmp.scale.setScalar(t.h);
+        // No two trees lean or spread alike.
+        const broad = t.h * (0.86 + 0.3 * (t.turn % 1));
+        tmp.rotation.set(sin(t.turn * 5) * 0.035, t.turn, sin(t.turn * 9) * 0.035);
+        tmp.scale.set(broad, t.h, broad);
+        if (Math.hypot(t.x - s.x, t.z - s.y) < UNDER + 4) low.push(t);
         tmp.updateMatrix();
         for (const obj of nearTrees[t.type])
           obj.setMatrixAt(count[t.type], tmp.matrix);
         count[t.type]++;
       }
+  placeUnderPlants(low);
   nearTrees.forEach((pair, i) => {
     for (const obj of pair) {
       obj.count = count[i];
@@ -19613,6 +19810,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     else prefs[id] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : initial;
   }
   let tab = 0, selected = 0, began = 0, autoLite = false, confirming = false;
+  let afterResume = null;
   function savePrefs() {
     try {
       localStorage.hiiuSettings = JSON.stringify(prefs);
@@ -19759,8 +19957,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     list.scrollTop = 0;
     refresh();
   }
-  function openOptions() {
+  function openOptions(onResume = null) {
     if (panel.open) return;
+    afterResume = onResume;
     began = performance.now();
     releaseMouseLook();
     keys = {};
@@ -19781,6 +19980,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     panel.close();
     canvas.style.visibility = "";
     keys = {};
+    // Restore the opener before another key can arrive; the dialog's close event runs later.
+    const restore = afterResume;
+    afterResume = null;
+    restore?.();
   }
   function optionsKey(e) {
     if (panel.open) {
@@ -21326,7 +21529,12 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     if (what === "play") close();
     else if (what === "settings") {
       labels("AVAMENÜÜ", "Tagasi ");
-      openOptions();
+      openOptions(() => {
+        labels("MÄNG PAUSIL", "Jätka mängu ");
+        startPanel.classList.remove("behind");
+        if (startPanel.open) item("settings").focus();
+      });
+      startPanel.classList.add("behind");
     }
     else if (what === "quit") { save(); window.close(); }
     else if (what === "fresh") {
@@ -21341,7 +21549,6 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     optionsPanel.querySelector(".brand span").textContent = where;
     optionsPanel.querySelector(".resume").firstChild.data = back;
   }
-  optionsPanel.addEventListener("close", () => labels("MÄNG PAUSIL", "Jätka mängu "));
   startPanel.oncancel = (e) => e.preventDefault();
   addEventListener("keydown", (e) => {
     if (!startPanel.open || optionsPanel.open) return;
@@ -21357,7 +21564,6 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   function menuFrame(ms) {
     if (waiting) open();
     if (!startPanel.open) return false;
-    startPanel.classList.toggle("behind", optionsPanel.open);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
     if (renderer) {

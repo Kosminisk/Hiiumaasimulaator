@@ -37,6 +37,8 @@ Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaar
 
 Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada menüüs **Esc → Graafika → Näita introt**. Säästlikus ja 2D-vaates kuvatakse ainult tiitel.
 
+Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. Seadetest toovad **Esc** ja **Tagasi** avamenüüsse.
+
 ## Mida saarel teha
 
 | | |

@@ -40,7 +40,12 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     if (what === "play") close();
     else if (what === "settings") {
       labels("AVAMENÜÜ", "Tagasi ");
-      openOptions();
+      openOptions(() => {
+        labels("MÄNG PAUSIL", "Jätka mängu ");
+        startPanel.classList.remove("behind");
+        if (startPanel.open) item("settings").focus();
+      });
+      startPanel.classList.add("behind");
     }
     else if (what === "quit") { save(); window.close(); }
     else if (what === "fresh") {
@@ -55,7 +60,6 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     optionsPanel.querySelector(".brand span").textContent = where;
     optionsPanel.querySelector(".resume").firstChild.data = back;
   }
-  optionsPanel.addEventListener("close", () => labels("MÄNG PAUSIL", "Jätka mängu "));
   startPanel.oncancel = (e) => e.preventDefault();
   addEventListener("keydown", (e) => {
     if (!startPanel.open || optionsPanel.open) return;
@@ -71,7 +75,6 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   function menuFrame(ms) {
     if (waiting) open();
     if (!startPanel.open) return false;
-    startPanel.classList.toggle("behind", optionsPanel.open);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
     if (renderer) {

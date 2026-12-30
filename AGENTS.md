@@ -105,7 +105,7 @@ Search for these names, since line numbers move.
 | In the other files | Look for |
 |---|---|
 | Height of the ground, distance to road or shore | `ground`, `roadGap`, `shoreGap` in `look.js` |
-| Terrain, water, roads, trees, meadow | `makeTerrain`, `makeWater`, `makeRoads`, `makeTrees`, `makeMeadow` in `look.js` |
+| Terrain, water, roads, trees, meadow | `makeTerrain`, `makeWater`, `makeRoads`, `makeTrees` (shapes in `treeModels`, needles in `leafAtlas`, `barkTexture`), `makeUnderPlants`, `makeMeadow` in `look.js` |
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
 | Cars | `e36`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js` |
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
@@ -153,6 +153,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 
 - The same geometry many times over: use `InstancedMesh`, split into areas so that areas out of view are skipped.
 - Merge the parts of a model with `compact`. Each material is one draw call.
+- Tree models use `ownRandom`, and `makeTrees` sets `lookSeed` before planting. Keep both, or every tree on the island moves.
 - Give far objects a cheaper version. Trees switch to flat pictures at 46 m, terrain has two detail levels, and grass only exists around the camera.
 - Put anything expensive behind `lite`, which the Q key and slow computers turn on.
 - Keep the CC0 panorama and coastal rocks embedded for offline play. Don't add downloaded models or pictures without checking the licence and the file size.

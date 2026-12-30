@@ -62,6 +62,7 @@ with sync_playwright() as pw:
             return !keys.w;
             function weatherSnapshot() { return [s.islandSeconds,prefs.weather,typeof islandTime === 'function' ? islandTime() : null]; }
         }""")
+        opening.evaluate("Object.assign(s, {story:3, money:77}); save()")
         opening.reload(timeout=120000)
         assert opening.evaluate("""() => {
             if (!openingActive) return false;
@@ -70,18 +71,34 @@ with sync_playwright() as pw:
         }""")
         # The main menu follows the film. It keeps its keys, holds the clock and asks before erasing.
         opening.wait_for_function("startPanel.open")
-        opening.evaluate("Object.assign(s, {story:3, money:77}); save()")
+        play = opening.locator('#start [data-do="play"]')
+        assert play.inner_text().startswith("Jätka mängu")
         at = opening.evaluate("[clock,s.x,s.y,s.money]")
         opening.keyboard.press("w")
         opening.keyboard.press("p")
         opening.locator('#start [data-do="settings"]').click()
         assert opening.evaluate("optionsPanel.open && !phone")
+        opening.wait_for_function("getComputedStyle(startPanel).visibility === 'hidden'")
+        # Observe the real Escape in the same event, before a queued close event or a frame.
+        opening.evaluate("""() => window.addEventListener("keydown", () => {
+            window.menuReturn = [startPanel.open && !optionsPanel.open,
+                getComputedStyle(startPanel).visibility, document.activeElement.dataset.do];
+        }, {once:true})""")
         opening.keyboard.press("Escape")
-        assert opening.evaluate("startPanel.open && !optionsPanel.open")
-        opening.locator('#start [data-do="play"]').focus()
+        assert opening.evaluate("window.menuReturn") == [True, "visible", "settings"]
         assert opening.evaluate("[clock,s.x,s.y,s.money]") == at
+        # The focused button also reopens settings; the on-screen Back takes the same route.
         opening.keyboard.press("Enter")
-        assert opening.evaluate("!startPanel.open && s.story === 3 && s.money === 77")
+        assert opening.evaluate("optionsPanel.open")
+        opening.locator("#options .resume").click()
+        assert opening.evaluate("!optionsPanel.open && document.activeElement.dataset.do === 'settings'")
+        opening.keyboard.press("ArrowUp")
+        opening.keyboard.press("ArrowUp")
+        assert play.evaluate("button => document.activeElement === button")
+        opening.keyboard.press("Enter")
+        assert opening.evaluate("!startPanel.open"), "Enter did not close the startup menu"
+        assert opening.evaluate("[s.story,s.money]") == [3, 77], "Continue changed the loaded save"
+        assert opening.evaluate("[JSON.parse(localStorage.hiiu1).story,JSON.parse(localStorage.hiiu1).money]") == [3, 77]
         opening.wait_for_function("clock > 0", timeout=60000)
         opening.reload(timeout=120000)
         opening.keyboard.press("Enter")
