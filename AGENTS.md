@@ -199,6 +199,8 @@ python -m pip install ziglang==0.13.0
 ZIG="python -m ziglang" sh tools/build.sh
 ```
 
+After building the versioned EXE, run `ISCC.exe tools\installer.iss` on Windows with Inno Setup 6. The optional per-user installer in `dist/Hiiumaa-Setup.exe` inherits the EXE version. Keep generated installers out of Git. Run `tests\test_installer.ps1` with ISCC on PATH to compile and check the version without installing. On a disposable Windows account, check the Start shortcut, both desktop shortcut choices and that uninstall keeps the shared WebView profile unless deletion is confirmed.
+
 ## Review guidelines
 
 Look first for a broken quest, broken saved games, changed `places` order, lost work from the other branch, and unrelated reformatting.
