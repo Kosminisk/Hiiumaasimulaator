@@ -303,7 +303,7 @@ function drawCulineOpening(W, H) {
   c.translate(W / 2 - size / 2, H * .43 - size / 2);
   c.scale(size / 180, size / 180);
   c.fillStyle = "#00493e";
-  c.fillRect(0, 0, 180, 180);
+  c.beginPath(); c.arc(90, 90, 90, 0, pi * 2); c.fill();
   c.fillStyle = "#fff";
   c.beginPath(); c.arc(67.5, 51.6, 16.4, 0, pi * 2); c.fill();
   for (const shape of mark) c.fill(shape);

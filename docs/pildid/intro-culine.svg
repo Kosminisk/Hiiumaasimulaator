@@ -2,7 +2,7 @@
   <title>Culine'i logokaader Hiiumaa avaintros</title>
   <rect width="1280" height="720" fill="#05080c"/>
   <g transform="translate(582.5 252.1) scale(.638888889)">
-    <rect width="180" height="180" fill="#00493e"/>
+    <circle cx="90" cy="90" r="90" fill="#00493e"/>
     <g fill="#fff">
       <circle cx="67.5" cy="51.6" r="16.4"/>
       <path d="M107.3 29.8A61.2 61.2 0 0 1 144.8 53.6L124.5 68.5A36.1 36.1 0 0 0 102.4 54.5Z"/>
