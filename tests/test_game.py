@@ -341,7 +341,19 @@ with sync_playwright() as pw:
                 // Precollect crystals so pickup routes cannot add money to the mission payout.
                 s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
-                if(storyDrives.length<25||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
+                if(storyDrives.length!==67||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
+                if(storyDrives[27].title!=='Kadunud paat'||storyDrives[28].title!=='Meretähe hommik')throw Error('Original chapter order changed')
+                const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
+                if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
+                const fresh=s
+                const old=validateAlbum({version:1,game:{...s,story:28,money:491,stage:5}})
+                if(old?.story!==28||old.money!==491||old.stage!==5)throw Error('Old story save lost progress')
+                s=old
+                const oldSpot=giverSpot()
+                ;[s.x,s.y]=oldSpot
+                if(!startStory()||drive.title!=='Meretähe hommik')throw Error('Old story save did not open chapter 29')
+                failDrive()
+                s=fresh
                 for(const plan of storyDrives){
                     if(s.car)leaveCar()
                     const spot=giverSpot(),before=s.money
