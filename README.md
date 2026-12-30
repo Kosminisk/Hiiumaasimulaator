@@ -4,7 +4,7 @@ Avasta Hiiumaad ratta, hobuse või autoga. Alusta Kärdla Selveri juurest, pää
 
 [Laadi alla brauserimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html) · [Windows x64](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe) · [Mängujuhend](docs/mangujuhend.md)
 
-Ava allalaaditud fail arvutis. Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
+Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…**. Ava salvestatud `Hiiumaa.html` arvutis. Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
 ![Rattur Kärdla Selveri ees](docs/Hiiumaa.png)
 

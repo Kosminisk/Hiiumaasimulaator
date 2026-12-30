@@ -5202,7 +5202,11 @@ function driveCar(turn, gas, dt) {
   const changing = velocity * gas < 0;
   let force = 0;
   if (changing) force = gas * 15;
-  else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
+  else if (gas > 0 && !myCar.userData.kit && myCar !== islandVehicles.car) {
+    // BMWs lose pulling force at speed. Keep full throttle and upgrades useful.
+    const launch = (keys.shift ? 5.4 : 5) + 0.25 * (s.tune || 0);
+    force = Math.max(-5, Math.min(launch / (1 + speed * 0.052), (top - speed) * 1.4));
+  } else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
   else if (gas < 0 && !brake) {
     // Push two-wheelers back at walking pace; cars have a powered reverse.
     const reverse = kit.bike ? 3 : 9;
@@ -5233,10 +5237,10 @@ function driveCar(turn, gas, dt) {
   // Rear-wheel drive: full gas in a bend breaks the tail loose, lifting off or steering against it brings it back.
   const kick = gas > 0 && keys.shift && Math.abs(steerNow) > 0.55 && speed > 8,
     against = steerNow * ride.side > 0;
-  const grip = kit.bike ? (brake ? 3 : 11) : brake ? 1.2 : loose ? (against ? 4.5 : gas > 0 ? 1.9 : 3.4) : rough ? 4 : kick ? 2.6 : 7.5;
+  const grip = kit.bike ? (brake ? 3 : 11) : brake ? 1.2 : loose ? (against ? 4.5 : gas > 0 ? 1.9 : 3.4) : kick ? 2.6 : rough ? 4 : 7.5;
   ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
   ride.side *= Math.exp(-dt * grip);
-  if (Math.abs(ride.side) < 0.02) ride.side = 0;
+  if (Math.abs(ride.side) < 0.02 && Math.abs(ride.spin) < 0.01) ride.side = 0;
   driftScore(dt);
 }
 function driftScore(dt) {

@@ -114,6 +114,18 @@ with sync_playwright() as pw:
                 keys={};s.y=s.carAt[1];velocity=.04
                 update(1/180)
                 if(velocity)throw Error('Coasting to a stop')
+                // On level pavement even a tuned BMW needs time to build speed.
+                for(const tune of [0,4]){
+                    s.tune=tune;keys={shift:true};velocity=0
+                    let hundred=0,topTime=0
+                    for(let n=1;n<=30*180;n++){
+                        driveCar(0,1,1/180)
+                        if(!hundred&&velocity*3.6>=100)hundred=n/180
+                        if(velocity*3.6>=180){topTime=n/180;break}
+                    }
+                    if(hundred<7||hundred>10||topTime<16||topTime>28)throw Error('BMW acceleration '+tune+' '+hundred+' '+topTime)
+                }
+                s.tune=0;velocity=0;keys={}
                 // At the two forest houses, even a head-on stop must allow steering away.
                 for(const [x,z] of [[533,409],[497,404]]){
                     s.x=x;s.y=z;yaw=Math.PI;keys={w:true}
