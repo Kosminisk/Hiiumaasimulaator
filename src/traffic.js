@@ -6,7 +6,7 @@ function setupTraffic() {
   const ferries = [];
   const walkerLooks = [
     { coat: 0xdea638, legs: 0x35507a, hair: 0x6b3a22, top: "tee" },
-    { coat: 0x7d3445, legs: 0x2a2d35, hair: 0x2a1c14, top: "tank", long: true, slim: true },
+    { coat: 0x7d3445, legs: 0x2a2d35, hair: 0x2a1c14, top: "tank", long: true, slim: true, glasses: true },
     { coat: 0x26604e, legs: 0xa89878, hair: 0x9a7a4a, top: "print", beard: 0x7a5a34 },
     { coat: 0xe6e2d8, legs: 0x4f76a8, hair: 0x1f1713, top: "tank", tone: 0x8a5a3c, shorts: true },
     { coat: 0x33302e, legs: 0x3b4a63, hair: 0xc49a5a, top: "jacket", long: true, slim: true },
@@ -41,7 +41,12 @@ function setupTraffic() {
     });
     obj.position.set(x, ground(x, z), z);
     scene.add(obj);
-    walkers.push({ obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
+    // Their own eyes, instead of a copy of the player's sunglasses and hat.
+    const look = walkerLooks[i % walkerLooks.length], extras = copies.get(heroHead.children.find((part) => !part.isMesh));
+    extras.clear();
+    headExtras(extras, look);
+    compact(extras);
+    walkers.push({ g: obj, blink: i * 1.3, ...addLids(extras, look), obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
   }
 
   // Keep the entire walk beside the asphalt and clear of local characters,
@@ -218,6 +223,7 @@ function setupTraffic() {
       const delta = target - obj.rotation.y;
       obj.rotation.y +=
         Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
+      liveFace(w, dist(px, pz), dt);
     }
     for (const ship of ferries) {
       const { obj, x, z, dx, dz, phase } = ship;

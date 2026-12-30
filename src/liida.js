@@ -117,6 +117,6 @@ function updateLiida(dt) {
       [p, "Liida: Tubli! Ka e-sigaret on alaealistele keelatud."];
     const at = speaker.g.position.clone();
     at.y += speaker === p ? 2.06 : 1.88;
-    bubble = { d: distance, at, text };
+    bubble = { d: distance, at, text, who: speaker };
   }
 }

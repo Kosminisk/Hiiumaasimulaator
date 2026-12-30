@@ -34,6 +34,16 @@ function startAudio() {
 // Character voices. The clips come from voices.js, which make_voices.py generates.
 // A line without a clip simply stays silent.
 let voiceOff = false, voiceNow = null, voiceTurn = 0;
+// Whose mouth moves with the current line, and a meter for how loud it is right now.
+let voiceWho = null, voiceMeter = null;
+const voiceWave = new Float32Array(512);
+function voiceLevel() {
+  if (!voiceNow || !voiceMeter) return 0;
+  voiceMeter.getFloatTimeDomainData(voiceWave);
+  let sum = 0;
+  for (const v of voiceWave) sum += v * v;
+  return Math.min(1, Math.sqrt(sum / voiceWave.length) * 6);
+}
 const voiceReady = {}, voiceHeard = {};
 try {
   voiceOff = localStorage.hiiu1voice === "0";
@@ -55,7 +65,7 @@ function toggleVoice() {
 }
 // aside: true is for speech bubbles, which ask for the same text every frame.
 // It never interrupts another line and repeats itself at most every 25 seconds.
-async function speak(text, aside = false) {
+async function speak(text, aside = false, who = null) {
   try {
     if (voiceOff || !text || typeof voiceClips === "undefined") return;
     const key = text in voiceClips ? text : text.replace(/^[^•]* • /, "");
@@ -66,6 +76,7 @@ async function speak(text, aside = false) {
     if (!startAudio()) return;
     hushVoice();
     voiceHeard[key] = now;
+    voiceWho = who;
     const turn = voiceTurn, source = (voiceNow = audioCtx.createBufferSource());
     if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     try {
@@ -79,6 +90,11 @@ async function speak(text, aside = false) {
     const volume = audioCtx.createGain();
     volume.gain.value = aside ? 0.35 : 0.6;
     source.connect(volume).connect(audioGroups.speech);
+    if (!voiceMeter) {
+      voiceMeter = audioCtx.createAnalyser();
+      voiceMeter.fftSize = 512;
+    }
+    source.connect(voiceMeter);
     source.onended = () => {
       if (voiceNow === source) voiceNow = null;
     };

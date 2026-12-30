@@ -724,7 +724,7 @@ function openMission(spot, plan) {
   yaw = camYaw = Math.atan2(spot[0] - s.x, s.y - spot[1]);
   intro = { at: 0, spot, angle, name, parts, title: plan.title, pay: plan.pay, long: 3.2 + parts.length * 1.7 };
   until = 0;
-  speak(plan.offer);
+  speak(plan.offer, false, giverMan);
 }
 function skipIntro() {
   if (!intro || intro.at < 0.5) return !!intro;

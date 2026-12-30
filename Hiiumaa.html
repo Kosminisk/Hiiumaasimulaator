@@ -3062,7 +3062,7 @@ function aimBottle({ g, head, bottle }) {
   poseUpper.set(0, 1, 0).lerp(bottleLips.normalize(), k).normalize();
   bottle.quaternion.setFromUnitVectors(poseSide.set(0, 1, 0), poseUpper).premultiply(bottle.parent.getWorldQuaternion(bottleTurn).invert());
 }
-// Blinking, and a head that follows the player. Call it once the body has its pose for this frame.
+// Blinking, a mouth that moves with the voice, and a head that follows the player. Call it once the body has its pose for this frame.
 const faceTurn = new T.Quaternion(), faceUp = new T.Vector3(0, 1, 0);
 let shutLids;
 function addLids(head, look) {
@@ -3074,17 +3074,23 @@ function addLids(head, look) {
   }
   const lids = new T.Mesh(shutLids, mat(new T.Color(look.tone ?? 0xc98f6b).multiplyScalar(0.62).getHex()));
   lids.visible = false;
+  // The inside of an open mouth, drawn only while a line is heard.
+  const mouth = model(head, round, 0x2b0f0d, 0, -0.0555, 0.0985, 0.019, 0.004, 0.0085);
+  mouth.visible = false;
   head.add(lids);
-  return lids;
+  return { lids, mouth };
 }
 function liveFace(p, d, dt) {
   const asleep = p.move === "sleep" || (p.move === "lieDown" && moveDone(p));
   // Everyone blinks at their own pace, and now and then twice.
-  const beat = (clock * 0.27 + p.phase * 1.7) % 1, twice = sin(Math.floor(clock * 0.27 + p.phase * 1.7) * 5.1) > 0.4;
+  const beat = (clock * 0.27 + (p.blink ?? p.phase) * 1.7) % 1, twice = sin(Math.floor(clock * 0.27 + (p.blink ?? p.phase) * 1.7) * 5.1) > 0.4;
   p.lids.visible = asleep || beat < 0.035 || (twice && beat > 0.075 && beat < 0.105);
+  p.open = (p.open || 0) + ((voiceWho === p ? voiceLevel() : 0) - (p.open || 0)) * Math.min(1, dt * 22);
+  p.mouth.visible = p.open > 0.06;
+  p.mouth.scale.y = 0.003 + p.open * 0.009;
   let want = 0;
   if (d < 9 && !asleep && !["lieDown", "getUpBack", "drink"].includes(p.move)) {
-    const { x, y, z, w } = p.frame.quaternion, chest = p.g.rotation.y + Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
+    const { x, y, z, w } = p.frame.quaternion, chest = p.g.rotation.y + (p.away ? pi : 0) + Math.atan2(2 * (x * z + w * y), 1 - 2 * (x * x + y * y));
     const gap = angleGap(Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z), chest);
     // Nobody looks straight behind their own back.
     if (Math.abs(gap) < 2) want = within(gap, 0.95);
@@ -6011,10 +6017,10 @@ function person(x, z, look) {
   compact(still);
   compact(head);
   flesh(head, bodyGeo("head", look));
-  const lids = addLids(head, look);
+  const face = addLids(head, look);
   contact(g, 0.95, 0.8, 0.6);
   arms.forEach((pair, i) => Object.assign(limbs[i], pair));
-  const one = { g, frame, limbs, head, lids, arms, bottle, x, z, look, phase: lrnd() * 6 };
+  const one = { g, frame, limbs, head, ...face, arms, bottle, x, z, look, phase: lrnd() * 6 };
   people.push(one);
   return one;
 }
@@ -6103,7 +6109,7 @@ function restBeggar(b, d, asks, dt) {
   playMove(body, next, dt);
   g.position.y = ground(g.position.x, g.position.z) + 0.06;
   b.reach = 0;
-  if (asks) bubble = { d, at: new T.Vector3(g.position.x, g.position.y + (loop === "sleep" ? 1.5 : 1.9), g.position.z), text: loop === "sleep" ? "Mhh… kes seal on?" : "Oota-oota, ma tõusen!" };
+  if (asks) bubble = { d, who: b.body, at: new T.Vector3(g.position.x, g.position.y + (loop === "sleep" ? 1.5 : 1.9), g.position.z), text: loop === "sleep" ? "Mhh… kes seal on?" : "Oota-oota, ma tõusen!" };
   return true;
 }
 function updatePeople(dt) {
@@ -6118,13 +6124,13 @@ function updatePeople(dt) {
     if (!p.g.visible) continue;
     p.head.rotation.set(sin(clock * 0.9 + p.phase) * 0.05, 0, 0);
     const turn = Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z);
-    if (p.ouch > clock) bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Ai! Kes seda tegi?" };
+    if (p.ouch > clock) bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Ai! Kes seda tegi?", who: p };
     if (s.car && d < 4.5 && Math.abs(velocity) > 5) {
       // Everyone hops out of the way of a moving car.
       const side = (p.g.position.x - s.x) * cos(yaw) + (p.g.position.z - s.y) * sin(yaw) < 0 ? -1 : 1;
       p.g.position.x += cos(yaw) * side * dt * 7;
       p.g.position.z += sin(yaw) * side * dt * 7;
-      bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Hei! Vaata, kuhu sõidad!" };
+      bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Hei! Vaata, kuhu sõidad!", who: p };
     } else if (!p.look.bottle && p !== rider3) {
       const x = p.g.position.x + (p.x - p.g.position.x) * Math.min(1, dt),
         z = p.g.position.z + (p.z - p.g.position.z) * Math.min(1, dt);
@@ -6174,10 +6180,11 @@ function updatePeople(dt) {
         d,
         at: new T.Vector3(g.position.x, g.position.y + 2.02, g.position.z),
         text: clock < (b.thanks || 0) ? b.line : b.ask[Math.floor(clock / 4 + phase) % b.ask.length],
+        who: b.body,
       };
   }
   for (const p of people) if (p.g.visible) liveFace(p, dist(p.g.position.x, p.g.position.z), dt);
-  if (bubble) speak(bubble.text, true);
+  if (bubble) speak(bubble.text, true, bubble.who);
 }
 function drawBubble(W, H) {
   if (!bubble) return;
@@ -9652,7 +9659,7 @@ function updateLiida(dt) {
       [p, "Liida: Tubli! Ka e-sigaret on alaealistele keelatud."];
     const at = speaker.g.position.clone();
     at.y += speaker === p ? 2.06 : 1.88;
-    bubble = { d: distance, at, text };
+    bubble = { d: distance, at, text, who: speaker };
   }
 }
 
@@ -10373,7 +10380,7 @@ function updateOfficer() {
     at: new T.Vector3(officer.g.position.x, officer.g.position.y + 2.05, officer.g.position.z),
     text: officerLine.replace(" •", ":"),
   };
-  speak(officerLine, true);
+  speak(officerLine, true, officer);
 }
 let stars = 0, calm = 0, held = 0, siren, copDue = 0;
 function makeCops() {
@@ -11895,7 +11902,7 @@ function openMission(spot, plan) {
   yaw = camYaw = Math.atan2(spot[0] - s.x, s.y - spot[1]);
   intro = { at: 0, spot, angle, name, parts, title: plan.title, pay: plan.pay, long: 3.2 + parts.length * 1.7 };
   until = 0;
-  speak(plan.offer);
+  speak(plan.offer, false, giverMan);
 }
 function skipIntro() {
   if (!intro || intro.at < 0.5) return !!intro;
@@ -15160,6 +15167,16 @@ function startAudio() {
 // Character voices. The clips come from voices.js, which make_voices.py generates.
 // A line without a clip simply stays silent.
 let voiceOff = false, voiceNow = null, voiceTurn = 0;
+// Whose mouth moves with the current line, and a meter for how loud it is right now.
+let voiceWho = null, voiceMeter = null;
+const voiceWave = new Float32Array(512);
+function voiceLevel() {
+  if (!voiceNow || !voiceMeter) return 0;
+  voiceMeter.getFloatTimeDomainData(voiceWave);
+  let sum = 0;
+  for (const v of voiceWave) sum += v * v;
+  return Math.min(1, Math.sqrt(sum / voiceWave.length) * 6);
+}
 const voiceReady = {}, voiceHeard = {};
 try {
   voiceOff = localStorage.hiiu1voice === "0";
@@ -15181,7 +15198,7 @@ function toggleVoice() {
 }
 // aside: true is for speech bubbles, which ask for the same text every frame.
 // It never interrupts another line and repeats itself at most every 25 seconds.
-async function speak(text, aside = false) {
+async function speak(text, aside = false, who = null) {
   try {
     if (voiceOff || !text || typeof voiceClips === "undefined") return;
     const key = text in voiceClips ? text : text.replace(/^[^•]* • /, "");
@@ -15192,6 +15209,7 @@ async function speak(text, aside = false) {
     if (!startAudio()) return;
     hushVoice();
     voiceHeard[key] = now;
+    voiceWho = who;
     const turn = voiceTurn, source = (voiceNow = audioCtx.createBufferSource());
     if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     try {
@@ -15205,6 +15223,11 @@ async function speak(text, aside = false) {
     const volume = audioCtx.createGain();
     volume.gain.value = aside ? 0.35 : 0.6;
     source.connect(volume).connect(audioGroups.speech);
+    if (!voiceMeter) {
+      voiceMeter = audioCtx.createAnalyser();
+      voiceMeter.fftSize = 512;
+    }
+    source.connect(voiceMeter);
     source.onended = () => {
       if (voiceNow === source) voiceNow = null;
     };
@@ -17316,7 +17339,7 @@ function setupTraffic() {
   const ferries = [];
   const walkerLooks = [
     { coat: 0xdea638, legs: 0x35507a, hair: 0x6b3a22, top: "tee" },
-    { coat: 0x7d3445, legs: 0x2a2d35, hair: 0x2a1c14, top: "tank", long: true, slim: true },
+    { coat: 0x7d3445, legs: 0x2a2d35, hair: 0x2a1c14, top: "tank", long: true, slim: true, glasses: true },
     { coat: 0x26604e, legs: 0xa89878, hair: 0x9a7a4a, top: "print", beard: 0x7a5a34 },
     { coat: 0xe6e2d8, legs: 0x4f76a8, hair: 0x1f1713, top: "tank", tone: 0x8a5a3c, shorts: true },
     { coat: 0x33302e, legs: 0x3b4a63, hair: 0xc49a5a, top: "jacket", long: true, slim: true },
@@ -17351,7 +17374,12 @@ function setupTraffic() {
     });
     obj.position.set(x, ground(x, z), z);
     scene.add(obj);
-    walkers.push({ obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
+    // Their own eyes, instead of a copy of the player's sunglasses and hat.
+    const look = walkerLooks[i % walkerLooks.length], extras = copies.get(heroHead.children.find((part) => !part.isMesh));
+    extras.clear();
+    headExtras(extras, look);
+    compact(extras);
+    walkers.push({ g: obj, blink: i * 1.3, ...addLids(extras, look), obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
   }
 
   // Keep the entire walk beside the asphalt and clear of local characters,
@@ -17528,6 +17556,7 @@ function setupTraffic() {
       const delta = target - obj.rotation.y;
       obj.rotation.y +=
         Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
+      liveFace(w, dist(px, pz), dt);
     }
     for (const ship of ferries) {
       const { obj, x, z, dx, dz, phase } = ship;

@@ -959,6 +959,22 @@ with sync_playwright() as pw:
                     for(let i=0;i<600;i++){clock+=1/30;p.g.rotation.y=pi/2-.7;p.head.rotation.set(0,0,0);liveFace(p,4,1/30);shut+=p.lids.visible}
                     if(shut<8||shut>90)stop('blinks '+shut)
                     if(Math.abs(p.glance-.7)>.05)stop('looks past the player by '+p.glance)
+                    // Only the speaker's mouth opens, and it closes when the voice stops.
+                    const meter=voiceLevel,other=people.find(q=>q!==p&&!q.off)
+                    voiceLevel=()=>.8;voiceWho=p
+                    for(let i=0;i<10;i++){liveFace(p,4,1/30);liveFace(other,30,1/30)}
+                    if(!p.mouth.visible||p.mouth.scale.y<.008||other.mouth.visible)stop('mouth')
+                    voiceLevel=meter;voiceWho=null
+                    for(let i=0;i<20;i++)liveFace(p,4,1/30)
+                    if(p.mouth.visible)stop('mouth stays open')
+                    // Pedestrians have eyes of their own and look at someone beside them.
+                    const w=walkers[0],there=w.obj.position;let blinks=0
+                    ;[s.x,s.y]=[there.x+2,there.z+2]
+                    for(let i=0;i<400;i++){clock+=1/30;w.head.rotation.set(0,0,0);w.obj.rotation.y=pi+.4;liveFace(w,2.8,1/30);blinks+=w.lids.visible}
+                    if(blinks<4||blinks>70)stop('pedestrian blinks '+blinks)
+                    const nose=new T.Vector3()
+                    w.obj.updateMatrixWorld(true);nose.set(0,0,1).transformDirection(w.head.children.find(c=>!c.isMesh).matrixWorld)
+                    if(Math.abs(w.glance)>=.95||Math.abs(nose.x-nose.z)>.12)stop('pedestrian looks away '+nose.toArray())
                     p.move='sleep';liveFace(p,4,1/30);if(!p.lids.visible)stop('sleeps with open eyes')
                     ;[s.x,s.y,p.g.rotation.y,p.move]=keep
                 }

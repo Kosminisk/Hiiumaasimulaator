@@ -281,7 +281,7 @@ function updateOfficer() {
     at: new T.Vector3(officer.g.position.x, officer.g.position.y + 2.05, officer.g.position.z),
     text: officerLine.replace(" •", ":"),
   };
-  speak(officerLine, true);
+  speak(officerLine, true, officer);
 }
 let stars = 0, calm = 0, held = 0, siren, copDue = 0;
 function makeCops() {

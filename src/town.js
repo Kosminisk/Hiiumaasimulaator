@@ -489,10 +489,10 @@ function person(x, z, look) {
   compact(still);
   compact(head);
   flesh(head, bodyGeo("head", look));
-  const lids = addLids(head, look);
+  const face = addLids(head, look);
   contact(g, 0.95, 0.8, 0.6);
   arms.forEach((pair, i) => Object.assign(limbs[i], pair));
-  const one = { g, frame, limbs, head, lids, arms, bottle, x, z, look, phase: lrnd() * 6 };
+  const one = { g, frame, limbs, head, ...face, arms, bottle, x, z, look, phase: lrnd() * 6 };
   people.push(one);
   return one;
 }
@@ -581,7 +581,7 @@ function restBeggar(b, d, asks, dt) {
   playMove(body, next, dt);
   g.position.y = ground(g.position.x, g.position.z) + 0.06;
   b.reach = 0;
-  if (asks) bubble = { d, at: new T.Vector3(g.position.x, g.position.y + (loop === "sleep" ? 1.5 : 1.9), g.position.z), text: loop === "sleep" ? "Mhh… kes seal on?" : "Oota-oota, ma tõusen!" };
+  if (asks) bubble = { d, who: b.body, at: new T.Vector3(g.position.x, g.position.y + (loop === "sleep" ? 1.5 : 1.9), g.position.z), text: loop === "sleep" ? "Mhh… kes seal on?" : "Oota-oota, ma tõusen!" };
   return true;
 }
 function updatePeople(dt) {
@@ -596,13 +596,13 @@ function updatePeople(dt) {
     if (!p.g.visible) continue;
     p.head.rotation.set(sin(clock * 0.9 + p.phase) * 0.05, 0, 0);
     const turn = Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z);
-    if (p.ouch > clock) bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Ai! Kes seda tegi?" };
+    if (p.ouch > clock) bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Ai! Kes seda tegi?", who: p };
     if (s.car && d < 4.5 && Math.abs(velocity) > 5) {
       // Everyone hops out of the way of a moving car.
       const side = (p.g.position.x - s.x) * cos(yaw) + (p.g.position.z - s.y) * sin(yaw) < 0 ? -1 : 1;
       p.g.position.x += cos(yaw) * side * dt * 7;
       p.g.position.z += sin(yaw) * side * dt * 7;
-      bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Hei! Vaata, kuhu sõidad!" };
+      bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Hei! Vaata, kuhu sõidad!", who: p };
     } else if (!p.look.bottle && p !== rider3) {
       const x = p.g.position.x + (p.x - p.g.position.x) * Math.min(1, dt),
         z = p.g.position.z + (p.z - p.g.position.z) * Math.min(1, dt);
@@ -652,10 +652,11 @@ function updatePeople(dt) {
         d,
         at: new T.Vector3(g.position.x, g.position.y + 2.02, g.position.z),
         text: clock < (b.thanks || 0) ? b.line : b.ask[Math.floor(clock / 4 + phase) % b.ask.length],
+        who: b.body,
       };
   }
   for (const p of people) if (p.g.visible) liveFace(p, dist(p.g.position.x, p.g.position.z), dt);
-  if (bubble) speak(bubble.text, true);
+  if (bubble) speak(bubble.text, true, bubble.who);
 }
 function drawBubble(W, H) {
   if (!bubble) return;
