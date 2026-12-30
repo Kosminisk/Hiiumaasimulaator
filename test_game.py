@@ -51,8 +51,14 @@ with sync_playwright() as pw:
             assert page.evaluate("mapOpen")
             assert page.evaluate("(()=>{const x=s.x;keys.d=true;update(.1);keys={};return s.x===x})()"), "Map must pause the world"
             page.keyboard.press("m")
+            # A scooter and open overlays must not carry into the bicycle sprint.
+            page.evaluate("s.garage=[4];s.chosen=4")
+            page.keyboard.press("l")
+            page.keyboard.press("p")
+            assert page.evaluate("!!ridingScooter() && phone")
             page.keyboard.press("t")
-            assert page.evaluate("!!race")
+            assert page.evaluate("!!race && !phone && !s.scooter && !s.ride && !s.car && !s.foot")
+            assert page.evaluate("s.garage.includes(4) && s.chosen===4")
             # Drive each straight leg with the same acceleration and steering as WASD.
             page.evaluate("""() => {
                 keys.w = true

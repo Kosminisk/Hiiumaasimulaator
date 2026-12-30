@@ -439,10 +439,9 @@ function raceKey() {
   leaveCar();
   failDrive("");
   clearPolice();
-  s.foot = false;
-  route = [];
+  phone = keysOpen = false;
+  mountBike();
   yaw = camYaw = Math.atan2(109, -21);
-  velocity = 0;
   s.x = 754;
   s.y = 258;
   s.ride = false;

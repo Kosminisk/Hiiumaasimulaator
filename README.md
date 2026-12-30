@@ -67,7 +67,7 @@ Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korr
 - **Relvad.** Ragulka, kartulipüss ja veepüstol on kaardil märgiga ✦. Kartul summutis peatab ka politseiauto. Keegi viga ei saa, aga politsei võib tulla.
 - **Erilised kohad.** Metsareiv, jaanilõke, suitsusaun, laevavrakk ja Hiiumaa silt. Iga leid annab 5 €. Pruunid täpid kaardil on hüpperambid.
 - **Raha.** Eurosid saab lugudest, tööotstest ja kristallidest. Vello, Kalju ja Uudo Selveri ees küsivad neid sinult.
-- **Sprint.** Neli väravat Heltermaani. Rekord salvestub.
+- **Sprint.** Stardis istud alati jalgrattale. Läbi neli väravat Heltermaani. Rekord salvestub.
 
 Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Uut mängu saab alustada kaardilt. Kui pilt jääb aeglaseks, vali klahviga Q kiirem graafika.
 
