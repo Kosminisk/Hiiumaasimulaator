@@ -121,7 +121,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 
 - **A story mission:** append to `storyDrives` in `saarelood.js`, after `missions.js` and `vehicle.js` have supplied the first seven. The comment at the top of the file lists every step option. Never reorder the list, because saved games store how many are done. The test plays every mission by itself, checks that each target can be reached, and checks the pay.
 - **A side job:** add an entry to `sideDrives`, then a key for it in `phoneKey` and an icon in `phoneApps` in `phone.js`.
-- **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them.
+- **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them. Keep moving people out of that static list. Use `walkPastPeople` for walking clearance and `traceAction` for posed body parts. School patrol, pupils, walkers and passengers stay outside the target list.
 - **A road:** add it to the end of `roads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to `dams`. The test checks that new roads are dry and free.
 - **A village or landmark:** add a row to `villages` or `landmarks` in `atlas.js` with x = (longitude - 22) * 1000 and z = (59.12 - latitude) * 1930. The map, the search and the name sign pick it up. `landmarks` are unpacked in order in `makeVillages`. Don't copy map data from other services.
 - **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. The test drives every kind and counts all vehicles.

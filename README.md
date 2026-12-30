@@ -1,18 +1,22 @@
 # Hiiumaa simulaator 3D
 
-**Katseversioon.** Siin on koos ilma, seadete, lennuki ja mootorpaatide muudatused. Ametliku mängu leiad [põhiharust](https://github.com/Kosminisk/Hiiumaasimulaator/tree/main).
+**Arendaja prooviversioon.** Katseta graafikat, ilma, seadeid, lende, paate, uut kõndi, jalakäijate animatsioone ning kokkupõrkeid koos. Ametliku mängu leiad [põhiharust](https://github.com/Kosminisk/Hiiumaasimulaator/tree/main).
 
 Avasta Hiiumaad ratta, hobuse või autoga. Alusta Kärdla Selveri juurest, päästa poe külmikud ja proovi Heltermaa sprinti. Autoga saad hüpata ka teeäärsetelt rampidelt.
 
-[Laadi alla brauserimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/codex/saareproov/Hiiumaa.html) · [Windows x64](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/codex/saareproov/Hiiumaa.exe) · [Mängujuhend](docs/mangujuhend.md)
+[Laadi alla proovimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/codex/full-playtest/Hiiumaa.html) · [Mängujuhend](docs/mangujuhend.md)
 
 Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…**. Ava salvestatud `Hiiumaa.html` arvutis. Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
+
+Windowsi prooviversiooni leiad pärast kontrolli GitHub Actionsi vastava käivituse jaotisest **Artifacts → Hiiumaa-windows**. Repositooriumi EXE sisaldab viimast avaldatud mängu.
 
 ![Rattur Kärdla Selveri ees](docs/Hiiumaa.png)
 
 **Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **Esc** peatab mängu ja avab seaded. **Tab** näitab teisi klahve.
 
 Jalgsi liigud kaamera suhtes. Hoia **A** või **D** all, et liikuda küljele. Sprindiks hoia **Shift** all ja jäta peatumiseks paar meetrit.
+
+Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
 
 **27 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
 
