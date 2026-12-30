@@ -16,7 +16,7 @@ Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mängu
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.
 
-Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külgedele ning **S** kaamera poole. **F1** vahetab vaadet. Esimeses isikus saad ringi vaadata hiire paremat nuppu all hoides ja lohistades. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
+Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külgedele ning **S** kaamera poole. Sprindiks hoia **Shift** all ja jäta peatumiseks paar meetrit. **F1** vahetab vaadet. Esimeses isikus saad ringi vaadata hiire paremat nuppu all hoides ja lohistades. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
 
 **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
