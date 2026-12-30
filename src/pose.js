@@ -77,6 +77,18 @@ function setPose(rig, p) {
     arm.quaternion.setFromRotationMatrix(poseBasis.makeBasis(poseHinge, poseUpper, poseSide.crossVectors(poseHinge, poseUpper)));
     fore.rotation.x = s * -Math.acos(Math.max(-1, Math.min(1, -poseFore.dot(poseUpper))));
   }
+  if (rig.bottle) aimBottle(rig);
+}
+// A bottle stays upright in the hand, and tips its neck to the lips when the hand comes near them.
+const bottleLips = new T.Vector3(), bottleTurn = new T.Quaternion();
+function aimBottle({ g, head, bottle }) {
+  g.updateMatrixWorld(true);
+  bottleLips.set(0, -0.055, 0.112).applyMatrix4(head.matrixWorld);
+  poseSide.setFromMatrixPosition(bottle.matrixWorld);
+  bottleLips.sub(poseSide);
+  const near = Math.max(0, Math.min(1, (0.5 - bottleLips.length()) / 0.2)), k = near * near * (3 - 2 * near);
+  poseUpper.set(0, 1, 0).lerp(bottleLips.normalize(), k).normalize();
+  bottle.quaternion.setFromUnitVectors(poseSide.set(0, 1, 0), poseUpper).premultiply(bottle.parent.getWorldQuaternion(bottleTurn).invert());
 }
 // The hero as playMove wants it. Call it after animateHero, every frame, instead of the usual walk.
 // Set its move and pose to null first to start at once instead of blending from the last movement.

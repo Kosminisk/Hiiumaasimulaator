@@ -2817,17 +2817,22 @@ function bodyGeo(part, look) {
   });
 }
 function headExtras(head, look) {
+  const lid = new T.Color(look.tone ?? 0xc98f6b).multiplyScalar(0.62).getHex();
   // Eyes, sunglasses and hats stay separate so that they keep sharp edges.
   for (const f of [-1, 1]) {
-    model(head, round, 0xf1ede5, f * 0.033, 0.018, 0.081, 0.0135, 0.0095, 0.0095);
-    model(head, round, 0x3b2a1f, f * 0.033, 0.018, 0.0875, 0.0062, 0.0068, 0.0045);
+    // The skin is about 0.0985 deep here, so the eyes have to reach a little further.
+    const eye = (color, y, z, w, h, d) => (model(head, round, color, f * 0.034, y, z, w, h, d).rotation.y = f * 0.28);
+    eye(0xe4ded4, 0.0165, 0.0925, 0.0142, 0.0088, 0.0092);
+    eye(0x2a1c14, 0.0166, 0.0985, 0.006, 0.0064, 0.0042);
+    eye(lid, 0.0252, 0.0922, 0.0152, 0.0052, 0.0104);
+    eye(0x2a1c14, 0.0222, 0.0934, 0.0146, 0.0019, 0.0099);
   }
   if (look.glasses) {
     for (const f of [-1, 1]) {
-      model(head, round, 0x0c0e10, f * 0.034, 0.017, 0.095, 0.028, 0.02, 0.008);
-      bone(head, 0x15181b, [f * 0.06, 0.024, 0.088], [f * 0.092, 0.018, -0.005], 0.0035);
+      model(head, round, 0x0c0e10, f * 0.034, 0.017, 0.103, 0.028, 0.02, 0.008);
+      bone(head, 0x15181b, [f * 0.06, 0.024, 0.099], [f * 0.092, 0.018, -0.005], 0.0035);
     }
-    bone(head, 0x15181b, [-0.012, 0.024, 0.103], [0.012, 0.024, 0.103], 0.0035);
+    bone(head, 0x15181b, [-0.012, 0.024, 0.111], [0.012, 0.024, 0.111], 0.0035);
   }
   if (look.cap) {
     model(head, round, look.cap, 0, 0.085, -0.012, 0.106, 0.078, 0.117);
@@ -3031,6 +3036,18 @@ function setPose(rig, p) {
     arm.quaternion.setFromRotationMatrix(poseBasis.makeBasis(poseHinge, poseUpper, poseSide.crossVectors(poseHinge, poseUpper)));
     fore.rotation.x = s * -Math.acos(Math.max(-1, Math.min(1, -poseFore.dot(poseUpper))));
   }
+  if (rig.bottle) aimBottle(rig);
+}
+// A bottle stays upright in the hand, and tips its neck to the lips when the hand comes near them.
+const bottleLips = new T.Vector3(), bottleTurn = new T.Quaternion();
+function aimBottle({ g, head, bottle }) {
+  g.updateMatrixWorld(true);
+  bottleLips.set(0, -0.055, 0.112).applyMatrix4(head.matrixWorld);
+  poseSide.setFromMatrixPosition(bottle.matrixWorld);
+  bottleLips.sub(poseSide);
+  const near = Math.max(0, Math.min(1, (0.5 - bottleLips.length()) / 0.2)), k = near * near * (3 - 2 * near);
+  poseUpper.set(0, 1, 0).lerp(bottleLips.normalize(), k).normalize();
+  bottle.quaternion.setFromUnitVectors(poseSide.set(0, 1, 0), poseUpper).premultiply(bottle.parent.getWorldQuaternion(bottleTurn).invert());
 }
 // The hero as playMove wants it. Call it after animateHero, every frame, instead of the usual walk.
 // Set its move and pose to null first to start at once instead of blending from the last movement.
@@ -5922,12 +5939,17 @@ function person(x, z, look) {
     flesh(fore, bodyGeo("fore", look));
     return { arm, fore };
   });
+  let bottle = null;
   if (look.bottle) {
-    const hand = arms[0].fore;
+    // The hand holds it at the origin, with the neck along +y.
+    bottle = new T.Group();
+    arms[0].fore.add(bottle);
+    bottle.position.set(0, -0.3, 0.078);
     const glass = new T.MeshStandardMaterial({ color: 0x3c5a26, roughness: 0.1, metalness: 0.1 });
-    model(hand, trunk, glass, 0, -0.3, 0.13, 0.036, 0.19, 0.036);
-    model(hand, trunk, glass, 0, -0.16, 0.13, 0.014, 0.1, 0.014);
-    model(hand, trunk, 0xe8dfc6, 0, -0.31, 0.13, 0.0375, 0.08, 0.0375);
+    const outline = [[0, -0.1], [0.03, -0.1], [0.034, -0.094], [0.034, 0.03], [0.03, 0.052], [0.016, 0.082], [0.0125, 0.1], [0.012, 0.142], [0.0145, 0.144], [0.0145, 0.156], [0.01, 0.157]];
+    model(bottle, new T.LatheGeometry(outline.map(([r, y]) => new T.Vector2(r, y)), 18), glass, 0, 0, 0);
+    model(bottle, new T.CylinderGeometry(0.0347, 0.0347, 0.062, 18, 1, true), 0xe8dfc6, 0, -0.025, 0);
+    compact(bottle);
   }
   if (look.vest) {
     // High-visibility patrol vest, radio and a low bun under the cap.
@@ -5943,7 +5965,7 @@ function person(x, z, look) {
   flesh(head, bodyGeo("head", look));
   contact(g, 0.95, 0.8, 0.6);
   arms.forEach((pair, i) => Object.assign(limbs[i], pair));
-  const one = { g, frame, limbs, head, arms, x, z, look, phase: lrnd() * 6 };
+  const one = { g, frame, limbs, head, arms, bottle, x, z, look, phase: lrnd() * 6 };
   people.push(one);
   return one;
 }
@@ -13674,7 +13696,7 @@ function boatModel(tone, name) {
   patchMesh(boat, inside, 32, 30, (u, v) => at3(u, 2.46 - v * 3.9, 0.93, 0.16));
   patchMesh(boat, white, 24, 4, (u, v) => { const [x, y] = at3(u, 2.5); return [x, y + (0.52 - y) * v, 2.5]; });
   patchMesh(boat, white, 20, 24, (u, v) => { const z = -1.1 - v * 1.58, [w, top] = line3(z), k = u * 2 - 1; return [k * w * 0.97, top + 0.02 + 0.1 * (1 - k * k) * (1 - v * 0.6), z]; });
-  patchMesh(boat, white, 12, 3, (u, v) => { const [w, top] = line3(-1.1), k = u * 2 - 1; return [k * w * 0.93, 0.16 + v * (top - 0.14 + 0.1 * (1 - k * k)), -1.1]; });
+  patchMesh(boat, white, 12, 3, (u, v) => { const [w, top, keel] = line3(-1.1), k = u * 2 - 1, y = 0.16 + v * (top - 0.14 + 0.1 * (1 - k * k)); return [k * w * 0.93 * Math.min(1, (y - keel) / (top - keel)) ** (0.7 / 1.7), y, -1.1]; });
   for (const f of [-1, 1]) {
     const rail = [];
     for (let i = 0; i <= 18; i++) { const z = 2.5 - (i / 18) * 5.2, [w, top] = line3(z); rail.push(new T.Vector3(f * (w + 0.01), top, z)); }
@@ -13682,7 +13704,7 @@ function boatModel(tone, name) {
     const bar = [[0.86, 0.72, -0.95], [0.84, 1.02, -1.2], [0.6, 1.14, -1.9], [0.12, 1.2, -2.45]].map(([x, y, z]) => new T.Vector3(f * x, y, z));
     model(boat, new T.TubeGeometry(new T.CatmullRomCurve3(bar), 24, 0.018, 6), steel, 0, 0, 0);
     for (const [x, y, z] of [[0.75, 1.07, -1.5], [0.42, 1.17, -2.15]]) bone(boat, steel, [f * x, 0.7, z], [f * x, y, z], 0.014);
-    stickName(boat, name, "#fffaf0", (u, v) => { const [x, y, z] = at3(f < 0 ? 0.075 - v * 0.055 : 0.925 + v * 0.055, 0.55 + (u - 0.5) * 1.5 * -f); return [x + f * 0.012, y, z]; });
+    stickName(boat, name, "#14202b", (u, v) => { const [x, y, z] = at3(f < 0 ? 0.075 - v * 0.055 : 0.925 + v * 0.055, 0.55 + (u - 0.5) * 1.5 * -f); return [x + f * 0.012, y, z]; });
     for (const z of [-0.75, 1.75]) model(boat, new T.CapsuleGeometry(0.09, 0.26, 4, 10), white, f * 1.13, 0.36, z);
   }
   // Helm, windscreen, seats, crates and the outboard engine.

@@ -900,6 +900,22 @@ with sync_playwright() as pw:
                     }
                 }
                 const angleTo=(a,b)=>Math.atan2(sin(a-b),cos(a-b))
+                // While drinking, the neck of the bottle is at the lips. Otherwise the bottle stands upright.
+                {
+                    const rig=beggars[1].body,lips=()=>rig.head.localToWorld(new T.Vector3(0,-.055,.112)),neck=()=>rig.bottle.localToWorld(new T.Vector3(0,.157,0))
+                    let closest=9
+                    for(let t=0;t<moves.drink.seconds;t+=.1){setPose(rig,movePose('drink',t));rig.g.updateMatrixWorld(true);closest=Math.min(closest,neck().distanceTo(lips()))}
+                    if(closest>.04)stop('bottle misses the mouth by '+closest)
+                    setPose(rig,movePose('sit',1));rig.g.updateMatrixWorld(true)
+                    if(neck().sub(rig.bottle.getWorldPosition(new T.Vector3())).normalize().y<.95)stop('bottle spills')
+                }
+                // Eyes reach out of the skin.
+                {
+                    const skin=new T.Mesh(bodyGeo('head',beggars[1].look)),face=new T.Group(),ray=new T.Raycaster(new T.Vector3(.034,.0165,.3),new T.Vector3(0,0,-1))
+                    headExtras(face,beggars[1].look);face.updateMatrixWorld(true)
+                    const depth=o=>ray.intersectObject(o,true)[0].distance
+                    if(depth(face)>depth(skin)-.001)stop('eyes inside the head')
+                }
                 // The men wait, drink with the bottle hand near the mouth, stagger to the player and ask.
                 const real=structuredClone(s),b=beggars[1],rig=b.body,seen=new Set()
                 s.car=s.ride=s.scooter=false;s.foot=true

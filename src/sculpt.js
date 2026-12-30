@@ -224,17 +224,22 @@ function bodyGeo(part, look) {
   });
 }
 function headExtras(head, look) {
+  const lid = new T.Color(look.tone ?? 0xc98f6b).multiplyScalar(0.62).getHex();
   // Eyes, sunglasses and hats stay separate so that they keep sharp edges.
   for (const f of [-1, 1]) {
-    model(head, round, 0xf1ede5, f * 0.033, 0.018, 0.081, 0.0135, 0.0095, 0.0095);
-    model(head, round, 0x3b2a1f, f * 0.033, 0.018, 0.0875, 0.0062, 0.0068, 0.0045);
+    // The skin is about 0.0985 deep here, so the eyes have to reach a little further.
+    const eye = (color, y, z, w, h, d) => (model(head, round, color, f * 0.034, y, z, w, h, d).rotation.y = f * 0.28);
+    eye(0xe4ded4, 0.0165, 0.0925, 0.0142, 0.0088, 0.0092);
+    eye(0x2a1c14, 0.0166, 0.0985, 0.006, 0.0064, 0.0042);
+    eye(lid, 0.0252, 0.0922, 0.0152, 0.0052, 0.0104);
+    eye(0x2a1c14, 0.0222, 0.0934, 0.0146, 0.0019, 0.0099);
   }
   if (look.glasses) {
     for (const f of [-1, 1]) {
-      model(head, round, 0x0c0e10, f * 0.034, 0.017, 0.095, 0.028, 0.02, 0.008);
-      bone(head, 0x15181b, [f * 0.06, 0.024, 0.088], [f * 0.092, 0.018, -0.005], 0.0035);
+      model(head, round, 0x0c0e10, f * 0.034, 0.017, 0.103, 0.028, 0.02, 0.008);
+      bone(head, 0x15181b, [f * 0.06, 0.024, 0.099], [f * 0.092, 0.018, -0.005], 0.0035);
     }
-    bone(head, 0x15181b, [-0.012, 0.024, 0.103], [0.012, 0.024, 0.103], 0.0035);
+    bone(head, 0x15181b, [-0.012, 0.024, 0.111], [0.012, 0.024, 0.111], 0.0035);
   }
   if (look.cap) {
     model(head, round, look.cap, 0, 0.085, -0.012, 0.106, 0.078, 0.117);
