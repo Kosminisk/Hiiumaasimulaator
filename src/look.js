@@ -1,5 +1,5 @@
 // Landscape: height map, textures, sky, terrain, roads, plants, water and final image.
-// Everything is generated at load, so the game stays one offline file.
+// Textures and the two embedded coastal assets stay in one offline file.
 const SUN = new T.Vector3(-0.74, 0.4, 0.54).normalize();
 const windTime = { value: 0 },
   lodCentre = { value: new T.Vector2() },
@@ -381,7 +381,7 @@ function makeSky() {
         void main(){
           vec3 d=normalize(dir);float y=max(d.y,0.);float mu=max(dot(d,sun),0.);
           // Match the photographed sun (304.5,59.5) to the directional light.
-          vec3 ray=normalize(vec3(d.x,y*1.89,d.z));
+          vec3 ray=normalize(vec3(d.x,y*2.558214,d.z));
           float u=.59472656+(atan(ray.z,ray.x)-atan(sun.z,sun.x))*.15915494;
           float v=acos(clamp(ray.y,0.,1.))*.63661977;
           vec3 radiance=(exp2(texture2D(clouds,vec2(u,v)).rgb*8.)-1.)/16.;
@@ -390,7 +390,7 @@ function makeSky() {
           sky+=vec3(.75,.42,.14)*pow(mu,5.)*(1.-y)+vec3(4.,2.7,1.3)*pow(mu,420.);
           vec3 haze=vec3(.5,.5,.49)+vec3(.62,.4,.15)*pow(mu,5.);
           sky=mix(haze,sky,smoothstep(-.01,.17,d.y));
-          if(d.y<0.)sky=mix(haze,vec3(.1,.11,.07),smoothstep(0.,-.35,d.y));
+          if(d.y<0.)sky=mix(haze,vec3(.1,.11,.07),smoothstep(0.,.35,-d.y));
           gl_FragColor=vec4(sky*gain,1.);
         }`,
       }),
@@ -583,7 +583,7 @@ function makeSeaReflection(sea, uniforms) {
       w = Math.max(1, Math.round(width * scale)),
       h = Math.max(1, Math.round(height * scale));
     if (!target) {
-      target = new T.WebGLRenderTarget(w, h);
+      target = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType });
       uniforms.seaImage.value = target.texture;
     }
     target.setSize(w, h);
@@ -807,7 +807,7 @@ function makeAsphalt() {
         "#include <map_fragment>",
         `#include <map_fragment>
         float a1=texture2D(grainMap,vLand.xz*.9).b,a2=texture2D(grainMap,vLand.xz*.05).g;
-        float lane=1.-.25*(smoothstep(.09,.02,abs(abs(vMapUv.x-.5)-.13))+smoothstep(.09,.02,abs(abs(vMapUv.x-.5)-.36)));
+        float lane=.5+.25*(smoothstep(.02,.09,abs(abs(vMapUv.x-.5)-.13))+smoothstep(.02,.09,abs(abs(vMapUv.x-.5)-.36)));
         diffuseColor.rgb*=(.5+a1*.75)*(.62+a2*.6)*mix(1.,lane,.5);
         float pool=wetness*smoothstep(.44,.62,a2+.09*(a1-.5));
         diffuseColor.rgb*=1.-wetness*.31-pool*.28;`,
@@ -1699,7 +1699,7 @@ function makePost() {
       uniform sampler2D depths,sunDepth;
       uniform mat4 fromClip,previous,shadowView;
       uniform vec3 lightTint,mist;
-      uniform float density,shutter,rain,aspectInv;uniform vec3 viewerPos;
+      uniform float density,shutter,rain,aspectInv,time;uniform vec3 viewerPos;
       vec3 atPoint(vec2 uv){
         vec4 p=fromClip*vec4(vec3(uv,texture2D(depths,uv).r)*2.-1.,1.);
         return p.xyz/p.w;
@@ -1742,7 +1742,7 @@ function makePost() {
         return mix(c,mist,clamp(mass*weight*.27,0.,.26))
           +lightTint*(lit*weight*(.11+.56*forward));
       }
-      uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra,time;void main(){
+      uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra;void main(){
         vec3 c=texture2D(src,vUv).rgb;
         if(extra>.5){
           vec3 p=atPoint(vUv);
@@ -1796,10 +1796,10 @@ function present() {
   renderer.setRenderTarget(frameTarget);
   renderer.render(scene, camera);
   const { bright, blur, final } = passes;
+  final.uniforms.depths.value = frameTarget.depthTexture;
   if (!lite) {
     const u = final.uniforms, sun = scene.userData.sun;
     u.aspectInv.value = 1 / camera.aspect;
-    u.depths.value = frameTarget.depthTexture;
     u.sunDepth.value = sun.shadow.map?.texture;
     u.shadowView.value.copy(sun.shadow.matrix);
     u.lightTint.value.copy(sun.color).multiplyScalar(sun.intensity * .24);

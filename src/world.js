@@ -530,6 +530,7 @@ function setupWorld() {
   bake();
   makeMeadow();
   makeWater();
+  makeShore();
   makeGulls();
   makeBeggars();
   crystals();

@@ -29,6 +29,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | M | Ava saarekaart. Klõps kohanimel või kaardil märgib sihi. Rull suumib, lohistamine liigutab kaarti. |
 | R ja X | Sõida sihini automaatselt või peatu |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
+| Y | Vaheta 3D-vaates ilma. Esimene vajutus toob vihma, teine selge taeva ja kolmas taastab automaatse ilma. Pärast sadu kuivab tee umbes 20 sekundit. |
 | C ja Q | Vaheta kaamerat või graafika kvaliteeti |
 | F ja H | Täisekraan ja rattakell |
 | K | Lülita tegelaste hääled sisse või välja |

@@ -9,6 +9,12 @@ Codex ja Claude järgivad mõlemad faili AGENTS.md. Tegelaste hääled teeb `pyt
 
 Kampaania kontrollimiseks käivita pärast pakkimist `python3 tests/test_arcade.py`, `python3 tests/test_puzzles.py` ja `python3 tests/test_campaign.py`. Viimane test alustab pärast dünamoülesannet ning kasutab voorude läbimiseks simuleeritud aega, ideaalseid sisendeid ja mõistatuste vihjeid. See ei mõõda inimese mänguaega.
 
+## Taevas ja rannakivid
+
+Mäng kasutab Poly Haveni [CC0-litsentsiga](https://polyhaven.com/license) materjale. [Kloofendal 48d Partly Cloudy PureSky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) annab taevavärvid ja ümbritseva valguse. Ülemine poolkera on failis `sky.js` mõõdus 512 × 128. [Coast Rocks 01](https://polyhaven.com/a/coast_rocks_01) on lihtsustatud kaheks mudeliks, mida näeb Ristna ja Tahkuna lähedal. Mõlemad on failis `shore.js`.
+
+Detailvaates kasutab mäng sügavuskaarti kontaktvarjude ja liikumishägu jaoks. Päikese varjukaart määrab, kui palju valgust läbi udu paistab. Lehtedest läbikumav valgus on ligikaudne. Merel peegeldub ranniku lähedal teine kaameravaade kuni 24 korda sekundis. Säästlik vaade jätab need lisaarvutused ära ja vähendab vihmapiiskade hulka.
+
 ## Kaart
 
 Hiiumaa rannajoon pärineb Wesseli ja Smithi [GSHHG andmestikust](https://www.soest.hawaii.edu/pwessel/gshhg/) (basemap-data-hires 2.0.0, gshhs_f, polügoon 312). Muudetud koordinaadid on HTML-faili massiivis coast. Pikkuskraadist lahutati 22 ja tulemus korrutati 1000-ga, laiuskraad lahutati 59,12-st ja tulemus korrutati 1930-ga. Kontuur ümardati ja lihtsustati tolerantsiga 1,7. Rannajoone andmetele kehtib GNU LGPL v3, vt [COPYING.LESSER](../COPYING.LESSER) ja [COPYING](../COPYING).
