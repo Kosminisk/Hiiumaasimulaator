@@ -26,6 +26,46 @@
     }
   </style>
   <canvas width="2880" height="1880" aria-label="Hiiumaa simulaator"></canvas>
+  <style>
+#book{border:0;border-radius:22px;background:#102e39;color:#fff4d8;width:min(856px,96vw);padding:0;max-height:95dvh;overflow:auto;box-shadow:0 28px 80px #061b2b80;font:16px/1.4 system-ui;scrollbar-color:#75b9ad #153947}
+#book::backdrop{background:#071d2ddb}
+#book header,#book footer,.logrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#book header{background:#204657;padding:13px 24px;font-size:13px;font-weight:800;letter-spacing:2px;color:#92e7cf}
+#book main{padding:18px 28px 22px}
+#book h1{font:700 clamp(23px,3vw,34px)/1.2 Georgia;margin:5px 0 10px}
+#book p{margin:8px 0 14px;max-width:74ch;color:#e0eae7}
+#book .action{border:0;border-radius:10px;padding:11px 17px;font:bold 15px system-ui;cursor:pointer;background:#305668;color:white;transition:background .12s}
+#book .action.primary{background:#ffcf57;color:#162f3c}
+#book .action:hover{filter:brightness(1.16)}
+#book .action:disabled{opacity:.55;cursor:default}
+#book button:focus-visible{outline:3px solid #5ae6ce}
+#book .tag{font:bold 13px/1.3 system-ui;letter-spacing:1.6px;text-transform:uppercase;color:#ffcf57}
+#book .page{display:grid;grid-template-columns:1fr 1.18fr;gap:24px;align-items:center}
+#book .poster{position:relative;width:100%;height:auto;cursor:default;border-radius:14px}
+#book .strip{display:flex;gap:4px;padding:12px 0}
+#book .strip button{padding:9px 0;flex:1;min-width:0}
+#book .stops{margin:12px 0;display:grid;gap:3px}
+#book .stop{display:flex;justify-content:space-between;gap:5px;font-size:14px;color:#a8bec3;padding:6px 9px;border-radius:6px}
+#book .now{background:#ffd65d;color:#112e39;font-weight:bold}
+#book .past{color:#8debd0;background:#163b47}
+#book footer{border-top:1px solid #38606a;margin-top:12px;padding-top:14px}
+#book #playfield{width:min(100%,760px);margin:auto;min-height:min(350px,38vh);display:grid;justify-items:center;align-content:center;gap:14px}
+#book #playfield>*{min-width:0}
+#book .deck{display:grid;gap:7px;width:100%;max-width:650px}
+#book .tile{font:bold clamp(18px,3.8vw,33px)/1 system-ui;height:clamp(44px,9vh,65px);padding:2px;color:#ffe7ab;background:repeating-linear-gradient(45deg,#326072 0 6px,#376777 6px 10px);border:1px solid #6b99a7}
+#book .up{background:#fbf0d0;color:#153542}
+#book .lit{background:#ffcf57;color:#143446;opacity:1!important;box-shadow:0 0 20px #ffc83870}
+#book .receipt{padding:15px 20px;border-radius:12px;background:#f8edcd;color:#173c4a;font-size:19px;text-align:center}
+@media(max-width:680px){#book .page{grid-template-columns:1fr;gap:6px}#book .poster{display:none}#book main{padding:12px}#book header{padding:8px 12px;letter-spacing:0}#book .stop{font-size:12px}}
+#book #trips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px}
+#book #trips button{text-align:left;padding:13px 15px;background:#215362}
+#book #trips button:hover{background:#286d72}
+#book #trips small{display:block;color:#ffda76;margin-top:7px}
+#book #modes{display:flex;gap:4px}
+#book #modes button{padding:9px}
+</style>
+<dialog id="book" aria-label="Hiiumaa reisipäevik"></dialog>
+
   <script>
     console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
@@ -947,7 +987,8 @@ THE SOFTWARE.
     function save() {
       try {
         localStorage.hiiu1 = JSON.stringify(s);
-      } catch {}
+        return true;
+      } catch { return false; }
     }
     window.onpagehide = save;
     setInterval(save, 2000);
@@ -966,7 +1007,7 @@ THE SOFTWARE.
       return best;
     }
     function target() {
-      return [0, 1, 2, -1, 0, -1][s.stage];
+      return mission()?.[0] ?? [0, 1, 2, -1, 0, -1][s.stage];
     }
     function say(str) {
       message = str;
@@ -982,6 +1023,11 @@ THE SOFTWARE.
         return;
       }
       if (!s.seen.includes(i)) s.seen.push(i);
+      if (mission() && i === target()) {
+        save();
+        brief();
+        return;
+      }
       if (i === target()) {
         say(
           [
@@ -993,6 +1039,7 @@ THE SOFTWARE.
           ][s.stage],
         );
         s.stage++;
+        if (s.stage === 5) say("Jäätis päästetud! J • Ava reisipäevik");
         if (s.stage === 3) s.ride = false;
       } else if (i === 3) {
         s.ride = !s.ride;
@@ -1307,6 +1354,8 @@ THE SOFTWARE.
         gold,
       );
       txt("Rannajoon © GSHHG  •  Wessel & Smith", 27, 916, 13, ink);
+      box(30, 147, 264, 52, gold, 14);
+      txt("V    Tegevused  ·  11", 52, 181, 21, ink);
       box(1100, 0, 340, 940, ink);
       txt("V Ä N D A V Ä G I", 1127, 53, 18, gold);
       txt(
@@ -1335,7 +1384,7 @@ THE SOFTWARE.
         18,
       );
       txt(
-        s.stage === 5 ? "TEHTUD!" : "ÜLESANNE   " + (s.stage + 1) + " / 5",
+        mission() ? "REISIPÄEVIK   " + (progress().task + 1) + " / 60" : s.stage === 5 ? "TEHTUD!" : "ÜLESANNE   " + (s.stage + 1) + " / 5",
         1127,
         285,
         15,
@@ -1349,6 +1398,8 @@ THE SOFTWARE.
         ["Vii laetud aku", "Joonasele Selverisse."],
         ["Jäätis päästetud!", "Kogu nüüd kõik", "saare templid."],
       ];
+      if (progress().task === total) tasks[5] = ["Näitus on avatud!", "J   Vaata albumit"];
+      if (mission()) tasks[5] = [places[target()][2], "J   Ava päevik", "R   Sõida kohale"];
       tasks[s.stage].forEach((a, i) => txt(a, 1127, 324 + 30 * i, 24, paper));
       let n = nearest(),
         p = places[n];
@@ -1403,6 +1454,12 @@ THE SOFTWARE.
     }
     window.onkeydown = (e) => {
       let k = e.key.toLowerCase();
+      if (book.open) {
+        if (k === "j" && !e.repeat) leaveBook();
+        return;
+      }
+      if (k === "j" && !e.repeat) { journal(); return; }
+      if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
       if (e.repeat) return;
       if (k === "q" && renderer) {
@@ -1438,6 +1495,7 @@ THE SOFTWARE.
         hudClick(x, y);
         return;
       }
+      if (x >= 30 && x <= 294 && y >= 147 && y <= 199) { activities(); return; }
       if (renderer && x < 285 && y < 145) {
         toggleMap();
         return;
@@ -1445,6 +1503,7 @@ THE SOFTWARE.
       if (x > 1125 && y >= 856 && y <= 907) {
         if (reset) {
           s = state();
+          applyHelmet();
           yaw = 0;
           velocity = 0;
           boost = 0;
@@ -1460,6 +1519,7 @@ THE SOFTWARE.
       }
       reset = false;
       if (x > 1100) {
+        if (y >= 245 && y <= 400) journal();
         if (y >= 490 && y <= 545) act();
         else if (y >= 750 && y < 850 && s.seen.includes(3)) s.ride = !s.ride;
         return;
@@ -1874,6 +1934,7 @@ function horseModel(g, moving) {
     }
   }
 }
+const helmets = [];
 function player() {
   scene.add(avatar);
   avatar.add(bike, mount);
@@ -1939,7 +2000,7 @@ function player() {
       -0.28;
     model(body, round, skin, 0, 0.91, -0.25, 0.25, 0.3, 0.25);
     model(body, round, navy, 0, 0.93, -0.16, 0.245, 0.24, 0.21);
-    model(body, round, 0xffbf17, 0, 1.09, -0.26, 0.305, 0.212, 0.33);
+    helmets.push(model(body, round, 0xffbf17, 0, 1.09, -0.26, 0.305, 0.212, 0.33));
     for (let f of [-1, 1]) {
       model(body, round, navy, 0.105 * f, 1.25, -0.26, 0.044, 0.061, 0.16);
       rod(
@@ -2068,6 +2129,7 @@ let boost = 0;
 function navigate() {
   if (race) return;
   let goal = target();
+  if (mission() && goal === nearest()) { brief(); return; }
   if (goal < 0)
     goal =
       s.stage === 3
@@ -2100,7 +2162,10 @@ function fullscreen() {
 }
 function hudClick(x, y) {
   if (race) return;
-  if (x > 1170 && y < 350) toggleMap();
+  const px = x * hudWidth / 1440, py = y * hudHeight / 940;
+  if (px >= 28 && px <= 292 && py >= 307 && py <= 359) activities();
+  else if (x < 480 && y < 85) journal();
+  else if (x > 1170 && y < 350) toggleMap();
   else if (y > 245 && y < 365 && x < 330 && nearest() === 0) raceKey();
   else if (y > 700 && x > 480 && x < 960) act();
   else if (y < 240 && x < 520) navigate();
@@ -2128,9 +2193,9 @@ function hud() {
     cream = "#fff9e9",
     mint = "#84ebca";
   box(28, 26, 395, 137, dark, 22);
-  txt("H I I U M A A   /   3 D", 50, 60, 17, mint);
+  txt("H I I U M A A   /   J  ·  Reisipäevik", 50, 60, 17, mint);
   txt(
-    [
+    mission() ? (progress().task+1)+"/60  "+places[target()][2] : [
       "Räägi Joonas Telleriga",
       "Too koolist dünamo",
       "Otsi üles Pompsud",
@@ -2144,7 +2209,7 @@ function hud() {
     cream,
   );
   txt(
-    route.length ? "X   Peata sõit" : "R   Sõida sihtkohta",
+    route.length ? "X   Peata sõit" : mission() && nearest()===target() ? "E   "+mission()[2] : "R   Sõida sihtkohta",
     50,
     137,
     19,
@@ -2188,6 +2253,10 @@ function hud() {
   } else if (nearest() === 0) {
     box(28, 243, 264, 47, dark, 14);
     txt("T   Heltermaa sprint", 45, 274, 19, cream);
+  }
+  if (!race) {
+    box(28, 307, 264, 52, gold, 14);
+    txt("V    Tegevused  ·  11", 50, 341, 21, ink);
   }
   const X = W - 131,
     Y = 127;
@@ -2247,7 +2316,7 @@ function hud() {
       "center",
     );
     txt(
-      n === 3 ? "E   Vaheta ratsut ja ratast" : "E   Räägi",
+      mission() && n === target() ? "E   Alusta ülesannet" : n === 3 ? "E   Vaheta ratsut ja ratast" : "E   Räägi",
       W / 2,
       H - 116,
       21,
@@ -2455,11 +2524,2106 @@ function setupWorld() {
 }
 setupWorld();
 
+    // Each chapter contributes one illustrated page to the island's travelling exhibition.
+// Stops refer to stable indices in places. Use a separate RNG for each task.
+const logbook = [
+  ["Kärdla kohvikute päev","Joonas leidis külmiku alt tühja reisialbumi. Mari tahab koolis näidata, kuidas terve saar üheks peoks valmistub. Esimene leht lõhnab kohvi järele.","Kohvitass","Kärdla kohvikutepäev sai alguse 2007. aastal.",[
+    [0,"cafe","Jäätisekohvik","Joonas avas Selveri ees akna. Esimesed külalised tulid oma kruusidega. Pane tellimused kandikule."],
+    [1,"pairs","Vabrikulinna fotod","Kärdla kalevivabriku ümber kasvas terve linn. Mari näituse fotod kukkusid tuulega põrandale."],
+    [2,"net","Vool õuekohvikusse","Volli lubas tuled põlema saada. Sass tõi kuurist kasti juhtmeid, aga ükski ots ei klapi."],
+    [9,"photo","Hommikune linnukoor","Kohvikute plakati jaoks on vaja Hiiumaa metsaservalt linnupilte."],
+    [1,"knit","Kohvitassi alus","Kooli käsitööring joonistas ruudulisele paberile uue saaremustri."],
+    [0,"mosaic","Kadunud tänavaplaan","Külalised otsivad hoovikohvikuid. Aita Joonasel saarekaart kokku panna."]
+  ]],
+  ["Heltermaa hommik","Kapten Rein ootab mandrilt näitusevitriine. Üks saatekiri jõudis kohale läbimärjana. Otsi üles õige last ja saada praam uuesti teele.","Laevapilet","Heltermaa ja Rohuküla vahel sõidab parvlaev.",[
+    [7,"ferry","Esimene praam","Rein tahab kõigepealt kauba sorteerida, muidu sõidavad vitriinid sama praamiga tagasi."],
+    [7,"boat","Sadama väravad","Vii lootsipaat läbi märgitud faarvaatri."],
+    [0,"pairs","Kadunud saatelehed","Joonas tunneb kõiki kastide omanikke. Otsi kokku ühesugused märgid."],
+    [1,"signal","Sadama raadio","Mari sai raadioringilt valguspuldi. Harjuta enne päris valvesse minekut."],
+    [7,"fish","Kaiäärne saak","Rein otsib õhtuseks uhhaaks kala. Proovi õnne sadamamuuli varjus."],
+    [7,"net","Tuled kaile","Viimane väljumine on hämaras. Tee sadamavalgustus korda."]
+  ]],
+  ["Käina lahe tiivad","Käina lahte jäid rändlinnud puhkama. Aadu annab sulle vaikse hobuse, et võiksid minna vaatlusrajale loomi häirimata.","Linnusulg","Käina laht on osa Käina lahe ja Kassari maastikukaitsealast.",[
+    [3,"horse","Aadu proovisõit","Enne pikemat retke proovi talli kõrval takistusrada."],
+    [3,"photo","Lahe kohal","Vaatlustornist paistavad tiivad. Püüa linnud kaadrisse."],
+    [6,"pairs","Ränduri märkmik","Leida leidis oma sõidupäevikust lahtisi pildipaare."],
+    [9,"knit","Linnukiri","Aita muuseumi jaoks mustrisse põimida lindude rännutee."],
+    [3,"mosaic","Kassari teeots","Matkakaart on tallisadula all tükkideks kulunud."],
+    [3,"cafe","Tallikohvik","Vaatlejad jõudsid tagasi. Aadu katab laua ja sina aitad tellimustega."]
+  ]],
+  ["Sõru paadikuur","Sõrus jutustab Leida vanast purjelaevast Alar. Enne sadamapäeva tuleb väikelaevad korda seada ning paadikuuri vana latern uuesti tööle saada.","Laevakell","Sõru sadamas saab näha mootorpurjekat Alar.",[
+    [6,"fish","Kaluri hommik","Leida näitab sulle oma lemmikpüügikohta."],
+    [6,"ferry","Triigi kaup","Sõru ja Triigi vaheline laev ootab. Jaga last õigetele alustele."],
+    [2,"net","Laterna lüliti","Sass otsis kuurist välja vana laevalaterna juhtmestiku."],
+    [9,"horse","Kullaranniku kuller","Vii sadamasse uus vasklüliti. Aadu soovitas harjutada metsatuka taga."],
+    [6,"signal","Kipri sõnum","Saaremaa poolt vilgub sõbralik tervitus. Saada sama muster vastu."],
+    [6,"boat","Sadamapäeva paraad","Sõru väikelaevad ootavad sinu järel. Näita paraadile teed."]
+  ]],
+  ["Kõpu tuli","Kõpu majakavaht palub tuua pildid saare vanast mereteest. Torni tipus on aega vaid nii palju, kui kulub ühe valgusvihuni.","Majaka lääts","Kõpu tuletorni ajalugu ulatub 16. sajandisse.",[
+    [4,"mosaic","Meremehe kaart","Märgi näitusele, kust tuli paistab."],
+    [8,"boat","Ümber neeme","Liis juhatab sind Ristna lainete vahele."],
+    [4,"signal","Valguse keel","Majakavaht testib lampide süttimise järjekorda."],
+    [2,"pairs","Sassi varuosad","Sass ja Volli peavad eristama vanu lampe uutest."],
+    [4,"net","Kõpu vooluring","Ühenda torni varulambi ahel."],
+    [4,"photo","Tiivad tornis","Vaht tahab saata Marile fotoseeria torni kohal lendavatest lindudest."]
+  ]],
+  ["Ristna läänetuul","Liisi rannapäeval muutub tuule suund. Too lahelt tagasi poid, otsi üles varustus ning aita vabatahtlikel rand korda teha.","Tuulelipp","Ristna asub Kõpu poolsaarel Hiiumaa lääneservas.",[
+    [8,"boat","Lainete vahel","Liis andis sulle päästepaadi. Kontrolli märke kalda ääres."],
+    [8,"fish","Lestapüük","Õhtuks lubati rannaköögile värsket kala."],
+    [4,"knit","Meretuule vöö","Rannapäeva võitjale kootakse mustriline vöö."],
+    [9,"horse","Rannarada","Aadu testib uut rada enne, kui esimesed külalised sadulasse istuvad."],
+    [8,"ferry","Lauad ja purjed","Tuul ajas varustuse segamini. Pane kõik paadikuuris õigesse virna."],
+    [8,"cafe","Rannaköök","Liis tahab ka ise surfama jõuda. Võta rannaköögi järjekord enda peale."]
+  ]],
+  ["Tahkuna udus","Põhjarannikul laskub udu. Majakavaht leiab raudtorni trepi alt karbi vanade fotodega. Kas suudad kindlaks teha, mis järjekorras need albumisse käivad?","Raudtorni võti","Tahkuna malmist tuletorn valmis 1875. aastal.",[
+    [5,"pairs","Trepi alla peidetud","Säti vanad fotod vitriini paarikaupa."],
+    [5,"signal","Uduhoiatus","Harjuta Tahkuna vahiga märgutulede jada."],
+    [7,"boat","Lootsi kutse","Rein palub juhatada väikelaevad läbi sadamasuu."],
+    [1,"mosaic","Vana rannajoon","Mari võrdleb reisialbumit kooli seinakaardiga."],
+    [5,"net","Varugeneraator","Tuletorni varutoide vajab kontrolli."],
+    [5,"photo","Udu hajub","Esimesed linnud on jälle näha. Salvesta hetk näituse jaoks."]
+  ]],
+  ["Hiiu vill ja mets","Mari leidis vana mustrivihiku. Pompsudel on kangasteljed ja Aadul transport. Tee nendega valmis rändnäituse kõige pikem eksponaat.","Villane kinnas","Kärdla kalevivabrik rajati 1829. aastal.",[
+    [9,"photo","Metsavärvid","Metsaülem soovitab võtta kanga värvid lindude sulestikust."],
+    [3,"horse","Villavoor","Harjuta enne villakottidega minekut mõisa juures rajal."],
+    [2,"ferry","Lõngakastid","Volli ajas lõngad sassi. Jaota kastid värvi järgi."],
+    [1,"knit","Kalevivabriku kiri","Koolis proovitakse kududa uut näitusekangast."],
+    [0,"cafe","Kudujate paus","Joonas lubas kogu seltskonnale kohvi ja kooki."],
+    [2,"signal","Telgede rütm","Sass märgib lampidega tallalaudade järjekorda. Korda seda."]
+  ]],
+  ["Kahe sadama retk","Leida ja Rein panevad proovile su meremeheoskused. Kahe sadama ühine pidulaud vajab värsket saaki ja eksponaadid turvalist ülesõitu.","Kapteni märk","Sõrust saab praamiga Saaremaale Triigi sadamasse.",[
+    [6,"boat","Soela väina sõit","Leida annab rooli sinu kätte."],
+    [6,"fish","Hommikune püük","Kogu kala sadamate ühise laua jaoks."],
+    [3,"pairs","Piletikassa","Aadu leidis sadulataskust terve paki vanu praamipileteid."],
+    [7,"ferry","Näituse erivedu","Ühtegi vitriini ei tohi valele reisile saata."],
+    [7,"signal","Viimane väljumine","Rein tahab enne väljumist veel kord tuleread läbi proovida."],
+    [0,"cafe","Kaptenite õhtusöök","Mõlemad kaptenid on Kärdlas kohal. Joonas vajab leti taga abikäsi."]
+  ]],
+  ["Saare tulede öö","Peaaegu valmis! Mari ootab viimaseid pilte. Joonas lubas, et avamisel süttivad korraga kõik näituse tuled, isegi kui selleks tuleb terve öö vändata.","Hiiumaa süda","Saar sai ühe albumi võrra rikkamaks. Koolinäitus on avatud!",[
+    [8,"fish","Liisi rannalaud","Püüa peo jaoks viimane pannitäis."],
+    [4,"mosaic","Kõpu panoraam","Pane kokku näituse suurim kaart."],
+    [3,"horse","Aadu auring","Jäta tallirahvaga hüvasti ühe viimase takistusrajaga."],
+    [5,"knit","Põhjatähe muster","Aita majakavahil lõpetada albumi riidest kaas."],
+    [2,"net","Peotuled","Pompsud saadavad kooli lambiketi. Kontrolli enne veel ühendusi."],
+    [1,"pairs","Kümme lehekülge","Mari laotab fotod koolisaali põrandale. Sea viimased paarid paika ja ava näitus!"]
+  ]]
+]
+
+function tableGame({ kind, root, round, level, rand, win, help, report }) {
+  const pick = (a) => a[Math.floor(rand() * a.length)];
+  function mix(items) {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+  }
+  function grid(cols) {
+    const board = document.createElement("div");
+    board.className = "deck";
+    board.style.gridTemplateColumns = "repeat(" + cols + ",1fr)";
+    root.append(board);
+    return board;
+  }
+  const hard = level >= 5,
+    timers = new Set();
+  function later(fn, ms) {
+    const id = setTimeout(() => {
+      timers.delete(id);
+      fn();
+    }, ms);
+    timers.add(id);
+  }
+  if (kind === "pairs") {
+    help("Ava korraga kaks kaarti. Leia kõik ühesugused pildid.");
+    const icons = mix(
+      Array.from("⚓⛵🐟🐴🐚🦢🐦🌲☕🛟🚲⛺🌊🦭🪶🍄🫐🦉🐝🐬🐞🌻"),
+    );
+    const count = [8, 10, 12, 12][round] + (hard ? 2 : 0),
+      deck = grid(Math.ceil(count / 2));
+    let first,
+      locked = false,
+      found = 0,
+      tries = 0;
+    function score() {
+      report("Paare " + found + " / " + count + "  ·  Katseid " + tries);
+    }
+    score();
+    const cards = icons.slice(0, count);
+    for (const icon of mix(cards.concat(cards))) {
+      const b = action("✦", () => {
+        if (locked || first === b) return;
+        b.classList.add("up");
+        b.textContent = icon;
+        if (!first) {
+          first = b;
+          return;
+        }
+        tries++;
+        if (first.textContent === icon) {
+          first.disabled = b.disabled = true;
+          first = null;
+          found++;
+          score();
+          if (found === count) win();
+        } else {
+          locked = true;
+          score();
+          later(() => {
+            for (const t of [b, first]) {
+              t.classList.remove("up");
+              t.textContent = "✦";
+            }
+            first = null;
+            locked = false;
+          }, 620);
+        }
+      });
+      b.classList.add("tile");
+      deck.append(b);
+    }
+  } else if (kind === "signal") {
+    help(
+      "Jälgi tulesid ja korda sähvatusi samas järjekorras. Eksides saad sama jada uuesti proovida.",
+    );
+    const board = grid(4),
+      keys = [],
+      goal = 5 + (hard ? 1 : 0);
+    let seq = [],
+      index = 0,
+      completed = 0,
+      showing = false;
+    const prompt = document.createElement("b");
+    root.prepend(prompt);
+    const again = action("Näita uuesti", () => show());
+    root.append(again);
+    function light(b, ms) {
+      b.classList.add("lit");
+      later(() => b.classList.remove("lit"), ms);
+    }
+    function show() {
+      index = 0;
+      showing = true;
+      again.disabled = true;
+      prompt.textContent = "Vaata tulesid";
+      keys.forEach((b) => (b.disabled = true));
+      const delay = 700 - round * 40;
+      seq.forEach((v, i) =>
+        later(() => light(keys[v], delay * 0.66), 500 + i * delay),
+      );
+      later(
+        () => {
+          showing = false;
+          again.disabled = false;
+          keys.forEach((b) => (b.disabled = false));
+          prompt.textContent = "Sinu kord";
+        },
+        500 + seq.length * delay,
+      );
+    }
+    function next() {
+      report("Jadasid " + completed + " / " + goal);
+      seq = Array.from(
+        { length: 3 + Math.floor((completed + round) / 2) },
+        () => Math.floor(rand() * 4),
+      );
+      show();
+    }
+    ["▲", "●", "◆", "★"].forEach((shape, i) => {
+      const b = action(shape, () => {
+        if (showing) return;
+        light(b, 160);
+        if (i !== seq[index]) {
+          showing = true;
+          again.disabled = true;
+          prompt.textContent = "Proovi sama jada uuesti";
+          later(show, 850);
+          return;
+        }
+        index++;
+        prompt.textContent = "Õige • " + index + " / " + seq.length;
+        if (index === seq.length) {
+          if (++completed === goal) return win();
+          showing = true;
+          again.disabled = true;
+          later(next, 550);
+        }
+      });
+      b.classList.add("tile");
+      keys.push(b);
+      board.append(b);
+    });
+    next();
+  } else {
+    help(
+      "Koosta tellimus vasakult paremale. Klõpsa igal tootel nii mitu korda, kui sedel näitab.",
+    );
+    const food = [
+      "☕ Kohv",
+      "🍞 Leib",
+      "🐟 Kala",
+      "🍰 Kook",
+      "🍦 Jäätis",
+      "🫐 Marjad",
+      "🍯 Mesi",
+      "🥛 Piim",
+      "🍎 Õun",
+    ];
+    const menu = mix(food).slice(0, 6 + (hard ? 3 : 0));
+    const bill = document.createElement("div");
+    bill.className = "receipt";
+    root.append(bill);
+    const board = grid(3),
+      goal = 9 + round;
+    let queue = [],
+      served = 0,
+      miss = 0;
+    function order() {
+      const items = mix(menu.slice()).slice(0, 3 + (round > 1 ? 1 : 0));
+      queue = items.map((label) => ({ label, n: 1 + Math.floor(rand() * 3) }));
+    }
+    function draw() {
+      report("Tellimusi " + served + " / " + goal);
+      bill.textContent = queue.map((q) => q.n + " × " + q.label).join("　");
+    }
+    menu.forEach((label) =>
+      board.append(
+        action(label, () => {
+          if (queue[0].label !== label) {
+            report("Esmalt " + queue[0].label + "  ·  Vigu " + ++miss);
+            return;
+          }
+          if (!--queue[0].n) queue.shift();
+          if (!queue.length) {
+            if (++served === goal) return win();
+            order();
+          }
+          draw();
+        }),
+      ),
+    );
+    order();
+    draw();
+  }
+  return () => timers.forEach((id) => clearTimeout(id));
+}
+
+// Each board is deterministic for the supplied seed. Puzzle actions never use
+// the 3D scenery's random stream or attach listeners outside their own panel.
+function puzzleGame({ kind, root, round, level, rand, win, help, report }) {
+  const difficulty = Math.min(3, Math.floor((level + round * 3) / 5));
+  const pick = (a) => a[Math.floor(rand() * a.length)];
+  const list = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const shuffle = (a) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const el = (parent, tag, cls = "", text = "") => {
+    const node = document.createElement(tag);
+    node.className = cls;
+    node.textContent = text;
+    parent.append(node);
+    return node;
+  };
+  const panel = el(root, "div", "hiiupuzzle");
+  el(
+    panel,
+    "style",
+    "",
+    `
+ .hiiupuzzle{width:100%;max-width:720px;container-type:inline-size;margin:auto;color:#f8eed5;font:600 15px/1.26 system-ui;user-select:none;text-align:center}
+ .hiiupuzzle .layout{display:flex;align-items:center;justify-content:center;gap:3cqw}
+ .hiiupuzzle .board{display:grid;background:#12343f;padding:6px;border-radius:12px;box-shadow:0 4px 0 #092833;gap:2px;box-sizing:border-box}
+ .hiiupuzzle .tools{display:grid;width:160px;gap:9px;justify-items:stretch}
+ .hiiupuzzle .readout{padding:10px;background:#1f4a51;border-radius:10px;font-size:14px}
+ .hiiupuzzle button{all:unset;display:grid;place-items:center;box-sizing:border-box;cursor:pointer;font:inherit;line-height:1;text-align:center;background:#2c5361;border-radius:5px;color:inherit;touch-action:manipulation;min-width:0;min-height:0}
+ .hiiupuzzle button:hover:not(:disabled){filter:brightness(1.23)}
+ .hiiupuzzle button:focus-visible{outline:2px solid white;outline-offset:-3px}
+ .hiiupuzzle .tools button{background:#ffcf5a;color:#153942;min-height:35px;padding:4px 8px;border-radius:9px;font-weight:800;font-size:14px}
+ .hiiupuzzle .tools button+button{background:#c4e6d9}
+ .hiiupuzzle button:disabled{cursor:default}
+ .hiiupuzzle button.chosen{box-shadow:inset 0 0 0 4px #ffcf5a;filter:brightness(1.15)}
+ .hiiupuzzle .wire{width:100%;height:100%;display:block;overflow:visible}
+ .hiiupuzzle .lane{display:grid;grid-template-rows:repeat(5,1fr);gap:3px;padding:5px}
+ .hiiupuzzle .lane span{border-radius:5px;display:grid;place-items:center;width:100%;height:100%;font-size:clamp(10px,2.1cqw,14px);line-height:1}
+ .hiiupuzzle .lane .crate{color:#193739;box-shadow:inset 0 -4px 0 #0002,inset 0 2px 0 #fff4}
+ .hiiupuzzle .clue{display:grid;place-items:center;font-size:clamp(10px,2cqw,14px);white-space:pre;line-height:1.04;letter-spacing:1px}
+ .hiiupuzzle .checked{color:#66e8ad;background:#1e504f;border-radius:4px}
+ .hiiupuzzle .patch{border-radius:2px;background:#f4e3ba;color:#835d3c}
+ .hiiupuzzle .patch.filled{background:repeating-linear-gradient(45deg,#c7443b 0 3px,#da5343 4px 5px)}
+ .hiiupuzzle .reference{display:block;width:100%;border-radius:7px}
+ .hiiupuzzle button.piece{border-radius:2px}
+ .hiiupuzzle button.piece:disabled{box-shadow:inset 0 0 0 2px #87ffe1}
+ @container (max-width:545px){
+ .hiiupuzzle .layout{flex-direction:column;gap:9px}
+ .hiiupuzzle .tools{display:flex;align-items:center;justify-content:center;width:100%;gap:4px}
+ .hiiupuzzle .tools button,.hiiupuzzle .readout{font-size:12px;min-height:31px;padding:4px}
+ .hiiupuzzle .reference{width:70px}
+ }
+ `,
+  );
+  const wrap = el(panel, "div", "layout"),
+    board = el(wrap, "div", "board"),
+    tools = el(wrap, "div", "tools");
+  const info = el(tools, "div", "readout");
+  function button(parent, label, fn, cls = "") {
+    const node = el(parent, "button", cls, label);
+    node.type = "button";
+    node.onclick = fn;
+    return node;
+  }
+  function tool(name, fn) {
+    return button(tools, name, fn);
+  }
+  function grid(w, h, width) {
+    board.style.gridTemplateColumns = "repeat(" + w + ",minmax(0,1fr))";
+    board.style.gridTemplateRows = "repeat(" + h + ",minmax(0,1fr))";
+    board.style.width = "min(" + width + "px,100%)";
+    board.style.aspectRatio = w + "/" + h;
+  }
+  let turns = 0;
+  function count() {
+    info.textContent = "Käike " + ++turns;
+  }
+  function net() {
+    help(
+      "Pööra juhtmeid, kuni kollase toitepunktiga on ühendatud kogu võrk. Paremklõps pöörab tagasi.",
+    );
+    const n = [5, 6, 6, 7][difficulty],
+      total = n * n,
+      source = Math.floor(n / 2) * n + Math.floor(n / 2);
+    grid(n, n, 304);
+    const dirs = [0, 1, 2, 3],
+      bits = [1, 2, 4, 8],
+      reverse = [4, 8, 1, 2];
+    const neighbor = (i, d) => {
+      if ((d === 1 && i % n === n - 1) || (d === 3 && i % n === 0)) return -1;
+      return i + [-n, 1, n, -1][d];
+    };
+    const rotate = (x) => ((x << 1) & 15) | (x >> 3);
+    // Random spanning tree rooted in the middle; every piece is necessary.
+    const goal = Array(total).fill(0),
+      tree = [source],
+      edges = [];
+    function visit(i) {
+      for (const d of shuffle(dirs.slice())) {
+        const j = neighbor(i, d);
+        if (j >= 0 && j < total && !tree.includes(j)) edges.push([i, d, j]);
+      }
+    }
+    visit(source);
+    while (edges.length) {
+      const [i, d, j] = edges.splice(Math.floor(rand() * edges.length), 1)[0];
+      if (tree.includes(j)) continue;
+      tree.push(j);
+      goal[i] |= bits[d];
+      goal[j] |= reverse[d];
+      visit(j);
+    }
+    const wires = goal.map((mask) => {
+      for (let k = Math.floor(rand() * 4); k > 0; k--) mask = rotate(mask);
+      return mask;
+    });
+    const cells = list(total, (i) => {
+      const node = button(board, "", () => turn(i, 1));
+      node.setAttribute("aria-label", "Juhe " + (i + 1));
+      node.oncontextmenu = (e) => {
+        e.preventDefault();
+        turn(i, 3);
+      };
+      return node;
+    });
+    function turn(i, steps) {
+      while (steps--) wires[i] = rotate(wires[i]);
+      count();
+      paint();
+    }
+    function paint() {
+      const live = new Set([source]);
+      for (const i of live)
+        for (const d of dirs) {
+          const j = neighbor(i, d);
+          if (wires[i] & bits[d] && wires[j] & reverse[d]) live.add(j);
+        }
+      cells.forEach((node, i) => {
+        const color = live.has(i) ? "#7df0bf" : "#8baebb";
+        const paths = ["M20 20V-2", "M20 20H42", "M20 20V42", "M20 20H-2"];
+        const path = paths.filter((_, d) => wires[i] & bits[d]).join("");
+        node.innerHTML =
+          '<svg class="wire" viewBox="0 0 40 40"><path d="' +
+          path +
+          '" stroke="' +
+          color +
+          '" stroke-width="6"/><circle cx="20" cy="20" r="' +
+          (i === source ? 9 : 5) +
+          '" fill="' +
+          (i === source ? "#ffd35a" : color) +
+          '"/></svg>';
+      });
+      report("Vool jõuab " + live.size + " / " + total + " ühenduseni");
+      if (live.size === total) win();
+    }
+    tool("Ühenda juhe", () => {
+      const i = tree.find((i) => goal[i] !== wires[i]);
+      if (i !== undefined) {
+        wires[i] = goal[i];
+        paint();
+      }
+    });
+    info.textContent = "Vooluvõrk";
+    paint();
+  }
+  function ferry() {
+    help(
+      "Vali virn ja sihtkoht, et tõsta ülemist kasti. Sorteeri kaup siltide järgi. Jäta varukohad tühjaks.",
+    );
+    const n = 4 + difficulty;
+    const cargo = {
+      1: ["Klaas", "Puit", "Vill", "Kivi", "Kruvi", "Värv", "Raam"],
+      5: ["Poi", "Köis", "Mast", "Vest", "Laud", "Aer", "Kiil"],
+      8: ["Foto", "Silt", "Kaart", "Kiri", "Paat", "Vaip", "Pilt"],
+    };
+    const goods = level === 7
+      ? ["Meri", "Päike", "Koit", "Mets", "Öö", "Lumi", "Õis"]
+      : shuffle(cargo[level] || ["Kala", "Mesi", "Leib", "Vill", "Õun", "Piim", "Moos"]);
+    const colors = [
+      "#73d3de",
+      "#f9bf5b",
+      "#f1947f",
+      "#bef296",
+      "#c7b1ee",
+      "#fcf1d8",
+      "#edaed9",
+    ];
+    const crates = shuffle(list(n * 4, (i) => i % n));
+    const loads = list(n + 2, (i) => crates.slice(i * 4, i * 4 + 4));
+    let selected = -1;
+    const history = [];
+    grid(n + 2, 1, 490);
+    board.style.aspectRatio = "2 / 1";
+    const lanes = list(n + 2, (i) =>
+      button(board, "", () => select(i), "lane"),
+    );
+    function select(i) {
+      if (selected === i) selected = -1;
+      else if (selected < 0 || loads[i].length === 4)
+        selected = loads[i].length ? i : -1;
+      else move(selected, i);
+      paint();
+    }
+    function move(a, b) {
+      history.push([a, b]);
+      loads[b].push(loads[a].pop());
+      selected = -1;
+    }
+    function solved(i) {
+      return loads[i].length === 4 && loads[i].every((v) => v === i);
+    }
+    function paint() {
+      let done = 0;
+      lanes.forEach((node, i) => {
+        node.replaceChildren();
+        node.classList.toggle("chosen", selected === i);
+        for (let j = 3; j >= 0; j--) {
+          const v = loads[i][j],
+            cell = el(node, "span", v === undefined ? "" : "crate", goods[v]);
+          cell.style.background = colors[v] || "#173944";
+        }
+        const label = el(node, "span", "", i < n ? goods[i] : "Varu");
+        label.style.color = i < n ? colors[i] : "#fcf1d8";
+        if (solved(i)) {
+          done++;
+          node.style.background = "#006253";
+        } else node.style.background = "";
+      });
+      report("Last valmis " + done + " / " + n);
+      info.textContent = "Tõsteid " + history.length;
+      if (done === n) win();
+    }
+    // Clear the first unfinished berth, then uncover its nearest matching crate.
+    // Two spare stacks leave room for every blocker even if both stacks are partial.
+    tool("Aita tõsta", () => {
+      const t = loads.findIndex((a, i) => i < n && !solved(i));
+      const spare = (a, b) =>
+        loads.findIndex((v, i) => i !== a && i !== b && v.length < 4);
+      if (loads[t].some((v) => v !== t)) move(t, spare(t, t));
+      else {
+        const a = loads.findIndex((v, i) => i !== t && v.includes(t));
+        move(a, loads[a].at(-1) === t ? t : spare(a, t));
+      }
+      paint();
+    });
+    tool("Võta tagasi", () => {
+      if (history.length) {
+        const [a, b] = history.pop();
+        loads[a].push(loads[b].pop());
+      }
+      selected = -1;
+      paint();
+    });
+    paint();
+  }
+  function knit() {
+    help(
+      "Koo Hiiu mustrit. Arvud näitavad järjestikuste punaste silmuste rühmi. Rühmade vahele jäta vähemalt üks tühi ruut.",
+    );
+    const n = 6 + difficulty,
+      indices = list(n, (i) => i);
+    const lines = [
+      ...indices.map((y) => indices.map((x) => y * n + x)),
+      ...indices.map((x) => indices.map((y) => y * n + x)),
+    ];
+    function clue(row) {
+      const groups = row.join("").match(/1+/g);
+      return groups ? groups.map((g) => g.length).join(" ") : "0";
+    }
+    const variants = new Map();
+    for (let i = 0; i < 2 ** n; i++) {
+      const row = indices.map((k) => (i >> k) & 1);
+      const key = clue(row);
+      if (!variants.has(key)) variants.set(key, []);
+      variants.get(key).push(row);
+    }
+    // Accept only patterns solved by forced cells, so no guessing is required.
+    function deductions(clues) {
+      const known = Array(n * n).fill(-1),
+        order = [];
+      let prev = -1;
+      while (prev !== order.length) {
+        prev = order.length;
+        lines.forEach((ids, i) => {
+          const fits = variants
+            .get(clues[i])
+            .filter((row) =>
+              ids.every((id, k) => known[id] < 0 || known[id] === row[k]),
+            );
+          ids.forEach((id, k) => {
+            if (known[id] < 0 && fits.every((row) => row[k] === fits[0][k])) {
+              known[id] = fits[0][k];
+              order.push(id);
+            }
+          });
+        });
+      }
+      return order;
+    }
+    let pattern, clues, order;
+    for (let attempt = 0; attempt <= 40; attempt++) {
+      pattern = [];
+      for (let y = 0; y < n; y++) {
+        const half = list(Math.ceil(n / 2), () => Number(rand() < 0.53));
+        if (!half.includes(1)) half[y % half.length] = 1;
+        for (let x = 0; x < n; x++)
+          pattern.push(
+            attempt === 40 ? Number(x <= y) : half[Math.min(x, n - 1 - x)],
+          );
+      }
+      clues = lines.map((ids) => clue(ids.map((id) => pattern[id])));
+      order = deductions(clues);
+      if (order.length === n * n) break;
+    }
+    const states = Array(n * n).fill(0),
+      labels = [],
+      cells = [];
+    let crossing = false;
+    grid(n + 1, n + 1, 316);
+    board.style.gridTemplateColumns = "72px repeat(" + n + ",1fr)";
+    board.style.gridTemplateRows = "76px repeat(" + n + ",1fr)";
+    el(board, "span", "clue", "✳");
+    for (const x of indices)
+      labels[n + x] = el(
+        board,
+        "span",
+        "clue",
+        clues[n + x].replaceAll(" ", "\n"),
+      );
+    for (const y of indices) {
+      labels[y] = el(board, "span", "clue", clues[y]);
+      for (const x of indices) {
+        const i = y * n + x,
+          node = button(board, "", () => toggle(i, crossing ? -1 : 1), "patch");
+        node.setAttribute(
+          "aria-label",
+          "Rida " + (y + 1) + ", veerg " + (x + 1),
+        );
+        node.oncontextmenu = (e) => {
+          e.preventDefault();
+          toggle(i, -1);
+        };
+        cells.push(node);
+      }
+    }
+    function toggle(i, value) {
+      states[i] = states[i] === value ? 0 : value;
+      paint();
+    }
+    function paint() {
+      let ready = 0;
+      for (const [i, node] of cells.entries()) {
+        node.classList.toggle("filled", states[i] === 1);
+        node.textContent = states[i] < 0 ? "×" : "";
+      }
+      lines.forEach((ids, i) => {
+        const ok = clue(ids.map((j) => Number(states[j] === 1))) === clues[i];
+        if (ok) ready++;
+        labels[i].classList.toggle("checked", ok);
+      });
+      report("Valmis ridu ja veerge " + ready + " / " + lines.length);
+      info.textContent = crossing ? "× Märgi tühjaks" : "■ Punane lõng";
+      if (ready === lines.length) win();
+    }
+    const toolMode = tool("Märgi ristiga", () => {
+      crossing = !crossing;
+      toolMode.textContent = crossing ? "Koo punasega" : "Märgi ristiga";
+      paint();
+    });
+    tool("Aita kududa", () => {
+      const needed = (i) => (pattern[i] ? 1 : -1);
+      const id =
+        order.find((i) => states[i] && states[i] !== needed(i)) ??
+        order.find((i) => !states[i]);
+      if (id !== undefined) states[id] = needed(id);
+      paint();
+    });
+    paint();
+  }
+  function mosaic() {
+    help(
+      "Taasta Hiiumaa kaart näidise järgi. Vaheta kaks tükki klõpsudega. Õiges kohas tükid lukustuvad.",
+    );
+    const cols = 5 + Math.ceil(difficulty / 2),
+      rows = 4 + Math.floor(difficulty / 2);
+    grid(cols, rows, Math.min(460, Math.floor((300 * cols) / rows)));
+    const scale = 172,
+      img = document.createElement("canvas");
+    img.width = cols * scale;
+    img.height = rows * scale;
+    const c = img.getContext("2d");
+    const [label, x, y, w, h] = [
+      ["Hiiumaa", 0, 0, 1100, 940],
+      ["Kõpu poolsaar", 20, 207, 595, 440],
+      ["Kärdla ja Tahkuna", 385, 36, 710, 551],
+      ["Käina ja Sõru", 375, 370, 695, 560],
+    ][(level + round) % 4];
+    c.drawImage(bg, x * 2, y * 2, w * 2, h * 2, 0, 0, img.width, img.height);
+    // Sailboats and rhumb lines give the open-sea pieces distinct landmarks.
+    c.strokeStyle = "#fffdba80";
+    c.lineWidth = 2;
+    for (let i = 0; i < 36; i++) {
+      c.beginPath();
+      c.moveTo(img.width * 0.17, img.height * 0.19);
+      c.lineTo(
+        img.width * 0.17 + 2000 * Math.cos(i * 0.175),
+        img.height * 0.19 + 2000 * Math.sin(i * 0.175),
+      );
+      c.stroke();
+    }
+    for (let i = 0; i < cols * rows; i++) {
+      const sx = ((i % cols) + 0.32 + rand() * 0.36) * scale,
+        sy = (Math.floor(i / cols) + 0.32 + rand() * 0.36) * scale;
+      const [r, g, b] = c.getImageData(sx, sy, 1, 1).data;
+      if (b <= g - 18 || r > 162) continue;
+      c.save();
+      c.translate(sx, sy);
+      c.scale(rand() < 0.5 ? 1 : -1, 1);
+      c.fillStyle = "#153942";
+      c.beginPath();
+      c.moveTo(-26, 12);
+      c.lineTo(26, 12);
+      c.lineTo(14, 24);
+      c.lineTo(-18, 24);
+      c.fill();
+      c.fillStyle = pick(["#fff9e3", "#ffc84b", "#ff9478"]);
+      c.beginPath();
+      c.moveTo(-4, -26);
+      c.lineTo(-4, 8);
+      c.lineTo(22, 8);
+      c.fill();
+      c.restore();
+    }
+    const url = img.toDataURL();
+    const sample = el(tools, "img", "reference");
+    sample.src = url;
+    sample.alt = label;
+    info.textContent = label;
+    let order = shuffle(list(cols * rows, (i) => i)),
+      selected = -1;
+    const cells = order.map((_, i) =>
+      button(board, "", () => choose(i), "piece"),
+    );
+    for (const cell of cells) {
+      cell.style.backgroundImage = 'url("' + url + '")';
+      cell.style.backgroundSize = cols * 100 + "% " + rows * 100 + "%";
+    }
+    function choose(i) {
+      if (selected < 0) selected = i;
+      else {
+        swap(selected, i);
+        selected = -1;
+      }
+      paint();
+    }
+    function swap(a, b) {
+      [order[a], order[b]] = [order[b], order[a]];
+    }
+    function paint() {
+      let fixed = 0;
+      cells.forEach((node, i) => {
+        const v = order[i];
+        node.style.backgroundPosition =
+          ((v % cols) * 100) / (cols - 1) +
+          "% " +
+          (Math.floor(v / cols) * 100) / (rows - 1) +
+          "%";
+        node.classList.toggle("chosen", i === selected);
+        node.disabled = v === i;
+        node.setAttribute("aria-label", "Kaarditükk " + (i + 1));
+        if (v === i) fixed++;
+      });
+      report("Kaart taastatud " + fixed + " / " + cells.length);
+      if (fixed === cells.length) win();
+    }
+    tool("Paiguta tükk", () => {
+      const i = selected < 0 ? order.findIndex((v, i) => v !== i) : selected;
+      swap(i, order[i]);
+      selected = -1;
+      paint();
+    });
+    paint();
+  }
+  ({ net, ferry, knit, mosaic })[kind]();
+  return () => panel.remove();
+}
+
+// Fixed design coordinates, independent of the display resolution and main camera.
+function arcadeGame({ kind, root, round, level, rand, win, help, report }) {
+  const field = document.createElement("canvas");
+  const W = 760,
+    H = 360,
+    ink = "#102f42",
+    ivory = "#fff7d9",
+    sun = "#ffcf4b",
+    coral = "#ed5d42",
+    mint = "#92ffc9";
+  field.width = W * 2;
+  field.height = H * 2;
+  field.style.cssText =
+    "position:relative;display:block;width:min(100%,760px);max-width:100%;height:auto;max-height:360px;aspect-ratio:19/9;touch-action:none;cursor:crosshair;border-radius:16px";
+  root.append(field);
+  const g = field.getContext("2d");
+  g.scale(2, 2);
+  const { sin, cos, PI } = Math,
+    clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
+  const difficulty = level / 18 + round / 6;
+  const instructions = {
+    boat: "Juhi purjekas punase ja rohelise poi vahelt läbi. Kasuta hiirt või nooli ← →.",
+    horse:
+      "Hüppa üle lattide klõpsu, tühiku või noolega ↑. Hüpet saad alustada kollaselt rajalt.",
+    fish: "Vali koht hiire või nooltega ← →. Klõpsa või vajuta tühikut, et õng vette lasta.",
+    photo:
+      "Hoia lind teravustamiseks kaadri keskel. Liiguta sihikut hiire või nooltega.",
+  };
+  help(instructions[kind]);
+  field.setAttribute("aria-label", instructions[kind]);
+  const goal =
+    { boat: 17, horse: 17, fish: 20, photo: 14 }[kind] +
+    Math.round(difficulty * 4);
+  const units = {
+    boat: "Väravaid",
+    horse: "Hüppeid",
+    photo: "Fotosid",
+    fish: "Kalu",
+  };
+  let score = 0,
+    streak = 0,
+    flash = 0,
+    notice = "",
+    time = 0,
+    last,
+    frameID,
+    stopped = false;
+  function status() {
+    report(
+      units[kind] +
+        " " +
+        score +
+        " / " +
+        goal +
+        (streak > 1 ? "   ·   Järjest " + streak : ""),
+    );
+  }
+  function result(hit, text) {
+    notice = text;
+    flash = 0.72;
+    if (hit) {
+      score++;
+      streak++;
+    } else streak = 0;
+    status();
+  }
+  function local(x, y, scale, fn) {
+    g.save();
+    g.translate(x, y);
+    g.scale(scale, scale);
+    fn();
+    g.restore();
+  }
+  function rect(x, y, w, h, color, r = 0) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.roundRect(x, y, w, h, r);
+    g.fill();
+  }
+  function oval(x, y, a, b, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(x, y, a, b, 0, 0, PI * 2);
+    g.fill();
+  }
+  function path(pts, color, width = 0) {
+    g.beginPath();
+    for (const p of pts) g.lineTo(...p);
+    if (width) {
+      g.lineJoin = g.lineCap = "round";
+      g.lineWidth = width;
+      g.strokeStyle = color;
+      g.stroke();
+    } else {
+      g.fillStyle = color;
+      g.fill();
+    }
+  }
+  function gradient(y, end, startColor, endColor) {
+    const fill = g.createLinearGradient(0, y, 0, end);
+    fill.addColorStop(0, startColor);
+    fill.addColorStop(1, endColor);
+    return fill;
+  }
+  function label(t, x, y, size, color) {
+    g.font = "bold " + size + "px Arial";
+    g.fillStyle = color;
+    g.textAlign = "center";
+    g.fillText(t, x, y);
+  }
+  const [high, low, seaTop, seaBase, sunX, sunY] = [
+    ["#62c6db", "#ffebae", "#4bb7bc", "#136b90", 144, 64],
+    ["#409cdb", "#cdfff3", "#30adaf", "#115680", 274, 35],
+    ["#a788bc", "#ffc380", "#5298af", "#224d81", 456, 76],
+    ["#314c7d", "#f0adc7", "#50829a", "#163254", 344, 52],
+  ][round];
+  const sky = gradient(0, 218, high, low),
+    water = gradient(96, 360, seaTop, seaBase),
+    deep = gradient(90, 360, seaTop, "#0b3751");
+  function pine(x, y, s) {
+    local(x, y, s, () => {
+      rect(-2, -24, 4, 24, "#65492d");
+      path(
+        [
+          [-12, -5],
+          [0, -45],
+          [12, -5],
+        ],
+        "#226957",
+      );
+      path(
+        [
+          [0, -45],
+          [0, -5],
+          [12, -5],
+        ],
+        "#144b43",
+      );
+    });
+  }
+  function coast(horizon) {
+    rect(0, 0, W, H, sky);
+    oval(sunX, sunY, 33, 33, round === 3 ? ivory : "#ffeda1");
+    if (round === 3)
+      for (let i = 0; i < 36; i++)
+        oval((i * 121 + 29) % W, (i * 71) % 56, 1, 1, "#ffffedaa");
+    for (let j = 0; j < 5; j++) {
+      const x = ((j * 186 + time * 5) % 940) - 92,
+        y = 25 + (j % 3) * 17;
+      for (let k = 0; k < 4; k++)
+        oval(
+          x + k * 18,
+          y - Math.sin(k) * 9,
+          21,
+          k === 1 ? 14 : 7,
+          "#fffae5bb",
+        );
+    }
+    local(0, horizon, 1, () => {
+      oval(648, 8, 194, 25, "#367b65");
+      oval(14, 7, 130, 16, "#528e6c");
+      for (let i = 0; i < 30; i++)
+        pine(522 + i * 9, -4, 0.3 + (0.37 * (1 + sin(i * 18))) / 2);
+      path(
+        [
+          [608, -14],
+          [636, -14],
+          [629, -68],
+          [615, -68],
+        ],
+        ivory,
+      );
+      path(
+        [
+          [610, -32],
+          [634, -32],
+          [632, -48],
+          [612, -48],
+        ],
+        coral,
+      );
+      rect(611, -76, 22, 10, ink, 2);
+      rect(615, -75, 14, 7, sun);
+      path(
+        [
+          [607, -76],
+          [622, -87],
+          [637, -76],
+        ],
+        coral,
+      );
+      rect(621, -93, 2, 9, ink);
+    });
+    rect(0, horizon, W, H - horizon, kind === "fish" ? deep : water);
+    rect(0, horizon, W, 2, "#b8f1db");
+    for (let i = 0; i < 90; i++) {
+      const y =
+        horizon +
+        ((i * 137 + (kind === "boat" ? time * 62 : 0)) % (H - horizon));
+      const x = ((i * 89) % W) + sin(time + i) * 4;
+      rect(x, y, 6 + (i % 17), 1.8, "#ddf8f437", 1);
+    }
+  }
+  let X = 380,
+    Y = 198,
+    mouse = null,
+    keys = new Set();
+  const axis = (positive, negative) =>
+    Number(keys.has(positive)) - Number(keys.has(negative));
+  function move(dt, speed) {
+    if (mouse) {
+      const dx = mouse.x - X,
+        dy = kind === "photo" ? mouse.y - Y : 0;
+      const f = Math.min(1, (dt * speed) / Math.max(0.01, Math.hypot(dx, dy)));
+      X += dx * f;
+      Y += dy * f;
+    } else {
+      X += axis("arrowright", "arrowleft") * speed * dt;
+      Y += axis("arrowdown", "arrowup") * speed * dt;
+    }
+    X = clamp(X, 17, W - 17);
+    Y = clamp(Y, 15, H - 15);
+  }
+  // Buoy positions are generated with sufficient crossing time even at the sharpest turn.
+  let gateX = 280 + rand() * 200,
+    gateY = 94,
+    nextX = gateX > 380 ? 194 : 566;
+  const half = 76 - 25 * difficulty;
+  function boat(dt) {
+    coast(98);
+    const before = X;
+    move(dt, 300);
+    gateY += dt * (88 + 21 * difficulty);
+    if (gateY >= 282) {
+      const pass = Math.abs(X - gateX) < half;
+      result(pass, pass ? "Puhas läbimine!" : "Sihi poide vahele");
+      gateY -= 190;
+      gateX = nextX;
+      const delta = 155 + rand() * 174;
+      nextX = clamp(gateX + (gateX > 380 ? -delta : delta), 90, W - 90);
+    }
+    rect(nextX - 43, 103, 86, 22, ink, 10);
+    label("Järgmine", nextX, 118, 13, ivory);
+    path(
+      [
+        [nextX - 5, 125],
+        [nextX, 130],
+        [nextX + 5, 125],
+      ],
+      ivory,
+    );
+    if (gateY >= 95) {
+      const x = gateX,
+        y = gateY;
+      g.setLineDash([6, 7]);
+      path(
+        [
+          [x - half, y],
+          [x + half, y],
+        ],
+        ivory,
+        2,
+      );
+      g.setLineDash([]);
+      for (let f of [-1, 1]) {
+        const bx = x + half * f;
+        oval(bx, y + 3, 17, 5, "#0f395866");
+        local(bx, y + sin(5 * time + f) * 2, 1, () => {
+          path(
+            [
+              [-12, 0],
+              [-6, -21],
+              [6, -21],
+              [12, 0],
+            ],
+            f < 0 ? coral : "#14d788",
+          );
+          rect(-10, -11, 20, 5, ivory);
+          rect(-12, -1, 24, 5, ink, 2);
+        });
+      }
+    }
+    local(X, 282, 1, () => {
+      g.rotate(clamp((X - before) / Math.max(dt, 0.001) / 1100, -0.3, 0.3));
+      for (let i of [-1, 1])
+        path(
+          [
+            [0, 0],
+            [i * 16, 21],
+            [i * 33, 56 + sin(time * 8) * 3],
+          ],
+          "#ffffff99",
+          4,
+        );
+      path(
+        [
+          [0, -30],
+          [-16, 4],
+          [-11, 25],
+          [11, 25],
+          [16, 4],
+        ],
+        ink,
+      );
+      path(
+        [
+          [0, -24],
+          [-12, 4],
+          [-8, 20],
+          [8, 20],
+          [12, 4],
+        ],
+        "#efb76d",
+      );
+      path(
+        [
+          [0, -41],
+          [0, 9],
+          [26, 14],
+        ],
+        ivory,
+      );
+      path(
+        [
+          [-3, -35],
+          [-5, 7],
+          [-24, 9],
+        ],
+        coral,
+      );
+      rect(-1, -44, 3, 56, ink);
+    });
+  }
+  let jump = -1,
+    bar = 704,
+    nextBar = 477;
+  const speed = 227 + 53 * difficulty;
+  function horse(dt) {
+    coast(160);
+    rect(0, 186, W, 174, "#9fca68");
+    for (let j = 0; j < 10; j++)
+      pine(
+        ((((j * 109 - time * speed * 0.21) % 1090) + 1090) % 1090) - 50,
+        210 + 12 * sin(j),
+        1.2 + sin(j) * 0.41,
+      );
+    rect(0, 246, W, 77, "#d49658");
+    rect(0, 254, W, 58, "#efbe79");
+    for (let i = 0; i < 35; i++)
+      rect(
+        ((i * 71 + 1000 - ((time * speed) % 1000)) % 1000) - 40,
+        260 + ((i * 13) % 48),
+        14,
+        3,
+        "#9f5a3440",
+        2,
+      );
+    if (jump >= 0) {
+      jump += dt;
+      if (jump >= 0.92) jump = -1;
+    }
+    const rise = jump < 0 ? 0 : 105 * sin((jump / 0.92) * PI);
+    bar -= dt * speed;
+    if (bar <= 145) {
+      const clean = rise > 42;
+      result(clean, clean ? "Tubli hüpe!" : "Latt kukkus");
+      bar += nextBar;
+      nextBar = speed * (1.75 + rand() * 0.65);
+    }
+    for (let x of [bar, bar + nextBar]) {
+      rect(x - speed * 0.73, 288, speed * 0.54, 7, sun, 2);
+      for (let y of [270, 302]) rect(x - 5, y - 50, 10, 51, ink, 2);
+      path(
+        [
+          [x, 222],
+          [x, 254],
+        ],
+        ivory,
+        12,
+      );
+      for (let y of [225, 240, 254]) rect(x - 6, y, 12, 6, coral);
+    }
+    oval(145, 292, 49 - rise * 0.12, 7, "#71371750");
+    local(145, 289 - rise, 1, () => {
+      let trot = jump < 0 ? sin(time * 15) : 0.9;
+      const chestnut = "#9e462b";
+      for (let f of [-1, 1])
+        for (let dir of [-1, 1]) {
+          let a = f * 24,
+            b = a + f * dir * trot * 19;
+          path(
+            [
+              [a, -35],
+              [b, -19],
+              [b + dir * 6, -5],
+            ],
+            dir === 1 ? chestnut : "#683026",
+            9,
+          );
+          rect(b + dir * 6 - 4, -9, 12, 7, ink, 2);
+        }
+      path(
+        [
+          [-30, -50],
+          [-50, -52],
+          [-69, -26 + sin(time * 12) * 6],
+        ],
+        ink,
+        9,
+      );
+      oval(0, -42, 40, 19, chestnut);
+      path(
+        [
+          [15, -47],
+          [27, -78],
+          [40, -84],
+          [48, -71],
+          [36, -40],
+        ],
+        chestnut,
+      );
+      path(
+        [
+          [21, -57],
+          [26, -75],
+          [35, -86],
+        ],
+        ink,
+        7,
+      );
+      oval(47, -75, 19, 11, chestnut);
+      oval(59, -73, 8, 8, "#753124");
+      path(
+        [
+          [32, -78],
+          [39, -95],
+          [46, -82],
+        ],
+        chestnut,
+      );
+      oval(48, -79, 2, 2, ink);
+      rect(-15, -64, 30, 22, ink, 4);
+      path(
+        [
+          [2, -55],
+          [13, -44],
+          [6, -28],
+        ],
+        ink,
+        10,
+      );
+      path(
+        [
+          [1, -61],
+          [6, -83],
+        ],
+        "#17788b",
+        18,
+      );
+      oval(9, -101, 12, 13, "#ffb681");
+      oval(7, -109, 14, 8, sun);
+      rect(-6, -109, 34, 4, sun);
+      path(
+        [
+          [3, -80],
+          [14, -66],
+          [29, -73],
+        ],
+        ivory,
+        6,
+      );
+    });
+  }
+  let depth = 0,
+    casting = 0,
+    caught = null;
+  const names = ["Ahven", "Lest", "Räim", "Tuulehaug"];
+  function spawnFish(i) {
+    let dir = rand() > 0.5 ? 1 : -1;
+    return {
+      x: rand() * W,
+      y: 145 + i * 46,
+      dir,
+      v: (60 + rand() * 52) * (1 + difficulty * 0.45),
+      species: i,
+    };
+  }
+  const shoal = Array.from({ length: 5 }, (_, i) => spawnFish(i));
+  function swimmer(f, x, y) {
+    local(x, y, 1, () => {
+      g.scale(f.dir, 1);
+      const id = f.species % 4,
+        color = ["#f8b742", "#c79e71", "#addfe2", "#8be6ac"][id];
+      path(
+        [
+          [-12, 0],
+          [-30, -10],
+          [-25, 0],
+          [-30, 10],
+        ],
+        color,
+      );
+      oval(0, 0, id === 3 ? 26 : 19, id === 1 ? 13 : id === 3 ? 5 : 9, color);
+      if (id === 0)
+        for (let k = -10; k < 8; k += 6)
+          path(
+            [
+              [k, -7],
+              [k + 1, 1],
+            ],
+            "#995a27",
+            3,
+          );
+      if (id === 3) rect(17, -1, 22, 2, color);
+      oval(11, -2, 2.4, 2.4, ink);
+    });
+  }
+  function fish(dt) {
+    coast(98);
+    if (!casting) move(dt, 365);
+    const y0 = 95;
+    depth += casting * dt * (casting === 1 ? 180 : 162);
+    for (let f of shoal) {
+      if (f === caught) continue;
+      f.x += f.dir * f.v * dt;
+      if (f.x > 740 || f.x < 20) {
+        f.dir = f.x > 740 ? -1 : 1;
+        f.x = clamp(f.x, 20, 740);
+      }
+      const y = f.y + sin(time * 2.7 + f.species) * 7;
+      swimmer(f, f.x, y);
+      if (
+        casting === 1 &&
+        Math.abs(f.x - X) < 25 &&
+        Math.abs(y - y0 - depth) < 13
+      ) {
+        caught = f;
+        casting = -1;
+      }
+    }
+    if (depth >= 252) casting = -1;
+    if (casting === -1 && depth <= 0) {
+      result(
+        !!caught,
+        caught ? names[caught.species % 4] + "!" : "Proovi uuesti",
+      );
+      if (caught) Object.assign(caught, spawnFish(caught.species));
+      casting = 0;
+      depth = 0;
+      caught = null;
+    }
+    path(
+      [
+        [X, 76],
+        [X, y0 + depth],
+      ],
+      casting ? ivory : "#ffffff44",
+      2,
+    );
+    if (!casting) {
+      g.setLineDash([4, 7]);
+      path(
+        [
+          [X, 100],
+          [X, 346],
+        ],
+        "#ffffff88",
+        1.5,
+      );
+      g.setLineDash([]);
+    }
+    local(X, 95 + sin(time * 3) * 2, 1, () => {
+      path(
+        [
+          [-31, -8],
+          [-22, 6],
+          [24, 6],
+          [35, -8],
+        ],
+        coral,
+      );
+      rect(-31, -12, 65, 5, ivory);
+      rect(-17, -25, 27, 13, ivory);
+      rect(-14, -22, 19, 7, ink);
+      rect(-5, -33, 3, 9, ink);
+    });
+    if (caught) swimmer(caught, X, y0 + depth);
+    else oval(X, y0 + depth, 5, 5, sun);
+  }
+  function newBird() {
+    const dir = rand() > 0.5 ? 1 : -1;
+    return {
+      x: dir === 1 ? 52 : 708,
+      y: 56 + rand() * 124,
+      v: dir * (60 + rand() * 36 + difficulty * 39),
+      phase: rand() * PI * 2,
+    };
+  }
+  let bird = newBird(),
+    focus = 0;
+  const species = ["Hõbekajakas", "Merikotkas", "Kalatiir", "Kormoran"];
+  function photo(dt) {
+    coast(245);
+    move(dt, 355);
+    bird.x += bird.v * dt;
+    if (bird.x > 718 || bird.x < 42) {
+      bird.v *= -1;
+      bird.x = clamp(bird.x, 42, 718);
+    }
+    const y = bird.y + sin(time * 2.7 + bird.phase) * 25;
+    const i = score % 4;
+    rect(18, 290, 146, 34, ink, 16);
+    label(species[i], 91, 313, 16, ivory);
+    local(bird.x, y, 1, () => {
+      g.scale(Math.sign(bird.v), 1);
+      const flap = sin(time * (i === 1 ? 4 : 8)) * 20;
+      const body = [ivory, "#704128", ivory, ink][i];
+      const wing = ["#607c91", "#432a21", "#8bb2c2", "#223748"][i];
+      path(
+        [
+          [0, -2],
+          [-8, -10],
+          [-33, flap],
+          [-6, 3],
+        ],
+        wing,
+      );
+      path(
+        [
+          [-7, 1],
+          [-28, -1],
+          [-24, 7],
+        ],
+        body,
+      );
+      oval(0, 0, 18, 6, body);
+      if (i === 3)
+        path(
+          [
+            [8, 0],
+            [22, -10],
+          ],
+          body,
+          5,
+        );
+      const dx = i === 3 ? 23 : 14,
+        dy = i === 3 ? -11 : -5;
+      oval(dx, dy, 7, 6, body);
+      path(
+        [
+          [dx + 5, dy - 1],
+          [dx + 17, dy + 1],
+          [dx + 5, dy + 2],
+        ],
+        i === 2 ? coral : sun,
+      );
+      oval(dx + 1, dy - 1, 1.5, 1.5, i === 3 ? ivory : ink);
+      path(
+        [
+          [7, 1],
+          [-6, 8],
+          [-29, flap - 11],
+          [0, -4],
+        ],
+        wing,
+      );
+    });
+    const locked = Math.hypot(X - bird.x, Y - y) < 42 - difficulty * 9;
+    focus = clamp(focus + dt * (locked ? 1 : -1.45), 0, 1.65);
+    for (let f of [-1, 1])
+      for (let q of [-1, 1])
+        path(
+          [
+            [X + f * 35, Y + q * 48],
+            [X + f * 60, Y + q * 48],
+            [X + f * 60, Y + q * 26],
+          ],
+          locked ? mint : ink,
+          4,
+        );
+    oval(X, Y, 3, 3, coral);
+    rect(X - 58, Y + 54, 116, 7, ink, 3);
+    if (focus > 0) rect(X - 58, Y + 54, (116 * focus) / 1.65, 7, mint, 3);
+    for (let k = 0; k < 51; k++) {
+      let x = k * 17 - 35,
+        h = 25 + sin(k * 101) * 18;
+      path(
+        [
+          [x, 365],
+          [x + sin(k + time) * 8, 360 - h],
+        ],
+        "#405e3e",
+        3,
+      );
+    }
+    if (focus >= 1.65) {
+      result(true, species[i]);
+      focus = 0;
+      bird = newBird();
+      rect(0, 0, W, H, "#ffffffaa");
+    }
+  }
+  function trigger() {
+    if (kind === "horse" && jump < 0) jump = 0;
+    if (kind === "fish" && !casting) casting = 1;
+  }
+  function keyEvent(e) {
+    const key = e.key.toLowerCase();
+    if (!["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key))
+      return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "keyup") {
+      keys.delete(key);
+      return;
+    }
+    mouse = null;
+    keys.add(key);
+    if (!e.repeat && (key === " " || key === "arrowup")) trigger();
+  }
+  function pointer(e) {
+    const r = field.getBoundingClientRect();
+    mouse = {
+      x: ((e.clientX - r.left) * W) / r.width,
+      y: ((e.clientY - r.top) * H) / r.height,
+    };
+    if (e.type === "pointerdown") {
+      if (kind === "fish" && !casting) X = clamp(mouse.x, 17, W - 17);
+      trigger();
+    }
+  }
+  const listeners = new AbortController();
+  const opts = { signal: listeners.signal, capture: true };
+  window.addEventListener("keydown", keyEvent, opts);
+  window.addEventListener("keyup", keyEvent, opts);
+  window.addEventListener(
+    "blur",
+    () => {
+      keys.clear();
+      last = undefined;
+    },
+    opts,
+  );
+  field.addEventListener("pointermove", pointer, opts);
+  field.addEventListener("pointerdown", pointer, opts);
+  const game = { boat, horse, photo, fish }[kind];
+  function cleanup() {
+    stopped = true;
+    cancelAnimationFrame(frameID);
+    listeners.abort();
+    field.remove();
+  }
+  function tick(stamp) {
+    if (stopped) return;
+    const dt = last === undefined ? 0 : Math.min(0.08, (stamp - last) / 1000);
+    last = stamp;
+    time += dt;
+    game(dt);
+    if (flash > 0) {
+      flash -= dt;
+      local(W / 2, kind === "photo" ? 310 : 40, 1, () => {
+        rect(-105, -18, 210, 35, ink, 16);
+        label(notice, 0, 6, 16, streak ? mint : sun);
+      });
+    }
+    if (score >= goal) {
+      cleanup();
+      win();
+      return;
+    }
+    frameID = requestAnimationFrame(tick);
+  }
+  status();
+  frameID = requestAnimationFrame(tick);
+  return cleanup;
+}
+
+// The first five stages of hiiu1 are the original dynamo quest.
+const book = document.getElementById("book");
+const gameNames = {
+  pairs: "Pildipaarid",
+  net: "Vooluring",
+  photo: "Linnuvaatlus",
+  boat: "Poid merel",
+  fish: "Kalapüük",
+  signal: "Märgutuled",
+  cafe: "Kohvik",
+  mosaic: "Kaardikillud",
+  horse: "Takistussõit",
+  knit: "Hiiu muster",
+  ferry: "Laadimiskai",
+};
+const companion = {
+  pairs: "mosaic",
+  net: "signal",
+  photo: "pairs",
+  boat: "signal",
+  fish: "boat",
+  signal: "net",
+  cafe: "pairs",
+  mosaic: "knit",
+  horse: "photo",
+  knit: "mosaic",
+  ferry: "boat",
+};
+const chapters = logbook.length,
+  perPage = 6,
+  rounds = 4,
+  total = chapters * perPage;
+function progress() {
+  return (s.journal ??= {
+    task: 0,
+    round: 0,
+    seconds: 0,
+    finished: [],
+    pins: 0,
+    paint: 0,
+  });
+}
+function mission() {
+  const { task } = progress();
+  return s.stage === 5 && task < total
+    ? logbook[Math.floor(task / perPage)][4][task % perPage]
+    : null;
+}
+function chapter() {
+  return Math.min(chapters - 1, Math.floor(progress().task / perPage));
+}
+function decimal(n) {
+  return String(n).padStart(2, "0");
+}
+function duration(t) {
+  return Math.floor(t / 60) + " min " + decimal(Math.floor(t % 60)) + " s";
+}
+function action(name, fn, primary = false) {
+  const button = document.createElement("button");
+  button.className = "action" + (primary ? " primary" : "");
+  button.textContent = name;
+  button.onclick = fn;
+  return button;
+}
+let release,
+  activeRound = false,
+  pageTime = 0;
+function stopGame() {
+  activeRound = false;
+  release?.();
+  release = null;
+  keys = {};
+}
+function leaveBook() {
+  stopGame();
+  book.close();
+  book.replaceChildren();
+  save();
+}
+book.oncancel = (e) => {
+  e.preventDefault();
+  leaveBook();
+};
+function panel(label, content) {
+  stopGame();
+  velocity = 0;
+  route = [];
+  book.innerHTML =
+    "<header><span>HIIUMAA　 /　 " +
+    label +
+    "</span></header><main>" +
+    content +
+    "</main>";
+  book.querySelector("header").append(action("✕　Sulge", leaveBook));
+  if (!book.open) book.showModal();
+  book.scrollTop = 0;
+  return book.querySelector("main");
+}
+function poster(node, index) {
+  // A postcard with each chapter's route drawn over the same map used for travel.
+  const g = node.getContext("2d"),
+    stops = logbook[index][4].map(([i]) => places[i]);
+  g.drawImage(bg, 0, 0, 660, 564);
+  g.save();
+  g.scale(0.6, 0.6);
+  g.translate(0, 45);
+  g.strokeStyle = "#9e3529";
+  g.lineWidth = 7;
+  g.setLineDash([12, 10]);
+  g.beginPath();
+  for (const [x, y] of stops) g.lineTo(x, y);
+  g.stroke();
+  for (const [x, y] of stops) {
+    g.beginPath();
+    g.arc(x, y, 16, 0, 7);
+    g.fillStyle = "#15394b";
+    g.fill();
+    g.beginPath();
+    g.arc(x, y, 10, 0, 7);
+    g.fillStyle = "#ffcf57";
+    g.fill();
+  }
+  g.restore();
+  g.fillStyle = "#fff3d4";
+  g.fillRect(0, 564, 660, 78);
+  g.fillStyle = "#163849";
+  g.font = "bold 27px Georgia";
+  g.fillText(
+    index < Math.floor(progress().task / perPage)
+      ? "✓  " + logbook[index][2]
+      : "Hiiumaa    •    " + decimal(index + 1) + " / 10",
+    26,
+    612,
+  );
+}
+function journal(index = chapter()) {
+  if (race) return;
+  const p = progress(),
+    page = logbook[index],
+    job = mission(),
+    done = p.task === total,
+    unlocked = index < Math.floor(p.task / perPage);
+  const main = panel(
+    "REISIPÄEVIK",
+    `
+ <div class="logrow"><span class="tag">Saare album　·　${p.task} / ${total}</span><b>${duration(p.seconds)}</b></div>
+ <div class="strip"></div>
+ <div class="page"><canvas class="poster" width="660" height="642"></canvas>
+ <div><h1>${page[0]}</h1><p>${unlocked ? page[3] : page[1]}</p><div class="stops"></div></div></div>
+ <footer><span></span></footer>`,
+  );
+  poster(main.querySelector("canvas"), index);
+  const files = document.createElement("footer");
+  files.append(action("Vaba mäng", activities),
+    action("Laadi varukoopia alla", exportAlbum),
+    action("Taasta failist", importAlbum),
+  );
+  if (!save()) files.prepend("Brauser ei salvesta. Tee varukoopia.");
+  main.append(files);
+  logbook.forEach(([title], i) => {
+    const btn = action(
+      (i < Math.floor(p.task / perPage) ? "✓ " : "") + decimal(i + 1),
+      () => journal(i),
+      i === index,
+    );
+    btn.title = title;
+    main.querySelector(".strip").append(btn);
+  });
+  page[4].forEach(([place, kind, title], i) => {
+    const n = perPage * index + i;
+    const row = document.createElement("div");
+    row.className = "stop " + (n < p.task ? "past" : n === p.task ? "now" : "");
+    row.innerHTML =
+      "<span>" +
+      (n < p.task ? "✓ " : decimal(i + 1) + "  ") +
+      title +
+      "</span><span>" +
+      places[place][2] +
+      "</span>";
+    row.title = gameNames[kind];
+    main.querySelector(".stops").append(row);
+  });
+  const foot = main.querySelector("footer"),
+    info = foot.firstElementChild;
+  if (done) {
+    info.textContent = "Näituse avamine • 10 / 10 mälestust";
+    foot.append(action("Lõpusõna", ending, true));
+  } else if (!job) {
+    info.textContent = "Esmalt päästa Joonase jäätis.";
+    foot.append(action("Tagasi sõitma", leaveBook, true));
+  } else if (index !== chapter()) {
+    info.textContent = unlocked
+      ? "Mälestus • " + page[2]
+      : "Ava eelnevad peatükid.";
+    foot.append(action("Praegune ülesanne", () => journal(), true));
+  } else {
+    const here = job[0] === nearest();
+    info.textContent = job[2] + "  ·  " + p.round + " / 4 vooru";
+    foot.append(
+      action(
+        here ? "Alusta vooru" : "Sõida • " + places[job[0]][2],
+        here
+          ? brief
+          : () => {
+              leaveBook();
+              navigate();
+            },
+        true,
+      ),
+    );
+  }
+  if (p.task >= 6)
+    foot.append(
+      action("Kiiver • " + helmetColors[p.paint][0], () => {
+        p.paint =
+          (p.paint + 1) %
+          Math.min(helmetColors.length, 1 + Math.floor(p.task / 6));
+        applyHelmet();
+        save();
+        journal(index);
+      }),
+    );
+}
+const helmetColors = [
+  ["Päike", 0xffbf17],
+  ["Kadakas", 0x26956a],
+  ["Pohl", 0xd72e54],
+  ["Meri", 0x1c8bde],
+  ["Kanarbik", 0xb76be4],
+  ["Liiv", 0xf4dec0],
+  ["Pihlakas", 0xff7336],
+  ["Udu", 0xa2bdca],
+  ["Mustikas", 0x393d99],
+  ["Laim", 0xc6f539],
+  ["Koit", 0xff92ae],
+];
+function applyHelmet() {
+  if (!renderer) return;
+  for (const h of helmets) h.material = mat(helmetColors[progress().paint][1]);
+}
+function roundKind(job, round) {
+  return round === 2 ? companion[job[1]] : job[1];
+}
+function brief() {
+  const p = progress(),
+    job = mission();
+  if (!job || nearest() !== job[0]) return journal();
+  const main = panel(
+    places[job[0]][2].toUpperCase(),
+    `
+ <div class="tag">Peatükk ${chapter() + 1}　/　${logbook[chapter()][0]}</div>
+ <h1>${job[2]}</h1><p><strong>${places[job[0]][3]}</strong>　${job[3]}</p>
+ <div class="stops">${Array.from({ length: rounds }, (_, i) => '<div class="stop ' + (i === p.round ? "now" : i < p.round ? "past" : "") + '">' + (i < p.round ? "✓ " : decimal(i + 1) + "　") + gameNames[roundKind(job, i)] + "</div>").join("")}</div>
+ <footer></footer>`,
+  );
+  main.querySelector("footer").append(
+    action("Päevik", () => journal()),
+    action("Alusta • " + gameNames[roundKind(job, p.round)], playRound, true),
+  );
+}
+function ending() {
+  const main = panel(
+    "NÄITUS ON AVATUD",
+    `<div class="tag">10 peatükki · 60 ülesannet · 240 vooru</div>
+ <h1>Üks saar, kümme lugu</h1>
+ <p>Mari avab Kärdla Põhikooli saali uksed. Kõpu vaht tunneb ära oma lambi, Aadu näitab lastele ratsarada. Kõige viimasel fotol oled sina, kiiver viltu, dünamo porine.</p>
+ <p>Joonas tõstab letti jäätisekasti. „Selle võib nüüd rahulikult lahti teha. Sass ja Volli väntavad vahetustega.”</p>
+ <div class="receipt">${duration(progress().seconds)}　·　${s.seen.length} templit　·　${s.gems?.length || 0} kristalli</div>
+ <footer></footer>`,
+  );
+  main.querySelector("footer").append(
+    action("Vaata albumit", () => journal()),
+    action("Vaba sõit", leaveBook, true),
+  );
+}
+function roundRandom(task, round) {
+  let value = 20261 + task * 563 + round * 37;
+  return () =>
+    (value = (Math.imul(value, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+function playRound() {
+  const p = progress(),
+    job = mission(),
+    round = p.round,
+    level = chapter();
+  if (!job || nearest() !== job[0]) return journal();
+  const kind = roundKind(job, round);
+  const main = panel(
+    "VOOR " + (round + 1) + " / 4　·　" + places[job[0]][2].toUpperCase(),
+    `
+ <div class="logrow"><h1>${gameNames[kind]}</h1><b class="tag" id="roundScore"></b></div>
+ <p id="guide"></p><div id="playfield"></div>
+ <footer><span>${job[2]}</span></footer>`,
+  );
+  main.querySelector("footer").append(action("Alusta vooru uuesti", playRound));
+  const root = main.querySelector("#playfield");
+  const start = performance.now();
+  let awarded = false;
+  const win = () => {
+    if (awarded || !root.isConnected) return;
+    awarded = true;
+    bell();
+    p.round++;
+    const time = Math.round((performance.now() - start) / 1000);
+    if (p.round === rounds) {
+      p.task++;
+      p.round = 0;
+      p.finished.push(Math.round(p.seconds));
+      p.pins++;
+    }
+    const saved = save();
+    if (p.task === total) return ending();
+    const pageDone = !p.round && p.task % perPage === 0;
+    const title = pageDone
+      ? logbook[level][2]
+      : p.round
+        ? "Voor tehtud!"
+        : job[2] + " ✓";
+    const note = pageDone
+      ? logbook[level][3] + " Uus kiivrivärv on päevikus."
+      : p.round
+        ? "Järgmine voor • " + gameNames[roundKind(job, p.round)]
+        : "Järgmine peatus • " + places[mission()[0]][2];
+    const complete = panel(
+      (saved ? "SALVESTATUD" : "TEE PÄEVIKUS VARUKOOPIA") +
+        "　·　" +
+        duration(time),
+      `<div class="tag">${pageDone ? "Uus mälestus" : p.task + " / 60 ülesannet"}</div><h1>${title}</h1><p>${note}</p><footer></footer>`,
+    );
+    const foot = complete.querySelector("footer");
+    foot.append(action("Päevik", () => journal()));
+    if (p.round)
+      foot.append(action("Jätka • " + (p.round + 1) + " / 4", playRound, true));
+    else if (pageDone)
+      foot.append(action("Järgmine peatükk", () => journal(), true));
+    else if (nearest() === mission()[0])
+      foot.append(action("Järgmine ülesanne", brief, true));
+    else
+      foot.append(
+        action(
+          "Sõida edasi",
+          () => {
+            leaveBook();
+            navigate();
+          },
+          true,
+        ),
+      );
+  };
+  const api = {
+    kind,
+    root,
+    round,
+    level,
+    rand: roundRandom(p.task, round),
+    win,
+    help: (v) => (main.querySelector("#guide").textContent = v),
+    report: (v) => (main.querySelector("#roundScore").textContent = v),
+  };
+  activeRound = true;
+  launchGame(api);
+}
+function launchGame(api) {
+  const {kind} = api;
+  const game = ["photo", "boat", "fish", "horse"].includes(kind)
+    ? arcadeGame
+    : ["knit", "net", "ferry", "mosaic"].includes(kind)
+      ? puzzleGame
+      : tableGame;
+  release = game(api);
+}
+
+// A downloaded HTML file may have a different storage origin after an update.
+function exportAlbum() {
+  const link = document.createElement("a");
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify({ version: 1, game: s })], {
+      type: "application/json",
+    }),
+  );
+  link.href = url;
+  link.download =
+    "Hiiumaa-" + progress().task + "-" + progress().round + ".json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function validateAlbum(data) {
+  const g = data.game,
+    p = g.journal;
+  const number = (x, max) => Number.isFinite(x) && x >= 0 && x <= max;
+  const integer = (x, max) => number(x, max) && Number.isInteger(x);
+  const list = (a, max) => Array.isArray(a) && a.every((n) => integer(n, max));
+  if (
+    data.version !== 1 ||
+    !number(g.x, 1100) ||
+    !number(g.y, 900) ||
+    !inside(g.x, g.y) ||
+    blocked(g.x, g.y) ||
+    !integer(g.stage, 5) ||
+    !number(g.power, 100) ||
+    typeof g.ride !== "boolean" ||
+    !list(g.seen, places.length - 1) ||
+    !list(g.gems ?? [], 1000) ||
+    !number(g.distance, 1e9) ||
+    !integer(p.task, total) ||
+    !integer(p.round, rounds - 1) ||
+    !number(p.seconds, 1e9) ||
+    !integer(p.paint, Math.floor(p.task / perPage)) ||
+    !list(p.finished, 1e9) ||
+    p.finished.length !== p.task ||
+    (p.task === total && p.round !== 0) ||
+    (g.stage !== 5 && (p.task || p.round))
+  )
+    throw Error();
+  const { x, y, stage, power, ride, distance, seen, gems } = g;
+  const { task, round, seconds, finished, paint } = p;
+  return {
+    x,
+    y,
+    stage,
+    power,
+    ride,
+    distance,
+    seen,
+    gems,
+    times: Array.from({length: excursions.length * 3}, (_, i) =>
+      number(g.times?.[i], 1e9) ? g.times[i] : null),
+    best: number(g.best, 1e9) ? g.best : undefined,
+    journal: { task, round, seconds, finished, paint, pins: task },
+  };
+}
+function importAlbum() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".json";
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try {
+      if (file.size > 50000) throw Error();
+      const candidate = validateAlbum(JSON.parse(await file.text()));
+      if (!book.open) return;
+      const main = panel(
+        "VARUKOOPIA",
+        `<h1>Asenda praegune mänguseis?</h1><p>Failis on tehtud ${candidate.journal.task} ülesannet. Praeguses mängus on tehtud ${progress().task} ülesannet.</p><footer></footer>`,
+      );
+      main.querySelector("footer").append(
+        action("Loobu", () => journal()),
+        action(
+          "Taasta failist",
+          () => {
+            s = candidate;
+            boost = 0;
+            until = 0;
+            applyHelmet();
+            save();
+            journal();
+          },
+          true,
+        ),
+      );
+    } catch {
+      if (book.open)
+        panel(
+          "VARUKOOPIA",
+          "<h1>See fail ei sobi.</h1><p>Mänguseis jäi alles.</p>",
+        ).append(action("Tagasi", () => journal()));
+    }
+  };
+  input.click();
+}
+
+// Free play shares the campaign's games, but never changes its checkpoints.
+const excursions = [
+  ["fish", "Sõru kalapüük", "🎣"],
+  ["horse", "Käina ratsarada", "🐎"],
+  ["boat", "Ristna regatt", "⛵"],
+  ["photo", "Käina lahe linnud", "📷"],
+  ["cafe", "Kärdla kohvik", "☕"],
+  ["signal", "Tahkuna tuled", "🔦"],
+  ["ferry", "Heltermaa kaubakai", "⚓"],
+  ["net", "Kõpu vooluring", "💡"],
+  ["knit", "Hiiu muster", "🧶"],
+  ["mosaic", "Saarekaardi pusle", "🗺️"],
+  ["pairs", "Vabrikulinna fotod", "🖼️"],
+];
+let difficulty = 0;
+const modes = ["Rahulik", "Tavaline", "Raske"];
+function activities() {
+  if (race) return;
+  const main = panel("VABA MÄNG", `
+    <div class="logrow"><h1>11 tegevust Hiiumaal</h1><div id="modes"></div></div>
+    <p>Vali mäng ja alusta kohe. Rekordid on iga raskusastme jaoks eraldi.</p>
+    <div id="trips"></div><footer><span>Kampaania järg jääb alles.</span></footer>`);
+  modes.forEach((name, i) => main.querySelector("#modes").append(
+    action(name, () => { difficulty = i; activities(); }, difficulty === i)
+  ));
+  excursions.forEach(([kind, name, icon], i) => {
+    const best = s.times?.[i * 3 + difficulty];
+    const btn = action(icon + "  " + name, () => practice(i));
+    const label = document.createElement("small");
+    label.textContent = best ? "Rekord  " + best.toFixed(1) + " s" : "Mängi  →";
+    btn.append(label);
+    main.querySelector("#trips").append(btn);
+  });
+  main.querySelector("footer").append(action("Ava reisipäevik", () => journal()));
+}
+function practice(i, seed = Math.floor(Math.random() * 1000000)) {
+  const [kind, name] = excursions[i];
+  const main = panel("VABA MÄNG　·　" + modes[difficulty].toUpperCase(), `
+    <div class="logrow"><h1>${name}</h1><b class="tag" id="roundScore"></b></div>
+    <p id="guide"></p><div id="playfield"></div><footer></footer>`);
+  main.querySelector("footer").append(action("← Tegevused", activities),
+    action("Alusta uuesti", () => practice(i, seed)));
+  const start = performance.now();
+  const root = main.querySelector("#playfield");
+  launchGame({
+    kind, root, level: [0,4,9][difficulty], round: [0,2,3][difficulty],
+    rand: roundRandom(seed, i),
+    help: text => main.querySelector("#guide").textContent = text,
+    report: text => main.querySelector("#roundScore").textContent = text,
+    win() {
+      if (!root.isConnected) return;
+      bell();
+      const elapsed = Math.max(.1, Math.round((performance.now()-start)/100)/10);
+      const key = i*3+difficulty;
+      s.times ??= [];
+      const record = !s.times[key] || elapsed < s.times[key];
+      if (record) s.times[key] = elapsed;
+      save();
+      const result = panel(record ? "UUS REKORD" : "TEHTUD", `
+        <h1>${name}</h1><p>Aeg ${elapsed.toFixed(1)} s　·　Rekord ${s.times[key].toFixed(1)} s</p><footer></footer>`);
+      result.querySelector("footer").append(action("← Tegevused", activities),
+        action("Mängi uuesti", () => practice(i), true));
+    }
+  });
+}
+
+    applyHelmet();
     let last = 0;
     function frame(ms) {
       clock = ms / 1000;
       const dt = Math.min(0.1, clock - last);
       last = clock;
+      if (mission() && !document.hidden && (!book.open || activeRound)) {
+        progress().seconds += Math.min(0.5, Math.max(0, clock - pageTime));
+      }
+      pageTime = clock;
+      if (book.open) { requestAnimationFrame(frame); return; }
       for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen) draw();
       else renderWorld(dt);

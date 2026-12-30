@@ -398,6 +398,7 @@ function horseModel(g, moving) {
     }
   }
 }
+const helmets = [];
 function player() {
   scene.add(avatar);
   avatar.add(bike, mount);
@@ -463,7 +464,7 @@ function player() {
       -0.28;
     model(body, round, skin, 0, 0.91, -0.25, 0.25, 0.3, 0.25);
     model(body, round, navy, 0, 0.93, -0.16, 0.245, 0.24, 0.21);
-    model(body, round, 0xffbf17, 0, 1.09, -0.26, 0.305, 0.212, 0.33);
+    helmets.push(model(body, round, 0xffbf17, 0, 1.09, -0.26, 0.305, 0.212, 0.33));
     for (let f of [-1, 1]) {
       model(body, round, navy, 0.105 * f, 1.25, -0.26, 0.044, 0.061, 0.16);
       rod(
@@ -592,6 +593,7 @@ let boost = 0;
 function navigate() {
   if (race) return;
   let goal = target();
+  if (mission() && goal === nearest()) { brief(); return; }
   if (goal < 0)
     goal =
       s.stage === 3
@@ -624,7 +626,10 @@ function fullscreen() {
 }
 function hudClick(x, y) {
   if (race) return;
-  if (x > 1170 && y < 350) toggleMap();
+  const px = x * hudWidth / 1440, py = y * hudHeight / 940;
+  if (px >= 28 && px <= 292 && py >= 307 && py <= 359) activities();
+  else if (x < 480 && y < 85) journal();
+  else if (x > 1170 && y < 350) toggleMap();
   else if (y > 245 && y < 365 && x < 330 && nearest() === 0) raceKey();
   else if (y > 700 && x > 480 && x < 960) act();
   else if (y < 240 && x < 520) navigate();
@@ -652,9 +657,9 @@ function hud() {
     cream = "#fff9e9",
     mint = "#84ebca";
   box(28, 26, 395, 137, dark, 22);
-  txt("H I I U M A A   /   3 D", 50, 60, 17, mint);
+  txt("H I I U M A A   /   J  ·  Reisipäevik", 50, 60, 17, mint);
   txt(
-    [
+    mission() ? (progress().task+1)+"/60  "+places[target()][2] : [
       "Räägi Joonas Telleriga",
       "Too koolist dünamo",
       "Otsi üles Pompsud",
@@ -668,7 +673,7 @@ function hud() {
     cream,
   );
   txt(
-    route.length ? "X   Peata sõit" : "R   Sõida sihtkohta",
+    route.length ? "X   Peata sõit" : mission() && nearest()===target() ? "E   "+mission()[2] : "R   Sõida sihtkohta",
     50,
     137,
     19,
@@ -712,6 +717,10 @@ function hud() {
   } else if (nearest() === 0) {
     box(28, 243, 264, 47, dark, 14);
     txt("T   Heltermaa sprint", 45, 274, 19, cream);
+  }
+  if (!race) {
+    box(28, 307, 264, 52, gold, 14);
+    txt("V    Tegevused  ·  11", 50, 341, 21, ink);
   }
   const X = W - 131,
     Y = 127;
@@ -771,7 +780,7 @@ function hud() {
       "center",
     );
     txt(
-      n === 3 ? "E   Vaheta ratsut ja ratast" : "E   Räägi",
+      mission() && n === target() ? "E   Alusta ülesannet" : n === 3 ? "E   Vaheta ratsut ja ratast" : "E   Räägi",
       W / 2,
       H - 116,
       21,
