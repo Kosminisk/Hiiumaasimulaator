@@ -1,0 +1,541 @@
+// Open-world play: walking, borrowing cars, police, driving missions and the phone.
+// ---- On foot ----
+let hero, strideTime = 0;
+function makeHero() {
+  hero = new T.Group();
+  avatar.add(hero);
+  const coat = 0x1d566b, trousers = 0x222d40, body = new T.Group();
+  hero.add(body);
+  model(body, round, trousers, 0, 0.95, 0, 0.175, 0.13, 0.13);
+  model(body, round, coat, 0, 1.2, 0, 0.2, 0.31, 0.14);
+  model(body, round, coat, 0, 1.38, 0, 0.22, 0.12, 0.12);
+  model(body, rounded(0.27, 0.4, 0.11, 0.07), 0xb8561c, 0, 1.2, 0.17);
+  model(body, rounded(0.2, 0.15, 0.05, 0.03), 0x8e3f14, 0, 1.12, 0.26);
+  bone(body, skin, [0, 1.45, 0], [0, 1.56, 0], 0.055);
+  model(body, round, skin, 0, 1.66, -0.01, 0.092, 0.122, 0.105);
+  model(body, round, 0x4a3022, 0, 1.695, 0.015, 0.1, 0.105, 0.105);
+  compact(body);
+  const limbs = [];
+  for (const f of [-1, 1]) {
+    const leg = new T.Group(), shin = new T.Group(), arm = new T.Group(), fore = new T.Group();
+    leg.position.set(f * 0.095, 0.93, 0);
+    shin.position.y = -0.43;
+    bone(leg, trousers, [0, 0, 0], [0, -0.42, 0], 0.082);
+    bone(shin, trousers, [0, 0, 0], [0, -0.38, 0], 0.062);
+    model(shin, round, 0xd8d3c4, 0, -0.44, -0.05, 0.055, 0.05, 0.135);
+    arm.position.set(f * 0.215, 1.4, 0);
+    fore.position.y = -0.27;
+    bone(arm, coat, [0, 0, 0], [f * 0.02, -0.26, 0], 0.055);
+    bone(fore, coat, [f * 0.02, 0, 0], [f * 0.02, -0.21, 0], 0.045);
+    model(fore, round, skin, f * 0.02, -0.28, 0, 0.034, 0.055, 0.035);
+    [leg, shin, arm, fore].forEach((g) => compact(g));
+    leg.add(shin);
+    arm.add(fore);
+    hero.add(leg, arm);
+    limbs.push({ f, leg, shin, arm, fore });
+  }
+  hero.userData.limbs = limbs;
+  hero.traverse((m) => m.isMesh && (m.castShadow = m.receiveShadow = true));
+}
+function animateHero(dt) {
+  hero.visible = s.foot && !s.car;
+  if (!hero.visible) return;
+  const moving = route.length ? 9 : Math.abs(velocity);
+  strideTime += dt * (moving ? 3.4 + moving * 0.95 : 0);
+  const reach = Math.min(1, moving / 6) * 0.8;
+  for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+    const swing = sin(strideTime + (f > 0 ? pi : 0));
+    leg.rotation.x = swing * reach;
+    shin.rotation.x = -Math.max(0, cos(strideTime + (f > 0 ? pi : 0))) * reach * 1.3;
+    arm.rotation.x = -swing * reach * 0.8;
+    fore.rotation.x = reach * 0.9;
+  }
+  hero.position.y = Math.abs(sin(strideTime)) * reach * 0.05 - 0.08;
+}
+function mountBike() {
+  if (s.car || race) return;
+  s.foot = false;
+  velocity = 0;
+  route = [];
+}
+
+// ---- Borrowing cars ----
+function parkCar(car, x, z, heading) {
+  const wall = [x, z, 1.1 + Math.abs(sin(heading)) * 1.1, 1.1 + Math.abs(cos(heading)) * 1.1];
+  // A car left on a mission spot must not block the way there.
+  if (!places.some(([a, b]) => Math.hypot(a - x, b - z) < 9)) obstacles.push(wall);
+  car.userData.wall = wall;
+  placeCar(car, x, z, heading);
+  car.userData.heading = heading;
+  parked.push(car);
+}
+function unpark(car) {
+  const i = parked.indexOf(car);
+  if (i >= 0) parked.splice(i, 1);
+  const j = obstacles.indexOf(car.userData.wall);
+  if (j >= 0) obstacles.splice(j, 1);
+  car.userData.wall = null;
+}
+function nearCar() {
+  // The closest car you could get into, with its kind.
+  let best = null, reach = 4.4;
+  const check = (car, x, z, kind, extra) => {
+    const d = dist(x, z);
+    if (d < reach) {
+      reach = d;
+      best = { car, x, z, kind, extra };
+    }
+  };
+  check(myCar, s.carAt[0], s.carAt[1], "own");
+  for (const car of parked) if (!car.userData.police) check(car, car.position.x, car.position.z, "parked");
+  for (const t of traffic) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
+  return best;
+}
+function takeCar(found) {
+  const { car, x, z, kind, extra } = found;
+  if (kind !== "own") {
+    const heading = -car.rotation.y;
+    if (kind === "parked") unpark(car);
+    else {
+      extra.stolen = clock;
+      extra.car = null;
+      traffic.splice(traffic.indexOf(extra), 1);
+      // The old car takes over the empty traffic slot when it is far away.
+      setTimeout(() => refillTraffic(extra), 25000);
+    }
+    parkCar(myCar, ...s.carAt);
+    myCar = car;
+    s.carAt = [x, z, heading];
+    s.carLook = car.userData.look;
+    const planned = drive?.steps[drive.step].take === car.userData.look[1];
+    if (!planned) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
+  }
+  s.car = true;
+  s.foot = false;
+  s.ride = false;
+  route = [];
+  velocity = 0;
+  [s.x, s.y] = s.carAt;
+  yaw = camYaw = s.carAt[2];
+  if (kind === "own") say("W gaas  •  S pidur  •  Shift täisgaas  •  G välju");
+  save();
+}
+function refillTraffic(slot) {
+  const spare = parked.filter((c) => !c.userData.police && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
+  if (!spare) {
+    setTimeout(() => refillTraffic(slot), 25000);
+    return;
+  }
+  unpark(spare);
+  slot.car = spare;
+  slot.speed = 0;
+  // Join the road away from the player.
+  slot.at = dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : slot.total - 30;
+  traffic.push(slot);
+}
+const storyPlates = storyDrives.flatMap((d) => d.steps.map((p) => p.take).filter(Boolean));
+function findPlate(plate) {
+  return [myCar, ...parked, ...traffic.map((t) => t.car)].find((c) => c.userData.look[1] === plate);
+}
+let bumpAt = 0;
+function carBumps() {
+  // Cars push back instead of passing through each other.
+  if (!s.car) return;
+  for (const car of [...traffic.map((t) => t.car), ...cops.filter((c) => c.on).map((c) => c.car)]) {
+    const dx = s.x - car.position.x, dz = s.y - car.position.z, d = Math.hypot(dx, dz);
+    if (d > 2.7 || !d) continue;
+    const hit = Math.abs(velocity);
+    const x = s.x + (dx / d) * (2.75 - d), z = s.y + (dz / d) * (2.75 - d);
+    if (inside(x, z) && !blocked(x, z)) {
+      s.x = x;
+      s.y = z;
+    }
+    velocity *= hit > 6 ? -0.2 : 0.4;
+    if (clock - bumpAt > 3 && hit > 9) {
+      bumpAt = clock;
+      bell();
+      if (car.userData.police) crime(1, "Politseiauto on mõlkis!");
+      else crime(1, "Avarii! Keegi helistas politseisse.");
+    }
+  }
+}
+
+// ---- Police ----
+const cops = [];
+let stars = 0, calm = 0, held = 0, siren;
+function makeCops() {
+  for (let i = 0; i < 2; i++) {
+    const car = e36(0xe9ebec, "PP " + (101 + i));
+    car.userData.police = true;
+    const extra = new T.Group();
+    car.add(extra);
+    for (const f of [-1, 1]) {
+      const stripe = model(extra, cube, 0x1b4f9c, f * 0.875, 0.62, 0, 0.012, 0.15, 1.9);
+      stripe.castShadow = false;
+    }
+    model(extra, cube, 0x15181b, 0, 1.4, 0.15, 1.02, 0.045, 0.2);
+    const lights = [-1, 1].map((f) =>
+      model(extra, cube, new T.MeshBasicMaterial({ color: 0x2255ff }), f * 0.32, 1.45, 0.15, 0.34, 0.085, 0.17),
+    );
+    for (const f of [-1, 1]) {
+      const label = board(0, 0, 0, 1.05, 0.14, lettering("POLITSEI", "#1b4f9c"), 0.1);
+      extra.add(label);
+      label.position.set(f * 0.884, 0.62, 0);
+      label.rotation.y = (f * pi) / 2;
+    }
+    car.visible = false;
+    cops.push({ car, lights, on: false, x: 0, z: 0, heading: 0, speed: 0 });
+  }
+}
+function crime(level, text) {
+  if (!renderer || race) return;
+  stars = Math.min(3, stars + level);
+  calm = 0;
+  if (text) say(text);
+}
+function sendCop(cop) {
+  // Appear on a road, out of sight, never on top of the player.
+  let best = null;
+  for (const road of smoothRoads)
+    for (let i = 1; i < road.length; i++)
+      for (const t of [0.25, 0.75]) {
+        const x = road[i - 1][0] + (road[i][0] - road[i - 1][0]) * t,
+          z = road[i - 1][1] + (road[i][1] - road[i - 1][1]) * t,
+          d = dist(x, z),
+          behind = (x - s.x) * sin(camYaw) - (z - s.y) * cos(camYaw) < 0;
+        if (d < 65 || !inside(x, z) || cops.some((c) => c.on && Math.hypot(c.x - x, c.z - z) < 20)) continue;
+        const score = Math.abs(d - 95) + (behind ? 0 : 60);
+        if (!best || score < best.score) best = { x, z, score };
+      }
+  if (!best) return;
+  Object.assign(cop, { on: true, x: best.x, z: best.z, speed: 12, heading: Math.atan2(s.x - best.x, best.z - s.y) });
+}
+function clearPolice() {
+  stars = calm = held = 0;
+  for (const cop of cops) {
+    cop.on = false;
+    cop.car.visible = false;
+  }
+}
+function busted() {
+  const fine = Math.min(s.money, Math.ceil(stars) * 10);
+  s.money -= fine;
+  clearPolice();
+  failDrive("");
+  if (s.car) leaveCar();
+  velocity = 0;
+  route = [];
+  say("Kinni peetud! Trahv " + fine + " €  •  Sul on " + s.money + " €");
+  save();
+}
+function updatePolice(dt) {
+  const wanted = stars > 0 && !race;
+  let closest = 1e9;
+  cops.forEach((cop, i) => {
+    if (!wanted || i >= stars) {
+      cop.on = false;
+      cop.car.visible = false;
+      return;
+    }
+    if (!cop.on || dist(cop.x, cop.z) > 210) sendCop(cop);
+    if (!cop.on) return;
+    const d = dist(cop.x, cop.z);
+    closest = Math.min(closest, d);
+    // Aim beside the player so two cars do not drive into the same spot.
+    const lead = Math.min(1.2, d / 40) * velocity;
+    const aimX = s.x + sin(yaw) * lead + (i ? 2.6 : -2.6) * cos(yaw),
+      aimZ = s.y - cos(yaw) * lead + (i ? 2.6 : -2.6) * sin(yaw);
+    let want = Math.atan2(aimX - cop.x, cop.z - aimZ);
+    const clear = (a, far) => {
+      const x = cop.x + sin(a) * far, z = cop.z - cos(a) * far;
+      return inside(x, z) && !blocked(x, z);
+    };
+    for (const bend of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4])
+      if (clear(want + bend, 7) && clear(want + bend, 3.5)) {
+        want += bend;
+        break;
+      }
+    const gap = Math.atan2(sin(want - cop.heading), cos(want - cop.heading));
+    cop.heading += Math.max(-1, Math.min(1, gap * 2)) * dt * 2.1;
+    const top = d < 8 ? Math.abs(velocity) + 1 : 24 + stars * 3 + (d > 60 ? 6 : 0);
+    const goal = top * (Math.abs(gap) > 1 ? 0.45 : 1);
+    cop.speed += (goal - cop.speed) * Math.min(1, dt * (goal < cop.speed ? 3 : 0.9));
+    const x = cop.x + sin(cop.heading) * cop.speed * dt, z = cop.z - cos(cop.heading) * cop.speed * dt;
+    if (inside(x, z) && !blocked(x, z) && (d > 3.2 || Math.hypot(x - s.x, z - s.y) > d)) {
+      cop.x = x;
+      cop.z = z;
+    } else cop.speed *= 0.3;
+    cop.car.visible = true;
+    placeCar(cop.car, cop.x, cop.z, cop.heading, dt);
+    turnWheels(cop.car, cop.speed * dt, gap * 0.4);
+    const blink = Math.floor(clock * 7) % 2;
+    cop.lights.forEach((m, k) => m.material.color.setRGB(0.1, 0.25, k === blink ? 9 : 0.25));
+  });
+  if (wanted) {
+    // Hide far enough for a while, or stop next to a patrol and pay the fine.
+    calm = closest > 70 ? calm + dt : Math.max(0, calm - dt * 2);
+    if (calm > 9) {
+      clearPolice();
+      say("Politsei kaotas su jälje");
+    }
+    held = closest < 6.5 && Math.abs(velocity) < 2.5 && !route.length ? held + dt : 0;
+    if (held > 2.6) busted();
+  }
+  sirenSound(wanted ? Math.max(0, 1 - closest / 90) : 0);
+}
+function sirenSound(level) {
+  if (!level && !siren) return;
+  try {
+    audioCtx ??= new AudioContext();
+    if (!siren) {
+      const tone = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      tone.type = "triangle";
+      gain.gain.value = 0;
+      tone.connect(gain).connect(audioCtx.destination);
+      tone.start();
+      siren = { tone, gain };
+    }
+    siren.tone.frequency.setTargetAtTime(Math.floor(clock * 1.6) % 2 ? 580 : 440, audioCtx.currentTime, 0.02);
+    siren.gain.gain.setTargetAtTime(level * 0.03, audioCtx.currentTime, 0.1);
+  } catch {}
+}
+
+// ---- Missions ----
+let drive = null, beam, rider3, giver;
+const bottles = [];
+const spotOf = (to) => (typeof to === "number" ? places[to].slice(0, 2) : to);
+function giverSpot() {
+  // Where the next story mission starts: on the grass opposite the building.
+  const next = storyDrives[s.story];
+  if (!next) return null;
+  const [x, z] = places[next.at];
+  return [x - 6, z + 5];
+}
+function makeMissions() {
+  const glow = (color, radius, height) => {
+    const m = model(
+      scene,
+      new T.CylinderGeometry(radius, radius, height, 32, 1, true),
+      new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide,
+        blending: T.AdditiveBlending,
+        uniforms: { tone: { value: new T.Color(color) }, time: windTime },
+        vertexShader: "varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader: "varying vec2 vUv;uniform vec3 tone;uniform float time;void main(){float a=pow(1.-vUv.y,2.2)*(.8+.2*sin(vUv.x*50.+time*3.));gl_FragColor=vec4(tone*a*.9,a);}",
+      }),
+      0, 0, 0,
+    );
+    m.visible = false;
+    return m;
+  };
+  beam = glow(0xffc53a, 2.2, 9);
+  giver = glow(0x59e0b0, 1.2, 2.2);
+  const glass = new T.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.08, emissive: 0x3f7a22, emissiveIntensity: 0.7 });
+  for (let i = 0; i < 8; i++) {
+    const b = new T.Group();
+    scene.add(b);
+    model(b, trunk, glass, 0, 0.2, 0, 0.1, 0.34, 0.1);
+    model(b, trunk, glass, 0, 0.45, 0, 0.04, 0.2, 0.04);
+    b.visible = false;
+    bottles.push(b);
+  }
+  rider3 = person(0, 0, { coat: 0x7b2f45, hair: 0xb98a4a, legs: 0x2b2c33 });
+  rider3.off = true;
+}
+function startDrive(plan, kind) {
+  if (race) {
+    say("Lõpeta enne võistlus.");
+    return;
+  }
+  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, step: -1, left: null };
+  say(plan.offer || plan.title);
+  nextStep();
+}
+function nextStep() {
+  drive.step++;
+  rider3.off = true;
+  bottles.forEach((b) => (b.visible = false));
+  if (drive.step === drive.steps.length) {
+    s.money += drive.pay;
+    if (drive.kind === "story") s.story++;
+    else s.jobs++;
+    banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €", until: clock + 5 };
+    drive = null;
+    gps = null;
+    bell();
+    save();
+    return;
+  }
+  const step = drive.steps[drive.step];
+  drive.left = step.time || null;
+  if (step.stars) stars = Math.max(stars, step.stars);
+  if (step.take) {
+    // Make sure the wanted car exists and is at its place.
+    let car = findPlate(step.take);
+    if (car && car !== myCar && Math.hypot(car.position.x - step.from[0], car.position.z - step.from[1]) > 60 && dist(car.position.x, car.position.z) > 60) {
+      const slot = traffic.findIndex((t) => t.car === car);
+      if (slot >= 0) traffic.splice(slot, 1);
+      else unpark(car);
+      parkCar(car, ...step.from, 0);
+    }
+    if (!car) parkCar(e36(0x0b4a45, step.take), ...step.from, 0);
+  }
+  if (step.bottles) {
+    const [x, z] = spotOf(step.to);
+    for (let i = 0, tries = 0; i < step.bottles && tries < 500; tries++) {
+      const a = Math.random() * 2 * pi, r = 5 + Math.random() * 32, u = x + cos(a) * r, v = z + sin(a) * r;
+      if (!inside(u, v) || blocked(u, v) || sample(shoreGap, u, v) < 5) continue;
+      bottles[i].position.set(u, ground(u, v), v);
+      bottles[i++].visible = true;
+    }
+  }
+  if (step.passenger) {
+    const [x, z] = spotOf(step.to);
+    rider3.off = false;
+    rider3.g.position.set(x + 4.6, ground(x + 4.6, z + 1.5), z + 1.5);
+  }
+  gps = null;
+}
+function failDrive(reason) {
+  if (!drive) return;
+  if (reason) banner = { top: "Ülesanne katkes", low: reason, until: clock + 5, bad: true };
+  drive = null;
+  gps = null;
+  rider3.off = true;
+  bottles.forEach((b) => (b.visible = false));
+}
+function driveTarget() {
+  // Map position of the current step, or null when there is none.
+  if (!drive) return null;
+  const step = drive.steps[drive.step];
+  if (step.take) {
+    const car = findPlate(step.take);
+    return car === myCar ? s.carAt.slice(0, 2) : car ? [car.position.x, car.position.z] : step.from;
+  }
+  if (step.bottles) {
+    const left = bottles.filter((b) => b.visible).sort((a, b) => dist(a.position.x, a.position.z) - dist(b.position.x, b.position.z))[0];
+    if (left) return [left.position.x, left.position.z];
+  }
+  return step.to === undefined ? null : spotOf(step.to);
+}
+function sideJob(kind) {
+  if (drive) {
+    failDrive("Loobusid tööst");
+    return;
+  }
+  const free = places.map((p, i) => i).filter((i) => i !== 0 && dist(...places[i]) > 40);
+  const place = free[Math.floor(Math.random() * free.length)];
+  const near = places.map((p, i) => i).filter((i) => i !== place).sort((a, b) => dist(...places[a]) - dist(...places[b]));
+  const start = near[Math.floor(Math.random() * 3)];
+  const from = places[kind === "taxi" ? start : 0];
+  const far = Math.hypot(places[place][0] - from[0], places[place][1] - from[1]);
+  const job = sideDrives[kind];
+  startDrive({ title: job.title, offer: job.title + "  •  " + job.note, ...job.build({ place, start, far, name: places[place][2] }) }, "side");
+}
+function startStory() {
+  const spot = giverSpot();
+  if (!spot || drive || race || dist(...spot) > 5) return false;
+  startDrive(storyDrives[s.story], "story");
+  return true;
+}
+function updateMissions(dt) {
+  carBumps();
+  updatePolice(dt);
+  const spot = !drive && giverSpot();
+  giver.visible = !!spot && !race && dist(...spot) < 260;
+  if (giver.visible) giver.position.set(spot[0], ground(...spot) + 1.1, spot[1]);
+  rider3.g.visible = !rider3.off;
+  beam.visible = false;
+  if (!drive) return;
+  const step = drive.steps[drive.step], goal = driveTarget();
+  if (goal && !step.bottles) {
+    beam.visible = true;
+    beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
+  }
+  if (drive.left !== null) {
+    drive.left -= dt;
+    if (drive.left <= 0) {
+      failDrive("Aeg sai läbi");
+      return;
+    }
+  }
+  bottles.forEach((b) => {
+    if (!b.visible) return;
+    b.rotation.y = clock * 2;
+    if (dist(b.position.x, b.position.z) < 2.4) {
+      b.visible = false;
+      bell();
+    }
+  });
+  let done;
+  if (step.take) done = s.car && myCar.userData.look[1] === step.take;
+  else if (step.lose) done = stars === 0;
+  else if (step.bottles) done = !bottles.some((b) => b.visible);
+  else done = dist(...goal) < (step.stop ? 9 : 11) && (!step.car || s.car) && (!step.stop || Math.abs(velocity) < 3);
+  if (done) {
+    if (step.say) say(step.say);
+    nextStep();
+  }
+}
+
+// ---- GPS and phone ----
+let gps = null, waypoint = null, gpsAt = 0, phone = false, banner = null;
+function wayGoal() {
+  if (drive) return driveTarget();
+  return waypoint;
+}
+function smoothPath(path) {
+  // The path finder steps over a grid; averaging neighbours gives a clean line.
+  for (let n = 0; n < 5; n++)
+    path = path.map((p, i) =>
+      i && i < path.length - 1
+        ? [(path[i - 1][0] + p[0] * 2 + path[i + 1][0]) / 4, (path[i - 1][1] + p[1] * 2 + path[i + 1][1]) / 4]
+        : p,
+    );
+  return path;
+}
+function updateGps() {
+  const goal = wayGoal();
+  if (waypoint && !drive && dist(...waypoint) < 9) waypoint = null;
+  if (!goal || route.length) {
+    if (!goal) gps = null;
+    return;
+  }
+  const moved = gps && Math.hypot(gps.goal[0] - goal[0], gps.goal[1] - goal[1]) > 6;
+  if (gps && !moved && clock - gpsAt < 4) return;
+  gpsAt = clock;
+  // Borrow the path finder without starting the automatic ride or its messages.
+  const words = [message, until];
+  go(...goal);
+  gps = { goal: goal.slice(), path: smoothPath(route.slice().reverse()) };
+  route = [];
+  [message, until] = words;
+}
+function setWaypoint(x, z) {
+  if (!inside(x, z)) {
+    say("Vali koht saarel.");
+    return;
+  }
+  waypoint = [x, z];
+  gps = null;
+  gpsAt = 0;
+  updateGps();
+}
+function phoneKey(k) {
+  if (!phone) return false;
+  if (k === "1") {
+    const spot = giverSpot();
+    if (drive) failDrive("Loobusid tööst");
+    else if (spot) {
+      setWaypoint(...spot);
+      say("Roheline ring  •  " + storyDrives[s.story].title);
+    }
+  } else if (k === "2") sideJob("courier");
+  else if (k === "3") sideJob("taxi");
+  else if (k === "4") sideJob("bottles");
+  else return false;
+  phone = false;
+  return true;
+}

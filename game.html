@@ -904,6 +904,9 @@
       given: 0,
       car: false,
       carAt: [773.6, 247.8, 0],
+      foot: false,
+      story: 0,
+      jobs: 0,
     });
     let s = state(),
       keys = {},
@@ -944,6 +947,7 @@
     function say(str) {
       message = str;
       until = clock + 5;
+      speak(str);
     }
     function act() {
       const b = nearBeggar();
@@ -1114,7 +1118,8 @@
         } else if (!route.length) {
           yaw += turn * dt * 2.35;
           const aim =
-            gas * (s.ride ? 24 : clock < boost ? 32 : keys.shift ? 21 : 14);
+            gas *
+            (s.foot ? (keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : keys.shift ? 21 : 14);
           velocity += (aim - velocity) * (1 - Math.exp(-dt * 6));
           if (Math.abs(velocity) < 0.03) velocity = 0;
           u = Math.sin(yaw) * velocity;
@@ -1145,7 +1150,9 @@
               ? 150
               : 96
             : route.length
-              ? clock < boost
+              ? s.foot
+                ? 9
+                : clock < boost
                 ? 36
                 : s.ride
                   ? 30
@@ -1167,7 +1174,7 @@
       s.distance += step;
       spin += step * 1.45;
       collect();
-      if (s.stage === 3 && !s.ride && !s.car) {
+      if (s.stage === 3 && !s.ride && !s.car && !s.foot) {
         s.power = Math.min(100, s.power + step / 8);
         if (s.power >= 100) {
           s.stage = 4;
@@ -1395,6 +1402,14 @@
         quality(!lite);
         say(lite ? "Säästlik graafika" : "Detailne graafika");
       }
+      if (renderer && k === "tab") {
+        e.preventDefault();
+        keysOpen = !keysOpen;
+      }
+      if (renderer && !mapOpen && !race && k === "p") phone = !phone;
+      if (phoneKey(k)) return;
+      if (k === "n" && renderer && !mapOpen && !startStory()) say("Lugu algab rohelises ringis. P avab telefoni.");
+      if (k === "k") say(toggleVoice() ? "Hääled sees" : "Hääled väljas");
       if (k === "t") raceKey();
       if (race && ["e", " ", "b"].includes(k)) return;
       if (k === "m" || k === "escape") {
@@ -1411,6 +1426,7 @@
       if (k === "e" || k === " ") act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");
+        else if (s.foot) mountBike();
         else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");
       }
@@ -1425,8 +1441,10 @@
         hudClick(x, y);
         return;
       }
-      if (renderer && x < 285 && y < 145) {
-        toggleMap();
+      if (renderer) {
+        const px = (x * hudWidth) / 1440,
+          py = (y * hudHeight) / 940;
+        if (!mapPress(px, py)) grab = { x: e.clientX, y: e.clientY };
         return;
       }
       if (x > 1125 && y >= 856 && y <= 907) {
@@ -1459,20 +1477,18 @@
       );
       if (hit) go(hit[0], hit[1]);
       else go(x, y - 45);
-      if (route.length && renderer) toggleMap();
     };
-    /* WORLD */
-    /* LOOK */
-    /* TOWN */
-    /* CAR */
+    /* SCRIPTS */
     setupWorld();
+    if (!renderer) s.car = s.foot = false;
     let last = 0;
     function frame(ms) {
       clock = ms / 1000;
       const dt = Math.min(0.1, clock - last);
       last = clock;
       for (let i = 0; i < 3; i++) update(dt / 3);
-      if (mapOpen) draw();
+      if (mapOpen && renderer) drawIsland();
+      else if (mapOpen) draw();
       else renderWorld(dt);
       requestAnimationFrame(frame);
     }

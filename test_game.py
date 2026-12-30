@@ -61,8 +61,81 @@ with sync_playwright() as pw:
                 if(s.money!==before-1)throw Error('coin')
                 s.money=0;act()
                 if(s.money!==0||s.stage!==0)throw Error('empty pocket')
+                // Leaving the car puts you on foot; the bike comes back with B.
+                if(!s.foot)throw Error('foot')
+                mountBike()
                 s.x=754;s.y=270
                 quality(true)
+            }""")
+            # Every story mission can be finished and pays what it promises.
+            page.evaluate("""() => {
+                const real=s
+                s={...state(),carAt:s.carAt.slice()}
+                const open=(x,z)=>inside(x,z)&&!blocked(x,z)
+                for(const plan of storyDrives){
+                    if(s.car)leaveCar()
+                    const spot=giverSpot(),before=s.money
+                    if(!open(...spot))throw Error('Start '+plan.title)
+                    ;[s.x,s.y]=spot
+                    if(!startStory())throw Error('No start '+plan.title)
+                    for(let n=0;drive&&n<60;n++){
+                        const step=drive.steps[drive.step],goal=driveTarget()
+                        if(step.take){
+                            if(s.car)leaveCar()
+                            ;[s.x,s.y]=goal
+                            takeCar(nearCar())
+                        }else if(goal){
+                            if(!open(...goal))throw Error('Blocked goal: '+step.text)
+                            go(...goal)
+                            if(!route.length&&dist(...goal)>6)throw Error('No way to: '+step.text)
+                            route=[]
+                            ;[s.x,s.y]=goal
+                        }
+                        if(step.car&&!s.car){
+                            s.carAt=[s.x,s.y,0]
+                            takeCar({car:myCar,x:s.x,z:s.y,kind:'own'})
+                        }
+                        if(step.lose){
+                            if(stars<step.stars)throw Error('stars')
+                            clearPolice()
+                        }
+                        velocity=0;updateMissions(.02)
+                    }
+                    if(drive||s.money!==before+plan.pay)throw Error('Unfinished: '+plan.title)
+                    clearPolice()
+                }
+                if(s.story!==storyDrives.length||giverSpot())throw Error('Story end')
+                // Side jobs pick random places: every target must be reachable, and time can run out.
+                for(const kind of Object.keys(sideDrives))for(let n=0;n<10;n++){
+                    sideJob(kind)
+                    for(const step of drive.steps)if(!open(...spotOf(step.to)))throw Error(kind+' '+step.text)
+                    drive.left=.01
+                    ;[s.x,s.y]=places[9]
+                    updateMissions(.02)
+                    if(drive)throw Error('Time limit')
+                }
+                // Stopping beside a patrol costs a fine; hiding far away clears the stars.
+                if(s.car)leaveCar()
+                stars=1;s.money=25;velocity=0
+                Object.assign(cops[0],{on:true,x:s.x+5,z:s.y,speed:0})
+                for(let n=0;n<200&&stars;n++)updatePolice(.02)
+                if(stars||s.money!==15)throw Error('Fine '+s.money)
+                stars=1
+                for(let n=0;n<600&&stars;n++){
+                    if(cops[0].on)Object.assign(cops[0],{x:s.x+100,z:s.y})
+                    updatePolice(.02)
+                }
+                if(stars||s.money!==15)throw Error('Escape')
+                // Map clicks land where they are drawn at any zoom, and the way is found.
+                Object.assign(view,{zoom:3,x:700,y:300})
+                const {k,cx,cy}=mapFrame(),[u,v]=toLand(cx+(754-700)*k,cy+(258-300)*k)
+                if(Math.hypot(u-754,v-258)>.01)throw Error('Map')
+                view.zoom=1;moveView(0,0)
+                setWaypoint(210,398)
+                if(!gps?.path.length)throw Error('GPS')
+                newGame()
+                if(myCar.userData.look[1]!=='036 HIU'||s.story||waypoint)throw Error('New game')
+                s=real;s.carLook=null;s.x=754;s.y=270
             }""")
         result = page.evaluate("""() => {
             const visit=i=>{

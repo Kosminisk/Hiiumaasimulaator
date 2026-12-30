@@ -269,8 +269,9 @@ function animatePlayer(dt) {
   avatar.position.set(s.x, floor + 0.08, s.y);
   avatar.rotation.y = -camYaw;
   avatar.visible = !s.car;
-  bike.visible = !s.ride;
-  mount.visible = s.ride;
+  bike.visible = !s.ride && !s.foot;
+  mount.visible = s.ride && !s.foot;
+  animateHero(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (let [f, thigh, shin, foot] of pedals) {
@@ -292,7 +293,7 @@ function animatePlayer(dt) {
       obj.rotation.x = Math.atan2(kz - b, ky - a);
     }
   }
-  let distance = (wide ? 12 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
+  let distance = (wide ? 12 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
   for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
       distance = d;
@@ -359,6 +360,12 @@ function collect() {
 let boost = 0;
 function navigate() {
   if (race) return;
+  const mark = renderer && wayGoal();
+  if (mark) {
+    go(...mark);
+    if (route.length && mapOpen) toggleMap();
+    return;
+  }
   let goal = target();
   if (goal < 0)
     goal =
@@ -382,8 +389,7 @@ function toggleMap() {
   mapOpen = !mapOpen;
   velocity = 0;
   keys = {};
-  canvas.style.width = mapOpen ? "min(100vw,153.19dvh)" : "100vw";
-  canvas.style.height = mapOpen ? "auto" : "100dvh";
+  phone = keysOpen = false;
   renderer.domElement.style.display = mapOpen ? "none" : "block";
 }
 function fullscreen() {
@@ -392,10 +398,11 @@ function fullscreen() {
 }
 function hudClick(x, y) {
   if (race) return;
-  if (x > 1170 && y < 350) toggleMap();
-  else if (y > 245 && y < 365 && x < 330 && nearest() === 0) raceKey();
-  else if (y > 700 && x > 480 && x < 960) act();
-  else if (y < 240 && x < 520) navigate();
+  const px = (x * hudWidth) / 1440,
+    py = (y * hudHeight) / 940;
+  if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  else if (px < 520 && py < 125) navigate();
+  else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
   else wide = !wide;
 }
 let hudWidth = 1440,
@@ -412,174 +419,6 @@ function resize() {
   hudWidth = Math.max(1280, 850 * aspect);
   hudHeight = hudWidth / aspect;
 }
-function hud() {
-  const W = hudWidth,
-    H = hudHeight;
-  ctx.setTransform(2880 / W, 0, 0, 1880 / H, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  const dark = "rgba(12,35,46,.88)",
-    cream = "#fff9e9",
-    mint = "#84ebca";
-  box(28, 26, 395, 137, dark, 22);
-  txt("H I I U M A A   /   3 D", 50, 60, 17, mint);
-  txt(
-    [
-      "Räägi Joonas Telleriga",
-      "Too koolist dünamo",
-      "Otsi üles Pompsud",
-      "Vänta aku täis",
-      "Vii aku Selverisse",
-      "Jäätis päästetud!",
-    ][s.stage],
-    50,
-    97,
-    26,
-    cream,
-  );
-  txt(
-    route.length ? "X   Peata sõit" : "R   Sõida sihtkohta",
-    50,
-    137,
-    19,
-    gold,
-  );
-  box(28, 176, 264, 54, dark, 15);
-  txt("⚡ " + Math.floor(s.power) + "%", 45, 211, 20, gold);
-  box(126, 197, 144, 12, "#48606a", 6);
-  if (s.power) box(126, 197, (144 * s.power) / 100, 12, mint, 6);
-  if (race) {
-    const [a, b] = circuit[race.next];
-    const angle = Math.atan2(a - s.x, s.y - b) - camYaw;
-    box(28, 243, 302, 86, dark, 15);
-    txt(
-      "Värav " +
-        race.next +
-        " / 4    " +
-        ((performance.now() - race.start) / 1000).toFixed(2) +
-        " s",
-      48,
-      274,
-      21,
-      gold,
-    );
-    txt("T   Katkesta sprint", 48, 309, 18, cream);
-    ctx.save();
-    ctx.translate(288, 289);
-    ctx.rotate(angle);
-    line(
-      [
-        [0, -21],
-        [15, 17],
-        [0, 9],
-        [-15, 17],
-      ],
-      gold,
-      0,
-      true,
-    );
-    ctx.restore();
-  } else if (nearest() === 0) {
-    box(28, 243, 264, 47, dark, 14);
-    txt("T   Heltermaa sprint", 45, 274, 19, cream);
-  }
-  const X = W - 131,
-    Y = 127;
-  ctx.save();
-  ctx.translate(X, Y);
-  dot(0, 0, 102, dark);
-  dot(0, 0, 95, cream);
-  ctx.beginPath();
-  ctx.arc(0, 0, 91, 0, 7);
-  ctx.clip();
-  ctx.scale(0.85, 0.85);
-  ctx.translate(-s.x, -s.y);
-  ctx.drawImage(bg, 0, -45, 1100, 940);
-  if (route.length)
-    line([[s.x, s.y], ...route.slice().reverse()], "#ef6137", 5);
-  places.forEach(([a, b], i) => {
-    dot(a, b, 10, ink);
-    dot(a, b, 7, i === target() ? gold : paper);
-  });
-  if (race) {
-    dot(...circuit[race.next], 12, gold);
-  }
-  if (!s.car) {
-    dot(s.carAt[0], s.carAt[1], 8, paper);
-    dot(s.carAt[0], s.carAt[1], 6, red);
-  }
-  ctx.translate(s.x, s.y);
-  ctx.rotate(camYaw);
-  const arrow = [
-    [0, -16],
-    [11, 12],
-    [0, 7],
-    [-11, 12],
-    [0, -16],
-  ];
-  line(arrow, ink, 6);
-  line(arrow, scarletCSS, 0, true);
-  ctx.restore();
-  box(X - 93, 242, 186, 44, dark, 14);
-  txt("M   Saarekaart", X, 271, 19, cream, "center");
-  box(W - 373, H - 91, 345, 62, dark, 18);
-  txt("€  " + s.money, W - 352, H - 52, 20, cream);
-  txt(
-    "◆  " + (s.gems?.length || 0) + " / " + tokens.length,
-    W - 252,
-    H - 52,
-    20,
-    gold,
-  );
-  txt("⚑  " + s.seen.length + " / 10", W - 132, H - 52, 20, mint);
-  box(28, H - 91, 420, 62, dark, 18);
-  txt("WASD   Sõit     Shift   Sprint     C   Vaade", 48, H - 52, 19, cream);
-  if (s.car) {
-    box(W - 208, H - 178, 180, 74, dark, 18);
-    txt(Math.round(Math.abs(velocity) * 3.6), W - 98, H - 128, 38, cream, "right", 900);
-    txt("km/h", W - 90, H - 128, 17, mint);
-  } else if (!race && dist(s.carAt[0], s.carAt[1]) < 5) {
-    box(28, H - 162, 264, 58, dark, 18);
-    txt("G   Istu BMW rooli", 48, H - 126, 19, gold);
-  }
-  drawBubble(W, H);
-  const n = nearest(),
-    b = nearBeggar();
-  if (b) {
-    box(W / 2 - 203, H - 174, 406, 74, dark, 21);
-    txt(b.name, W / 2, H - 145, 19, cream, "center");
-    txt("E   Anna 1 €", W / 2, H - 116, 21, gold, "center");
-  } else if (n >= 0 && !race) {
-    box(W / 2 - 203, H - 174, 406, 74, dark, 21);
-    txt(
-      places[n][3] + "  ·  " + places[n][2],
-      W / 2,
-      H - 145,
-      19,
-      cream,
-      "center",
-    );
-    txt(
-      n === 3 ? "E   Vaheta ratsut ja ratast" : "E   Räägi",
-      W / 2,
-      H - 116,
-      21,
-      gold,
-      "center",
-    );
-  }
-  if (clock < until || clock < boost) {
-    box(W / 2 - 218, 31, 436, 53, dark, 16);
-    txt(
-      clock < until ? message : "Kiirendus  " + Math.ceil(boost - clock) + " s",
-      W / 2,
-      65,
-      21,
-      gold,
-      "center",
-    );
-  }
-}
-const scarletCSS = "#fa493d";
 function quality(low) {
   lite = low;
   renderer.shadowMap.enabled = !lite;
@@ -605,6 +444,8 @@ function renderWorld(dt) {
   animatePlayer(dt);
   updateCars(dt);
   updatePeople(dt);
+  updateMissions(dt);
+  updateGps();
   updateLook();
   tokens.forEach((m, i) => {
     m.visible =
@@ -673,6 +514,9 @@ function raceKey() {
     return;
   }
   leaveCar();
+  failDrive("");
+  clearPolice();
+  s.foot = false;
   route = [];
   yaw = camYaw = Math.atan2(109, -21);
   velocity = 0;
@@ -730,6 +574,8 @@ function lighting() {
 }
 
 function setupWorld() {
+  makeHeights();
+  paintMap();
   const surface = document.createElement("canvas");
   const gl = surface.getContext("webgl2", { antialias: true });
   if (!gl) {
@@ -745,7 +591,6 @@ function setupWorld() {
   canvas.before(surface);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
-  makeHeights();
   makeSky();
   makeSurfaces();
   town();
@@ -761,6 +606,9 @@ function setupWorld() {
   crystals();
   player();
   buildRace();
+  makeHero();
+  makeCops();
+  makeMissions();
   makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {

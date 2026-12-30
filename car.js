@@ -370,7 +370,7 @@ function e36(colour, plate) {
     }),
   );
   contact(car, 2.15, 4.9, 0.85);
-  car.userData = { wheels: wheelSet, shell };
+  car.userData = { wheels: wheelSet, shell, look: [colour, plate] };
   scene.add(car);
   return car;
 }
@@ -382,18 +382,14 @@ const parked = [],
   traffic = [];
 function makeCars() {
   carMaterials();
-  myCar = e36(0x8c0b14, "036 HIU");
+  myCar = e36(...(s.carLook || [0x8c0b14, "036 HIU"]));
   // Estoril blue, Boston green and arctic silver outside the shop and at the harbour.
   for (const [colour, plate, x, z, a] of [
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
     [0x0b4a45, "325 KRD", 767.5, 247.9, 0],
     [0xb4b9bd, "320 HEL", 977, 483.5, 1.9],
   ]) {
-    const car = e36(colour, plate);
-    car.position.set(x, ground(x, z) + 0.07, z);
-    car.rotation.y = -a;
-    obstacles.push([x, z, a % pi ? 2.1 : 1.05, a % pi ? 1.4 : 2.2]);
-    parked.push(car);
+    if (s.carLook?.[1] !== plate) parkCar(e36(colour, plate), x, z, a);
   }
   // A few cars keep to the right-hand lane of the main road.
   const path = smoothRoads[0],
@@ -435,25 +431,22 @@ function toggleCar() {
   if (!renderer || mapOpen || race) return;
   if (s.car) {
     leaveCar();
-    say("Auto on pargitud  •  G   Istu sisse");
     return;
   }
-  if (dist(s.carAt[0], s.carAt[1]) > 5) {
-    say("BMW ootab kaardil punase täpi juures");
-    return;
+  const found = nearCar();
+  if (found) takeCar(found);
+  else if (s.foot) say("Auto on kaardil punane täpp  •  B toob ratta");
+  else {
+    // Step off the bike or the horse and walk.
+    s.foot = true;
+    velocity = 0;
+    route = [];
   }
-  s.car = true;
-  s.ride = false;
-  route = [];
-  velocity = 0;
-  [s.x, s.y] = s.carAt;
-  yaw = camYaw = s.carAt[2];
-  say("BMW E36  •  W gaas, S pidur, Shift täisgaas");
-  save();
 }
 function leaveCar() {
   if (!s.car) return;
   s.car = false;
+  s.foot = true;
   s.carAt = [s.x, s.y, yaw];
   velocity = 0;
   route = [];

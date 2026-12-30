@@ -467,11 +467,25 @@ function giveCoin(b) {
 function updatePeople(dt) {
   bubble = null;
   for (const p of people) {
+    if (p.off) {
+      p.g.visible = false;
+      continue;
+    }
     const d = dist(p.g.position.x, p.g.position.z);
     p.g.visible = d < (lite ? 45 : 80);
     if (!p.g.visible) continue;
     p.head.rotation.x = sin(clock * 0.9 + p.phase) * 0.05;
     const turn = Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z);
+    if (s.car && d < 4.5 && Math.abs(velocity) > 5) {
+      // Everyone hops out of the way of a moving car.
+      const side = (p.g.position.x - s.x) * cos(yaw) + (p.g.position.z - s.y) * sin(yaw) < 0 ? -1 : 1;
+      p.g.position.x += cos(yaw) * side * dt * 7;
+      p.g.position.z += sin(yaw) * side * dt * 7;
+      bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Hei! Vaata, kuhu sõidad!" };
+    } else if (!p.look.bottle && p !== rider3) {
+      p.g.position.x += (p.x - p.g.position.x) * Math.min(1, dt);
+      p.g.position.z += (p.z - p.g.position.z) * Math.min(1, dt);
+    }
     if (d < 9) {
       const gap = turn - p.g.rotation.y;
       p.g.rotation.y += Math.atan2(sin(gap), cos(gap)) * Math.min(1, dt * 3);
@@ -511,6 +525,7 @@ function updatePeople(dt) {
         text: clock < (b.thanks || 0) ? b.line : b.ask[Math.floor(clock / 4 + phase) % b.ask.length],
       };
   }
+  if (bubble) speak(bubble.text, true);
 }
 function drawBubble(W, H) {
   if (!bubble) return;

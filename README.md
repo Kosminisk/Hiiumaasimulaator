@@ -12,24 +12,38 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | --- | --- |
 | W ja S | Edasi ja tagasi |
 | A ja D | Pööra vasakule ja paremale |
-| Shift | Vänta kiiremini |
-| E | Räägi või kasuta talli |
-| B | Vaheta ratast ja hobust pärast talli külastamist |
-| M | Ava või sulge saarekaart. Sihtkohta klõpsates algab automaatsõit |
-| R ja X | Sõida ülesande juurde või peata automaatsõit |
+| Shift | Jookse, vänta kiiremini või anna täisgaasi |
+| G | Istu autosse, välju autost või astu ratta seljast maha |
+| B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
+| E | Räägi, kasuta talli või anna joodikule euro |
+| N | Alusta lugu rohelises ringis |
+| P | Ava telefon ja vali töö klahvidega 1–4 |
+| M | Ava saarekaart. Klõps märgib sihi, rull suumib |
+| R ja X | Sõida sihini automaatselt või peatu |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
 | C ja Q | Vaheta kaamerat või graafika kvaliteeti |
 | F ja H | Täisekraan ja rattakell |
+| K | Lülita tegelaste hääled sisse või välja |
+| Tab | Näita klahve |
 
-Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Sprindis sõida läbi nelja värava. Võistluse ajal on automaatsõit ja kristallide kogumine välja lülitatud. Rekord salvestub mänguseisuga. Uut mängu saab alustada kaardilt.
+## Mida saarel teha
+
+- **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
+- **Lood.** Kuus autoga sõidetavat lugu algavad rohelistest ringidest. Iga lugu avab järgmise.
+- **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
+- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kinni jäädes maksad trahvi.
+- **Raha.** Eurosid saab lugudest, tööotstest ja kristallidest. Vello, Kalju ja Uudo Selveri ees küsivad neid sinult.
+- **Sprint.** Neli väravat Heltermaani. Rekord salvestub.
+
+Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Uut mängu saab alustada kaardilt. Kui pilt jääb aeglaseks, vali klahviga Q kiirem graafika.
 
 Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja teede paigutus ning vahemaad on ligikaudsed. Kaart ei sobi navigeerimiseks.
 
 ## Arendus
 
-Muuda lähtefaile `game.html` ja `world.js`. Käsk `python3 pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis `THREE-LICENSE` ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python3 test_game.py` (Python Playwright ja Chromium).
+Lähtefailide nimekiri ja juhend ülesannete lisamiseks on failis [AGENTS.md](AGENTS.md). Käsk `python3 pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis `THREE-LICENSE` ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python3 test_game.py` (Python Playwright ja Chromium).
 
-Codexi ja Claude'i ühised tööreeglid on failis [AGENTS.md](AGENTS.md).
+Codex ja Claude järgivad mõlemad faili AGENTS.md. Tegelaste hääled teeb `python3 make_voices.py` programmiga espeak-ng.
 
 ## Kaart
 
