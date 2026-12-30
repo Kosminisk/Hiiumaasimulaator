@@ -135,7 +135,8 @@ with sync_playwright() as pw:
             # Every story mission can be finished and pays what it promises.
             page.evaluate("""() => {
                 const real=s
-                s={...state(),carAt:s.carAt.slice()}
+                // Precollect crystals so pickup routes cannot add money to the mission payout.
+                s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
                 for(const plan of storyDrives){
                     if(s.car)leaveCar()
@@ -146,9 +147,14 @@ with sync_playwright() as pw:
                     for(let n=0;drive&&n<60;n++){
                         const step=drive.steps[drive.step],goal=driveTarget()
                         if(step.take){
-                            if(s.car)leaveCar()
-                            ;[s.x,s.y]=goal
-                            takeCar(nearCar())
+                            // Drive to the green BMW, then switch without re-entering our car.
+                            if(step.take==='325 KRD')s.car=true
+                            navigate()
+                            if(!route.length)throw Error('No route to '+step.take)
+                            for(let i=0;route.length&&i<5000;i++)update(.03)
+                            if(s.car)toggleCar()
+                            if(route.length||nearCar()?.car.userData.look[1]!==step.take)throw Error('Wrong pickup '+step.take)
+                            toggleCar()
                         }else if(goal){
                             if(!open(...goal))throw Error('Blocked goal: '+step.text)
                             go(...goal)

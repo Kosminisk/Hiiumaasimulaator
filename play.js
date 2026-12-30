@@ -95,6 +95,13 @@ function unpark(car) {
   car.userData.wall = null;
 }
 function nearCar() {
+  // After driving to a pickup, G should take the requested car, not re-enter ours.
+  const plate = drive?.steps[drive.step].take;
+  const pickup = plate && parked.find((car) => car.userData.look[1] === plate);
+  if (pickup) {
+    const { x, z } = pickup.position;
+    if (dist(x, z) < 6) return { car: pickup, x, z, kind: "parked" };
+  }
   // The closest car you could get into, with its kind.
   let best = null, reach = 6;
   const check = (car, x, z, kind, extra) => {
@@ -499,7 +506,18 @@ function driveTarget() {
   const step = drive.steps[drive.step];
   if (step.take) {
     const car = findPlate(step.take);
-    return car === myCar ? s.carAt.slice(0, 2) : car ? [car.position.x, car.position.z] : step.from;
+    if (!car) return step.from;
+    if (car === myCar) return s.carAt.slice(0, 2);
+    const { x, z } = car.position;
+    // A parked car blocks its own centre. Stop within reach of G instead.
+    if (car.userData.wall && blocked(x, z)) {
+      for (const turn of [pi / 2, -pi / 2, 0, pi]) {
+        const heading = car.userData.heading + turn;
+        const a = x + sin(heading) * 2.8, b = z - cos(heading) * 2.8;
+        if (inside(a, b) && !blocked(a, b)) return [a, b];
+      }
+    }
+    return [x, z];
   }
   if (step.bottles) {
     const left = bottles.filter((b) => b.visible).sort((a, b) => dist(a.position.x, a.position.z) - dist(b.position.x, b.position.z))[0];
