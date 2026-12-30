@@ -18,7 +18,37 @@ url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
 with sync_playwright() as pw:
     for mode in ("--enable-unsafe-swiftshader", "--disable-webgl"):
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=[mode])
+        # Fresh launches play the opening, including reloads. Skip cannot move the player.
+        opening = browser.new_page(viewport={"width": 720, "height": 440})
+        opening_errors = []
+        opening.on("pageerror", lambda error: opening_errors.append(str(error)))
+        opening.goto(url, timeout=120000)
+        assert opening.evaluate("""() => {
+            const snap = () => JSON.stringify([localStorage.hiiu1,s,seed,clock,stars,drive,keys,weatherSnapshot()]);
+            const before = snap();
+            if (!prefs.opening || !openingActive) return false;
+            if (renderer) setQualityChoice(1);
+            // Exercise every camera cut in software; also exercise the static title-only fallback.
+            for (const t of [0,3.8,7.2,9.7,11,12,13,14.4,15.7,18.8,20]) paintOpening(t);
+            if (snap() !== before) return false;
+            const key = new KeyboardEvent("keydown",{key:"w",bubbles:true,cancelable:true});
+            window.dispatchEvent(key);
+            if (!key.defaultPrevented || !openingSkipped || !openingActive) return false;
+            if (openingFrame(performance.now()) || openingActive || snap() !== before) return false;
+            return !keys.w;
+            function weatherSnapshot() { return [s.islandSeconds,prefs.weather,typeof islandTime === 'function' ? islandTime() : null]; }
+        }""")
+        opening.reload(timeout=120000)
+        assert opening.evaluate("""() => {
+            if (!openingActive) return false;
+            canvas.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,cancelable:true}));
+            return openingSkipped;
+        }""")
+        assert not opening_errors, opening_errors
+        opening.close()
         page = browser.new_page(viewport={"width": 960, "height": 627})
+        # These scenarios test gameplay, not the startup film.
+        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false})")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script(path=os.path.join(root,"tests","solve_bench.js"))

@@ -220,8 +220,9 @@ function scopeTarget() {
     .filter(({ d, off }) => d > 20 && off < (zoom * pi) / 180 / 2);
   return seen.sort((a, b) => a.d - b.d)[0];
 }
-function drawScope(W, H) {
-  const r = H * 0.47, gap = Math.min(r * 0.62, W / 2 - r), x = W / 2, y = H / 2, found = scopeTarget();
+function drawScope(W, H, scope = craft?.scope, found = scope === craft?.scope ? scopeTarget() : null) {
+  if (!scope) return;
+  const r = H * 0.47, gap = Math.min(r * 0.62, W / 2 - r), x = W / 2, y = H / 2;
   ctx.save();
   ctx.fillStyle = "#05080a";
   ctx.beginPath();
@@ -242,7 +243,7 @@ function drawScope(W, H) {
   }
   ctx.stroke();
   ctx.restore();
-  shade(Math.round(((craft.scope.aim * 180) / pi + 720) % 360) + "°   •   " + Math.round(57 / craft.scope.zoom) + "×", x, y - r * 0.38, 18, ui.cream, "center");
+  shade(Math.round(((scope.aim * 180) / pi + 720) % 360) + "°   •   " + Math.round(57 / scope.zoom) + "×", x, y - r * 0.38, 18, ui.cream, "center");
   if (found) shade(found.name + "  " + Math.round(found.d) + " m", x, y - r * 0.38 + 34, 28, ui.gold, "center", 900);
 }
 function ladderRows() {

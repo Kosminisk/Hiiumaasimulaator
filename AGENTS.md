@@ -33,6 +33,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `wildlife.js`, `wildlife-model.js` | Road crossings, animated moose and deer, vehicle damage per plate and roadside repairs |
 | `work.js`, `workbench.js`, `shoproom.js` | Mission task dialog, controls and Selver checkout scenery. Browser tests use `tests/solve_bench.js` |
 | `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
+| `opening.js` | Startup film, isolated from the mission intro and the game clock; original WebAudio sound when autoplay is allowed |
 | `game.html` | Source: data, rules, quest, input, 2D map |
 | `view.js` | First-person view, mouse look, crouch and cockpit |
 | `square.js`, `wardrobe.js` | Kärdla square, Samaaria fitting room and outfit ownership |

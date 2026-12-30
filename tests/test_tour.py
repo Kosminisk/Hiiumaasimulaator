@@ -13,6 +13,8 @@ def test_tour():
             args=["--enable-unsafe-swiftshader"],
         )
         page = browser.new_page(viewport={"width": 800, "height": 500})
+        # These scenarios test gameplay, not the startup film.
+        page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false})")
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         # No GPU frames or intervening physics ticks between G and R. Serve
