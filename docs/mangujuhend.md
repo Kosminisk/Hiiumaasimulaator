@@ -65,10 +65,11 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
 - **Lood.** Seitse autoga sõidetavat lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
+- **Trahv missiooni ajal.** Saad jätkata samast kohast ja sama sõidukiga. Aeg jookseb edasi. Kui ülesanne nõuab politsei eest põgenemist, algab tagaajamine üheksa sekundi pärast uuesti.
 - **Automaatsõit.** Auto ja rolleri spidomeeter näitab kiirust ka automaatsõidu ajal.
 - **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale.
-- **Hüpped.** Kiiresti üle künka või hüpperambi sõites jääb auto õhku. Rooli ja pidurda uuesti pärast maandumist.
-- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad iga tähe eest 10 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
+- **Hüpped.** Rambi servalt läheb auto õhku ka väiksel kiirusel. Laugelt künkalt hüppamiseks võta hoogu. Rooli ja pidurda uuesti pärast maandumist.
+- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. BMW kiirendus väheneb kiiruse kasvades. Täisgaasiks hoia korraga all W ja Shift. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad iga tähe eest 10 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
 - **Triiv.** Hoia kurvis Shifti ja W-d või tõmba Tühikuga käsipidurit, siis tuleb auto taga lahti. Keera vastu, et see tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 1 €, ühe triivi eest saab kuni 10 €. Rekord on kaardil.
 - **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Igaüks sõidab erinevalt. Uue mängu alguses naasevad kõik sõidukid oma algsetele kohtadele.
 - **Selver.** Kõnni uksest sisse ja vajuta E. Kohuke ja kohv annavad kiirenduse, kartulid on kartulipüssile ja parkimiskell võtab maha ühe politseitähe.

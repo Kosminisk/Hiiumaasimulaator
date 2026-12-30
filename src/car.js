@@ -413,9 +413,7 @@ function resetCars() {
     car.userData.shell.rotation.x = car.userData.shell.rotation.z = 0;
     turnWheels(car, 0, 0);
   }
-  steerNow = 0;
-  lastSpot = null;
-  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  resetCarMotion();
   myCar = byPlate.get("036 HIU");
   placeCar(myCar, ...carStart);
   parkCar(islandVehicles.car, ...surfAt);
@@ -510,6 +508,11 @@ function leaveCar() {
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
 const ride = { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+function resetCarMotion() {
+  steerNow = 0;
+  lastSpot = null;
+  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+}
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
   if (ride.air > 0.12) return; // No grip in the air.
@@ -522,10 +525,15 @@ function driveCar(turn, gas, dt) {
   // Opposite throttle brakes to a full stop before engaging the other
   // direction. A held handbrake must never pull a stopped vehicle backwards.
   const changing = velocity * gas < 0;
+  if (brake && !changing) gas = 0;
   let force = 0;
   if (changing) force = gas * 15;
-  else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
-  else if (gas < 0 && !brake) {
+  else if (gas > 0 && !myCar.userData.kit && myCar !== islandVehicles.car) {
+    // BMWs lose pulling force at speed. Keep full throttle and upgrades useful.
+    const launch = (keys.shift ? 5.4 : 5) + 0.25 * (s.tune || 0);
+    force = Math.max(-5, Math.min(launch / (1 + speed * 0.052), (top - speed) * 1.4));
+  } else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
+  else if (gas < 0) {
     // Push two-wheelers back at walking pace; cars have a powered reverse.
     const reverse = kit.bike ? 3 : 9;
     force = -(kit.bike ? 4 : 6) * (1 - speed / reverse);
@@ -555,10 +563,10 @@ function driveCar(turn, gas, dt) {
   // Rear-wheel drive: full gas in a bend breaks the tail loose, lifting off or steering against it brings it back.
   const kick = gas > 0 && keys.shift && Math.abs(steerNow) > 0.55 && speed > 8,
     against = steerNow * ride.side > 0;
-  const grip = kit.bike ? (brake ? 3 : 11) : brake ? 1.2 : loose ? (against ? 4.5 : gas > 0 ? 1.9 : 3.4) : rough ? 4 : kick ? 2.6 : 7.5;
+  const grip = kit.bike ? (brake ? 3 : 11) : brake ? 1.2 : loose ? (against ? 4.5 : gas > 0 ? 1.9 : 3.4) : kick ? 2.6 : rough ? 4 : 7.5;
   ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
   ride.side *= Math.exp(-dt * grip);
-  if (Math.abs(ride.side) < 0.02) ride.side = 0;
+  if (Math.abs(ride.side) < 0.02 && Math.abs(ride.spin) < 0.01) ride.side = 0;
   driftScore(dt);
 }
 function driftScore(dt) {
@@ -619,18 +627,21 @@ function carHeight(dt) {
   // Sample the climb even if a slow frame carries us across a crest or a ramp.
   const dx = s.x - ride.x, dz = s.y - ride.z;
   if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
-    ride.y = ground(s.x, s.y) + rampHeight(s.x, s.y, yaw);
+    ride.ramp = rampHeight(s.x, s.y, yaw);
+    ride.y = ground(s.x, s.y) + ride.ramp;
     ride.vy = ride.air = ride.pitch = 0;
   } else if (dt > 0) {
     const steps = Math.ceil(dt * 120), h = dt / steps;
     const speed = Math.hypot(dx, dz) / dt;
     for (let i = 1; i <= steps; i++) {
       const x = ride.x + dx * i / steps, z = ride.z + dz * i / steps;
-      const floor = ground(x, z) + rampHeight(x, z, yaw);
+      const ramp = rampHeight(x, z, yaw), floor = ground(x, z) + ramp;
+      const leftRamp = ride.ramp > 0 && ramp === 0;
+      ride.ramp = ramp;
       const fly = ride.y + ride.vy * h - 4.905 * h * h;
       // The suspension absorbs small bumps at town speeds. Once airborne,
       // keep momentum until contact, even if the road drops more than 9 m.
-      if ((ride.air > 0 || speed >= 18) && fly > floor + 0.0001) {
+      if ((leftRamp || ride.air > 0 || speed >= 18) && fly > floor + 0.0001) {
         ride.vy -= 9.81 * h;
         ride.y = fly;
       } else {
