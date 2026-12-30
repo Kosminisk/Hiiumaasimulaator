@@ -57,6 +57,11 @@ function boardLadder() {
 const onGallery = () => craft?.kind === "ladder" && craft.over === 1;
 const byLadder = () => onGallery() && Math.abs(craft.angle) < 0.5;
 function ladderKey(k) {
+  if (onGallery() && (k === "e" || (craft.scope && (k === "g" || k === " ")))) {
+    // Binoculars: look out from where the hero stands. `aim` is the compass direction.
+    craft.scope = craft.scope ? null : { aim: craft.angle + pi / 2, zoom: 16 };
+    return;
+  }
   if (k === "g") {
     if (byLadder()) Object.assign(craft, { over: 0.999, down: true });
     else if (onGallery()) say("Redel on torni idaküljel.");
@@ -73,6 +78,15 @@ function ladderKey(k) {
 function climbLadder(dt) {
   const c = craft, ahead = +(keys.w || keys.arrowup || 0) - +(keys.s || keys.arrowdown || 0), { top } = tower;
   c.speed = 0;
+  if (c.scope) {
+    // The rail limits how far to the side one can turn. Closer up, everything moves more slowly.
+    const o = c.scope, front = c.angle + pi / 2, side = +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
+    o.aim = front + within(o.aim + side * dt * o.zoom * 0.035 - front, 1.25);
+    o.zoom = Math.max(6, Math.min(26, o.zoom * Math.exp(-ahead * dt * 1.2)));
+    c.heading = front;
+    c.still += dt;
+    return;
+  }
   if (c.over === 1) {
     // Round the gallery. A and D choose the side, W keeps going and S turns back.
     const turn = +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
@@ -170,6 +184,17 @@ function ladderHero(dt) {
 const ladderEye = new T.Vector3(), ladderAim = new T.Vector3();
 function ladderCamera(dt) {
   const c = craft, a = c.angle, out = [cos(a), sin(a)], along = [-sin(a), cos(a)], far = prefs.distance * (wide ? 1.7 : 1);
+  if (c.scope) {
+    avatar.visible = hero.visible = false;
+    const { aim, zoom } = c.scope;
+    // Hands are never quite still.
+    camera.position.set(c.x + sin(aim) * 0.35, c.alt + 1.62, c.z - cos(aim) * 0.35);
+    camera.rotation.set(-0.055 + sin(clock * 1.1) * 0.0012, -aim + sin(clock * 0.7) * 0.0016, 0, "YXZ");
+    camera.fov = zoom;
+    camera.updateProjectionMatrix();
+    c.eye = null;
+    return;
+  }
   if (firstPerson) {
     const h = c.over === 1 ? a + pi / 2 : c.heading;
     camera.position.set(c.x + sin(h) * 0.12, c.alt + 1.66, c.z - cos(h) * 0.12);
@@ -188,11 +213,44 @@ function ladderCamera(dt) {
   camera.position.copy(c.eye.lerp(ladderEye, ease));
   camera.lookAt(c.aim.lerp(ladderAim, ease));
 }
+// The nearest known place in the middle of the view.
+function scopeTarget() {
+  const { aim, zoom } = craft.scope, seen = [...places.slice(0, 10).filter((p, i) => i !== 4).map(([x, z, name]) => [name, x, z]), ...villages, ...landmarks.map(({ name, at }) => [name, ...at])]
+    .map(([name, x, z]) => ({ name, d: dist(x, z), off: Math.abs(angleGap(Math.atan2(x - s.x, s.y - z), aim)) }))
+    .filter(({ d, off }) => d > 20 && off < (zoom * pi) / 180 / 2);
+  return seen.sort((a, b) => a.d - b.d)[0];
+}
+function drawScope(W, H) {
+  const r = H * 0.47, gap = Math.min(r * 0.62, W / 2 - r), x = W / 2, y = H / 2, found = scopeTarget();
+  ctx.save();
+  ctx.fillStyle = "#05080a";
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  // Two overlapping eyepieces make one outline, drawn the other way round so that it stays open.
+  const open = Math.acos(gap / r);
+  ctx.moveTo(x, y - r * sin(open));
+  ctx.arc(x - gap, y, r, -open, open, true);
+  ctx.arc(x + gap, y, r, pi - open, pi + open, true);
+  ctx.closePath();
+  ctx.fill("evenodd");
+  ctx.strokeStyle = "rgba(255,250,240,.55)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = -4; i <= 4; i++) {
+    ctx.moveTo(x + i * 26, y);
+    ctx.lineTo(x + i * 26, y - (i % 2 ? 6 : 12));
+  }
+  ctx.stroke();
+  ctx.restore();
+  shade(Math.round(((craft.scope.aim * 180) / pi + 720) % 360) + "°   •   " + Math.round(57 / craft.scope.zoom) + "×", x, y - r * 0.38, 18, ui.cream, "center");
+  if (found) shade(found.name + "  " + Math.round(found.d) + " m", x, y - r * 0.38 + 34, 28, ui.gold, "center", 900);
+}
 function ladderRows() {
   const c = craft, rows = [];
+  if (c.scope) return [["E", "Pane binokkel ära"], ...(clock < craftHint + 20 ? [["W", "Suumi   •   S kaugemale   •   A D vaata ringi"]] : [])];
   if (c.over === 1) {
     if (byLadder()) rows.push(["G", "Roni redelist alla"]);
-    rows.push(["␣", "Hüppa langevarjuga"]);
+    rows.push(["␣", "Hüppa langevarjuga"], ["E", "Vaata binokliga"]);
     if (clock < craftHint + 12) rows.push(["W", "Kõnni ringi   •   S pööra ümber"]);
   } else if (!c.over) {
     if (c.up < 0.7) rows.push(["G", "Lase redelist lahti"]);

@@ -92,7 +92,7 @@ Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. K
 
 Kärdla lennurajalt saab **G**-ga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga tood merelt välja neli võrku. **M** näitab kaardil sõidukeid ja töö sihtkohti. **G** ilmub paadis siis, kui saad turvaliselt kaldale astuda.
 
-Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdule, vaata ringi ja hüppa **tühikuga** langevarjuga alla.
+Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdule, vaata **E**-ga läbi binokli ja hüppa **tühikuga** langevarjuga alla.
 
 </details>
 
