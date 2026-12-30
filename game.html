@@ -1284,6 +1284,8 @@
         gold,
       );
       txt("Rannajoon © GSHHG  •  Wessel & Smith", 27, 916, 13, ink);
+      box(30, 147, 264, 52, gold, 14);
+      txt("V    Tegevused  ·  11", 52, 181, 21, ink);
       box(1100, 0, 340, 940, ink);
       txt("V Ä N D A V Ä G I", 1127, 53, 18, gold);
       txt(
@@ -1387,6 +1389,7 @@
         return;
       }
       if (k === "j" && !e.repeat) { journal(); return; }
+      if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
       if (e.repeat) return;
       if (k === "q" && renderer) {
@@ -1422,6 +1425,7 @@
         hudClick(x, y);
         return;
       }
+      if (x >= 30 && x <= 294 && y >= 147 && y <= 199) { activities(); return; }
       if (renderer && x < 285 && y < 145) {
         toggleMap();
         return;

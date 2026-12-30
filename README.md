@@ -25,6 +25,10 @@ Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Sprind
 
 Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja teede paigutus ning vahemaad on ligikaudsed. Kaart ei sobi navigeerimiseks.
 
+## Vaba mäng
+
+Vajuta kohe pärast käivitamist **V** või klõpsa kollasel nupul **Tegevused**. Kõik 11 mängu on kohe saadaval. Vali raskusaste ja mäng. Iga mängu ja raskusastme parim aeg salvestub eraldi. Vaba mäng ei muuda kampaania järge.
+
 ## Reisipäevik
 
 Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** viib järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Sõidutee leiad mängu minikaardilt.

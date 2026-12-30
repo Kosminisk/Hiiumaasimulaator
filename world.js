@@ -626,7 +626,9 @@ function fullscreen() {
 }
 function hudClick(x, y) {
   if (race) return;
-  if (x < 480 && y < 85) journal();
+  const px = x * hudWidth / 1440, py = y * hudHeight / 940;
+  if (px >= 28 && px <= 292 && py >= 307 && py <= 359) activities();
+  else if (x < 480 && y < 85) journal();
   else if (x > 1170 && y < 350) toggleMap();
   else if (y > 245 && y < 365 && x < 330 && nearest() === 0) raceKey();
   else if (y > 700 && x > 480 && x < 960) act();
@@ -715,6 +717,10 @@ function hud() {
   } else if (nearest() === 0) {
     box(28, 243, 264, 47, dark, 14);
     txt("T   Heltermaa sprint", 45, 274, 19, cream);
+  }
+  if (!race) {
+    box(28, 307, 264, 52, gold, 14);
+    txt("V    Tegevused  ·  11", 50, 341, 21, ink);
   }
   const X = W - 131,
     Y = 127;

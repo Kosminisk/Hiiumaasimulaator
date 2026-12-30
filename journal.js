@@ -151,7 +151,7 @@ function journal(index = chapter()) {
   );
   poster(main.querySelector("canvas"), index);
   const files = document.createElement("footer");
-  files.append(
+  files.append(action("Vaba mäng", activities),
     action("Laadi varukoopia alla", exportAlbum),
     action("Taasta failist", importAlbum),
   );
@@ -358,6 +358,10 @@ function playRound() {
     report: (v) => (main.querySelector("#roundScore").textContent = v),
   };
   activeRound = true;
+  launchGame(api);
+}
+function launchGame(api) {
+  const {kind} = api;
   const game = ["photo", "boat", "fish", "horse"].includes(kind)
     ? arcadeGame
     : ["knit", "net", "ferry", "mosaic"].includes(kind)
@@ -419,6 +423,8 @@ function validateAlbum(data) {
     distance,
     seen,
     gems,
+    times: Array.from({length: excursions.length * 3}, (_, i) =>
+      number(g.times?.[i], 1e9) ? g.times[i] : null),
     best: number(g.best, 1e9) ? g.best : undefined,
     journal: { task, round, seconds, finished, paint, pins: task },
   };
@@ -462,4 +468,70 @@ function importAlbum() {
     }
   };
   input.click();
+}
+
+// Free play shares the campaign's games, but never changes its checkpoints.
+const excursions = [
+  ["fish", "Sõru kalapüük", "🎣"],
+  ["horse", "Käina ratsarada", "🐎"],
+  ["boat", "Ristna regatt", "⛵"],
+  ["photo", "Käina lahe linnud", "📷"],
+  ["cafe", "Kärdla kohvik", "☕"],
+  ["signal", "Tahkuna tuled", "🔦"],
+  ["ferry", "Heltermaa kaubakai", "⚓"],
+  ["net", "Kõpu vooluring", "💡"],
+  ["knit", "Hiiu muster", "🧶"],
+  ["mosaic", "Saarekaardi pusle", "🗺️"],
+  ["pairs", "Vabrikulinna fotod", "🖼️"],
+];
+let difficulty = 0;
+const modes = ["Rahulik", "Tavaline", "Raske"];
+function activities() {
+  if (race) return;
+  const main = panel("VABA MÄNG", `
+    <div class="logrow"><h1>11 tegevust Hiiumaal</h1><div id="modes"></div></div>
+    <p>Vali mäng ja alusta kohe. Rekordid on iga raskusastme jaoks eraldi.</p>
+    <div id="trips"></div><footer><span>Kampaania järg jääb alles.</span></footer>`);
+  modes.forEach((name, i) => main.querySelector("#modes").append(
+    action(name, () => { difficulty = i; activities(); }, difficulty === i)
+  ));
+  excursions.forEach(([kind, name, icon], i) => {
+    const best = s.times?.[i * 3 + difficulty];
+    const btn = action(icon + "  " + name, () => practice(i));
+    const label = document.createElement("small");
+    label.textContent = best ? "Rekord  " + best.toFixed(1) + " s" : "Mängi  →";
+    btn.append(label);
+    main.querySelector("#trips").append(btn);
+  });
+  main.querySelector("footer").append(action("Ava reisipäevik", () => journal()));
+}
+function practice(i, seed = Math.floor(Math.random() * 1000000)) {
+  const [kind, name] = excursions[i];
+  const main = panel("VABA MÄNG　·　" + modes[difficulty].toUpperCase(), `
+    <div class="logrow"><h1>${name}</h1><b class="tag" id="roundScore"></b></div>
+    <p id="guide"></p><div id="playfield"></div><footer></footer>`);
+  main.querySelector("footer").append(action("← Tegevused", activities),
+    action("Alusta uuesti", () => practice(i, seed)));
+  const start = performance.now();
+  const root = main.querySelector("#playfield");
+  launchGame({
+    kind, root, level: [0,4,9][difficulty], round: [0,2,3][difficulty],
+    rand: roundRandom(seed, i),
+    help: text => main.querySelector("#guide").textContent = text,
+    report: text => main.querySelector("#roundScore").textContent = text,
+    win() {
+      if (!root.isConnected) return;
+      bell();
+      const elapsed = Math.max(.1, Math.round((performance.now()-start)/100)/10);
+      const key = i*3+difficulty;
+      s.times ??= [];
+      const record = !s.times[key] || elapsed < s.times[key];
+      if (record) s.times[key] = elapsed;
+      save();
+      const result = panel(record ? "UUS REKORD" : "TEHTUD", `
+        <h1>${name}</h1><p>Aeg ${elapsed.toFixed(1)} s　·　Rekord ${s.times[key].toFixed(1)} s</p><footer></footer>`);
+      result.querySelector("footer").append(action("← Tegevused", activities),
+        action("Mängi uuesti", () => practice(i), true));
+    }
+  });
 }

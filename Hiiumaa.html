@@ -57,6 +57,12 @@
 #book .lit{background:#ffcf57;color:#143446;opacity:1!important;box-shadow:0 0 20px #ffc83870}
 #book .receipt{padding:15px 20px;border-radius:12px;background:#f8edcd;color:#173c4a;font-size:19px;text-align:center}
 @media(max-width:680px){#book .page{grid-template-columns:1fr;gap:6px}#book .poster{display:none}#book main{padding:12px}#book header{padding:8px 12px;letter-spacing:0}#book .stop{font-size:12px}}
+#book #trips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));gap:10px}
+#book #trips button{text-align:left;padding:13px 15px;background:#215362}
+#book #trips button:hover{background:#286d72}
+#book #trips small{display:block;color:#ffda76;margin-top:7px}
+#book #modes{display:flex;gap:4px}
+#book #modes button{padding:9px}
 </style>
 <dialog id="book" aria-label="Hiiumaa reisipäevik"></dialog>
 
@@ -1348,6 +1354,8 @@ THE SOFTWARE.
         gold,
       );
       txt("Rannajoon © GSHHG  •  Wessel & Smith", 27, 916, 13, ink);
+      box(30, 147, 264, 52, gold, 14);
+      txt("V    Tegevused  ·  11", 52, 181, 21, ink);
       box(1100, 0, 340, 940, ink);
       txt("V Ä N D A V Ä G I", 1127, 53, 18, gold);
       txt(
@@ -1451,6 +1459,7 @@ THE SOFTWARE.
         return;
       }
       if (k === "j" && !e.repeat) { journal(); return; }
+      if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
       if (e.repeat) return;
       if (k === "q" && renderer) {
@@ -1486,6 +1495,7 @@ THE SOFTWARE.
         hudClick(x, y);
         return;
       }
+      if (x >= 30 && x <= 294 && y >= 147 && y <= 199) { activities(); return; }
       if (renderer && x < 285 && y < 145) {
         toggleMap();
         return;
@@ -2152,7 +2162,9 @@ function fullscreen() {
 }
 function hudClick(x, y) {
   if (race) return;
-  if (x < 480 && y < 85) journal();
+  const px = x * hudWidth / 1440, py = y * hudHeight / 940;
+  if (px >= 28 && px <= 292 && py >= 307 && py <= 359) activities();
+  else if (x < 480 && y < 85) journal();
   else if (x > 1170 && y < 350) toggleMap();
   else if (y > 245 && y < 365 && x < 330 && nearest() === 0) raceKey();
   else if (y > 700 && x > 480 && x < 960) act();
@@ -2241,6 +2253,10 @@ function hud() {
   } else if (nearest() === 0) {
     box(28, 243, 264, 47, dark, 14);
     txt("T   Heltermaa sprint", 45, 274, 19, cream);
+  }
+  if (!race) {
+    box(28, 307, 264, 52, gold, 14);
+    txt("V    Tegevused  ·  11", 50, 341, 21, ink);
   }
   const X = W - 131,
     Y = 127;
@@ -4212,7 +4228,7 @@ function journal(index = chapter()) {
   );
   poster(main.querySelector("canvas"), index);
   const files = document.createElement("footer");
-  files.append(
+  files.append(action("Vaba mäng", activities),
     action("Laadi varukoopia alla", exportAlbum),
     action("Taasta failist", importAlbum),
   );
@@ -4419,6 +4435,10 @@ function playRound() {
     report: (v) => (main.querySelector("#roundScore").textContent = v),
   };
   activeRound = true;
+  launchGame(api);
+}
+function launchGame(api) {
+  const {kind} = api;
   const game = ["photo", "boat", "fish", "horse"].includes(kind)
     ? arcadeGame
     : ["knit", "net", "ferry", "mosaic"].includes(kind)
@@ -4480,6 +4500,8 @@ function validateAlbum(data) {
     distance,
     seen,
     gems,
+    times: Array.from({length: excursions.length * 3}, (_, i) =>
+      number(g.times?.[i], 1e9) ? g.times[i] : null),
     best: number(g.best, 1e9) ? g.best : undefined,
     journal: { task, round, seconds, finished, paint, pins: task },
   };
@@ -4523,6 +4545,72 @@ function importAlbum() {
     }
   };
   input.click();
+}
+
+// Free play shares the campaign's games, but never changes its checkpoints.
+const excursions = [
+  ["fish", "Sõru kalapüük", "🎣"],
+  ["horse", "Käina ratsarada", "🐎"],
+  ["boat", "Ristna regatt", "⛵"],
+  ["photo", "Käina lahe linnud", "📷"],
+  ["cafe", "Kärdla kohvik", "☕"],
+  ["signal", "Tahkuna tuled", "🔦"],
+  ["ferry", "Heltermaa kaubakai", "⚓"],
+  ["net", "Kõpu vooluring", "💡"],
+  ["knit", "Hiiu muster", "🧶"],
+  ["mosaic", "Saarekaardi pusle", "🗺️"],
+  ["pairs", "Vabrikulinna fotod", "🖼️"],
+];
+let difficulty = 0;
+const modes = ["Rahulik", "Tavaline", "Raske"];
+function activities() {
+  if (race) return;
+  const main = panel("VABA MÄNG", `
+    <div class="logrow"><h1>11 tegevust Hiiumaal</h1><div id="modes"></div></div>
+    <p>Vali mäng ja alusta kohe. Rekordid on iga raskusastme jaoks eraldi.</p>
+    <div id="trips"></div><footer><span>Kampaania järg jääb alles.</span></footer>`);
+  modes.forEach((name, i) => main.querySelector("#modes").append(
+    action(name, () => { difficulty = i; activities(); }, difficulty === i)
+  ));
+  excursions.forEach(([kind, name, icon], i) => {
+    const best = s.times?.[i * 3 + difficulty];
+    const btn = action(icon + "  " + name, () => practice(i));
+    const label = document.createElement("small");
+    label.textContent = best ? "Rekord  " + best.toFixed(1) + " s" : "Mängi  →";
+    btn.append(label);
+    main.querySelector("#trips").append(btn);
+  });
+  main.querySelector("footer").append(action("Ava reisipäevik", () => journal()));
+}
+function practice(i, seed = Math.floor(Math.random() * 1000000)) {
+  const [kind, name] = excursions[i];
+  const main = panel("VABA MÄNG　·　" + modes[difficulty].toUpperCase(), `
+    <div class="logrow"><h1>${name}</h1><b class="tag" id="roundScore"></b></div>
+    <p id="guide"></p><div id="playfield"></div><footer></footer>`);
+  main.querySelector("footer").append(action("← Tegevused", activities),
+    action("Alusta uuesti", () => practice(i, seed)));
+  const start = performance.now();
+  const root = main.querySelector("#playfield");
+  launchGame({
+    kind, root, level: [0,4,9][difficulty], round: [0,2,3][difficulty],
+    rand: roundRandom(seed, i),
+    help: text => main.querySelector("#guide").textContent = text,
+    report: text => main.querySelector("#roundScore").textContent = text,
+    win() {
+      if (!root.isConnected) return;
+      bell();
+      const elapsed = Math.max(.1, Math.round((performance.now()-start)/100)/10);
+      const key = i*3+difficulty;
+      s.times ??= [];
+      const record = !s.times[key] || elapsed < s.times[key];
+      if (record) s.times[key] = elapsed;
+      save();
+      const result = panel(record ? "UUS REKORD" : "TEHTUD", `
+        <h1>${name}</h1><p>Aeg ${elapsed.toFixed(1)} s　·　Rekord ${s.times[key].toFixed(1)} s</p><footer></footer>`);
+      result.querySelector("footer").append(action("← Tegevused", activities),
+        action("Mängi uuesti", () => practice(i), true));
+    }
+  });
 }
 
     applyHelmet();
