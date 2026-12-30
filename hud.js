@@ -201,7 +201,7 @@ function hud() {
   }
   if (s.car || ridingScooter()) {
     if (ridingScooter()) shade(ridingScooter().name, W-30, H-100, 19, ui.gold, "right");
-    shade(Math.round(Math.abs(velocity) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
+    shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
   prompts(W, H);

@@ -14,7 +14,8 @@ function sculpt(key, cell, parts) {
   const one = (p, x, y, z) => {
     const u = x / p.fx - p.ax, v = y - p.ay, w = z / p.fz - p.az;
     const t = Math.max(0, Math.min(1, (u * p.dx + v * p.dy + w * p.dz) / p.len));
-    return (Math.hypot(u - p.dx * t, v - p.dy * t, w - p.dz * t) - p.ra - (p.rb - p.ra) * t) * Math.min(1, p.fx, p.fz);
+    const dx = u - p.dx * t, dy = v - p.dy * t, dz = w - p.dz * t;
+    return (Math.sqrt(dx * dx + dy * dy + dz * dz) - p.ra - (p.rb - p.ra) * t) * Math.min(1, p.fx, p.fz);
   };
   const field = (x, y, z, list = P) => {
     let d = 9;
@@ -79,9 +80,10 @@ function sculpt(key, cell, parts) {
     });
     col.push(c[0] / sum, c[1] / sum, c[2] / sum);
   }
+  const faces = [[sx, sy, sz], [sy, sz, sx], [sz, sx, sy]];
   for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
     const q = i + j * sy + k * sz, inn = f[q] < 0;
-    for (const [d, u, v] of [[sx, sy, sz], [sy, sz, sx], [sz, sx, sy]]) {
+    for (const [d, u, v] of faces) {
       if (inn === f[q + d] < 0) continue;
       const a = id[q], b = id[q - u], c = id[q - u - v], e = id[q - v];
       inn ? index.push(a, b, c, a, c, e) : index.push(a, c, b, a, e, c);

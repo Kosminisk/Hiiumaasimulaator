@@ -1199,6 +1199,12 @@ THE SOFTWARE.
       if (start !== end)
         for (let k = prev[end]; k !== start; k = prev[k]) route.push(point(k));
     }
+    function routeSpeed() {
+      if (mapOpen) return s.ride ? 150 : 96;
+      if (s.foot) return 9;
+      if (ridingScooter()) return ridingScooter().speed;
+      return clock < boost ? 36 : s.ride ? 30 : 24;
+    }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open)) return;
@@ -1243,24 +1249,7 @@ THE SOFTWARE.
         if (route.length) route.pop();
         return;
       }
-      let step = Math.min(
-        route.length ? d : Infinity,
-        dt *
-          (mapOpen
-            ? s.ride
-              ? 150
-              : 96
-            : route.length
-              ? s.foot
-                ? 9
-                : ridingScooter() ? ridingScooter().speed
-                : clock < boost
-                ? 36
-                : s.ride
-                  ? 30
-                  : 24
-              : d),
-      );
+      const step = route.length ? Math.min(d, dt * routeSpeed()) : dt * (mapOpen ? routeSpeed() : d);
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
@@ -2217,7 +2206,8 @@ function sculpt(key, cell, parts) {
   const one = (p, x, y, z) => {
     const u = x / p.fx - p.ax, v = y - p.ay, w = z / p.fz - p.az;
     const t = Math.max(0, Math.min(1, (u * p.dx + v * p.dy + w * p.dz) / p.len));
-    return (Math.hypot(u - p.dx * t, v - p.dy * t, w - p.dz * t) - p.ra - (p.rb - p.ra) * t) * Math.min(1, p.fx, p.fz);
+    const dx = u - p.dx * t, dy = v - p.dy * t, dz = w - p.dz * t;
+    return (Math.sqrt(dx * dx + dy * dy + dz * dz) - p.ra - (p.rb - p.ra) * t) * Math.min(1, p.fx, p.fz);
   };
   const field = (x, y, z, list = P) => {
     let d = 9;
@@ -2282,9 +2272,10 @@ function sculpt(key, cell, parts) {
     });
     col.push(c[0] / sum, c[1] / sum, c[2] / sum);
   }
+  const faces = [[sx, sy, sz], [sy, sz, sx], [sz, sx, sy]];
   for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
     const q = i + j * sy + k * sz, inn = f[q] < 0;
-    for (const [d, u, v] of [[sx, sy, sz], [sy, sz, sx], [sz, sx, sy]]) {
+    for (const [d, u, v] of faces) {
       if (inn === f[q + d] < 0) continue;
       const a = id[q], b = id[q - u], c = id[q - u - v], e = id[q - v];
       inn ? index.push(a, b, c, a, c, e) : index.push(a, c, b, a, e, c);
@@ -8099,7 +8090,7 @@ function hud() {
   }
   if (s.car || ridingScooter()) {
     if (ridingScooter()) shade(ridingScooter().name, W-30, H-100, 19, ui.gold, "right");
-    shade(Math.round(Math.abs(velocity) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
+    shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
   prompts(W, H);

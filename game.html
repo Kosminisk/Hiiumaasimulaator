@@ -1119,6 +1119,12 @@
       if (start !== end)
         for (let k = prev[end]; k !== start; k = prev[k]) route.push(point(k));
     }
+    function routeSpeed() {
+      if (mapOpen) return s.ride ? 150 : 96;
+      if (s.foot) return 9;
+      if (ridingScooter()) return ridingScooter().speed;
+      return clock < boost ? 36 : s.ride ? 30 : 24;
+    }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open)) return;
@@ -1163,24 +1169,7 @@
         if (route.length) route.pop();
         return;
       }
-      let step = Math.min(
-        route.length ? d : Infinity,
-        dt *
-          (mapOpen
-            ? s.ride
-              ? 150
-              : 96
-            : route.length
-              ? s.foot
-                ? 9
-                : ridingScooter() ? ridingScooter().speed
-                : clock < boost
-                ? 36
-                : s.ride
-                  ? 30
-                  : 24
-              : d),
-      );
+      const step = route.length ? Math.min(d, dt * routeSpeed()) : dt * (mapOpen ? routeSpeed() : d);
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
