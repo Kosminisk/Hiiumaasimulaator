@@ -137,7 +137,7 @@ function takeCar(found) {
   velocity = 0;
   [s.x, s.y] = s.carAt;
   yaw = camYaw = s.carAt[2];
-  if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur  •  Shift täisgaas  •  G välju");
+  if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  G välju");
   save();
 }
 function refillTraffic(slot) {
@@ -574,19 +574,9 @@ function wayGoal() {
   if (drive) return driveTarget();
   return waypoint;
 }
-function smoothPath(path) {
-  // The path finder steps over a grid; averaging neighbours gives a clean line.
-  for (let n = 0; n < 5; n++)
-    path = path.map((p, i) =>
-      i && i < path.length - 1
-        ? [(path[i - 1][0] + p[0] * 2 + path[i + 1][0]) / 4, (path[i - 1][1] + p[1] * 2 + path[i + 1][1]) / 4]
-        : p,
-    );
-  return path;
-}
 function updateGps() {
+  if (waypoint && !drive && dist(...waypoint) < 2) waypoint = null;
   const goal = wayGoal();
-  if (waypoint && !drive && dist(...waypoint) < 9) waypoint = null;
   if (!goal || route.length) {
     if (!goal) gps = null;
     return;
@@ -597,19 +587,27 @@ function updateGps() {
   // Borrow the path finder without starting the automatic ride or its messages.
   const words = [message, until];
   go(...goal);
-  gps = { goal: goal.slice(), path: smoothPath(route.slice().reverse()) };
+  gps = { goal: goal.slice(), path: route.slice().reverse() };
   route = [];
   [message, until] = words;
 }
 function setWaypoint(x, z) {
+  if (drive) return say("Praegu juhatab GPS töö sihtkohta.");
   if (!inside(x, z)) {
     say("Vali koht saarel.");
     return;
   }
+  route = [];
   waypoint = [x, z];
   gps = null;
   gpsAt = 0;
   updateGps();
+  if (gps && !gps.path.length) {
+    waypoint = gps = null;
+    say("Teed ei leitud. Vali kaardil teine koht.");
+  } else if (gps && blocked(x,z)) {
+    waypoint = gps.goal = gps.path.at(-1).slice();
+  }
 }
 function phoneKey(k) {
   if (!phone) return false;

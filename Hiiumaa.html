@@ -1095,24 +1095,53 @@ THE SOFTWARE.
     }
     function go(x, y) {
       route = [];
-      if (blocked(x, y)) {
-        say("Vali koht hoone kõrval.");
-        return;
-      }
       if (!inside(x, y)) {
         say("Meri ees! Vali koht saarel.");
         return;
       }
-      const id = (x, y) => Math.round(y / 5) * 220 + Math.round(x / 5);
-      const point = (k) => [(k % 220) * 5, Math.floor(k / 220) * 5];
-      const start = id(s.x, s.y),
+      // A pin can be centred on a vehicle or landmark. Stop within reach
+      // on a free side instead of trying to drive through its collision box.
+      if (blocked(x,y)) {
+        const offsets = [];
+        for (let dx=-10;dx<=10;dx++) for (let dz=-10;dz<=10;dz++) {
+          const d = Math.hypot(dx,dz);
+          if (d<=10 && inside(x+dx,y+dz) && !blocked(x+dx,y+dz))
+            offsets.push([x+dx,y+dz,d + dist(x+dx,y+dz)*.12]);
+        }
+        offsets.sort((a,b)=>a[2]-b[2]);
+        for (const [a,b] of offsets.slice(0,24)) {
+          findRoute(a,b);
+          if (route.length) return;
+        }
+      } else findRoute(x,y);
+      if (!route.length) say("Teed ei leitud. Vali vaba koht lähemal.");
+    }
+    function findRoute(x,y) {
+      // The island grid is wider than Selver's door. Join the shop's
+      // half-metre paths to the road network just outside the entrance.
+      const here = [s.x,s.y], goal = [x,y], door = [shop.x,shop.z+6];
+      const indoors = renderer && inShop(), entering = renderer && inShop(x,y);
+      const points = [here];
+      if (!!indoors !== !!entering) points.push(door);
+      points.push(goal);
+      for (let i=1;i<points.length;i++) {
+        const part = routePart(points[i-1],points[i],i===1 ? indoors : entering);
+        if (!part) { route=[]; return; }
+        route = part.concat(route);
+      }
+    }
+    function routePart([sx,sy],[x,y],local) {
+      const unit = local ? .5 : 5, left = local ? shop.x-12 : 0, top = local ? shop.z-8 : 0;
+      const id = (x, y) => Math.round((y-top)/unit)*220 + Math.round((x-left)/unit);
+      const point = k => [left+(k%220)*unit, top+Math.floor(k/220)*unit];
+      const start = id(sx,sy),
         end = id(x, y),
         prev = new Int32Array(40000),
         queue = [];
       const costs = new Float32Array(40000).fill(Infinity);
       function push(k, cost) {
         const [a, b] = point(k),
-          score = cost + Math.hypot(a - x, b - y) / 5;
+          score = cost + Math.hypot(a - x, b - y) / unit;
         let i = queue.length;
         while (i > 0 && queue[(i - 1) >> 1][0] > score) {
           queue[i] = queue[(i - 1) >> 1];
@@ -1143,13 +1172,13 @@ THE SOFTWARE.
         let [, k, cost] = pop();
         if (k === end) break;
         if (cost > costs[k] + 0.001) continue;
-        let [u, v] = k === start ? [s.x, s.y] : point(k);
+        let [u, v] = k === start ? [sx,sy] : point(k);
         for (let step of [1, -1, 220, -220, 221, -221, 219, -219]) {
           const n = k + step;
-          if (!safe[n] && n !== end) continue;
+          if (local ? n<0 || n%220>48 || n>=220*33 : !safe[n] && n!==end) continue;
           let [a, b] = n === end ? [x, y] : point(n);
           const price =
-            cost + (Math.hypot(u - a, v - b) / 5) * (onRoad[n] ? 1 : 2.7);
+            cost + (Math.hypot(u - a, v - b) / unit) * (local || onRoad[n] ? 1 : 2.7);
           if (price >= costs[n]) continue;
           if (
             obstacles.some(([ox, oz, w, d]) => {
@@ -1181,13 +1210,11 @@ THE SOFTWARE.
           push(n, price);
         }
       }
-      if (!prev[end]) {
-        say("Vali koht kaldast kaugemal.");
-        return;
-      }
-      route.push([x, y]);
+      if (!prev[end]) return;
+      const part = [[x,y]];
       if (start !== end)
-        for (let k = prev[end]; k !== start; k = prev[k]) route.push(point(k));
+        for (let k = prev[end]; k !== start; k = prev[k]) part.push(point(k));
+      return part;
     }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
@@ -1198,7 +1225,7 @@ THE SOFTWARE.
       if (!mapOpen) {
         const turn = u,
           gas = -v;
-        if (turn || gas) route = [];
+        if (turn || gas || keys[" "]) route = [];
         if (!route.length && s.car) {
           driveCar(turn, gas, dt);
           u = Math.sin(yaw) * velocity + Math.cos(yaw) * ride.side;
@@ -1266,6 +1293,7 @@ THE SOFTWARE.
           else if (s.car && Math.abs(velocity) > 1) say(velocity > 0 ? "Tee on kinni  •  S tagurdab" : "Tee on kinni  •  W sõidab edasi");
           route = [];
           velocity = 0;
+          if (s.car) ride.side = ride.spin = 0;
           return;
         }
         if (side) y = s.y;
@@ -1274,10 +1302,11 @@ THE SOFTWARE.
       }
       if (route.length && step === d) route.pop();
       if (u) face = Math.sign(u);
+      step = Math.hypot(x-s.x,y-s.y);
       s.x = x;
       s.y = y;
       s.distance += step;
-      spin += step * 1.45;
+      spin += step * (velocity < 0 ? -1.45 : 1.45);
       collect();
       if (s.stage === 3 && !s.ride && !s.car && !s.foot && !s.scooter) {
         s.power = Math.min(100, s.power + step / 8);
@@ -1508,6 +1537,7 @@ THE SOFTWARE.
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
+      if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
         e.preventDefault();
         if (!e.repeat) scooterKey(k);
@@ -1927,6 +1957,8 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
+  grab = null;
+  ride.side = ride.spin = steerNow = 0;
   velocity = 0;
   keys = {};
   phone = keysOpen = false;
@@ -1943,10 +1975,10 @@ function hudClick(x, y) {
   if (intro) return skipIntro();
   if (shopClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
-  if (fireGadget() || punch()) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (px < 520 && py < 125) navigate();
+  else if (fireGadget() || punch()) return;
   else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
   else wide = !wide;
 }
@@ -5135,16 +5167,24 @@ function driveCar(turn, gas, dt) {
     top = (kit.top * (keys.shift ? 1.39 : 1) + 2 * (s.tune || 0)) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
     pull = kit.pull * (keys.shift ? 1.3 : 1) + 0.6 * (s.tune || 0);
+  // Opposite throttle brakes to a full stop before engaging the other
+  // direction. A held handbrake must never pull a stopped vehicle backwards.
+  const changing = velocity * gas < 0;
   let force = 0;
-  if (gas > 0) force = velocity < 0 ? 15 : pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
-  else if (gas < 0) force = velocity > 0.4 ? -15 : -5 * Math.max(0, 1 + velocity / 9);
-  // Rolling and air drag, weaker grip on grass.
-  if (!gas) force -= Math.sign(velocity) * Math.min(speed / dt, rough ? 3 : 1.4);
-  if (brake) force -= Math.sign(velocity) * Math.min(speed / dt, 9);
+  if (changing) force = gas * 15;
+  else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
+  else if (gas < 0 && !brake) {
+    // Push two-wheelers back at walking pace; cars have a powered reverse.
+    const reverse = kit.bike ? 3 : 9;
+    force = -(kit.bike ? 4 : 6) * (1 - speed / reverse);
+  }
+  if (!gas) force -= Math.sign(velocity) * (rough ? 3 : 1.4);
+  if (brake) force -= Math.sign(velocity) * 9;
   force *= rough ? 0.8 : 1;
   ride.push += (force - ride.push) * Math.min(1, dt * 6);
-  velocity += force * dt;
-  if (!gas && Math.abs(velocity) < 0.08) velocity = 0;
+  const next = velocity + force * dt;
+  velocity = (changing || brake || !gas) && next * velocity <= 0 ? 0 : next;
+  if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
   // The wheels turn less at speed; the tyres can only hold a certain sideways pull.
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
   const wheel = (steerNow * (kit.bike ? 0.42 : 0.6)) / (1 + speed * 0.045),
@@ -6138,7 +6178,7 @@ function takeCar(found) {
   velocity = 0;
   [s.x, s.y] = s.carAt;
   yaw = camYaw = s.carAt[2];
-  if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur  •  Shift täisgaas  •  G välju");
+  if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  G välju");
   save();
 }
 function refillTraffic(slot) {
@@ -6575,19 +6615,9 @@ function wayGoal() {
   if (drive) return driveTarget();
   return waypoint;
 }
-function smoothPath(path) {
-  // The path finder steps over a grid; averaging neighbours gives a clean line.
-  for (let n = 0; n < 5; n++)
-    path = path.map((p, i) =>
-      i && i < path.length - 1
-        ? [(path[i - 1][0] + p[0] * 2 + path[i + 1][0]) / 4, (path[i - 1][1] + p[1] * 2 + path[i + 1][1]) / 4]
-        : p,
-    );
-  return path;
-}
 function updateGps() {
+  if (waypoint && !drive && dist(...waypoint) < 2) waypoint = null;
   const goal = wayGoal();
-  if (waypoint && !drive && dist(...waypoint) < 9) waypoint = null;
   if (!goal || route.length) {
     if (!goal) gps = null;
     return;
@@ -6598,19 +6628,27 @@ function updateGps() {
   // Borrow the path finder without starting the automatic ride or its messages.
   const words = [message, until];
   go(...goal);
-  gps = { goal: goal.slice(), path: smoothPath(route.slice().reverse()) };
+  gps = { goal: goal.slice(), path: route.slice().reverse() };
   route = [];
   [message, until] = words;
 }
 function setWaypoint(x, z) {
+  if (drive) return say("Praegu juhatab GPS töö sihtkohta.");
   if (!inside(x, z)) {
     say("Vali koht saarel.");
     return;
   }
+  route = [];
   waypoint = [x, z];
   gps = null;
   gpsAt = 0;
   updateGps();
+  if (gps && !gps.path.length) {
+    waypoint = gps = null;
+    say("Teed ei leitud. Vali kaardil teine koht.");
+  } else if (gps && blocked(x,z)) {
+    waypoint = gps.goal = gps.path.at(-1).slice();
+  }
 }
 function phoneKey(k) {
   if (!phone) return false;
@@ -7788,7 +7826,7 @@ function driveScooter(turn,gas,dt) {
   const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(keys.shift?1:.74)*(dirt ? .62 : 1);
   const force=keys[" "]?26:gas*velocity<0?19:!gas?5:velocity>target?12:spec.accel;
   velocity+=Math.sign(target-velocity)*Math.min(Math.abs(target-velocity),force*dt);
-  yaw+=turn*spec.turn*dt/(1+Math.abs(velocity)*.035);
+  yaw+=turn*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);
 }
 function animateScooters(dt) {
   const spec=ridingScooter();
@@ -8002,15 +8040,18 @@ function hud() {
   ctx.translate(-s.x, -s.y);
   ctx.drawImage(bg, 0, -45, 1100, 940);
   mapMarks(k, camYaw);
-  playerArrow(k, camYaw);
+  playerArrow(k, yaw);
   ctx.restore();
   ctx.beginPath();
   ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
   ctx.lineWidth = 4;
   ctx.strokeStyle = "rgba(8,15,18,.85)";
   ctx.stroke();
-  const north = [mini.x + mini.w / 2 - sin(camYaw) * 128, y + mini.h * 0.5 - cos(camYaw) * 76];
-  shade("N", north[0], north[1] + 6, 15, ui.cream, "center");
+  // Intersect the true north ray from the rider with the inset map border.
+  const nx = -sin(camYaw), ny = -cos(camYaw), riderY = mini.h * 0.66;
+  const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
+    ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
+  shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
   // Quest battery and counters above the minimap.
   if (s.stage === 3 || s.stage === 4) {
     box(mini.x, y - 20, mini.w, 11, "rgba(8,15,18,.8)", 5);
@@ -8024,6 +8065,7 @@ function hud() {
   }
   if (s.car || ridingScooter()) {
     if (ridingScooter()) shade(ridingScooter().name, W-30, H-100, 19, ui.gold, "right");
+    if (velocity < -0.08) shade("R", W - 202, H - 37, 34, ui.gold, "right");
     shade(Math.round(Math.abs(velocity) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
@@ -8086,12 +8128,43 @@ const view = { zoom: 1, x: 550, y: 425 };
 let grab = null;
 const PANEL = 330;
 function mapFrame() {
-  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1040, H / 860), k = fit * view.zoom;
+  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1100, H / 940), k = fit * view.zoom;
   return { W, H, k, cx: (W - PANEL) / 2, cy: H / 2 };
 }
 function toLand(px, py) {
   const { k, cx, cy } = mapFrame();
   return [(px - cx) / k + view.x, (py - cy) / k + view.y];
+}
+// Project names in HUD pixels for both painting and hit testing. Keep them
+// clear of nearby pins and never leave an orphaned label at a zoomed edge.
+function islandLabels() {
+  const { k, cx, cy } = mapFrame();
+  const labels = [];
+  ctx.save();
+  ctx.font = "800 17px Arial";
+  places.forEach(([x, z, name], i) => {
+    const px = cx + (x - view.x) * k, py = cy + (z - view.y) * k;
+    if (px < 0 || px > cx * 2 || py < 0 || py > cy * 2) return;
+    const half = ctx.measureText(name).width / 2 + 5;
+    const left = i === 1 ? px - half * 0.65 : px;
+    const above = [0, 1, 3, 5, 8].includes(i);
+    labels.push({
+      name, x, z, half,
+      sx: Math.max(half, Math.min(2 * cx - half, left)),
+      sy: py < 39 ? py + 28 : py > cy * 2 - 39 || above ? py - 28 : py + 28,
+    });
+  });
+  ctx.restore();
+  return labels;
+}
+function mapDestination(px, py) {
+  const [x, z] = toLand(px, py), { k } = mapFrame();
+  for (const label of islandLabels()) {
+    if ((Math.abs(px - label.sx) <= label.half && Math.abs(py - label.sy) <= 11) ||
+        Math.hypot(label.x - x, label.z - z) * k < 10)
+      return [label.x, label.z];
+  }
+  return [x, z];
 }
 function drawIsland() {
   const { W, H, k, cx, cy } = mapFrame();
@@ -8107,18 +8180,13 @@ function drawIsland() {
   ctx.translate(-view.x, -view.y);
   ctx.drawImage(bg, 0, -45, 1100, 940);
   mapMarks(k);
-  places.forEach(([x, z, name], i) =>
-    at(x, z, 1 / k, () => {
-      const side = i === 0 ? [0, -20] : i === 1 ? [0, 32] : [0, 32];
-      shade(name, side[0], side[1], 17, ui.cream, "center");
-    }),
-  );
   if (view.zoom > 1.7)
     tokens.forEach((m, i) => {
       if (!s.gems?.includes(i)) at(m.position.x, m.position.z, 1 / k, () => dot(0, 0, 4, ui.gold));
     });
   playerArrow(k, yaw);
   ctx.restore();
+  for (const { name, sx, sy } of islandLabels()) shade(name, sx, sy + 6, 17, ui.cream, "center");
   // Side panel.
   const x = W - PANEL;
   box(x, 0, PANEL, H, ui.solid);
@@ -8128,8 +8196,19 @@ function drawIsland() {
   let y = 112;
   if (lines) {
     txt(lines[0], x + 28, y, 17, ui.gold);
-    txt(lines[1], x + 28, y + 28, 21, ui.cream);
-    y += 76;
+    ctx.font = "700 20px Arial";
+    let row = "";
+    y += 28;
+    for (const word of lines[1].split(" ")) {
+      if (row && ctx.measureText(row + " " + word).width > PANEL - 56) {
+        txt(row, x + 28, y, 20, ui.cream);
+        y += 24;
+        row = "";
+      }
+      row = row ? row + " " + word : word;
+    }
+    txt(row, x + 28, y, 20, ui.cream);
+    y += 48;
   }
   const next = storyDrives[s.story];
   const rows = [
@@ -8150,7 +8229,10 @@ function drawIsland() {
   const legend = [[ui.green, next && !drive ? "Järgmine lugu: " + next.title : "Järgmine lugu"], [ui.gold, "Praegune siht"], ["#d8303a", "Sinu auto"], [ui.line, "Teekond"]];
   legend.forEach(([tone, name], i) => {
     dot(x + 36, y + i * 28 - 5, 7, tone);
-    txt(name, x + 54, y + i * 28, 16, ui.cream, "left", 500);
+    ctx.font = "500 16px Arial";
+    ctx.textAlign = "left";
+    ctx.fillStyle = ui.cream;
+    ctx.fillText(name, x + 54, y + i * 28, PANEL - 72);
   });
   ["Klõps   märgi siht", "Rull   suumi, lohista", "R   sõida ise sihini"].forEach((t, i) => txt(t, x + 28, H - 196 + i * 26, 16, ui.soft, "left", 500));
   box(x + 28, H - 112, PANEL - 56, 38, ui.gold, 9);
@@ -8163,6 +8245,7 @@ function mapPress(px, py) {
   // Returns true when the side panel handled the click.
   const { W, H } = mapFrame();
   if (px < W - PANEL) return false;
+  if (px < W - PANEL + 28 || px > W - 28) return true;
   if (py > H - 112 && py < H - 74) toggleMap();
   else if (py > H - 64 && py < H - 26) {
     if (reset) {
@@ -8192,28 +8275,38 @@ function newGame() {
   roadside.reset();
   applyHelmet();
   yaw = velocity = boost = 0;
+  Object.assign(view, { zoom: 1, x: 550, y: 425 });
   route = [];
   waypoint = gps = null;
   until = 0;
   save();
 }
+// Use the canvas bounds just as the pointerdown handler in game.html does.
+function mapPixels(e) {
+  const r = canvas.getBoundingClientRect();
+  return [(e.clientX - r.left) * hudWidth / r.width, (e.clientY - r.top) * hudHeight / r.height];
+}
 addEventListener("wheel", (e) => {
-  if (!mapOpen || !renderer) return;
-  const px = (e.clientX / innerWidth) * hudWidth, py = (e.clientY / innerHeight) * hudHeight;
-  if (px > hudWidth - PANEL) return;
+  if (!mapOpen || !renderer || book.open || shopping || e.target !== canvas) return;
+  const [px, py] = mapPixels(e);
+  if (px >= hudWidth - PANEL) return;
+  e.preventDefault();
   const before = toLand(px, py);
-  view.zoom = Math.max(1, Math.min(6, view.zoom * Math.exp(-e.deltaY * 0.0012)));
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? hudHeight : 1;
+  view.zoom = Math.max(1, Math.min(6, view.zoom * Math.exp(-e.deltaY * unit * 0.0012)));
   const after = toLand(px, py);
   moveView(before[0] - after[0], before[1] - after[1]);
-});
+}, { passive: false });
 function moveView(dx, dy) {
-  view.x = Math.max(60, Math.min(1040, view.x + dx));
-  view.y = Math.max(30, Math.min(860, view.y + dy));
+  view.x = Math.max(0, Math.min(1100, view.x + dx));
+  view.y = Math.max(-45, Math.min(895, view.y + dy));
   if (view.zoom === 1) Object.assign(view, { x: 550, y: 425 });
 }
 addEventListener("pointermove", (e) => {
   if (!grab) return;
-  const { k } = mapFrame(), dx = ((e.clientX - grab.x) / innerWidth) * hudWidth, dy = ((e.clientY - grab.y) / innerHeight) * hudHeight;
+  if (!mapOpen || book.open || shopping) { grab = null; return; }
+  const r = canvas.getBoundingClientRect();
+  const { k } = mapFrame(), dx = ((e.clientX - grab.x) / r.width) * hudWidth, dy = ((e.clientY - grab.y) / r.height) * hudHeight;
   if (Math.hypot(dx, dy) > 6) grab.moved = true;
   if (grab.moved && view.zoom > 1) {
     moveView(-dx / k, -dy / k);
@@ -8221,11 +8314,16 @@ addEventListener("pointermove", (e) => {
     grab.y = e.clientY;
   }
 });
+addEventListener("pointercancel", () => { grab = null; });
+addEventListener("blur", () => { grab = null; });
 addEventListener("pointerup", (e) => {
   if (!grab) return;
   const { moved } = grab;
   grab = null;
-  if (!moved && mapOpen) setWaypoint(...toLand((e.clientX / innerWidth) * hudWidth, (e.clientY / innerHeight) * hudHeight));
+  if (moved || !mapOpen || book.open || shopping || e.button !== 0) return;
+  const [px, py] = mapPixels(e);
+  if (px < 0 || px >= hudWidth - PANEL || py < 0 || py >= hudHeight) return;
+  setWaypoint(...mapDestination(px, py));
 });
 
 // Generated by make_voices.py. Don't edit by hand.

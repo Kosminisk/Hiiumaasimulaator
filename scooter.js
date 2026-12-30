@@ -84,7 +84,7 @@ function driveScooter(turn,gas,dt) {
   const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(keys.shift?1:.74)*(dirt ? .62 : 1);
   const force=keys[" "]?26:gas*velocity<0?19:!gas?5:velocity>target?12:spec.accel;
   velocity+=Math.sign(target-velocity)*Math.min(Math.abs(target-velocity),force*dt);
-  yaw+=turn*spec.turn*dt/(1+Math.abs(velocity)*.035);
+  yaw+=turn*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);
 }
 function animateScooters(dt) {
   const spec=ridingScooter();

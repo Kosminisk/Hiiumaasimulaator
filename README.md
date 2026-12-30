@@ -10,7 +10,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 
 | Klahv | Tegevus 3D-vaates |
 | --- | --- |
-| W ja S | Edasi ja tagasi |
+| W ja S | W annab gaasi. Hoia S all, et pidurdada ja seejärel tagurdada. Vabasta käsipidur. |
 | A ja D | Pööra vasakule ja paremale |
 | Shift | Jookse, vänta kiiremini või anna täisgaasi |
 | G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
@@ -26,7 +26,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
 | N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
 | P | Ava telefon ja vali töö klahvidega 1–4 |
-| M | Ava saarekaart. Klõps märgib sihi, rull suumib |
+| M | Ava saarekaart. Klõps kohanimel või kaardil märgib sihi. Rull suumib, lohistamine liigutab kaarti |
 | R ja X | Sõida sihini automaatselt või peatu |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
 | C ja Q | Vaheta kaamerat või graafika kvaliteeti |

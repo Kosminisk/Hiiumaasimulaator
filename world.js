@@ -297,6 +297,8 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
+  grab = null;
+  ride.side = ride.spin = steerNow = 0;
   velocity = 0;
   keys = {};
   phone = keysOpen = false;
@@ -313,10 +315,10 @@ function hudClick(x, y) {
   if (intro) return skipIntro();
   if (shopClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
-  if (fireGadget() || punch()) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (px < 520 && py < 125) navigate();
+  else if (fireGadget() || punch()) return;
   else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
   else wide = !wide;
 }

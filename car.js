@@ -480,16 +480,24 @@ function driveCar(turn, gas, dt) {
     top = (kit.top * (keys.shift ? 1.39 : 1) + 2 * (s.tune || 0)) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
     pull = kit.pull * (keys.shift ? 1.3 : 1) + 0.6 * (s.tune || 0);
+  // Opposite throttle brakes to a full stop before engaging the other
+  // direction. A held handbrake must never pull a stopped vehicle backwards.
+  const changing = velocity * gas < 0;
   let force = 0;
-  if (gas > 0) force = velocity < 0 ? 15 : pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
-  else if (gas < 0) force = velocity > 0.4 ? -15 : -5 * Math.max(0, 1 + velocity / 9);
-  // Rolling and air drag, weaker grip on grass.
-  if (!gas) force -= Math.sign(velocity) * Math.min(speed / dt, rough ? 3 : 1.4);
-  if (brake) force -= Math.sign(velocity) * Math.min(speed / dt, 9);
+  if (changing) force = gas * 15;
+  else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
+  else if (gas < 0 && !brake) {
+    // Push two-wheelers back at walking pace; cars have a powered reverse.
+    const reverse = kit.bike ? 3 : 9;
+    force = -(kit.bike ? 4 : 6) * (1 - speed / reverse);
+  }
+  if (!gas) force -= Math.sign(velocity) * (rough ? 3 : 1.4);
+  if (brake) force -= Math.sign(velocity) * 9;
   force *= rough ? 0.8 : 1;
   ride.push += (force - ride.push) * Math.min(1, dt * 6);
-  velocity += force * dt;
-  if (!gas && Math.abs(velocity) < 0.08) velocity = 0;
+  const next = velocity + force * dt;
+  velocity = (changing || brake || !gas) && next * velocity <= 0 ? 0 : next;
+  if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
   // The wheels turn less at speed; the tyres can only hold a certain sideways pull.
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
   const wheel = (steerNow * (kit.bike ? 0.42 : 0.6)) / (1 + speed * 0.045),

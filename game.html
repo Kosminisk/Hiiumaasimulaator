@@ -1025,24 +1025,53 @@
     }
     function go(x, y) {
       route = [];
-      if (blocked(x, y)) {
-        say("Vali koht hoone kõrval.");
-        return;
-      }
       if (!inside(x, y)) {
         say("Meri ees! Vali koht saarel.");
         return;
       }
-      const id = (x, y) => Math.round(y / 5) * 220 + Math.round(x / 5);
-      const point = (k) => [(k % 220) * 5, Math.floor(k / 220) * 5];
-      const start = id(s.x, s.y),
+      // A pin can be centred on a vehicle or landmark. Stop within reach
+      // on a free side instead of trying to drive through its collision box.
+      if (blocked(x,y)) {
+        const offsets = [];
+        for (let dx=-10;dx<=10;dx++) for (let dz=-10;dz<=10;dz++) {
+          const d = Math.hypot(dx,dz);
+          if (d<=10 && inside(x+dx,y+dz) && !blocked(x+dx,y+dz))
+            offsets.push([x+dx,y+dz,d + dist(x+dx,y+dz)*.12]);
+        }
+        offsets.sort((a,b)=>a[2]-b[2]);
+        for (const [a,b] of offsets.slice(0,24)) {
+          findRoute(a,b);
+          if (route.length) return;
+        }
+      } else findRoute(x,y);
+      if (!route.length) say("Teed ei leitud. Vali vaba koht lähemal.");
+    }
+    function findRoute(x,y) {
+      // The island grid is wider than Selver's door. Join the shop's
+      // half-metre paths to the road network just outside the entrance.
+      const here = [s.x,s.y], goal = [x,y], door = [shop.x,shop.z+6];
+      const indoors = renderer && inShop(), entering = renderer && inShop(x,y);
+      const points = [here];
+      if (!!indoors !== !!entering) points.push(door);
+      points.push(goal);
+      for (let i=1;i<points.length;i++) {
+        const part = routePart(points[i-1],points[i],i===1 ? indoors : entering);
+        if (!part) { route=[]; return; }
+        route = part.concat(route);
+      }
+    }
+    function routePart([sx,sy],[x,y],local) {
+      const unit = local ? .5 : 5, left = local ? shop.x-12 : 0, top = local ? shop.z-8 : 0;
+      const id = (x, y) => Math.round((y-top)/unit)*220 + Math.round((x-left)/unit);
+      const point = k => [left+(k%220)*unit, top+Math.floor(k/220)*unit];
+      const start = id(sx,sy),
         end = id(x, y),
         prev = new Int32Array(40000),
         queue = [];
       const costs = new Float32Array(40000).fill(Infinity);
       function push(k, cost) {
         const [a, b] = point(k),
-          score = cost + Math.hypot(a - x, b - y) / 5;
+          score = cost + Math.hypot(a - x, b - y) / unit;
         let i = queue.length;
         while (i > 0 && queue[(i - 1) >> 1][0] > score) {
           queue[i] = queue[(i - 1) >> 1];
@@ -1073,13 +1102,13 @@
         let [, k, cost] = pop();
         if (k === end) break;
         if (cost > costs[k] + 0.001) continue;
-        let [u, v] = k === start ? [s.x, s.y] : point(k);
+        let [u, v] = k === start ? [sx,sy] : point(k);
         for (let step of [1, -1, 220, -220, 221, -221, 219, -219]) {
           const n = k + step;
-          if (!safe[n] && n !== end) continue;
+          if (local ? n<0 || n%220>48 || n>=220*33 : !safe[n] && n!==end) continue;
           let [a, b] = n === end ? [x, y] : point(n);
           const price =
-            cost + (Math.hypot(u - a, v - b) / 5) * (onRoad[n] ? 1 : 2.7);
+            cost + (Math.hypot(u - a, v - b) / unit) * (local || onRoad[n] ? 1 : 2.7);
           if (price >= costs[n]) continue;
           if (
             obstacles.some(([ox, oz, w, d]) => {
@@ -1111,13 +1140,11 @@
           push(n, price);
         }
       }
-      if (!prev[end]) {
-        say("Vali koht kaldast kaugemal.");
-        return;
-      }
-      route.push([x, y]);
+      if (!prev[end]) return;
+      const part = [[x,y]];
       if (start !== end)
-        for (let k = prev[end]; k !== start; k = prev[k]) route.push(point(k));
+        for (let k = prev[end]; k !== start; k = prev[k]) part.push(point(k));
+      return part;
     }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
@@ -1128,7 +1155,7 @@
       if (!mapOpen) {
         const turn = u,
           gas = -v;
-        if (turn || gas) route = [];
+        if (turn || gas || keys[" "]) route = [];
         if (!route.length && s.car) {
           driveCar(turn, gas, dt);
           u = Math.sin(yaw) * velocity + Math.cos(yaw) * ride.side;
@@ -1196,6 +1223,7 @@
           else if (s.car && Math.abs(velocity) > 1) say(velocity > 0 ? "Tee on kinni  •  S tagurdab" : "Tee on kinni  •  W sõidab edasi");
           route = [];
           velocity = 0;
+          if (s.car) ride.side = ride.spin = 0;
           return;
         }
         if (side) y = s.y;
@@ -1204,10 +1232,11 @@
       }
       if (route.length && step === d) route.pop();
       if (u) face = Math.sign(u);
+      step = Math.hypot(x-s.x,y-s.y);
       s.x = x;
       s.y = y;
       s.distance += step;
-      spin += step * 1.45;
+      spin += step * (velocity < 0 ? -1.45 : 1.45);
       collect();
       if (s.stage === 3 && !s.ride && !s.car && !s.foot && !s.scooter) {
         s.power = Math.min(100, s.power + step / 8);
@@ -1438,6 +1467,7 @@
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
+      if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
         e.preventDefault();
         if (!e.repeat) scooterKey(k);

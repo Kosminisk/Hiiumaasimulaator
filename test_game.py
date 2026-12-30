@@ -49,6 +49,18 @@ with sync_playwright() as pw:
             print("Draw stats", page.evaluate("renderer.info.render"))
             page.keyboard.press("m")
             assert page.evaluate("mapOpen")
+            page.evaluate("""() => {
+                const {k,cx,cy}=mapFrame()
+                for(const [x,z] of coast){
+                    const px=cx+(x-view.x)*k,py=cy+(z-view.y)*k
+                    const [a,b]=toLand(px,py)
+                    if(px<0||px>2*cx||py<0||py>2*cy||Math.hypot(a-x,b-z)>.01)throw Error('Coast '+x+','+z)
+                }
+                for(const l of islandLabels()){
+                    const [x,z]=mapDestination(l.sx,l.sy)
+                    if(x!==l.x||z!==l.z)throw Error('Map label '+l.name)
+                }
+            }""")
             assert page.evaluate("(()=>{const x=s.x;keys.d=true;update(.1);keys={};return s.x===x})()"), "Map must pause the world"
             page.keyboard.press("m")
             page.keyboard.press("t")
@@ -77,6 +89,11 @@ with sync_playwright() as pw:
                 for(let i=0;i<60;i++)update(.02)
                 if(offRoad(s.x,s.y)>8&&!paved(s.x,s.y))throw Error('Car faces the wrong way')
                 if(velocity<5||s.power)throw Error('drive '+velocity)
+                keys={s:true}
+                for(let i=0;i<100;i++)update(.02)
+                const atZ=s.y
+                for(let i=0;i<8;i++)update(.02)
+                if(velocity>=0||s.y>=atZ)throw Error('BMW reverse '+velocity)
                 keys={};toggleCar()
                 if(s.car||Math.hypot(s.x-s.carAt[0],s.y-s.carAt[1])>4)throw Error('exit')
                 // A man outside the shop takes one euro and never more than you have.
@@ -207,6 +224,18 @@ with sync_playwright() as pw:
                 shopKey('3')
                 if(s.money!==1)throw Error('Credit')
                 shopKey('e')
+                ;[s.x,s.y]=[shop.x,shop.z]
+                go(...places[0])
+                for(let i=0;i<600&&route.length;i++)update(.03)
+                if(dist(...places[0])>.1)throw Error('GPS through Selver doorway')
+                for(const goal of [sights[3].at,sights[4].at,...parked.map(c=>[c.position.x,c.position.z])]){
+                    go(...goal)
+                    if(!route.length||!open(...route[0])||Math.hypot(route[0][0]-goal[0],route[0][1]-goal[1])>=6)
+                        throw Error('GPS approach '+goal)
+                }
+                setWaypoint(...dealer)
+                if(route.length||!gps?.path.length)throw Error('Retarget')
+                waypoint=gps=null
                 // Every gadget and place can be reached; a potato stalls the patrol.
                 for(const {at} of [...Object.values(gadgets),...sights]){
                     ;[s.x,s.y]=[at[0],at[1]+9]
@@ -234,6 +263,16 @@ with sync_playwright() as pw:
                     ride.air=0
                     for(let i=0;i<150;i++)driveCar(0,1,.02)
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
+                    velocity=12;keys={}
+                    for(let i=0;i<110;i++)driveCar(0,-1,.02)
+                    if(velocity>=-1)throw Error('Reverse '+kind)
+                    const heading=yaw
+                    for(let i=0;i<25;i++)driveCar(1,-1,.02)
+                    if(yaw>=heading)throw Error('Reverse steering '+kind)
+                    keys={' ':true}
+                    for(let i=0;i<100;i++)driveCar(0,-1,.02)
+                    if(velocity!==0)throw Error('Brake '+kind)
+                    keys={};steerNow=ride.side=ride.spin=0
                     velocity=0;leaveCar();clearPolice()
                 }
                 // Full gas in a bend slides and scores, steering against it recovers, and straight driving stays straight.
@@ -283,6 +322,10 @@ with sync_playwright() as pw:
                 keys={' ':true}
                 for(let i=0;i<20;i++)update(.03)
                 if(velocity)throw Error('Scooter brake')
+                keys={s:true,d:true}
+                const beforeTurn=yaw
+                for(let i=0;i<12;i++)update(.03)
+                if(velocity>=0||yaw>=beforeTurn)throw Error('Scooter reverse')
                 keys={};scooterKey('l');scooterKey('l')
                 if(!ridingScooter())throw Error('Recall')
                 newGame()

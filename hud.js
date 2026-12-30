@@ -179,15 +179,18 @@ function hud() {
   ctx.translate(-s.x, -s.y);
   ctx.drawImage(bg, 0, -45, 1100, 940);
   mapMarks(k, camYaw);
-  playerArrow(k, camYaw);
+  playerArrow(k, yaw);
   ctx.restore();
   ctx.beginPath();
   ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
   ctx.lineWidth = 4;
   ctx.strokeStyle = "rgba(8,15,18,.85)";
   ctx.stroke();
-  const north = [mini.x + mini.w / 2 - sin(camYaw) * 128, y + mini.h * 0.5 - cos(camYaw) * 76];
-  shade("N", north[0], north[1] + 6, 15, ui.cream, "center");
+  // Intersect the true north ray from the rider with the inset map border.
+  const nx = -sin(camYaw), ny = -cos(camYaw), riderY = mini.h * 0.66;
+  const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
+    ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
+  shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
   // Quest battery and counters above the minimap.
   if (s.stage === 3 || s.stage === 4) {
     box(mini.x, y - 20, mini.w, 11, "rgba(8,15,18,.8)", 5);
@@ -201,6 +204,7 @@ function hud() {
   }
   if (s.car || ridingScooter()) {
     if (ridingScooter()) shade(ridingScooter().name, W-30, H-100, 19, ui.gold, "right");
+    if (velocity < -0.08) shade("R", W - 202, H - 37, 34, ui.gold, "right");
     shade(Math.round(Math.abs(velocity) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
@@ -263,12 +267,43 @@ const view = { zoom: 1, x: 550, y: 425 };
 let grab = null;
 const PANEL = 330;
 function mapFrame() {
-  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1040, H / 860), k = fit * view.zoom;
+  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1100, H / 940), k = fit * view.zoom;
   return { W, H, k, cx: (W - PANEL) / 2, cy: H / 2 };
 }
 function toLand(px, py) {
   const { k, cx, cy } = mapFrame();
   return [(px - cx) / k + view.x, (py - cy) / k + view.y];
+}
+// Project names in HUD pixels for both painting and hit testing. Keep them
+// clear of nearby pins and never leave an orphaned label at a zoomed edge.
+function islandLabels() {
+  const { k, cx, cy } = mapFrame();
+  const labels = [];
+  ctx.save();
+  ctx.font = "800 17px Arial";
+  places.forEach(([x, z, name], i) => {
+    const px = cx + (x - view.x) * k, py = cy + (z - view.y) * k;
+    if (px < 0 || px > cx * 2 || py < 0 || py > cy * 2) return;
+    const half = ctx.measureText(name).width / 2 + 5;
+    const left = i === 1 ? px - half * 0.65 : px;
+    const above = [0, 1, 3, 5, 8].includes(i);
+    labels.push({
+      name, x, z, half,
+      sx: Math.max(half, Math.min(2 * cx - half, left)),
+      sy: py < 39 ? py + 28 : py > cy * 2 - 39 || above ? py - 28 : py + 28,
+    });
+  });
+  ctx.restore();
+  return labels;
+}
+function mapDestination(px, py) {
+  const [x, z] = toLand(px, py), { k } = mapFrame();
+  for (const label of islandLabels()) {
+    if ((Math.abs(px - label.sx) <= label.half && Math.abs(py - label.sy) <= 11) ||
+        Math.hypot(label.x - x, label.z - z) * k < 10)
+      return [label.x, label.z];
+  }
+  return [x, z];
 }
 function drawIsland() {
   const { W, H, k, cx, cy } = mapFrame();
@@ -284,18 +319,13 @@ function drawIsland() {
   ctx.translate(-view.x, -view.y);
   ctx.drawImage(bg, 0, -45, 1100, 940);
   mapMarks(k);
-  places.forEach(([x, z, name], i) =>
-    at(x, z, 1 / k, () => {
-      const side = i === 0 ? [0, -20] : i === 1 ? [0, 32] : [0, 32];
-      shade(name, side[0], side[1], 17, ui.cream, "center");
-    }),
-  );
   if (view.zoom > 1.7)
     tokens.forEach((m, i) => {
       if (!s.gems?.includes(i)) at(m.position.x, m.position.z, 1 / k, () => dot(0, 0, 4, ui.gold));
     });
   playerArrow(k, yaw);
   ctx.restore();
+  for (const { name, sx, sy } of islandLabels()) shade(name, sx, sy + 6, 17, ui.cream, "center");
   // Side panel.
   const x = W - PANEL;
   box(x, 0, PANEL, H, ui.solid);
@@ -305,8 +335,19 @@ function drawIsland() {
   let y = 112;
   if (lines) {
     txt(lines[0], x + 28, y, 17, ui.gold);
-    txt(lines[1], x + 28, y + 28, 21, ui.cream);
-    y += 76;
+    ctx.font = "700 20px Arial";
+    let row = "";
+    y += 28;
+    for (const word of lines[1].split(" ")) {
+      if (row && ctx.measureText(row + " " + word).width > PANEL - 56) {
+        txt(row, x + 28, y, 20, ui.cream);
+        y += 24;
+        row = "";
+      }
+      row = row ? row + " " + word : word;
+    }
+    txt(row, x + 28, y, 20, ui.cream);
+    y += 48;
   }
   const next = storyDrives[s.story];
   const rows = [
@@ -327,7 +368,10 @@ function drawIsland() {
   const legend = [[ui.green, next && !drive ? "Järgmine lugu: " + next.title : "Järgmine lugu"], [ui.gold, "Praegune siht"], ["#d8303a", "Sinu auto"], [ui.line, "Teekond"]];
   legend.forEach(([tone, name], i) => {
     dot(x + 36, y + i * 28 - 5, 7, tone);
-    txt(name, x + 54, y + i * 28, 16, ui.cream, "left", 500);
+    ctx.font = "500 16px Arial";
+    ctx.textAlign = "left";
+    ctx.fillStyle = ui.cream;
+    ctx.fillText(name, x + 54, y + i * 28, PANEL - 72);
   });
   ["Klõps   märgi siht", "Rull   suumi, lohista", "R   sõida ise sihini"].forEach((t, i) => txt(t, x + 28, H - 196 + i * 26, 16, ui.soft, "left", 500));
   box(x + 28, H - 112, PANEL - 56, 38, ui.gold, 9);
@@ -340,6 +384,7 @@ function mapPress(px, py) {
   // Returns true when the side panel handled the click.
   const { W, H } = mapFrame();
   if (px < W - PANEL) return false;
+  if (px < W - PANEL + 28 || px > W - 28) return true;
   if (py > H - 112 && py < H - 74) toggleMap();
   else if (py > H - 64 && py < H - 26) {
     if (reset) {
@@ -369,28 +414,38 @@ function newGame() {
   roadside.reset();
   applyHelmet();
   yaw = velocity = boost = 0;
+  Object.assign(view, { zoom: 1, x: 550, y: 425 });
   route = [];
   waypoint = gps = null;
   until = 0;
   save();
 }
+// Use the canvas bounds just as the pointerdown handler in game.html does.
+function mapPixels(e) {
+  const r = canvas.getBoundingClientRect();
+  return [(e.clientX - r.left) * hudWidth / r.width, (e.clientY - r.top) * hudHeight / r.height];
+}
 addEventListener("wheel", (e) => {
-  if (!mapOpen || !renderer) return;
-  const px = (e.clientX / innerWidth) * hudWidth, py = (e.clientY / innerHeight) * hudHeight;
-  if (px > hudWidth - PANEL) return;
+  if (!mapOpen || !renderer || book.open || shopping || e.target !== canvas) return;
+  const [px, py] = mapPixels(e);
+  if (px >= hudWidth - PANEL) return;
+  e.preventDefault();
   const before = toLand(px, py);
-  view.zoom = Math.max(1, Math.min(6, view.zoom * Math.exp(-e.deltaY * 0.0012)));
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? hudHeight : 1;
+  view.zoom = Math.max(1, Math.min(6, view.zoom * Math.exp(-e.deltaY * unit * 0.0012)));
   const after = toLand(px, py);
   moveView(before[0] - after[0], before[1] - after[1]);
-});
+}, { passive: false });
 function moveView(dx, dy) {
-  view.x = Math.max(60, Math.min(1040, view.x + dx));
-  view.y = Math.max(30, Math.min(860, view.y + dy));
+  view.x = Math.max(0, Math.min(1100, view.x + dx));
+  view.y = Math.max(-45, Math.min(895, view.y + dy));
   if (view.zoom === 1) Object.assign(view, { x: 550, y: 425 });
 }
 addEventListener("pointermove", (e) => {
   if (!grab) return;
-  const { k } = mapFrame(), dx = ((e.clientX - grab.x) / innerWidth) * hudWidth, dy = ((e.clientY - grab.y) / innerHeight) * hudHeight;
+  if (!mapOpen || book.open || shopping) { grab = null; return; }
+  const r = canvas.getBoundingClientRect();
+  const { k } = mapFrame(), dx = ((e.clientX - grab.x) / r.width) * hudWidth, dy = ((e.clientY - grab.y) / r.height) * hudHeight;
   if (Math.hypot(dx, dy) > 6) grab.moved = true;
   if (grab.moved && view.zoom > 1) {
     moveView(-dx / k, -dy / k);
@@ -398,9 +453,14 @@ addEventListener("pointermove", (e) => {
     grab.y = e.clientY;
   }
 });
+addEventListener("pointercancel", () => { grab = null; });
+addEventListener("blur", () => { grab = null; });
 addEventListener("pointerup", (e) => {
   if (!grab) return;
   const { moved } = grab;
   grab = null;
-  if (!moved && mapOpen) setWaypoint(...toLand((e.clientX / innerWidth) * hudWidth, (e.clientY / innerHeight) * hudHeight));
+  if (moved || !mapOpen || book.open || shopping || e.button !== 0) return;
+  const [px, py] = mapPixels(e);
+  if (px < 0 || px >= hudWidth - PANEL || py < 0 || py >= hudHeight) return;
+  setWaypoint(...mapDestination(px, py));
 });
