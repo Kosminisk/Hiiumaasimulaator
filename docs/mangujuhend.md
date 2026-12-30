@@ -153,3 +153,7 @@ Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versio
 Aita Maril korraldada Kärdla Põhikoolis Hiiumaa näitus. Kümnes peatükis ootab kokku 60 ülesannet. Igas ülesandes on neli vooru, kolmandas proovid teist tegevust. Ülesannete seas on rannalindude pildistamine, kohviku tellimused, praamikauba sortimine, takistussõit, kalapüük, purjetamine, mustri kudumine, vooluringid, märgutuled, kaardipusle ja pildipaarid. Peatüki lõpetamisel saad albumisse mälestuse ja 3D-vaatesse uue kiivrivärvi.
 
 Brauser salvestab iga lõpetatud vooru. Pooleli jäänud voor algab uuesti. Enne mängufaili või arvuti vahetamist vali päevikust **Laadi varukoopia alla**. Seejärel ava uues mängus **J → Taasta failist** ja vali JSON-fail. Taastamine asendab praeguse mänguseisu pärast kinnitamist.
+
+## Selveri kassa
+
+![Kassaterminali ühendamine Kärdla Selveris](Selver.png)
