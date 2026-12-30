@@ -524,66 +524,52 @@ function resetCarMotion() {
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
   if (ride.air > 0.12) return; // No grip in the air.
-  const kit = myCar.userData.kit || { top: 36, pull: 8, base: 2.7 },
+  const spec = carSpec();
+  if (spec) return driveFourWheels(spec, turn, gas, dt);
+  const kit = myCar.userData.kit,
     rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
-    // Grip follows the wet surface even after rain stops. The pickup's
-    // all-terrain tyres recover some traction on the loose shoulder.
-    traction = kit.bike ? 1 : (1 - 0.26 * wetness.value) *
-      (rough ? Math.min(0.94, 0.78 + ((kit.grip || 1) - 1) * 0.4) : 1),
     brake = keys[" "],
-    tune = kit.bike ? 0 : s.tune || 0,
-    condition = 1 - carDamage() * .007,
-    top = condition * (kit.top * (keys.shift ? 1.39 : 1) + 2 * tune) * (rough ? 0.62 * (kit.grip || 1) : 1),
+    top = kit.top * (keys.shift ? 1.39 : 1) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
-    pull = kit.pull * (keys.shift ? 1.3 : 1) + 0.6 * tune;
+    pull = kit.pull * (keys.shift ? 1.3 : 1);
   // Opposite throttle brakes to a full stop before engaging the other
   // direction. A held handbrake must never pull a stopped vehicle backwards.
   const changing = velocity * gas < 0;
   if (brake && !changing) gas = 0;
   let force = 0;
-  if (changing) force = gas * (kit.bike ? 15 : 11.6);
-  else if (gas > 0 && !myCar.userData.kit && myCar !== islandVehicles.car) {
-    // BMWs lose pulling force at speed. Keep full throttle and upgrades useful.
-    const launch = (keys.shift ? 5.4 : 5) + 0.25 * (s.tune || 0);
-    force = Math.max(-5, Math.min(launch / (1 + speed * 0.052), (top - speed) * 1.4));
-  } else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
+  if (changing) force = gas * 15;
+  else if (gas > 0) force = pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
   else if (gas < 0) {
-    // Push two-wheelers back at walking pace; cars have a powered reverse.
-    const reverse = kit.bike ? 3 : 9;
-    force = -(kit.bike ? 4 : 6) * (1 - speed / reverse);
+    // Push two-wheelers back at walking pace.
+    force = -4 * (1 - speed / 3);
   }
   if (!gas) force -= Math.sign(velocity) * (rough ? 3 : 1.4);
   if (brake) force -= Math.sign(velocity) * 9;
-  if (kit.bike) force *= rough ? 0.8 : 1;
-  else if (changing || brake) force = Math.sign(force) * Math.min(11.6, Math.abs(force)) * traction;
-  else if (gas) force *= traction * condition;
+  force *= rough ? 0.8 : 1;
   // Damping independent of the number of physics updates in a frame.
   ride.push += (force - ride.push) * (1 - Math.exp(-dt * 7));
   const next = velocity + force * dt;
   velocity = (changing || brake || !gas) && next * velocity <= 0 ? 0 : next;
   if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
-  // The wheels turn less at speed; the tyres can only hold a certain sideways pull.
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
-  const wheel = (steerNow * (kit.bike ? 0.42 : 0.6)) / (1 + speed * 0.045),
-    // Leaving some grip for steering while braking keeps the car controllable.
-    hold = (kit.bike ? (rough ? 9 : 13) : 13 * traction * (changing ? 0.72 : 1)) * (brake ? 1.7 : 1);
+  const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
-  // The body has inertia. In a slide it answers more slowly, and gas pushes the tail further out.
-  const loose = !kit.bike && Math.abs(ride.side) > 1.8 && speed > 5;
-  if (loose && gas > 0) rate -= Math.sign(ride.side) * 0.22;
-  ride.spin += (rate - ride.spin) * Math.min(1, dt * (loose ? 4.5 : 12));
+  ride.spin += (rate - ride.spin) * Math.min(1, dt * 12);
   if (speed < 1) ride.spin = rate;
+  slideBody(dt);
+  ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
+  ride.side *= Math.exp(-dt * (brake ? 3 : 11));
+  settleSlide(dt);
+}
+function slideBody(dt) {
+  // Turning leaves some of the old direction as a slide.
   const d = ride.spin * dt, v = velocity;
   yaw += d;
   velocity = v * cos(d) + ride.side * sin(d);
   ride.side = ride.side * cos(d) - v * sin(d);
-  // Rear-wheel drive: full gas in a bend breaks the tail loose, lifting off or steering against it brings it back.
-  const kick = gas > 0 && keys.shift && Math.abs(steerNow) > 0.55 && speed > 8,
-    against = steerNow * ride.side > 0;
-  const grip = kit.bike ? (brake ? 3 : 11) : brake ? 1.2 : loose ? (against ? 4.5 : gas > 0 ? 1.9 : 3.4) : kick ? 2.6 : rough ? 4 : 7.5;
-  ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
-  ride.side *= Math.exp(-dt * grip * traction);
+}
+function settleSlide(dt) {
   if (Math.abs(ride.side) < 0.02 && Math.abs(ride.spin) < 0.01) ride.side = 0;
   driftScore(dt);
 }
@@ -675,9 +661,9 @@ function dieselSmoke(dt) {
   if (soot.wait > 0) return;
   const p = soot.pool[soot.next], { shell, outlet } = myCar.userData;
   soot.next = (soot.next + 1) % soot.pool.length;
-  soot.wait += keys.shift ? 0.045 : 0.07;
+  soot.wait += 0.06;
   p.age = 0;
-  p.density = keys.shift ? 0.88 : 0.62;
+  p.density = 0.72;
   p.dx = -sin(yaw) * 1.8 + Math.random() - 0.5;
   p.dz = cos(yaw) * 1.8 + Math.random() - 0.5;
   shell.localToWorld(p.m.position.copy(outlet));
@@ -725,7 +711,7 @@ function carHeight(dt) {
 // Two combustion pulses per revolution. The first oscillator supplies the
 // exhaust thump, the second the sharp injector clatter, the third the crank.
 function dieselSound() {
-  const now = audioCtx.currentTime, speed = Math.abs(velocity);
+  const now = audioCtx.currentTime;
   if (!engine.diesel) {
     const real = new Float32Array(33), imag = new Float32Array(33);
     for (let h = 1; h <= 32; h++) {
@@ -738,9 +724,8 @@ function dieselSound() {
     engine.notes[2][0].type = "sine";
     engine.diesel = true;
   }
-  const load = dieselThrottle() ? (keys.shift ? 1 : 0.7) : 0;
-  const gear = velocity < 0 ? 0 : speed < 8 ? 0 : speed < 15 ? 1 : speed < 23 ? 2 : speed < 33 ? 3 : 4;
-  const rpm = Math.min(4650, Math.max(880 + 540 * load, speed * [425, 246, 163, 115, 86][gear]));
+  const load = dieselThrottle() && !motor.change ? 0.9 : 0;
+  const rpm = motorRevs();
   const firing = rpm / 30;
   for (const [i, ratio] of [1, 2, 0.5].entries())
     engine.notes[i][0].frequency.setTargetAtTime(firing * ratio, now, 0.075);
@@ -776,9 +761,10 @@ function engineSound() {
       engine.filter.frequency.cancelScheduledValues(audioCtx.currentTime);
       engine.diesel = false;
     }
-    // Five gears: the note climbs, then drops on each change.
+    // The note climbs with the revs and drops on each gear change. Motorcycles have five simple gears.
     const v = Math.abs(velocity) / 10,
-      rev = craft ? 0.15 + craft.throttle * 0.85 : scooter ? Math.min(1, Math.abs(velocity) / scooter.speed) : 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72;
+      rev = craft ? 0.15 + craft.throttle * 0.85 : scooter ? Math.min(1, Math.abs(velocity) / scooter.speed)
+        : myCar.userData.kit?.bike ? 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72 : motorRevs() / 6600;
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
@@ -795,8 +781,8 @@ function suspendBody(shell, dt) {
   // Route following supplies no tyre forces. Let the body settle on autopilot.
   const loaded = !route.length && ride.air < 0.1;
   const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
-  const pitch = loaded ? ride.push * 0.0038 : 0;
-  shell.rotation.z += (lateral * 0.0055 - shell.rotation.z) * (1 - Math.exp(-dt * 7));
+  const soft = carSpec()?.soft || 1, pitch = loaded ? ride.push * 0.0042 * soft : 0;
+  shell.rotation.z += (lateral * 0.006 * soft - shell.rotation.z) * (1 - Math.exp(-dt * 7));
   shell.rotation.x += (pitch - shell.rotation.x) * (1 - Math.exp(-dt * 9));
   // Damped impulse on the sprung mass only. Wheel contact and the ramp
   // trajectory stay independent of frame rate and suspension travel.

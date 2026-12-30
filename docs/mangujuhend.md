@@ -14,7 +14,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | --- | --- |
 | W ja S | Edasi ja tagasi. Tagurdamiseks hoia S või ↓ all. Auto pidurdab esmalt hoo maha. Vabasta käsipidur. Tagurdamisel ilmub kiiruse kõrvale R. |
 | A ja D | Sõidukis pööra vasakule ja paremale. Jalgsi kolmandas isikus liigu kaamera suhtes külgedele, ka pärast hiirega vaate pööramist. Esimeses isikus pööravad A ja D vaadet nagu varem |
-| Shift | Jalgsi kiirenda sprindini; rattal vänta kiiremini, autos anna täisgaasi |
+| Shift | Jalgsi kiirenda sprindini; rattal vänta kiiremini, mootorrattal ja rolleril anna täisgaasi |
 | G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
@@ -139,8 +139,8 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Automaatsõit.** Auto ja rolleri spidomeeter näitab kiirust ka automaatsõidu ajal.
 - **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale. Autode omavaheline kokkupõrge arvestab kummagi kere pikkust, laiust ja pöördenurka. Külgriive korral ei kao kogu edasiliikumise hoog.
 - **Hüpped.** Rambi servalt läheb auto õhku ka väiksel kiirusel. Laugelt künkalt hüppamiseks võta hoogu. Rooli ja pidurda uuesti pärast maandumist.
-- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. BMW kiirendus väheneb kiiruse kasvades. Täisgaasiks hoia korraga all W ja Shift. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad iga tähe eest 10 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
-- **Triiv.** Hoia kurvis Shifti ja W-d või tõmba Tühikuga käsipidurit, siis tuleb auto taga lahti. Keera vastu, et see tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 1 €, ühe triivi eest saab kuni 10 €. Rekord on kaardil.
+- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. W on täisgaas ja käigud vahetuvad ise. Gaasi vabastades pidurdab ka mootor. Igal autol on oma võimsus, kaal ja vedu: žiguli jõuab sajani umbes 17 sekundiga, E92 5,5 sekundiga. Kruusal, rohul, liival ja vihmaga on haaret vähem ja pidurdustee pikem. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad iga tähe eest 10 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
+- **Triiv.** Keera kurvi ja tõmba hetkeks Tühikuga käsipidurit, siis tuleb auto taga lahti. Tagaveolise autoga hoiab gaas triivi, esiveoline tõmbab end gaasiga sirgeks. Keera vastu või lase gaas lahti, et auto tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 1 €, ühe triivi eest saab kuni 10 €. Rekord on kaardil.
 - **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Mootorratta tippkiirus on 90 km/h, Shiftiga ligikaudu 125 km/h. Auto mootoritäiustused kaherattalistele ei mõju. Uue mängu alguses naasevad kõik sõidukid oma algsetele kohtadele.
 - **Selver.** Kõnni uksest sisse ja vajuta E. Kohuke ja kohv annavad kiirenduse, kartulid on kartulipüssile ja parkimiskell võtab maha ühe politseitähe.
 - **Relvad.** Ragulka, kartulipüss ja veepüstol on kaardil märgiga ✦. Kartul summutis peatab ka politseiauto. Keegi viga ei saa, aga politsei võib tulla.

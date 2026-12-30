@@ -24,6 +24,7 @@ jobs:
         run: |
           python3 tests/test_game.py
           python3 tests/test_tour.py
+          python3 tests/test_driving.py
           python3 tests/test_puzzles.py
           python3 tests/test_arcade.py
           python3 tests/test_campaign.py
