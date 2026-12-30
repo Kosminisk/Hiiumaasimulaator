@@ -342,7 +342,8 @@ function craftTrouble(text, low) {
 
 // ---- Steering. Called from update() instead of walking ----
 function steerCraft(dt) {
-  const turn = +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
+  const input = +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
+  const turn = input * prefs.steering * (prefs.invert ? -1 : 1);
   if (craft.kind === "plane") flyPlane(turn, dt);
   else if (craft.kind === "boat") sailBoat(turn, dt);
   else glide(turn, dt);
@@ -672,6 +673,7 @@ function craftTick(dt) {
     return;
   }
   camera.rotation.order = "XYZ";
+  back *= prefs.distance;
   const x = c.x - sin(camYaw) * back, z = c.z + cos(camYaw) * back;
   camera.position.set(x, Math.max(base + up - (c.pitch || 0) * back * 0.35, Math.max(SEA, ground(x, z)) + 1.1), z);
   camera.lookAt(c.x + sin(camYaw) * 9, base + (c.kind === "chute" && c.open ? 1.9 : 0.6) + (c.pitch || 0) * 7, c.z - cos(camYaw) * 9);
@@ -691,12 +693,12 @@ function craftKey(k, e) {
   }
   if (mapOpen) return false;
   if (k === " " || k.startsWith("arrow")) e.preventDefault();
-  if (phone && "1234".includes(k)) return false;
+  if (phone && phoneApps().some(([key]) => key === k)) return false;
   if (["w", "a", "s", "d", "shift", " ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
     keys[k] = true;
     return true;
   }
-  if (["m", "p", "c", "f", "h", "k", "q", "f1", "tab", "escape"].includes(k)) return false;
+  if (["m", "p", "c", "f", "h", "k", "q", "y", "f1", "tab", "escape"].includes(k)) return false;
   if (e.repeat) return true;
   if (k === "g") leaveCraft();
   if (k === "x" && errand) endErrand("Töö katkestatud");

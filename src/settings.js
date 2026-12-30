@@ -67,7 +67,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       setWeatherMode(prefs.weather);
       atmosphereTick(0);
     }
-    if (id === "distance" || !id) {
+    // A craft uses its own eye point and altitude. Leave its frozen pose
+    // intact while changing the on-foot camera in the pause menu.
+    if (!craft && (id === "distance" || !id)) {
       animatePlayer(0);
       scene.userData.sky?.position.copy(camera.position);
     }

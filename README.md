@@ -1,8 +1,10 @@
 # Hiiumaa simulaator 3D
 
+**Katseversioon.** Siin on koos ilma, seadete, lennuki ja mootorpaatide muudatused. Ametliku mängu leiad [põhiharust](https://github.com/Kosminisk/Hiiumaasimulaator/tree/main).
+
 Avasta Hiiumaad ratta, hobuse või autoga. Alusta Kärdla Selveri juurest, päästa poe külmikud ja proovi Heltermaa sprinti. Autoga saad hüpata ka teeäärsetelt rampidelt.
 
-[Laadi alla brauserimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html) · [Windows x64](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe) · [Mängujuhend](docs/mangujuhend.md)
+[Laadi alla brauserimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/codex/saareproov/Hiiumaa.html) · [Windows x64](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/codex/saareproov/Hiiumaa.exe) · [Mängujuhend](docs/mangujuhend.md)
 
 Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…**. Ava salvestatud `Hiiumaa.html` arvutis. Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 

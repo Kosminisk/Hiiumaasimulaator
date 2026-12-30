@@ -3,7 +3,7 @@
 let firstPerson = false, crouchAmount = 0;
 const eyeLook = { id: null, azimuth: 0, pitch: 0 };
 function isCrouching() {
-  return !!(renderer && keys.u && s.foot && !s.car && !s.scooter &&
+  return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
     !mapOpen && !s.jail && !intro && !shopping && !shop.open && !book.open && !hop);
 }
 function useEyeView() {
