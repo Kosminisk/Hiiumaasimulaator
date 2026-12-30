@@ -12,7 +12,11 @@ GitHub-hosted Windows VMs. It neither publishes nor modifies a release.
   profile in use. This is not a machine with WebView2 absent.
 - Silent Inno lifecycle: both desktop shortcut settings, the Start menu,
   installed EXE and licenses, removal, and an unchanged mock save.
-  This does not cover the interactive wizard or its uninstall prompt.
+- Normal wizard probe: after the silent check, uses exact controls in
+  the owned installer/uninstaller process tree, declines removal of the
+  dummy save, and requires visible confirmation. If the hosted desktop
+  cannot expose these controls, the probe fails rather than passing by
+  using command-line silent mode.
 
 Before release, on disposable Windows test profiles:
 

@@ -5,6 +5,7 @@ on:
       - .github/workflows/windows-qa.yml
       - tests/test_windows_launcher.ps1
       - tests/test_windows_install_lifecycle.ps1
+      - tests/test_windows_installer_wizard.ps1
       - launcher.zig
       - Hiiumaa.exe
       - tools/installer.iss
@@ -36,7 +37,7 @@ jobs:
           if-no-files-found: warn
 
   installer:
-    name: Per-user installer (silent)
+    name: Per-user installer (isolated)
     runs-on: windows-latest
     timeout-minutes: 12
     steps:
@@ -46,9 +47,12 @@ jobs:
       - name: Compile setup, install and uninstall in isolation
         shell: pwsh
         run: ./tests/test_windows_install_lifecycle.ps1
+      - name: Navigate the normal install and uninstall wizards
+        shell: pwsh
+        run: ./tests/test_windows_installer_wizard.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: windows-qa-installer-silent
+          name: windows-qa-installer
           path: ${{ runner.temp }}/hiiumaa-windows-qa-report
           if-no-files-found: warn

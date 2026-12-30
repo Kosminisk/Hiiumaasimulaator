@@ -66,6 +66,9 @@ $result = [ordered]@{
     mode = $Mode
     case = 'Unicode and space in EXE and local data paths; not an account-name test'
     browser = $null
+    defaultHtmlHandler = $null
+    mainWindow = $null
+    exitedBeforeClose = $false
     webview = $false
     launcherDpi = $null
     extractedHtmlMatches = $false
@@ -73,6 +76,12 @@ $result = [ordered]@{
     passed = $false
 }
 
+$choice = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.html\UserChoice' -ErrorAction SilentlyContinue
+if ($choice.ProgId) { $result.defaultHtmlHandler = $choice.ProgId }
+else {
+    $assoc = Get-Item -LiteralPath 'Registry::HKEY_CLASSES_ROOT\.html' -ErrorAction SilentlyContinue
+    if ($assoc) { $result.defaultHtmlHandler = $assoc.GetValue('') }
+}
 $proc = [System.Diagnostics.Process]::Start($start)
 try {
     $timer = [System.Diagnostics.Stopwatch]::StartNew()
@@ -91,6 +100,9 @@ try {
         Start-Sleep -Milliseconds 250
     } while ($timer.Elapsed.TotalSeconds -lt 55)
 
+    $result.exitedBeforeClose = $proc.HasExited
+    $result.mainWindow = $proc.MainWindowTitle
+    if ($proc.HasExited) { $result.exitCode = $proc.ExitCode }
     $result.extractedHtmlMatches = (Test-Path -LiteralPath $game) -and (
         (Get-FileHash -LiteralPath $game).Hash -eq (Get-FileHash -LiteralPath (Join-Path $root 'Hiiumaa.html')).Hash
     )
@@ -114,8 +126,14 @@ try {
     $result.exitCode = $proc.ExitCode
     if ($result.exitCode) { throw "Nonzero launcher exit code: $($result.exitCode)" }
     $result.passed = $true
+} catch {
+    Write-Output "::error title=Launcher smoke observation::Mode=$Mode; exited=$($result.exitedBeforeClose); exit=$($result.exitCode); WebView=$($result.webview); matching browser=$($result.browser); default HTML handler=$($result.defaultHtmlHandler); window=$($result.mainWindow); exact HTML=$($result.extractedHtmlMatches)"
+    throw
 } finally {
     $result | ConvertTo-Json | Tee-Object -FilePath (Join-Path $report 'launcher.json')
+    if ($env:GITHUB_STEP_SUMMARY) {
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Launcher ${Mode}: pass=$($result.passed), window DPI=$($result.launcherDpi), matching browser=$($result.browser), WebView=$($result.webview)."
+    }
     if (-not $proc.HasExited) { $proc.Kill() }
     $proc.Dispose()
 }
