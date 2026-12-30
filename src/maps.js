@@ -87,7 +87,7 @@ function atlas() {
     add("Kärdla vangla", [jailhouse[0], jailhouse[1] + 20], "Teenus", "Siia satub, kes politsei eest liiga kaugele jookseb", "#4b5960", "V", { eye: [...jailhouse, 40, 15] });
     for (const one of landmarks) add(one.name, one.at, one.kind === "Transport" ? "Transport" : "Vaatamist", one.note, one.kind === "Transport" ? "#2f7fa5" : "#8a5fb0", one.icon, { near: true });
     for (const one of sights) add(one.name, one.at, "Vaatamist", "Eriline koht. Esimene külastus toob 5 €", one.tone, one.icon, { near: true });
-    for (const [name, x, z] of villages) add(name, [x, z], "Küla", "Hiiumaa küla", "#7b8a8f", "", { village: true });
+    for (const [name, x, z] of villages) add(name, [x, z], "Küla", "Hiiumaa küla", "#7b8a8f", "", { village: true, eye: [x, z, 28, 17] });
   }
   return atlasList;
 }
@@ -177,16 +177,17 @@ function mapKey(e) {
     if (k !== "/") return false;
     e.preventDefault();
     finder.open = true;
+    finder.first = 0;
     return true;
   }
   if (k === "Tab" || e.ctrlKey || e.metaKey || e.altKey) return false;
   e.preventDefault();
   if (k === "Escape") Object.assign(finder, { open: false, text: "", kind: "" });
-  else if (k === "Backspace") finder.text = finder.text.slice(0, -1);
+  else if (k === "Backspace") Object.assign(finder, { text: finder.text.slice(0, -1), first: 0 });
   else if (k === "Enter") {
     const [first] = results();
     if (first) pickPlace(first);
-  } else if (k.length === 1 && finder.text.length < 24) finder.text += k;
+  } else if (k.length === 1 && finder.text.length < 24) Object.assign(finder, { text: finder.text + k, first: 0 });
   return true;
 }
 function mapPress(px, py) {
@@ -226,8 +227,9 @@ addEventListener("wheel", (e) => {
   if (mapBusy() || e.target !== canvas) return;
   e.preventDefault();
   const [px, py] = mapPixels(e), unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? hudHeight : 1;
-  if (px < PANEL) finder.first = Math.max(0, finder.first + Math.sign(e.deltaY));
-  else zoomMap(Math.exp(-e.deltaY * unit * 0.0012), px, py);
+  if (px >= PANEL) return zoomMap(Math.exp(-e.deltaY * unit * 0.0012), px, py);
+  const list = finder.open || !finder.pick ? finder : finder.goal === finder.pick && finder.route;
+  if (list) list.first = Math.max(0, list.first + Math.sign(e.deltaY));
 }, { passive: false });
 addEventListener("pointermove", (e) => {
   if (!grab) return;
@@ -299,13 +301,16 @@ function directions() {
   for (let d = 16; d < total - 16; d += 4) {
     const [a, b, c] = [point(d - 15), point(d), point(d + 15)];
     const turn = Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]));
-    if (Math.abs(turn) < 0.85 || d - last < 34) continue;
+    if (Math.abs(turn) < 0.85 || d - last < (last ? 46 : 34)) continue;
     const n = roadNumber(...c);
     steps.push([d - last, (turn > 0 ? "Pööra paremale" : "Pööra vasakule") + (n ? ", tee " + n : ""), turn > 0 ? 1 : -1]);
-    last = d + 12;
+    last = d;
   }
   steps.push([total - last, "Oled kohal", 0]);
-  return (finder.route = { from: gps, total, steps });
+  // GPS refreshes every four seconds, even while the player reads the map.
+  const prev = finder.route;
+  const first = prev && prev.x === s.x && prev.y === s.y && prev.from.goal[0] === gps.goal[0] && prev.from.goal[1] === gps.goal[1] ? prev.first : 0;
+  return (finder.route = { from: gps, total, steps, first, x: s.x, y: s.y });
 }
 
 // ---- Picture of a place ----
@@ -597,9 +602,7 @@ function mapPanel(H) {
     x += wide + 7;
   }
   const y = 134;
-  if (finder.open || finder.text || finder.kind) {
-    if (!finder.pick) return placeList(pad, y, w, H);
-  }
+  if (finder.open || (!finder.pick && (finder.text || finder.kind))) return placeList(pad, y, w, H);
   if (finder.pick) placeCard(finder.pick, pad, y, w, H);
   else overview(pad, y, w, H);
   mapButton(pad, H - 58, w, 40, "Tagasi mängu   M", toggleMap, { tone: "#26343a", color: "#fff", r: 10 });
@@ -649,9 +652,11 @@ function placeCard(p, x, y, w, H) {
   });
   y += 78;
   txt("Teekond " + km(here.total), x, y + 4, 16, sheetTone.ink, "left", 800);
+  const room = Math.floor((H - 76 - y - 18) / 42), count = here.steps.length;
+  here.first = Math.max(0, Math.min(here.first, count - room));
+  if (count > room) txt(`Keri  ${here.first + 1}–${here.first + room} / ${count}`, x + w, y + 4, 14, sheetTone.soft, "right", 600);
   y += 18;
-  const room = Math.floor((H - 76 - y) / 42), steps = here.steps.length > room ? [...here.steps.slice(0, room - 1), here.steps.at(-1)] : here.steps;
-  steps.forEach(([d, text, side], i) => {
+  here.steps.slice(here.first, here.first + room).forEach(([d, text, side], i) => {
     const t = y + i * 42;
     dot(x + 14, t + 19, 13, side ? "#eef1f1" : "#d93025");
     if (side) {

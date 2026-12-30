@@ -1648,7 +1648,7 @@ THE SOFTWARE.
     window.onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {
-      if (shopping || bmwOpen || wardrobeOpen || e.button !== 0) return;
+      if (shopping || bmwOpen || wardrobeOpen || e.button !== 0 || (!renderer && s.jail)) return;
       const r = canvas.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1440) / r.width,
         y = ((e.clientY - r.top) * 940) / r.height;
@@ -1657,6 +1657,7 @@ THE SOFTWARE.
         return;
       }
       if (renderer) {
+        if (e.button !== 0) return;
         const px = (x * hudWidth) / 1440,
           py = (y * hudHeight) / 940;
         if (!mapPress(px, py)) grab = { x: e.clientX, y: e.clientY };
@@ -1779,6 +1780,14 @@ function blocked(x, z) {
   return obstacles.some(
     ([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d,
   ) || (s.car && inShop(x, z));
+}
+// Old saves can predate a building. Move only obstructed land positions.
+function savedPosition(x, z) {
+  if (dryGround(x, z) && blocked(x, z)) {
+    const [a, b] = clearSpot(x, z, 0, 0.6);
+    if (!blocked(a, b)) return [a, b];
+  }
+  return [x, z];
 }
 const segments = [];
 for (const road of roads)
@@ -1975,7 +1984,7 @@ function collect() {
 }
 let boost = 0;
 function navigate() {
-  if (race) return;
+  if (race || s.jail) return;
   const mark = renderer && wayGoal();
   if (mark) {
     go(...mark);
@@ -2019,6 +2028,10 @@ function hudClick(x, y) {
   if (race) return;
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
+  if (s.jail) {
+    if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+    return;
+  }
   if (intro) return skipIntro();
   if (shopClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
@@ -2259,6 +2272,7 @@ function setupWorld() {
     if (blocked(x, z)) safe[k] = 0;
     else onRoad[k] = nearRoad(x, z, 3.8) ? 1 : 0;
   }
+  [s.x, s.y] = savedPosition(s.x, s.y);
   if (blocked(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
@@ -5443,20 +5457,26 @@ function makePrison() {
 function shutCage(shut) {
   prison.bars[2] = shut ? 2.3 : -1;
 }
-function sendToJail(level) {
-  s.jail = 20 + level * 15;
-  s.foot = true;
+// Restore the cell before the first movement and camera updates.
+function restorePrison() {
+  shutCage(!!s.jail);
+  prison.saw = prison.alarm = 0;
+  if (!s.jail) return;
+  s.foot = !!renderer;
   s.car = s.ride = s.scooter = false;
-  [s.x, s.y] = myCell;
   yaw = camYaw = pi;
+  cameraHeight = null;
   velocity = 0;
   route = [];
-  keys = {};
-  waypoint = gps = armed = cameraHeight = null;
   phone = false;
-  prison.saw = 0;
+  keys = {};
+}
+function sendToJail(level) {
+  s.jail = 20 + level * 15;
+  [s.x, s.y] = myCell;
+  restorePrison();
+  waypoint = gps = armed = null;
   officer.off = true;
-  shutCage(true);
   banner = { top: "Vangla", low: "Oota, maksa või põgene", until: clock + 4 };
   say("Valvur • Tere tulemast Kärdla vanglasse!");
   save();
@@ -5471,7 +5491,7 @@ function leaveJail(text) {
   save();
 }
 function jailKey(k, e) {
-  if (mapOpen) return false;
+  if (renderer && mapOpen) return false;
   if ("wasde".includes(k) || k.startsWith("arrow")) keys[k] = true;
   if (e.repeat) return true;
   if (k === "1") {
@@ -5486,12 +5506,11 @@ function jailKey(k, e) {
 function updatePrison(dt) {
   const [x, z] = jailhouse, alarm = prison.alarm > clock, near = dist(x, z) < 170;
   if (s.jail) {
-    if (prison.bars[2] < 0) shutCage(true); // After a reload.
     s.jail = Math.max(0, s.jail - dt);
     route = [];
     s.x = Math.max(myCell[0] - 1.7, Math.min(myCell[0] + 1.7, s.x));
     s.y = Math.max(myCell[1] - 2.2, Math.min(myCell[1] + 2.2, s.y));
-    if (keys.e) {
+    if (renderer && keys.e) {
       const before = Math.floor(prison.saw * 4);
       prison.saw += dt;
       if (Math.floor(prison.saw * 4) > before) gadgetSound("water");
@@ -5504,19 +5523,20 @@ function updatePrison(dt) {
       save();
     } else if (!s.jail) leaveJail("Valvur • Vaba! Ära enam tagasi tule.");
   }
-  if (!near) return;
+  if (!renderer || !near) return;
   const slide = (m, to, speed) => (m.position.x += (to - m.position.x) * Math.min(1, dt * speed));
   slide(prison.cage, myCell[0] + (s.jail ? 0 : 3.9), 3);
   slide(prison.door, x + (!s.jail && dist(x, z + 17) < 13 ? 6.6 : 0), alarm ? 1.6 : 3);
   prison.lamps.forEach((m, i) => m.material.color.setHex(alarm && Math.floor(clock * 5 + i) % 2 ? 0xff2a1a : 0xfff0c8));
 }
 function drawJail(W, H) {
-  if (!s.jail || mapOpen) return;
+  if (!s.jail || (renderer && mapOpen)) return;
   const x = W / 2 - 230, y = H - 232;
   sheet(x, y, 460, 148);
   txt("VANGLA", x + 24, y + 38, 22, ui.gold, "left", 900);
-  txt("0:" + String(Math.ceil(s.jail)).padStart(2, "0"), x + 436, y + 40, 28, ui.cream, "right", 900);
-  [["E", "Hoia all: saagi trellid läbi"], ["1", "Maksa kautsjon " + bail + " €"]].forEach(([key, text], i) => {
+  txt(clockText(Math.ceil(s.jail)), x + 436, y + 40, 28, ui.cream, "right", 900);
+  const action = renderer ? ["E", "Hoia all, et trellid läbi saagida"] : ["…", "Oota, kuni aeg saab täis"];
+  [action, ["1", "Maksa kautsjon " + bail + " €"]].forEach(([key, text], i) => {
     box(x + 24, y + 54 + i * 36, 28, 28, ui.cream, 7);
     txt(key, x + 38, y + 75 + i * 36, 18, ui.solid, "center", 900);
     txt(text, x + 64, y + 75 + i * 36, 19, ui.cream, "left", 600);
@@ -5748,7 +5768,7 @@ function e36(colour, plate) {
     });
   pane(0, -0.12, clearGlass, -1, 1, 0, 1);
   pane(1, 0.11, clearGlass, -1, 1, 0, 1);
-  const room = { belt: 0.94, roof: 1.34, dash: -0.6, front: 0.2, rear: 0.94, back: 1.4, w: 0.68 };
+  const room = { belt: 0.94, roof: 1.34, dash: -0.6, front: 0.2, rear: 0.78, back: 1.4, w: 0.68 };
   carInterior(shell, room);
   for (const [t, bow] of [[0, -0.12], [1, 0.11]]) {
     pane(t, bow, paint, -1, -0.91, 0, 1, 0.006);
@@ -5913,7 +5933,7 @@ function e36(colour, plate) {
     }),
   );
   contact(car, 2.15, 4.9, 0.85);
-  car.userData = { wheels: wheelSet, shell, look: [colour, plate], driver: carDriver(car, room, plate.charCodeAt(0) + plate.length) };
+  car.userData = { wheels: wheelSet, shell, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(0) + plate.length) };
   scene.add(car);
   return car;
 }
@@ -6481,8 +6501,9 @@ function plainCar(colour, plate, k) {
     return [x * w, y + 0.05 * Math.sqrt(Math.max(0, 1 - x ** 4)) * Math.sqrt(sin(Math.max(0.02, Math.min(0.98, u)) * pi)), z + mix(-0.1, 0.07, u) * (1 - x * x)];
   });
   const room = { belt, roof: k.roof, dash: cab[0] + (k.blind ? 0.42 : 0.24), w: W * 0.8, back: k.blind ? 0.1 : cab[3] - 0.16 };
-  room.front = room.dash + 0.82;
-  room.rear = k.blind || k.bed ? null : room.front + 0.74;
+  // Keep the driver in the front window and the rear headrests under the roof.
+  room.front = Math.min(room.dash + 0.82, side(1, k.glass[0][1], 0.6)[2] - 0.05);
+  room.rear = k.blind || k.bed ? null : Math.min(room.front + 0.74, cab[2] - 0.16);
   carInterior(shell, room);
   if (k.blind) model(shell, cube, P.trim, 0, (belt + k.roof) / 2, room.front + 0.3, W * 1.62, k.roof - belt - 0.08, 0.03);
   const skinAt = (a, z) => [a * flank(z, deck(z)), deck(z) - 0.03 + 0.03 * Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 6)) + (1 - a * a) * 0.022, z];
@@ -6521,8 +6542,9 @@ function plainCar(colour, plate, k) {
       // Dark housing, chrome bowl and bulb behind a clear cover.
       const unit = new T.Group();
       shell.add(unit);
-      unit.position.set(f * (x - 0.075), lampY, -L - 0.028);
-      unit.rotation.y = f * 0.24;
+      // Follow the bowed nose so the inner bulb stays ahead of the paint.
+      unit.position.set(f * (x - 0.095), lampY, -L - 0.08);
+      unit.rotation.y = f * -0.15;
       model(unit, rounded(0.37, 0.2, 0.04, 0.07), P.dark, 0, 0, 0.012);
       model(unit, round, P.chrome, f * -0.05, 0, -0.012, 0.085, 0.085, 0.025);
       model(unit, round, P.lamp, f * -0.05, 0, -0.03, 0.05, 0.05, 0.018);
@@ -6530,10 +6552,12 @@ function plainCar(colour, plate, k) {
       model(unit, rounded(0.37, 0.2, 0.012, 0.07), cabinTone.lens, 0, 0, -0.045);
     }
     model(shell, rounded(0.08, 0.14, 0.03, 0.02), P.amber, f * (W * 0.98 - (k.square ? 0.075 : 0.085)), lampY, -L + (k.square ? 0.005 : 0.02)).rotation.y = f * -0.6;
-    model(shell, rounded(k.blind || k.bed ? 0.13 : 0.3, k.blind || k.bed ? 0.32 : 0.15, 0.03, 0.02), P.red, f * (W * (k.blind || k.bed ? 0.87 : 0.74)), tailY, L + 0.028).rotation.y = f * 0.12;
+    const tailZ = L + (k.square ? 0.04 : k.blind || k.bed ? 0.05 : 0.07);
+    model(shell, rounded(k.blind || k.bed ? 0.13 : 0.3, k.blind || k.bed ? 0.32 : 0.15, 0.03, 0.02), P.red, f * (W * (k.blind || k.bed ? 0.87 : 0.74)), tailY, tailZ).rotation.y = f * 0.12;
     // Indicator and reversing light share the red cluster.
-    if (k.blind || k.bed) for (const [d, tone] of [[0.09, P.amber], [-0.1, P.white]]) model(shell, rounded(0.1, 0.07, 0.03, 0.012), tone, f * W * 0.87, tailY + d, L + 0.036).rotation.y = f * 0.12;
-    else for (const [d, tone] of [[0.09, P.amber], [-0.09, P.white]]) model(shell, rounded(0.075, 0.11, 0.03, 0.012), tone, f * (W * 0.74 + d), tailY, L + 0.036).rotation.y = f * 0.12;
+    if (k.blind || k.bed) for (const [d, tone] of [[0.09, P.amber], [-0.1, P.white]]) model(shell, rounded(0.1, 0.07, 0.03, 0.012), tone, f * W * 0.87, tailY + d, tailZ + 0.016).rotation.y = f * 0.12;
+    else for (const [d, tone] of [[0.09, P.amber], [-0.09, P.white]]) model(shell, rounded(0.075, 0.11, 0.03, 0.012), tone, f * (W * 0.74 + d), tailY, tailZ + 0.016 - d * 0.12).rotation.y = f * 0.12;
+    bone(shell, P.trim, [f * W * 0.89, belt - 0.02, cab[0] + 0.3], [f * (W + 0.08), belt + 0.09, cab[0] + 0.3], 0.027);
     model(shell, rounded(0.14, k.blind ? 0.22 : 0.1, 0.005, 0.03), P.chrome, f * (W + 0.1), belt + 0.1, cab[0] + 0.343);
     model(shell, rounded(0.17, k.blind ? 0.26 : 0.13, 0.07, 0.04), k.square ? P.chrome : P.trim, f * (W + 0.1), belt + 0.1, cab[0] + 0.3);
     for (const [a, b] of k.glass.slice(0, 2)) {
@@ -6580,7 +6604,7 @@ function plainCar(colour, plate, k) {
     return { steer: z < 0 ? steer : null, wheel: k.square || k.blind ? plainWheel(steer, R, f) : alloyWheel(steer, R, f, k.bed ? 0.13 : 0.105, k.bed ? 6 : 8) };
   }));
   contact(car, W * 2.5, L * 2.25, 0.85);
-  car.userData = { wheels, shell, driver: carDriver(car, room, plate.charCodeAt(1) + plate.length) };
+  car.userData = { wheels, shell, driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;
@@ -6717,9 +6741,13 @@ function carInterior(shell, c) {
   model(shell, rounded(c.w * 1.96, 0.13, 0.3, 0.05), plastic, 0, c.belt + 0.035, c.dash + 0.06);
   model(shell, rounded(0.32, 0.09, 0.16, 0.035), plastic, -c.w * 0.5, c.belt + 0.1, c.dash + 0.1);
   model(shell, rounded(0.2, 0.07, 0.03, 0.015), carParts.dark, 0, c.belt + 0.09, c.dash + 0.2);
-  const wheel = model(shell, new T.TorusGeometry(0.175, 0.016, 8, 26), carParts.dark, -c.w * 0.5, at + 0.045, c.dash + 0.36);
+  c.wheelZ = Math.min(c.dash + 0.36, c.front - 0.32);
+  const wheel = model(shell, new T.TorusGeometry(0.175, 0.016, 8, 26), carParts.dark, -c.w * 0.5, at + 0.045, c.wheelZ);
   wheel.rotation.x = -0.45;
-  bone(shell, plastic, [-c.w * 0.5, at, c.dash + 0.34], [-c.w * 0.5, at - 0.06, c.dash + 0.12], 0.03);
+  model(wheel, cube, plastic, 0, 0, 0, 0.35, 0.032, 0.025);
+  model(wheel, cube, plastic, 0, -0.09, 0, 0.04, 0.17, 0.025);
+  model(wheel, round, carParts.dark, 0, 0, 0, 0.078, 0.052, 0.035);
+  bone(shell, plastic, [-c.w * 0.5, at + 0.045, c.wheelZ], [-c.w * 0.5, c.belt + 0.055, c.dash + 0.12], 0.03);
   for (const z of c.rear ? [c.front, c.rear] : [c.front])
     for (const f of [-1, 1]) {
       const back = model(shell, rounded(0.44, 0.34 + lift, 0.09, 0.09), cloth, f * c.w * 0.5, c.belt + 0.06 + lift / 2, z + 0.06);
@@ -6730,16 +6758,16 @@ function carInterior(shell, c) {
     }
   if (c.roof - c.belt < 0.75) model(shell, rounded(0.2, 0.05, 0.025, 0.02), plastic, 0, c.roof - 0.1, c.dash + 0.52);
 }
-function carDriver(car, c, look = 0) {
+function carDriver(shell, c, look = 0) {
   // Head, shoulders and arms on the wheel. Hidden while the car is parked.
   const coat = [0x33506b, 0x6b3a32, 0x4a5a3c, 0x2b2f36][look % 4], hair = [0x3a2a1e, 0x8a6a3f, 0x1d1a18, 0x9a9590][(look * 3) % 4], tan = 0xd09a78;
   const g = new T.Group(), lift = Math.max(0, (c.roof - c.belt - 0.4) * 0.5);
-  car.add(g);
+  shell.add(g);
   g.position.set(-c.w * 0.5, c.belt + lift, c.front - 0.05);
-  const far = c.dash + 0.38 - c.front + 0.05;
-  flesh(g, sculpt("driver" + coat + hair + far.toFixed(2), 0.017, () => [
+  const far = c.wheelZ + 0.02 - g.position.z, torso = Math.max(0.16, lift);
+  flesh(g, sculpt("driver" + coat + hair + far.toFixed(2) + ":" + torso.toFixed(2), 0.017, () => [
     [coat, [-0.16, 0.04, 0], [0.16, 0.04, 0], 0.075, 0.075, 0.05],
-    [coat, [0, 0, 0], [0, -0.16, -0.01], 0.15, 0.16, 0.05, 0.8, 1.15],
+    [coat, [0, 0, 0], [0, -torso, -0.01], 0.15, 0.16, 0.05, 0.8, 1.15],
     [tan, [0, 0.09, 0], [0, 0.16, -0.01], 0.048, 0.048, 0.03],
     [tan, [0, 0.21, -0.015], [0, 0.25, -0.01], 0.07, 0.078, 0.03, 1.15],
     [hair, [0, 0.285, 0.012], [0, 0.235, 0.05], 0.079, 0.072, 0.01, 1.1],
@@ -10615,7 +10643,7 @@ function hud() {
   }
   if (shopping) return shopHud(W,H);
   // Goal, top left.
-  const lines = taskLines();
+  const lines = s.jail ? null : taskLines();
   if (lines) {
     shade(lines[0], 30, 50, 17, ui.gold);
     shade(lines[1], 30, 82, 26, ui.cream);
@@ -10637,7 +10665,7 @@ function hud() {
     for (let i = 0; i < 3; i++)
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
-  if (!race) {
+  if (!race && !s.jail) {
     shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
@@ -10685,7 +10713,7 @@ function hud() {
     shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
-  prompts(W, H);
+  if (!s.jail) prompts(W, H);
   drawJail(W, H);
   drawBubble(W, H);
   if (clock < until || clock < boost) {
@@ -10751,7 +10779,7 @@ function newGame() {
   selection=0;
   s = state();
   if (renderer) wearOutfit();
-  shutCage(false);
+  restorePrison();
   finder.pick = finder.goal = null;
   roadside.reset();
   applyHelmet();
@@ -10852,7 +10880,7 @@ function atlas() {
     add("Kärdla vangla", [jailhouse[0], jailhouse[1] + 20], "Teenus", "Siia satub, kes politsei eest liiga kaugele jookseb", "#4b5960", "V", { eye: [...jailhouse, 40, 15] });
     for (const one of landmarks) add(one.name, one.at, one.kind === "Transport" ? "Transport" : "Vaatamist", one.note, one.kind === "Transport" ? "#2f7fa5" : "#8a5fb0", one.icon, { near: true });
     for (const one of sights) add(one.name, one.at, "Vaatamist", "Eriline koht. Esimene külastus toob 5 €", one.tone, one.icon, { near: true });
-    for (const [name, x, z] of villages) add(name, [x, z], "Küla", "Hiiumaa küla", "#7b8a8f", "", { village: true });
+    for (const [name, x, z] of villages) add(name, [x, z], "Küla", "Hiiumaa küla", "#7b8a8f", "", { village: true, eye: [x, z, 28, 17] });
   }
   return atlasList;
 }
@@ -10942,16 +10970,17 @@ function mapKey(e) {
     if (k !== "/") return false;
     e.preventDefault();
     finder.open = true;
+    finder.first = 0;
     return true;
   }
   if (k === "Tab" || e.ctrlKey || e.metaKey || e.altKey) return false;
   e.preventDefault();
   if (k === "Escape") Object.assign(finder, { open: false, text: "", kind: "" });
-  else if (k === "Backspace") finder.text = finder.text.slice(0, -1);
+  else if (k === "Backspace") Object.assign(finder, { text: finder.text.slice(0, -1), first: 0 });
   else if (k === "Enter") {
     const [first] = results();
     if (first) pickPlace(first);
-  } else if (k.length === 1 && finder.text.length < 24) finder.text += k;
+  } else if (k.length === 1 && finder.text.length < 24) Object.assign(finder, { text: finder.text + k, first: 0 });
   return true;
 }
 function mapPress(px, py) {
@@ -10991,8 +11020,9 @@ addEventListener("wheel", (e) => {
   if (mapBusy() || e.target !== canvas) return;
   e.preventDefault();
   const [px, py] = mapPixels(e), unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? hudHeight : 1;
-  if (px < PANEL) finder.first = Math.max(0, finder.first + Math.sign(e.deltaY));
-  else zoomMap(Math.exp(-e.deltaY * unit * 0.0012), px, py);
+  if (px >= PANEL) return zoomMap(Math.exp(-e.deltaY * unit * 0.0012), px, py);
+  const list = finder.open || !finder.pick ? finder : finder.goal === finder.pick && finder.route;
+  if (list) list.first = Math.max(0, list.first + Math.sign(e.deltaY));
 }, { passive: false });
 addEventListener("pointermove", (e) => {
   if (!grab) return;
@@ -11064,13 +11094,16 @@ function directions() {
   for (let d = 16; d < total - 16; d += 4) {
     const [a, b, c] = [point(d - 15), point(d), point(d + 15)];
     const turn = Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]));
-    if (Math.abs(turn) < 0.85 || d - last < 34) continue;
+    if (Math.abs(turn) < 0.85 || d - last < (last ? 46 : 34)) continue;
     const n = roadNumber(...c);
     steps.push([d - last, (turn > 0 ? "Pööra paremale" : "Pööra vasakule") + (n ? ", tee " + n : ""), turn > 0 ? 1 : -1]);
-    last = d + 12;
+    last = d;
   }
   steps.push([total - last, "Oled kohal", 0]);
-  return (finder.route = { from: gps, total, steps });
+  // GPS refreshes every four seconds, even while the player reads the map.
+  const prev = finder.route;
+  const first = prev && prev.x === s.x && prev.y === s.y && prev.from.goal[0] === gps.goal[0] && prev.from.goal[1] === gps.goal[1] ? prev.first : 0;
+  return (finder.route = { from: gps, total, steps, first, x: s.x, y: s.y });
 }
 
 // ---- Picture of a place ----
@@ -11362,9 +11395,7 @@ function mapPanel(H) {
     x += wide + 7;
   }
   const y = 134;
-  if (finder.open || finder.text || finder.kind) {
-    if (!finder.pick) return placeList(pad, y, w, H);
-  }
+  if (finder.open || (!finder.pick && (finder.text || finder.kind))) return placeList(pad, y, w, H);
   if (finder.pick) placeCard(finder.pick, pad, y, w, H);
   else overview(pad, y, w, H);
   mapButton(pad, H - 58, w, 40, "Tagasi mängu   M", toggleMap, { tone: "#26343a", color: "#fff", r: 10 });
@@ -11414,9 +11445,11 @@ function placeCard(p, x, y, w, H) {
   });
   y += 78;
   txt("Teekond " + km(here.total), x, y + 4, 16, sheetTone.ink, "left", 800);
+  const room = Math.floor((H - 76 - y - 18) / 42), count = here.steps.length;
+  here.first = Math.max(0, Math.min(here.first, count - room));
+  if (count > room) txt(`Keri  ${here.first + 1}–${here.first + room} / ${count}`, x + w, y + 4, 14, sheetTone.soft, "right", 600);
   y += 18;
-  const room = Math.floor((H - 76 - y) / 42), steps = here.steps.length > room ? [...here.steps.slice(0, room - 1), here.steps.at(-1)] : here.steps;
-  steps.forEach(([d, text, side], i) => {
+  here.steps.slice(here.first, here.first + room).forEach(([d, text, side], i) => {
     const t = y + i * 42;
     dot(x + 14, t + 19, 13, side ? "#eef1f1" : "#d93025");
     if (side) {
@@ -13711,8 +13744,7 @@ function validateAlbum(data) {
     data.version !== 1 ||
     !number(g.x, 1100) ||
     !number(g.y, 900) ||
-    !inside(g.x, g.y) ||
-    blocked(g.x, g.y) ||
+    !dryGround(g.x, g.y) ||
     !integer(g.stage, 5) ||
     !number(g.power, 100) ||
     typeof g.ride !== "boolean" ||
@@ -13729,7 +13761,9 @@ function validateAlbum(data) {
     (g.stage !== 5 && (p.task || p.round))
   )
     throw Error();
-  const { x, y, stage, power, ride, distance, seen, gems } = g;
+  const [x, y] = savedPosition(g.x, g.y);
+  if (blocked(x, y)) throw Error();
+  const { stage, power, ride, distance, seen, gems } = g;
   const { task, round, seconds, finished, paint } = p;
   return {
     x,
@@ -13771,6 +13805,7 @@ function importAlbum() {
             clearPolice();
             s = candidate;
             if (renderer) wearOutfit();
+            restorePrison();
             boost = 0;
             until = 0;
             applyHelmet();
@@ -14392,6 +14427,7 @@ const { setupAtmosphere, atmosphereTick, islandTime } = (() => {
     setupWorld();
     if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
     if (!renderer) s.scooter = s.car = s.foot = false;
+    restorePrison();
     applyHelmet();
     let last = 0;
     function frame(ms) {
@@ -14403,9 +14439,10 @@ const { setupAtmosphere, atmosphereTick, islandTime } = (() => {
       }
       pageTime = clock;
       if (book.open) { quiet(); requestAnimationFrame(frame); return; }
-      for (let i = 0; i < 3; i++) update(dt / 3);
+      if (!renderer && s.jail) updatePrison(dt);
+      else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
-      else if (mapOpen) draw();
+      else if (mapOpen) { draw(); drawJail(1440, 940); }
       else renderWorld(dt);
       requestAnimationFrame(frame);
     }

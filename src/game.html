@@ -1568,7 +1568,7 @@
     window.onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {
-      if (shopping || bmwOpen || wardrobeOpen || e.button !== 0) return;
+      if (shopping || bmwOpen || wardrobeOpen || e.button !== 0 || (!renderer && s.jail)) return;
       const r = canvas.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1440) / r.width,
         y = ((e.clientY - r.top) * 940) / r.height;
@@ -1577,6 +1577,7 @@
         return;
       }
       if (renderer) {
+        if (e.button !== 0) return;
         const px = (x * hudWidth) / 1440,
           py = (y * hudHeight) / 940;
         if (!mapPress(px, py)) grab = { x: e.clientX, y: e.clientY };
@@ -1621,6 +1622,7 @@
     setupWorld();
     if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
     if (!renderer) s.scooter = s.car = s.foot = false;
+    restorePrison();
     applyHelmet();
     let last = 0;
     function frame(ms) {
@@ -1632,9 +1634,10 @@
       }
       pageTime = clock;
       if (book.open) { quiet(); requestAnimationFrame(frame); return; }
-      for (let i = 0; i < 3; i++) update(dt / 3);
+      if (!renderer && s.jail) updatePrison(dt);
+      else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
-      else if (mapOpen) draw();
+      else if (mapOpen) { draw(); drawJail(1440, 940); }
       else renderWorld(dt);
       requestAnimationFrame(frame);
     }

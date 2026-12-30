@@ -366,6 +366,16 @@ with sync_playwright() as pw:
                 clearPolice();updateMissions(.02)
                 if(drive?.step!==2)throw Error('Escape after fine')
                 newGame()
+                // Higher wanted levels also keep an active job and its vehicle.
+                for(const level of [2,3]){
+                    s.car=true;[s.x,s.y]=s.carAt
+                    startDrive(storyDrives[0],"story")
+                    updateMissions(.02)
+                    const job=drive, balance=s.money
+                    stars=level;busted();updateMissions(.1)
+                    if(s.jail||stars||!s.car||!job||drive!==job||s.money!==balance-10*level)throw Error('Jailed on a job')
+                    newGame()
+                }
                 // Police charge the full fine even with an empty wallet or debt.
                 for (const [balance,wanted,expected] of [[0,1,-10],[-10,2,-30],[3,3,-27]]) {
                     s.money=balance;stars=wanted
@@ -374,6 +384,9 @@ with sync_playwright() as pw:
                     if(s.money!==expected||JSON.parse(localStorage.hiiu1).money!==expected)throw Error('Debt')
                     if(validateAlbum({version:1,game:{...s}}).money!==expected)throw Error('Debt backup')
                 }
+                if(s.jail!==65||clockText(Math.ceil(s.jail))!=='1:05')throw Error('Three-star timer')
+                hudClick(1400,40)
+                if(phone)throw Error('Phone available from prison')
                 // Two or more stars also lead to prison. Bail, time and the saw all open the cell.
                 const openGate=[jailhouse[0],jailhouse[1]+20]
                 if(!(s.jail>0)||dist(...myCell)>1)throw Error('Not in the cell')
@@ -397,12 +410,22 @@ with sync_playwright() as pw:
                 for(let n=0;n<1500&&s.y<openGate[1];n++)update(.02)
                 keys={};velocity=0
                 if(s.y<openGate[1])throw Error('Stuck in the yard '+s.x+','+s.y)
+                // Older backups may be on the new church site or the dry coastal road.
+                for(const [x,y] of [[925,432],[376,357.6]]){
+                    const restored=validateAlbum({version:1,game:{...s,x,y,money:147,story:3,gems:[10,11]}})
+                    if(blocked(restored.x,restored.y)||Math.hypot(restored.x-x,restored.y-y)>30||restored.money!==147||restored.story!==3||restored.gems.join()!=='10,11')throw Error('Old save position')
+                }
+                let seaRejected=false
+                try{validateAlbum({version:1,game:{...s,x:1,y:1}})}catch{seaRejected=true}
+                if(!seaRejected)throw Error('Sea save')
                 // Every place on the map can be found, reached and measured.
                 for(const p of atlas()){
                     finder.text=p.name
                     if(!results().some(q=>q.name===p.name))throw Error('Search '+p.name)
                     [s.x,s.y]=[754,270]
                     routeTo(p)
+                    const trip=directions()
+                    if(trip&&Math.abs(trip.steps.reduce((sum,[length])=>sum+length,0)-trip.total)>.0001)throw Error('Missing turn distance '+p.name)
                     if(!(directions()?.total>0)&&dist(...p.at)>8)throw Error('Directions '+p.name)
                 }
                 finder.text='';waypoint=gps=finder.goal=finder.pick=null
@@ -417,6 +440,11 @@ with sync_playwright() as pw:
                 if(!gps?.path.length)throw Error('GPS')
                 newGame()
                 if(myCar.userData.look[1]!=='036 HIU'||s.story||waypoint)throw Error('New game')
+                for(const occupied of [true,false]){
+                    s.car=occupied;showDrivers()
+                    if(myCar.userData.driver.visible!==occupied||myCar.userData.driver.parent!==myCar.userData.shell)throw Error('BMW driver')
+                    if(parked.some(c=>c.userData.driver?.visible)||traffic.some(t=>!t.car.userData.driver?.visible))throw Error('Driver in wrong car')
+                }
                 if(classicMode)throw Error('Expected open world')
                 s.foot=true
                 const funds=s.money
@@ -637,6 +665,14 @@ with sync_playwright() as pw:
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         if "disable" not in mode:
             assert page.evaluate("() => {newGame();return traffic.length===3&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
+        # Resume a prison save before accepting clicks or steering.
+        page.evaluate("s.jail=51;s.money=41;s.foot=true;[s.x,s.y]=myCell;save()")
+        page.reload(timeout=120000)
+        assert page.evaluate("s.jail>0 && s.jail<=51 && prison.bars[2]>0 && dist(...myCell)<.1")
+        if "disable" not in mode:
+            assert page.evaluate("s.foot && yaw===pi && camYaw===pi")
+        page.keyboard.press("1")
+        assert page.evaluate("!s.jail && s.money===11 && prison.bars[2]<0 && dist(jailhouse[0],jailhouse[1]+20)<.1")
         assert not errors, errors
         print("OK", mode)
         browser.close()

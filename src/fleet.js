@@ -196,8 +196,9 @@ function plainCar(colour, plate, k) {
     return [x * w, y + 0.05 * Math.sqrt(Math.max(0, 1 - x ** 4)) * Math.sqrt(sin(Math.max(0.02, Math.min(0.98, u)) * pi)), z + mix(-0.1, 0.07, u) * (1 - x * x)];
   });
   const room = { belt, roof: k.roof, dash: cab[0] + (k.blind ? 0.42 : 0.24), w: W * 0.8, back: k.blind ? 0.1 : cab[3] - 0.16 };
-  room.front = room.dash + 0.82;
-  room.rear = k.blind || k.bed ? null : room.front + 0.74;
+  // Keep the driver in the front window and the rear headrests under the roof.
+  room.front = Math.min(room.dash + 0.82, side(1, k.glass[0][1], 0.6)[2] - 0.05);
+  room.rear = k.blind || k.bed ? null : Math.min(room.front + 0.74, cab[2] - 0.16);
   carInterior(shell, room);
   if (k.blind) model(shell, cube, P.trim, 0, (belt + k.roof) / 2, room.front + 0.3, W * 1.62, k.roof - belt - 0.08, 0.03);
   const skinAt = (a, z) => [a * flank(z, deck(z)), deck(z) - 0.03 + 0.03 * Math.sqrt(Math.max(0, 1 - Math.abs(a) ** 6)) + (1 - a * a) * 0.022, z];
@@ -236,8 +237,9 @@ function plainCar(colour, plate, k) {
       // Dark housing, chrome bowl and bulb behind a clear cover.
       const unit = new T.Group();
       shell.add(unit);
-      unit.position.set(f * (x - 0.075), lampY, -L - 0.028);
-      unit.rotation.y = f * 0.24;
+      // Follow the bowed nose so the inner bulb stays ahead of the paint.
+      unit.position.set(f * (x - 0.095), lampY, -L - 0.08);
+      unit.rotation.y = f * -0.15;
       model(unit, rounded(0.37, 0.2, 0.04, 0.07), P.dark, 0, 0, 0.012);
       model(unit, round, P.chrome, f * -0.05, 0, -0.012, 0.085, 0.085, 0.025);
       model(unit, round, P.lamp, f * -0.05, 0, -0.03, 0.05, 0.05, 0.018);
@@ -245,10 +247,12 @@ function plainCar(colour, plate, k) {
       model(unit, rounded(0.37, 0.2, 0.012, 0.07), cabinTone.lens, 0, 0, -0.045);
     }
     model(shell, rounded(0.08, 0.14, 0.03, 0.02), P.amber, f * (W * 0.98 - (k.square ? 0.075 : 0.085)), lampY, -L + (k.square ? 0.005 : 0.02)).rotation.y = f * -0.6;
-    model(shell, rounded(k.blind || k.bed ? 0.13 : 0.3, k.blind || k.bed ? 0.32 : 0.15, 0.03, 0.02), P.red, f * (W * (k.blind || k.bed ? 0.87 : 0.74)), tailY, L + 0.028).rotation.y = f * 0.12;
+    const tailZ = L + (k.square ? 0.04 : k.blind || k.bed ? 0.05 : 0.07);
+    model(shell, rounded(k.blind || k.bed ? 0.13 : 0.3, k.blind || k.bed ? 0.32 : 0.15, 0.03, 0.02), P.red, f * (W * (k.blind || k.bed ? 0.87 : 0.74)), tailY, tailZ).rotation.y = f * 0.12;
     // Indicator and reversing light share the red cluster.
-    if (k.blind || k.bed) for (const [d, tone] of [[0.09, P.amber], [-0.1, P.white]]) model(shell, rounded(0.1, 0.07, 0.03, 0.012), tone, f * W * 0.87, tailY + d, L + 0.036).rotation.y = f * 0.12;
-    else for (const [d, tone] of [[0.09, P.amber], [-0.09, P.white]]) model(shell, rounded(0.075, 0.11, 0.03, 0.012), tone, f * (W * 0.74 + d), tailY, L + 0.036).rotation.y = f * 0.12;
+    if (k.blind || k.bed) for (const [d, tone] of [[0.09, P.amber], [-0.1, P.white]]) model(shell, rounded(0.1, 0.07, 0.03, 0.012), tone, f * W * 0.87, tailY + d, tailZ + 0.016).rotation.y = f * 0.12;
+    else for (const [d, tone] of [[0.09, P.amber], [-0.09, P.white]]) model(shell, rounded(0.075, 0.11, 0.03, 0.012), tone, f * (W * 0.74 + d), tailY, tailZ + 0.016 - d * 0.12).rotation.y = f * 0.12;
+    bone(shell, P.trim, [f * W * 0.89, belt - 0.02, cab[0] + 0.3], [f * (W + 0.08), belt + 0.09, cab[0] + 0.3], 0.027);
     model(shell, rounded(0.14, k.blind ? 0.22 : 0.1, 0.005, 0.03), P.chrome, f * (W + 0.1), belt + 0.1, cab[0] + 0.343);
     model(shell, rounded(0.17, k.blind ? 0.26 : 0.13, 0.07, 0.04), k.square ? P.chrome : P.trim, f * (W + 0.1), belt + 0.1, cab[0] + 0.3);
     for (const [a, b] of k.glass.slice(0, 2)) {
@@ -295,7 +299,7 @@ function plainCar(colour, plate, k) {
     return { steer: z < 0 ? steer : null, wheel: k.square || k.blind ? plainWheel(steer, R, f) : alloyWheel(steer, R, f, k.bed ? 0.13 : 0.105, k.bed ? 6 : 8) };
   }));
   contact(car, W * 2.5, L * 2.25, 0.85);
-  car.userData = { wheels, shell, driver: carDriver(car, room, plate.charCodeAt(1) + plate.length) };
+  car.userData = { wheels, shell, driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;
