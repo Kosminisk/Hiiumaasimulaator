@@ -439,6 +439,7 @@ function renderWorld(dt) {
       (lite ? 120 : 260) + (craft?.air ? (lite ? 60 : 200) : 0) + b.radius;
   }
   atmosphereTick(dt);
+  community.tick(dt);
   // The air is clearer above the trees.
   if (craft && craft.kind !== "boat") scene.fog.density /= 1 + Math.min(lite ? 1 : 1.9, craft.alt / 32);
   reflectSea();

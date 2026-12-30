@@ -1,7 +1,7 @@
 // One long island summer day takes ten minutes of riding. The forecast, stars
 // and tides of light regenerate from elapsed time on reload.
 const rainAmount = { value: 0 }, wetness = { value: 0 };
-const { setupAtmosphere, atmosphereTick, islandTime, setWeatherMode, cycleWeather } = (() => {
+const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode, cycleWeather } = (() => {
   const smooth = T.MathUtils.smoothstep;
   const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / 25) % 24;
   let seed = 8917;
@@ -425,5 +425,5 @@ const { setupAtmosphere, atmosphereTick, islandTime, setWeatherMode, cycleWeathe
   function atmosphereTick(dt) {
     update?.(dt);
   }
-  return { setupAtmosphere, atmosphereTick, islandTime, setWeatherMode, cycleWeather };
+  return { setupAtmosphere, atmosphereTick, islandHour: hour, islandTime, setWeatherMode, cycleWeather };
 })();

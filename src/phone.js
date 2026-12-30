@@ -29,16 +29,17 @@ function poseHands(dt) {
 const phoneSize = { w: 300, h: 560 };
 function phoneApps() {
   const next = storyDrives[s.story];
+  const fb = ["0","Facebook","f","#176ae6"];
   const extra = classicMode
     ? [["v", "Tegevused", "▦", "#7a5bd6"], ["j", "Päevik", "✎", "#c4603a"]]
     : [["v", "Teeabi", "⚒", "#e08a2c"], ["j", "Töökoda", "⚙", "#5a6b75"]];
-  if (drive) return [["1", "Loobu tööst", "✕", "#c9393f"], ...extra, ["m", "Kaart", "⌖", "#3f8f6a"]];
+  if (drive) return [["1", "Loobu tööst", "✕", "#c9393f"], ...extra, ["m", "Kaart", "⌖", "#3f8f6a"], fb];
   return [
     ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "★", next ? "#d9a024" : "#4b5a5e"],
     ["2", "Kuller", "▣", "#3a7bd5"], ["3", "Takso", "T", "#e3b91f"], ["4", "Taararing", "♻", "#3f9a57"],
     ["5", "Joonas · Pitsu", "🐾", "#ab6d3b"], ["6", "Joonas · IT", "⌁", "#3778a6"], ["7", "Kalapüük", "⚓", "#267f85"],
     ["8", "Joonas · Aku", "ϟ", "#3c9869"],
-    ...extra, ["m", "Kaart", "⌖", "#3f8f6a"],
+    ...extra, ["m", "Kaart", "⌖", "#3f8f6a"], fb,
   ];
 }
 function phoneFrame() {
@@ -95,6 +96,10 @@ function drawPhone(W, H) {
     txt(icon, u + size / 2, v + 38, 28, "#fff", "center", 800);
     box(u + size - 17, v - 6, 22, 21, "#f6f1e3", 7);
     txt(key.toUpperCase(), u + size - 6, v + 10, 14, ui.solid, "center", 900);
+    if (key==="0" && s.unread) {
+      box(u-7,v-7,22,21,"#dc303c",8);
+      txt(String(s.unread),u+4,v+9,13,"white","center",800);
+    }
     txt(name, u + size / 2, v + size + 17, 12.5, "#fff", "center", 600);
   });
   box(x + w / 2 - 55, y + h - 14, 110, 5, "rgba(255,255,255,.8)", 3);

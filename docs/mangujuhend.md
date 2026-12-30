@@ -122,6 +122,7 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
 - **Lood.** Kõik 27 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
 - **Kohvikutepäevad ja kalapüük.** 22. loos avad Keskväljakul kohviku. Järgmises loos mine Lehtma kai algusse jalgsi ja vajuta E. Haagi kala kahe täpse vajutusega, kui liikuv joon on rohelises alas. Kalale saad minna ka kohe telefonist.
+- **Hiiumaa heaks.** Vajuta P ja seejärel 0 või klõpsa Facebooki ikoonil. Uusi teateid tuleb ka lugemise ajal. Kerimiseks kasuta hiireratast või nooleklahve. Esc sulgeb grupi. Kell 22–06 häirib rollerimüra magajaid. Mäng salvestab kuni 32 postitust koos sinu meeldimistega.
 - **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata.
 - **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (32 €). 6 kutsub parandama Selveri kassade võrguühendust (58 €). 7 viib Uudo kalakohta ahvenat püüdma (43 €). 8 alustab külmaringi (65 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ja vajuta E. IT-töö algab ja lõpeb Selveri sees kassa juures. Ühenda sama märgiga pesad, häälesta raadiosagedus nooltega ning sisesta proovimakse sentides. Esc sulgeb töölaua, E lubab uuesti proovida.
 - **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 5 € trahvi. Loo, töö, võistluse ja automaatsõidu ajal radar trahvi ei tee. Patrullid sõidavad Škoda Superb Combi ja Mercedes-Benz Vitoga.
@@ -164,3 +165,7 @@ Brauser salvestab iga lõpetatud vooru. Pooleli jäänud voor algab uuesti. Enne
 ## Metsareiv
 
 ![Metskits DJ-puldi kõrval](Metsareiv.png)
+
+## Telefonis olev Facebooki grupp
+
+![Mängusisene teade öise rollerimüra kohta](Hiiumaa-heaks.png)

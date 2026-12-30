@@ -352,6 +352,44 @@ def test_tour():
         ev('solveBench()')
         assert ev('!carDamage() && !workPanel')
         ev('newGame()')
+        ev("""() => {
+            Object.assign(s,{chosen:0,garage:[0],scooter:true,foot:false,car:false,ride:false,islandSeconds:0})
+            velocity=12
+            community.tick(3)
+            if(s.quietUntil)throw Error('Daytime complaint')
+            s.islandSeconds=200;velocity=0
+            community.tick(3)
+            if(s.quietUntil)throw Error('Parked complaint')
+            velocity=11
+            community.tick(2.1)
+            if(!s.quietUntil || !s.feed[0].text.includes('Kärdla Selver'))throw Error('Missing local complaint')
+            const count=s.feed.length
+            community.tick(3)
+            if(s.feed.length!==count)throw Error('Complaint spam')
+        }""")
+        press('p')
+        press('0')
+        assert ev('community.panel.open && !s.unread && !phone')
+        ev("""() => {
+            const row=community.panel.querySelector('article')
+            row.querySelector('button').click()
+            if(!s.feed[0].liked || !JSON.parse(localStorage.hiiu1).feed[0].liked)throw Error('Missing reaction')
+            velocity=0
+            for(let n=0;n<40;n++)community.tick(36)
+            if(s.feed.length!==32 || new Set(s.feed.map(p=>p.text)).size!==32)throw Error('Feed variety')
+            if(community.panel.querySelectorAll('article').length!==32)throw Error('Live feed')
+        }""")
+        press('Escape')
+        assert ev('!community.panel.open')
+        ev("""() => {
+            phone=true
+            const [x,y]=appSpot(phoneApps().findIndex(a=>a[0]==='0'))
+            phoneClick(x+25,y+25)
+            if(!community.panel.open)throw Error('Facebook icon')
+            community.close()
+            newGame()
+            if(s.feed || s.quietUntil)throw Error('Feed not reset')
+        }""")
         assert not errors, errors
         browser.close()
         print("OK: Ristna–Kõpu–Ristna, immediate G+R, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")
