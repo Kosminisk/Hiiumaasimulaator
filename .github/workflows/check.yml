@@ -76,7 +76,7 @@ jobs:
               exit 0
             fi
             while IFS= read -r -d '' path; do
-              if [[ ! "$path" =~ ^(src/([A-Za-z0-9_.-]+\.js|game\.html|journal\.html)|Hiiumaa\.html|docs/(Hiiumaa\.png|mangujuhend\.md|arendus\.md)|README\.md|AGENTS\.md|tools/(pack|make_voices)\.py|tests/test_[a-z_]+\.py)$ ]]; then
+              if [[ ! "$path" =~ ^(src/([A-Za-z0-9_.-]+\.js|game\.html|journal\.html|settings\.html)|Hiiumaa\.html|docs/(Hiiumaa\.png|mangujuhend\.md|arendus\.md)|README\.md|AGENTS\.md|tools/(pack|make_voices)\.py|tests/test_[a-z_]+\.py)$ ]]; then
                 echo "Manual review required for changes outside game files."
                 exit 0
               fi
