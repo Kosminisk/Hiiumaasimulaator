@@ -189,6 +189,8 @@ The owner enabled automatic publishing in `.github/workflows/check.yml` for `mai
 
 `Hiiumaa.exe` contains a copy of `Hiiumaa.html`, so the committed EXE is out of date after a game change until it is rebuilt. GitHub Actions builds a fresh one for every pull request and for `main`; download it from the run's artifacts.
 
+`launcher-version.rc` supplies the Windows file and product details. Before a new `vX.Y.Z` tag, update both `HIU_VERSION_NUM` (`X,Y,Z,0`) and `HIU_VERSION_TEXT` (`"X.Y.Z"`), rebuild, and verify the version in the EXE's Windows Properties → Details.
+
 Update the committed EXE only when your user asks for a release: branch from the latest `main`, run `sh tools/build.sh` (Zig 0.13.0), and commit only the EXE. Without Zig installed:
 
 ```sh
