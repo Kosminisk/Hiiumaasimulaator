@@ -1,6 +1,7 @@
 // The Windows program: one window filled by the game. WebView2, which is part of
 // Windows 11 and most Windows 10 computers, draws it. Without it the game opens in the browser.
 const std = @import("std");
+const discord = @import("discord.zig");
 const w = std.os.windows;
 const wide = std.unicode.utf8ToUtf16LeStringLiteral;
 const api = w.WINAPI;
@@ -39,6 +40,7 @@ extern "user32" fn LoadCursorW(?*anyopaque, usize) callconv(api) ?*anyopaque;
 extern "user32" fn SetProcessDPIAware() callconv(api) i32;
 extern "gdi32" fn CreateSolidBrush(u32) callconv(api) ?*anyopaque;
 extern "ole32" fn CoInitializeEx(?*anyopaque, u32) callconv(api) i32;
+extern "ole32" fn CoTaskMemFree(?*anyopaque) callconv(api) void;
 extern "kernel32" fn SetEnvironmentVariableW(Str, ?Str) callconv(api) i32;
 
 // ---- WebView2 is reached through COM: an object starts with its table of functions. ----
@@ -78,6 +80,12 @@ const ControllerReady = Handler("{6c4819f3-c9b7-4260-8127-c9f5bde7f68c}", @ptrCa
 const FullScreen = Handler("{e45d98b1-afef-45be-8baf-6c7728867f73}", @ptrCast(&fullScreen));
 const CloseAsked = Handler("{5c19e9e0-092f-486b-affa-ca8231913039}", @ptrCast(&closeAsked));
 
+const DiscordScript = Handler("{b99369f3-9b11-47b5-bc6f-8e7895fcea17}", @ptrCast(&discordScriptReady));
+const DiscordToggle = Handler("{57213f19-00e6-49fa-8e07-898ea01ecbd2}", @ptrCast(&discordToggle));
+const DiscordNav = Handler("{9adbe429-f36d-432b-9ddc-f8881fbd76e3}", @ptrCast(&discordNav));
+const discord_ui = @embedFile("discord-settings.js");
+var launch_view: ?*Object = null;
+
 var window: w.HWND = undefined;
 var controller: ?*Object = null;
 var game: [:0]const u16 = undefined; // Path of the unpacked game.
@@ -113,7 +121,44 @@ fn controllerReady(_: *Object, result: i32, made: ?*Object) callconv(api) i32 {
     var token: i64 = 0;
     _ = call(view.?, 52, .{ &FullScreen.object, &token });
     _ = call(view.?, 59, .{ &CloseAsked.object, &token });
-    if (call(view.?, 5, .{address.ptr}) < 0) inBrowser() else _ = call(made.?, 12, .{@as(i32, 0)});
+    var installed = false;
+    if (discord.available) {
+        installed = call(view.?, 34, .{ &DiscordToggle.object, &token }) >= 0 and
+            call(view.?, 7, .{ &DiscordNav.object, &token }) >= 0 and discord.start();
+    }
+    const script: [:0]const u16 = if (installed)
+        wide("(() => { const canUseDiscord = true;\n" ++ discord_ui ++ "\n})();")
+    else
+        wide("(() => { const canUseDiscord = false;\n" ++ discord_ui ++ "\n})();");
+    launch_view = view;
+    // Register before navigation so the injected UI never reaches a normal browser.
+    if (call(view.?, 27, .{ script.ptr, &DiscordScript.object }) < 0) navigateGame();
+    return 0;
+}
+fn navigateGame() void {
+    const view = launch_view orelse return;
+    launch_view = null;
+    if (call(view, 5, .{address.ptr}) < 0) inBrowser() else if (controller) |made| _ = call(made, 12, .{@as(i32, 0)});
+}
+fn discordScriptReady(_: *Object, _: i32, _: ?Str) callconv(api) i32 {
+    navigateGame();
+    return 0;
+}
+fn discordNav(_: *Object, _: *Object, _: *Object) callconv(api) i32 {
+    discord.presence.store(false, .release);
+    return 0;
+}
+fn discordToggle(_: *Object, _: *Object, args: *Object) callconv(api) i32 {
+    var from: ?[*:0]u16 = null;
+    if (call(args, 3, .{&from}) < 0 or from == null) return 0;
+    defer CoTaskMemFree(from.?);
+    if (!std.mem.eql(u16, std.mem.span(from.?), address)) return 0;
+    var msg: ?[*:0]u16 = null;
+    if (call(args, 5, .{&msg}) < 0 or msg == null) return 0;
+    defer CoTaskMemFree(msg.?);
+    const value = std.mem.span(msg.?);
+    if (std.mem.eql(u16, value, wide("hiiumaa.discord.on"))) discord.presence.store(true, .release);
+    if (std.mem.eql(u16, value, wide("hiiumaa.discord.off"))) discord.presence.store(false, .release);
     return 0;
 }
 fn fullScreen(_: *Object, view: *Object, _: ?*anyopaque) callconv(api) i32 {
@@ -146,7 +191,11 @@ fn fit() void {
 }
 fn windowEvent(hwnd: w.HWND, message: u32, wparam: usize, lparam: isize) callconv(api) isize {
     switch (message) {
-        0x0002 => PostQuitMessage(0), // Destroyed.
+        0x0002 => {
+            launch_view = null;
+            discord.presence.store(false, .release);
+            PostQuitMessage(0);
+        },
         0x0005 => fit(), // Resized.
         0x0007 => if (controller) |c| { // Focused: give the keyboard to the game.
             _ = call(c, 12, .{@as(i32, 0)});
@@ -189,6 +238,7 @@ fn launch() !void {
     const usual: i32 = std.math.minInt(i32);
     window = CreateWindowExW(0, wide("Hiiumaa"), wide("Hiiumaa simulaator"), 0x02CF0000, usual, usual, 1280, 760, null, null, instance, null) orelse return error.Window;
     _ = ShowWindow(window, 3);
+    defer discord.stop();
     startView(memory, dir) catch inBrowser();
     var message: Message = undefined;
     while (GetMessageW(&message, null, 0, 0) > 0) {

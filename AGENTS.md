@@ -32,6 +32,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 |---|---|
 | `wildlife.js`, `wildlife-model.js` | Road crossings, animated moose and deer, vehicle damage per plate and roadside repairs |
 | `work.js`, `workbench.js`, `shoproom.js` | Mission task dialog, controls and Selver checkout scenery. Browser tests use `tests/solve_bench.js` |
+| `discord.zig`, `discord-settings.js` | Optional local Discord presence and its EXE-injected settings toggle. The shipped Application ID is blank. |
 | `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
 | `opening.js` | Startup film, isolated from the mission intro and the game clock; original WebAudio sound when autoplay is allowed |
 | `menu.html`, `menu.js` | Main menu after the startup film. The game clock starts when it closes. Tests turn it off with `menu:false` in `localStorage.hiiuSettings` |

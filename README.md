@@ -133,3 +133,7 @@ Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Selveri ees i
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)
 
 Joonase helesinine BMW Z3 seisab kell 06–22 Selveri parklas. Öösel sõidab ta Heltermaa, Käina ja Sõru kaudu tagasi Kärdlasse. Autopoe hall Volkswagen Passat 1.9 TDI teeb diislihäält ja kiirendades tuleb summutist tahma.
+
+### Discordi olek (ainult Windowsi EXE)
+
+Valik **Seaded → Discordi olek** on vaikimisi väljas. Ametlikus lähtekoodis on rakenduse ID tühi, seega ei loo mäng Discordiga ühendust ja valik on lukus. Oma ehituse jaoks määra `discord.zig` failis kehtiv Discordi rakenduse ID ja ehita EXE uuesti. Lubamisel kuvatakse ainult „Hiiumaa simulaator“ ja EXE seansi kestus. Mäng ise kasutab ainult kohalikku Discordi töölauarakenduse kanalit; ei saada salvestust ega isikuandmeid. HTML-versioonil seda valikut ei ole.
