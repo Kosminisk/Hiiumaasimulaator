@@ -460,12 +460,17 @@ function person(x, z, look) {
     flesh(fore, bodyGeo("fore", look));
     return { arm, fore };
   });
+  let bottle = null;
   if (look.bottle) {
-    const hand = arms[0].fore;
+    // The hand holds it at the origin, with the neck along +y.
+    bottle = new T.Group();
+    arms[0].fore.add(bottle);
+    bottle.position.set(0, -0.3, 0.078);
     const glass = new T.MeshStandardMaterial({ color: 0x3c5a26, roughness: 0.1, metalness: 0.1 });
-    model(hand, trunk, glass, 0, -0.3, 0.13, 0.036, 0.19, 0.036);
-    model(hand, trunk, glass, 0, -0.16, 0.13, 0.014, 0.1, 0.014);
-    model(hand, trunk, 0xe8dfc6, 0, -0.31, 0.13, 0.0375, 0.08, 0.0375);
+    const outline = [[0, -0.1], [0.03, -0.1], [0.034, -0.094], [0.034, 0.03], [0.03, 0.052], [0.016, 0.082], [0.0125, 0.1], [0.012, 0.142], [0.0145, 0.144], [0.0145, 0.156], [0.01, 0.157]];
+    model(bottle, new T.LatheGeometry(outline.map(([r, y]) => new T.Vector2(r, y)), 18), glass, 0, 0, 0);
+    model(bottle, new T.CylinderGeometry(0.0347, 0.0347, 0.062, 18, 1, true), 0xe8dfc6, 0, -0.025, 0);
+    compact(bottle);
   }
   if (look.vest) {
     // High-visibility patrol vest, radio and a low bun under the cap.
@@ -481,7 +486,7 @@ function person(x, z, look) {
   flesh(head, bodyGeo("head", look));
   contact(g, 0.95, 0.8, 0.6);
   arms.forEach((pair, i) => Object.assign(limbs[i], pair));
-  const one = { g, frame, limbs, head, arms, x, z, look, phase: lrnd() * 6 };
+  const one = { g, frame, limbs, head, arms, bottle, x, z, look, phase: lrnd() * 6 };
   people.push(one);
   return one;
 }
