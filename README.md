@@ -1,13 +1,15 @@
 # Hiiumaa simulaator 3D
 
-Avasta Hiiumaad ratta, hobuse või autoga. Alusta Kärdla Selveri juurest, päästa poe külmikud ja proovi Heltermaa sprinti.
+Avasta Hiiumaad ratta, hobuse või autoga. Alusta Kärdla Selveri juurest, päästa poe külmikud ja proovi Heltermaa sprinti. Autoga saad hüpata ka teeäärsetelt rampidelt.
 
 [Laadi alla brauserimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html) · [Windows x64](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe) · [Mängujuhend](docs/mangujuhend.md)
 
-Ava allalaaditud fail arvutis. Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
+Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…**. Ava salvestatud `Hiiumaa.html` arvutis. Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
 ![Rattur Kärdla Selveri ees](docs/Hiiumaa.png)
 
 **Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **M** avab kaardi ning **Tab** näitab teisi klahve.
+
+**Tühik** rakendab käsipiduri ka gaasi andes. Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue katse.
 
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)
