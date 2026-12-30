@@ -161,9 +161,11 @@ with sync_playwright() as pw:
         page.keyboard.press(".")
         bind("car.accelerate").click()
         page.keyboard.press("/")
+        bind("car.handbrake").click()
+        page.keyboard.press("u")
         assert page.evaluate("""() => {
             const saved = JSON.parse(localStorage.hiiuSettings);
-            return saved.bindings.walk.forward === "." && saved.bindings.car.accelerate === "/" &&
+            return saved.bindings.walk.forward === "." && saved.bindings.car.accelerate === "/" && saved.bindings.car.handbrake === "u" &&
                 loadBindings({walk:{forward:".",back:"."}}).walk.forward === "w" &&
                 loadBindings().car.handbrake === " ";
         }""")
@@ -201,7 +203,7 @@ with sync_playwright() as pw:
         page.keyboard.press("Escape")
         if "disable" not in mode:
             assert page.evaluate("""() => {
-                const previous = {...s}, oldMap = mapOpen;
+                const previous = {...s}, oldMap = mapOpen, oldRace = race;
                 const key = (type,key,code,repeat=false) => window.dispatchEvent(new KeyboardEvent(type,{key,code,repeat}));
                 try {
                     Object.assign(s,{foot:true,car:false,scooter:false,ride:false});
@@ -222,13 +224,22 @@ with sync_playwright() as pw:
                     if (keys.w) return false;
                     key("keydown",".","Period",true);
                     if (keys.w) return false;
+                    race = {start:performance.now()};
                     key("keydown","/","Slash");
                     if (!keys.w) return false;
                     key("keyup","/","Slash");
-                    return !keys.w;
+                    if (keys.w) return false;
+                    key("keydown"," ","Space");
+                    if (keys[" "]) return false;
+                    key("keyup"," ","Space");
+                    key("keydown","u","KeyU");
+                    if (!keys[" "]) return false;
+                    key("keyup","U","KeyU");
+                    return !keys[" "];
                 } finally {
                     Object.assign(s,previous);
                     mapOpen = oldMap;
+                    race = oldRace;
                     keys = {};
                     syncHeldGameKeys();
                 }

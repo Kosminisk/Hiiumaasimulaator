@@ -1553,7 +1553,7 @@
     let trackedKeys = keys;
     function controlProfile() {
       if (craft || intro || mapOpen || s.jail || shopping || shop.open || bmwOpen ||
-          wardrobeOpen || book.open || race) return null;
+          wardrobeOpen || book.open) return null;
       if (s.car && !myCar?.userData.kit?.bike) return "car";
       return s.foot && !s.car && !s.scooter ? "walk" : null;
     }
