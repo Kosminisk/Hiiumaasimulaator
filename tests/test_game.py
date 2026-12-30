@@ -334,7 +334,24 @@ with sync_playwright() as pw:
                             if(drive?.steps[drive.step]!==step)throw Error('Stopped at speed gate')
                         }
                         velocity=(step.speed||0)/3.6
-                        if(step.work){
+                        if(step.scopeBoat){
+                            const [x,z]=lostBoatSpot() || [];
+                            if(!afloat(x,z))throw Error('Missing boat is not afloat');
+                            updateMissions(1);
+                            if(drive?.steps[drive.step]!==step)throw Error('Boat found without binoculars');
+                            craft={kind:'ladder',over:1,alt:tower.base+tower.top,scope:{aim:0,zoom:16}};
+                            const aim=Math.atan2(x-s.x,s.y-z);
+                            craft.scope.aim=aim+pi;
+                            updateMissions(1);
+                            if(drive?.steps[drive.step]!==step || scopeTarget()?.id==='lostBoat')throw Error('Boat found facing away');
+                            craft.scope.aim=aim;
+                            if(scopeTarget()?.id!=='lostBoat'||!lostBoatModel?.visible)throw Error('Boat missing from binocular view');
+                            updateMissions(.4);
+                            if(drive?.steps[drive.step]!==step)throw Error('Boat did not require a steady look');
+                            updateMissions(.3);
+                            craft=null;
+                            if(drive?.steps[drive.step]===step)throw Error('The binocular view did not find the boat');
+                        }else if(step.work){
                             updateMissions(.02)
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
                             keys.e=true;updateMissions(10)

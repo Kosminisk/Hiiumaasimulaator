@@ -618,9 +618,11 @@ function updateMissions(dt) {
   if (giver.visible) giver.position.set(spot[0], ground(...spot) + 0.28, spot[1]);
   rider3.g.visible = !rider3.off;
   beam.visible = false;
-  if (!drive) return;
-  const step = drive.steps[drive.step], goal = driveTarget();
-  if (goal && !step.bottles && !(step.work && atWork())) {
+  const step = drive?.steps[drive.step];
+  showLostBoat(step?.scopeBoat || step?.reportBoat);
+  if (!step) return;
+  const goal = driveTarget();
+  if (goal && !step.bottles && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }
@@ -640,7 +642,10 @@ function updateMissions(dt) {
     }
   });
   let done;
-  if (step.take) done = s.car && myCar.userData.look[1] === step.take;
+  if (step.scopeBoat) {
+    drive.work = craft?.scope && onGallery() && scopeTarget()?.id === "lostBoat" ? drive.work + dt : 0;
+    done = drive.work >= 0.65;
+  } else if (step.take) done = s.car && myCar.userData.look[1] === step.take;
   else if (step.lose) {
     if (drive.retryChase > 0) {
       drive.retryChase -= dt;

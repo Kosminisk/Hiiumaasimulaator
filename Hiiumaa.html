@@ -9242,7 +9242,60 @@ storyDrives.push(
       { text: "Süüta Keskväljaku peotuled", to: squareStop, prop: "lamp", work: 3, time: 170, say: "Uudo • Isa latern põleb jälle. Terve saar näeb seda!" },
     ],
   },
+  {
+    title: "Kadunud paat", at: 4, pay: 135,
+    offer: "Majakavaht • Punane Meretäht ei tulnud sadamasse tagasi. Roni rõdule ja vaata binokliga merele.",
+    steps: [
+      { text: "Roni Kõpu rõdule. Ava E-ga binokkel ja otsi merelt punast paati", to: 4, scopeBoat: true,
+        say: "Majakavaht • Meretäht on leitud! Tule alla ja ütle, kus sa teda nägid." },
+      { text: "Mine alla ja teata leiust majakavahile", to: 4, foot: true, reportBoat: true,
+        say: "Majakavaht • Sain suuna kätte. Saadan sadamasse teate, aitäh." },
+    ],
+  },
 );
+
+// Pick a clear patch of open sea in the binocular camera's field of view.
+// The boat stays put across repeated visits and isn't an enterable vehicle.
+let lostBoatAt, lostBoatModel;
+function lostBoatSpot() {
+  if (lostBoatAt) return lostBoatAt;
+  const eye = tower.base + tower.top + 1.62, water = SEA + 0.6;
+  let best = Infinity;
+  for (const range of [280, 320, 370, 430, 500, 580, 660, 740]) {
+    const score = Math.abs(Math.atan2(eye - water, range) - 0.055);
+    if (score >= best) continue;
+    for (let i = 0; i < 48; i++) {
+      const a = i * pi / 24, dx = sin(a) * range, dz = -cos(a) * range;
+      const x = tower.x + dx, z = tower.z + dz;
+      if (!afloat(x, z)) continue;
+      let clear = true;
+      for (let t = 0.05; t < 1; t += 0.05) {
+        if (ground(tower.x + dx * t, tower.z + dz * t) + 1 >= eye + (water - eye) * t) {
+          clear = false;
+          break;
+        }
+      }
+      if (!clear) continue;
+      best = score;
+      lostBoatAt = [x, z];
+      break;
+    }
+  }
+  return lostBoatAt;
+}
+function showLostBoat(active) {
+  const pos = active && lostBoatSpot();
+  if (pos && !lostBoatModel) {
+    lostBoatModel = boatModel(0xb72d27, "MERETÄHT");
+    scene.add(lostBoatModel);
+  }
+  if (!lostBoatModel) return;
+  lostBoatModel.visible = !!pos;
+  if (pos) {
+    lostBoatModel.position.set(pos[0], SEA + sin(clock * 1.2) * 0.07, pos[1]);
+    lostBoatModel.rotation.set(0, 0.8, sin(clock * 1.2) * 0.025);
+  }
+}
 
 // Story props are decorative. Keep their meshes outside the collision and pickup lists.
 const updateStoryProps = (() => {
@@ -10710,9 +10763,11 @@ function updateMissions(dt) {
   if (giver.visible) giver.position.set(spot[0], ground(...spot) + 0.28, spot[1]);
   rider3.g.visible = !rider3.off;
   beam.visible = false;
-  if (!drive) return;
-  const step = drive.steps[drive.step], goal = driveTarget();
-  if (goal && !step.bottles && !(step.work && atWork())) {
+  const step = drive?.steps[drive.step];
+  showLostBoat(step?.scopeBoat || step?.reportBoat);
+  if (!step) return;
+  const goal = driveTarget();
+  if (goal && !step.bottles && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }
@@ -10732,7 +10787,10 @@ function updateMissions(dt) {
     }
   });
   let done;
-  if (step.take) done = s.car && myCar.userData.look[1] === step.take;
+  if (step.scopeBoat) {
+    drive.work = craft?.scope && onGallery() && scopeTarget()?.id === "lostBoat" ? drive.work + dt : 0;
+    done = drive.work >= 0.65;
+  } else if (step.take) done = s.car && myCar.userData.look[1] === step.take;
   else if (step.lose) {
     if (drive.retryChase > 0) {
       drive.retryChase -= dt;
@@ -14812,7 +14870,19 @@ function ladderCamera(dt) {
 }
 // The nearest known place in the middle of the view.
 function scopeTarget() {
-  const { aim, zoom } = craft.scope, seen = [...places.slice(0, 10).filter((p, i) => i !== 4).map(([x, z, name]) => [name, x, z]), ...villages, ...landmarks.map(({ name, at }) => [name, ...at])]
+  if (!craft?.scope || !onGallery()) return;
+  const { aim, zoom } = craft.scope, half = zoom * pi / 360;
+  if (drive?.steps[drive.step]?.scopeBoat) {
+    const boat = lostBoatSpot();
+    if (boat) {
+      const [x, z] = boat, d = dist(x, z);
+      const off = Math.abs(angleGap(Math.atan2(x - s.x, s.y - z), aim));
+      const pitch = Math.atan2(SEA + 0.6 - craft.alt - 1.62, d);
+      if (off < Math.min(half, 0.07) && Math.abs(pitch + 0.055) < half)
+        return { id: "lostBoat", name: "Meretäht", d, off };
+    }
+  }
+  const seen = [...places.slice(0, 10).filter((p, i) => i !== 4).map(([x, z, name]) => [name, x, z]), ...villages, ...landmarks.map(({ name, at }) => [name, ...at])]
     .map(([name, x, z]) => ({ name, d: dist(x, z), off: Math.abs(angleGap(Math.atan2(x - s.x, s.y - z), aim)) }))
     .filter(({ d, off }) => d > 20 && off < (zoom * pi) / 180 / 2);
   return seen.sort((a, b) => a.d - b.d)[0];

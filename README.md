@@ -39,7 +39,7 @@ Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaar
 
 | | |
 |---|---|
-| **27 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad ja peotuled Keskväljakul |
+| **28 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, kadunud paat ja peotuled Keskväljakul |
 | **19 küla** | Päris rannajoon ja teed, tuletornid, sadamad ja kaart koos teejuhistega |
 | **Sõidukid** | BMW E36, E46, E60 ja E92, Opel Omega, Volkswagen Passat, rollerid, mootorrattad, ratas ja hobune |
 | **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
@@ -66,7 +66,7 @@ Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaar
 <details>
 <summary><b>Lood ja tööotsad</b></summary>
 
-**27 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
+**28 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.
 
