@@ -37,6 +37,8 @@ Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windows
 
 Windowsi EXE avab mängu oma WebView2 aknas. Kui WebView2 puudub, avaneb mäng vaikimisi brauseris. Brauseris salvestatud mänguseisu saab oma aknasse üle tuua varukoopiaga.
 
+Kui väljalaske juures on ZIP-pakk, leiad sealt Windowsi ja brauseri failid koos kontrollsummadega.
+
 ### Kui fail ei avane
 
 - **Brauser:** tee ülal lingil **Laadi alla brauserimäng** paremklõps ja vali **Salvesta link nimega…**. Salvesta fail nimega `Hiiumaa.html`, mitte `Hiiumaa.html.txt`. Ava allalaaditud fail brauseris (`Ctrl+O` või lohista see brauseriaknasse). GitHubi koodivaade ei käivita mängu.
