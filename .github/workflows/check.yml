@@ -42,7 +42,7 @@ jobs:
        (github.event.pull_request.base.ref == 'main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         !github.event.pull_request.draft &&
-        contains(fromJSON('["Kosminisk","nfinity2"]'), github.event.pull_request.user.login)))
+        contains(fromJSON('["Kosminisk","nfinity2","maidla63"]'), github.event.pull_request.user.login)))
     permissions:
       contents: write
       pull-requests: read
