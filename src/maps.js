@@ -304,7 +304,10 @@ function directions() {
     last = d;
   }
   steps.push([total - last, "Oled kohal", 0]);
-  return (finder.route = { from: gps, total, steps, first: 0 });
+  // GPS refreshes every four seconds, even while the player reads the map.
+  const prev = finder.route;
+  const first = prev && prev.x === s.x && prev.y === s.y && prev.from.goal[0] === gps.goal[0] && prev.from.goal[1] === gps.goal[1] ? prev.first : 0;
+  return (finder.route = { from: gps, total, steps, first, x: s.x, y: s.y });
 }
 
 // ---- Picture of a place ----

@@ -388,6 +388,14 @@ with sync_playwright() as pw:
                 for(let n=0;n<1500&&s.y<openGate[1];n++)update(.02)
                 keys={};velocity=0
                 if(s.y<openGate[1])throw Error('Stuck in the yard '+s.x+','+s.y)
+                // Older backups may be on the new church site or the dry coastal road.
+                for(const [x,y] of [[925,432],[376,357.6]]){
+                    const restored=validateAlbum({version:1,game:{...s,x,y,money:147,story:3,gems:[10,11]}})
+                    if(blocked(restored.x,restored.y)||Math.hypot(restored.x-x,restored.y-y)>30||restored.money!==147||restored.story!==3||restored.gems.join()!=='10,11')throw Error('Old save position')
+                }
+                let seaRejected=false
+                try{validateAlbum({version:1,game:{...s,x:1,y:1}})}catch{seaRejected=true}
+                if(!seaRejected)throw Error('Sea save')
                 // Every place on the map can be found, reached and measured.
                 for(const p of atlas()){
                     finder.text=p.name

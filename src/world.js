@@ -82,6 +82,14 @@ function blocked(x, z) {
     ([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d,
   ) || (s.car && inShop(x, z));
 }
+// Old saves can predate a building. Move only obstructed land positions.
+function savedPosition(x, z) {
+  if (dryGround(x, z) && blocked(x, z)) {
+    const [a, b] = clearSpot(x, z, 0, 0.6);
+    if (!blocked(a, b)) return [a, b];
+  }
+  return [x, z];
+}
 const segments = [];
 for (const road of roads)
   for (let i = 1; i < road.length; i++) {
@@ -553,6 +561,7 @@ function setupWorld() {
     if (blocked(x, z)) safe[k] = 0;
     else onRoad[k] = nearRoad(x, z, 3.8) ? 1 : 0;
   }
+  [s.x, s.y] = savedPosition(s.x, s.y);
   if (blocked(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
