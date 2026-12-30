@@ -75,7 +75,7 @@ Search for these names, since line numbers move.
 | Terrain, water, roads, trees, meadow | `makeTerrain`, `makeWater`, `makeRoads`, `makeTrees`, `makeMeadow` in `look.js` |
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
 | Cars | `e36`, `makeCars`, `driveCar`, `toggleCar` in `car.js` |
-| Police | `crime`, `updatePolice`, `busted` in `play.js` |
+| Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
 | Missions | `storyDrives`, `sideDrives` in `missions.js`; `startDrive`, `updateMissions` in `play.js` |
 | Journal campaign | `logbook` in `story.js`; `progress`, `mission`, `brief`, `validateAlbum` in `journal.js` |
 | Screen and map | `hud`, `prompts`, `drawPhone`, `paintMap`, `drawIsland` in `hud.js` |

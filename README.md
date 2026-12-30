@@ -31,7 +31,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
 - **Lood.** Kuus autoga sõidetavat lugu algavad rohelistest ringidest. Iga lugu avab järgmise.
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
-- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kinni jäädes maksad trahvi.
+- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kinni jäädes astub autost välja politseinik Liida Minja ja sa maksad trahvi.
 - **Raha.** Eurosid saab lugudest, tööotstest ja kristallidest. Vello, Kalju ja Uudo Selveri ees küsivad neid sinult.
 - **Sprint.** Neli väravat Heltermaani. Rekord salvestub.
 

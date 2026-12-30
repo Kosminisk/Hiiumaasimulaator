@@ -162,6 +162,45 @@ function carBumps() {
 
 // ---- Police ----
 const cops = [];
+// Officer Liida Minja steps out of the patrol car when you are caught. Change the
+// look and the lines here; then run make_voices.py and pack.py.
+const officerLook = { coat: 0x1f3f7a, legs: 0x161c2b, cap: 0x141c33, hair: 0x4a3424, badge: true };
+const officerLines = [
+  "Liida • Mootor seisma. Dokumendid, palun!",
+  "Liida • Saar on väike, ma leian su alati üles.",
+  "Liida • Seekord trahv, järgmine kord jalgsi koju.",
+];
+let officer, officerUntil = 0, officerLine = "", officerTurn = 0;
+function showOfficer(patrol) {
+  // Stand on free ground next to the player and keep the patrol car in view.
+  officerUntil = clock + 9;
+  officerLine = officerLines[officerTurn++ % officerLines.length];
+  for (const turn of [0.5, -0.5, 1.2, -1.2, 2, -2, 3]) {
+    const x = s.x + sin(yaw + turn) * 2.6, z = s.y - cos(yaw + turn) * 2.6;
+    if (!inside(x, z) || blocked(x, z)) continue;
+    officer.x = x;
+    officer.z = z;
+    officer.g.position.set(x, ground(x, z), z);
+    officer.g.rotation.y = Math.atan2(s.x - x, s.y - z);
+    break;
+  }
+  officer.off = false;
+  if (patrol) patrol.car.visible = true;
+}
+function updateOfficer() {
+  if (officer.off) return;
+  if (clock > officerUntil || stars || race) {
+    officer.off = true;
+    cops.forEach((c) => c.on || (c.car.visible = false));
+    return;
+  }
+  bubble = {
+    d: 0,
+    at: new T.Vector3(officer.g.position.x, officer.g.position.y + 2.05, officer.g.position.z),
+    text: officerLine.replace("Liida •", "Liida Minja:"),
+  };
+  speak(officerLine, true);
+}
 let stars = 0, calm = 0, held = 0, siren;
 function makeCops() {
   for (let i = 0; i < 2; i++) {
@@ -218,6 +257,7 @@ function clearPolice() {
   }
 }
 function busted() {
+  const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
   const fine = Math.min(s.money, Math.ceil(stars) * 10);
   s.money -= fine;
   clearPolice();
@@ -225,6 +265,7 @@ function busted() {
   if (s.car) leaveCar();
   velocity = 0;
   route = [];
+  showOfficer(patrol);
   say("Kinni peetud! Trahv " + fine + " €  •  Sul on " + s.money + " €");
   save();
 }
@@ -234,7 +275,7 @@ function updatePolice(dt) {
   cops.forEach((cop, i) => {
     if (!wanted || i >= stars) {
       cop.on = false;
-      cop.car.visible = false;
+      if (officer.off) cop.car.visible = false;
       return;
     }
     if (!cop.on || dist(cop.x, cop.z) > 210) sendCop(cop);
@@ -343,6 +384,8 @@ function makeMissions() {
   }
   rider3 = person(0, 0, { coat: 0x7b2f45, hair: 0xb98a4a, legs: 0x2b2c33 });
   rider3.off = true;
+  officer = person(0, 0, officerLook);
+  officer.off = true;
 }
 function startDrive(plan, kind) {
   if (race) {
@@ -443,6 +486,7 @@ function startStory() {
 function updateMissions(dt) {
   carBumps();
   updatePolice(dt);
+  updateOfficer();
   const spot = !drive && giverSpot();
   giver.visible = !!spot && !race && dist(...spot) < 260;
   if (giver.visible) giver.position.set(spot[0], ground(...spot) + 1.1, spot[1]);

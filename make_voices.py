@@ -36,6 +36,7 @@ cast = {
     "Kalju": ("m7", 26, 118, "indrek", 0.8),
     "Uudo": ("m6", 40, 116, "peeter", 0.8),
     "Klient": ("f1", 50, 165, "meelis", 1.05),
+    "Liida": ("m3", 74, 150, "liivika", 1.0),
     "Juht": ("m3", 66, 185, "tambet", 1.1),
 }
 # Lines whose speaker is not written in the text.

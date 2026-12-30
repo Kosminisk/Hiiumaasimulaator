@@ -140,6 +140,7 @@ with sync_playwright() as pw:
                 Object.assign(cops[0],{on:true,x:s.x+5,z:s.y,speed:0})
                 for(let n=0;n<200&&stars;n++)updatePolice(.02)
                 if(stars||s.money!==15)throw Error('Fine '+s.money)
+                if(officer.off||!inside(officer.x,officer.z)||blocked(officer.x,officer.z))throw Error('Officer')
                 stars=1
                 for(let n=0;n<600&&stars;n++){
                     if(cops[0].on)Object.assign(cops[0],{x:s.x+100,z:s.y})
