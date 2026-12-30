@@ -1,0 +1,51 @@
+name: Publish tagged game
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to attach missing files to
+        type: string
+        required: true
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository_id == '1518095621'
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Validate release tag
+        run: '[[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - name: Verify the offline game and publish both downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$RELEASE_TAG"
+          test -s "docs/releases/$tag.md"
+          python3 -I - <<'PY'
+          from pathlib import Path
+          game = Path('Hiiumaa.html').read_bytes()
+          exe = Path('Hiiumaa.exe').read_bytes()
+          if not game or not exe.startswith(b'MZ') or game not in exe:
+              raise SystemExit("Game and Windows launcher do not match")
+          PY
+          sha256sum Hiiumaa.exe Hiiumaa.html > SHA256SUMS.txt
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            names=$(gh release view "$tag" --json assets --jq '.assets[].name')
+            for file in Hiiumaa.exe Hiiumaa.html SHA256SUMS.txt; do
+              if ! grep -Fxq "$file" <<<"$names"; then
+                gh release upload "$tag" "$file"
+              fi
+            done
+            exit 0
+          fi
+          gh release create "$tag" --verify-tag --title "Hiiumaa simulaator 3D $tag" \
+            --notes-file "docs/releases/$tag.md" Hiiumaa.exe Hiiumaa.html SHA256SUMS.txt
