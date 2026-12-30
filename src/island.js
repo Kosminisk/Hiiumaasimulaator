@@ -94,6 +94,7 @@ const roadside = (() => {
     const waiting=phase==="waiting";
     wreck.visible=!classicMode&&dist(x,z)<160;
     if(!waiting){
+      vehicleSounds.indicator(false, Infinity);
       if(elapsed>8){reset();return}
       const d=Math.min(24,elapsed*elapsed);
       const a=x+sin(heading)*d,b=z-cos(heading)*d;
@@ -102,7 +103,9 @@ const roadside = (() => {
       if(elapsed>5)wreck.visible=false;
       return;
     }
-    hazards.color.setHex(elapsed%1<.48?0xffbd20:0x783904);
+    const flash = elapsed % 1 < 0.48;
+    hazards.color.setHex(flash ? 0xffbd20 : 0x783904);
+    vehicleSounds.indicator(flash, wreck.visible ? dist(x, z) : Infinity);
     smoke.forEach((m,i)=>{
       const t=(elapsed*.45+i/smoke.length)%1;
       m.visible=true;
