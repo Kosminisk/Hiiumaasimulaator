@@ -850,6 +850,37 @@ with sync_playwright() as pw:
                     if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('step ashore')
                     if(nearCraft()!==boat)stop('unreachable boat')
                 }
+                // Kõpu ladder: hands and feet stay on their rungs, then the gallery, the parachute and the way back down.
+                {
+                    [s.x,s.y]=[tower.x+3.6,tower.z];press('g')
+                    if(craft?.kind!=='ladder')stop('ladder')
+                    let last=null,slips=0,held=0
+                    sim(2,{shift:true,w:true});sim(4,{w:true},()=>{
+                        if(craft.over||craft.up>tower.top-2)return {}
+                        avatar.updateMatrixWorld(true)
+                        const at=hero.userData.limbs.flatMap(l=>[l.shin.localToWorld(new T.Vector3(0,-.42,0)),l.fore.localToWorld(new T.Vector3(0,-.3,0))])
+                        if(at.some(p=>p.x<tower.x+2.7))stop('limb in the wall')
+                        const still=last?at.filter((p,i)=>p.distanceTo(last[i])<.004).length:2
+                        held++;if(still<2)slips++
+                        last=at;return {}
+                    })
+                    if(held<100||slips>held*.1)stop('climb slips '+slips+' of '+held)
+                    save()
+                    const kept=JSON.parse(localStorage.hiiu1)
+                    if(blocked(kept.x,kept.y)||!dryGround(kept.x,kept.y))stop('saved on the ladder')
+                    sim(6,{shift:true,w:true});sim(1)
+                    if(!onGallery()||Math.abs(craft.alt-tower.base-tower.top)>.01)stop('gallery')
+                    for(let i=0;i<40;i++){sim(.2,{d:true});if(Math.abs(Math.hypot(craft.x-tower.x,craft.z-tower.z)-tower.ring)>.01)stop('off the gallery')}
+                    sim(2);press(' ')
+                    if(craft?.kind!=='chute')stop('gallery jump')
+                    sim(20)
+                    if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('gallery landing')
+                    ;[s.x,s.y]=[tower.x+3.6,tower.z];press('g');sim(9,{shift:true,w:true})
+                    for(let i=0;i<200&&!byLadder();i++)sim(.05,{d:true})
+                    press('g');sim(1.2);if(craft.over)stop('back onto the ladder')
+                    sim(12,{s:true})
+                    if(craft||blocked(s.x,s.y)||hero.userData.limbs.some(l=>l.arm.rotation.y))stop('down the ladder')
+                }
                 board(crafts[1])
                 craft.x=s.x=770.54627;craft.z=s.y=659.41288
                 if(craftRows().some(([k])=>k==='G'))stop('offshore exit prompt')

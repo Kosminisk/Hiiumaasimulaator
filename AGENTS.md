@@ -65,6 +65,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `hud.js` | Source: screen texts and minimap |
 | `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
+| `ladder.js` | Source: ladder and gallery of Kõpu lighthouse: model, climbing, camera |
 | `story.js`, `journal.js`, `journal.html` | Source: journal campaign, the main story after the first quest |
 | `arcade.js`, `puzzles.js`, `tables.js` | Source: the 11 minigames |
 | `voice.js` | Source: plays the character voices |
@@ -115,6 +116,7 @@ Search for these names, since line numbers move.
 | Island map | `paintMap`, `drawIsland`, `atlas`, `mapTap`, `directions`, `placePicture` in `maps.js` |
 | Villages, landmarks | `villages`, `landmarks`, `makeVillages`, `plot` in `atlas.js` |
 | Plane, boats, parachute | `craft`, `craftRules`, `flyPlane`, `sailBoat`, `glide`, `errand`, `makeCrafts` in `craft.js` |
+| Kõpu ladder | `tower`, `makeLadder`, `climbLadder`, `ladderHero`, `ladderCamera` in `ladder.js`. Climbing is a `craft` of the kind `ladder` |
 | Prison | `makePrison`, `sendToJail`, `jailKey`, `updatePrison` in `prison.js` |
 
 All files are packed into one script, so they share one set of names. Search all of them before you add a new top-level name.
