@@ -144,8 +144,8 @@ fn run(since: i64) void {
     }
 }
 
-test "disabled by default; local handshake and activity wire shape" {
-    try std.testing.expect(!available);
+test "blank ID disables integration; local handshake and activity wire shape" {
+    try std.testing.expect(!validId(""));
     var buf: [512]u8 = undefined;
     try std.testing.expectError(error.InvalidApplication, hello(&buf, "1234"));
     try std.testing.expectEqualStrings("{\"v\":1,\"client_id\":\"12345678901234567\"}", try hello(&buf, "12345678901234567"));
