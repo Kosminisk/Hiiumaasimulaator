@@ -22,7 +22,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ], [
       ["steering", "Rooli tundlikkus", 1, "Suurem väärtus muudab sõidukiga pööramise kiiremaks. Jalgsi liikumine ei muutu.", .7, 1.3],
       ["invert", "Vaheta vasak ja parem", false, "Vaheta sõidukit juhtides A ja D ning nooleklahvide suunad."],
-      ["distance", "Kaamera kaugus", 1, "Too kaamera lähemale või vii kaugemale. Seina ees liigub see ise lähemale.", .8, 1.35],
+      ["distance", "Kaamera kaugus", 1, "Muuda selja tagant vaate kaugust. Seina ees liigub kaamera ise lähemale. F1 vahetab vaadet.", .8, 1.35],
       ["follow", "Kaamera jälgimiskiirus", 1, "Suurem väärtus pöörab kaamera kiiremini liikumise suunda.", .65, 1.5],
     ],
   ];
@@ -73,7 +73,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     }
     updateLook();
     reflectSea();
-    present();
+    presentView();
   }
   function enabled(id) {
     if (tab === 1) return true;
@@ -175,6 +175,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   function openOptions() {
     if (panel.open) return;
     began = performance.now();
+    eyeLook.id = null;
     keys = {};
     quiet();
     note.textContent = "";
@@ -215,8 +216,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       return true;
     }
     // A held movement key must be pressed again after closing the menu.
-    if (e.repeat && !keys[e.key.toLowerCase()] && /^(w|a|s|d|e|shift| |arrow(up|down|left|right))$/i.test(e.key) && !mapOpen) return true;
-    if (intro || shop.open || shopping || (mapOpen && renderer)) return false;
+    if (!bmwOpen && !wardrobeOpen && e.repeat && !keys[e.key.toLowerCase()] && /^(w|a|s|d|e|shift| |arrow(up|down|left|right))$/i.test(e.key) && !mapOpen) return true;
+    if (intro || shop.open || shopping || bmwOpen || wardrobeOpen || (mapOpen && renderer)) return false;
     if (e.key !== "Escape" && e.key !== ",") return false;
     e.preventDefault();
     if (!e.repeat) {

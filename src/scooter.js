@@ -20,7 +20,7 @@ function setupScooters() {
   Object.assign(s,scooterSave(s));
   if (!ridingScooter()) s.scooter=false;
   const x=dealer[0], z=dealer[1]-3, y=ground(x,z);
-  board(x,y+2.55,z-1.6,5.6,.68,lettering("KÄRDLA  •  ROLLERID","#122639","#65ffce"),.8);
+  board(x,y+2.55,z-1.6,5.6,.68,lettering("KÄRDLA  •  AUTOD JA ROLLERID","#122639","#65ffce"),.8);
   for (const side of [-1,1]) model(scene,cube,0x243241,x+side*2.7,y+1.4,z-1.65,.1,2.85,.1);
   model(scene,new T.CylinderGeometry(1.65,1.7,.15,48),0x212937,x,y+.08,z);
   model(scene,new T.CylinderGeometry(1.68,1.68,.04,48),new T.MeshBasicMaterial({color:0x50ffbe}),x,y+.09,z);

@@ -402,6 +402,7 @@ function makeCars() {
   placeCars();
 }
 function resetCars() {
+  resetBMW();
   // Reuse every model by plate, including cars swapped into traffic.
   const cars = [myCar, ...parked, ...traffic.map((t) => t.car)];
   const byPlate = new Map(cars.map((car) => [car.userData.look[1], car]));
@@ -471,6 +472,13 @@ function toggleCar() {
   if (!renderer || mapOpen || race) return;
   if (s.car) {
     leaveCar();
+    return;
+  }
+  if (!s.foot && (drive?.steps[drive.step]?.foot || nearWardrobe())) {
+    s.foot = true;
+    s.ride = false;
+    velocity = 0;
+    route = [];
     return;
   }
   const found = nearCar();
@@ -627,7 +635,7 @@ function carHeight(dt) {
   // Sample the climb even if a slow frame carries us across a crest or a ramp.
   const dx = s.x - ride.x, dz = s.y - ride.z;
   if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
-    ride.ramp = rampHeight(s.x, s.y, yaw);
+    ride.ramp = rampHeight(s.x, s.y);
     ride.y = ground(s.x, s.y) + ride.ramp;
     ride.vy = ride.air = ride.pitch = 0;
   } else if (dt > 0) {
@@ -635,7 +643,7 @@ function carHeight(dt) {
     const speed = Math.hypot(dx, dz) / dt;
     for (let i = 1; i <= steps; i++) {
       const x = ride.x + dx * i / steps, z = ride.z + dz * i / steps;
-      const ramp = rampHeight(x, z, yaw), floor = ground(x, z) + ramp;
+      const ramp = rampHeight(x, z), floor = ground(x, z) + ramp;
       const leftRamp = ride.ramp > 0 && ramp === 0;
       ride.ramp = ramp;
       const fly = ride.y + ride.vy * h - 4.905 * h * h;
@@ -705,10 +713,9 @@ function updateCars(dt) {
     shell.rotation.x += (ride.push * 0.0032 - shell.rotation.x) * Math.min(1, dt * 5);
     const lift = carHeight(dt);
     myCar.position.y += lift;
-    const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : lift > 0.02 ? 0.21 : 0;
+    const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : rampPitch(s.x, s.y, yaw);
     ride.pitch += (slope - ride.pitch) * Math.min(1, dt * 7);
-    if (ride.air > 0.1) myCar.rotation.x = ride.pitch;
-    else myCar.rotation.x += ride.pitch * Math.min(1, dt * 8);
+    if (ride.air > 0.1 || ride.ramp) myCar.rotation.x = ride.pitch;
     // Two-wheelers lean into the corner instead.
     if (myCar.userData.kit?.bike) {
       shell.rotation.z = shell.rotation.x = 0;
@@ -717,6 +724,11 @@ function updateCars(dt) {
     s.carAt = [s.x, s.y, yaw];
   } else {
     placeCar(myCar, ...s.carAt, dt);
+    const lift = rampHeight(s.carAt[0], s.carAt[1]);
+    if (lift) {
+      myCar.position.y += lift;
+      myCar.rotation.x = rampPitch(...s.carAt);
+    }
     myCar.rotation.z = myCar.userData.kit?.bike ? 0.15 : 0;
     ride.y = null;
     ride.air = ride.vy = 0;

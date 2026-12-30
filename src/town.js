@@ -336,6 +336,7 @@ function town() {
         let a = homeX + j * (14 + n * 9),
           d = b + 1 + rnd() * 3;
         if (
+          (a > 724 && a < 762 && d > 223 && d < 246) ||
           !inside(a, d) ||
           sample(shoreGap, a, d) < 9 ||
           offRoad(a, d) < 8 ||

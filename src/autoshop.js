@@ -1,0 +1,289 @@
+// Persistent IDs are the model codes. A bought car keeps its plate when
+// collected again, including after borrowing a different vehicle in town.
+const bmwShop = [
+  { kind: "e36", name: "BMW E36", plate: "336 HII", colour: 0xb72025, price: 120, paint: "Kirsipunane" },
+  { kind: "e46", name: "BMW E46", plate: "346 HII", colour: 0x145bb9, price: 280, paint: "Koobaltsinine" },
+  { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: 440, paint: "Jäävalge" },
+  { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: 355, paint: "Grafiithall" },
+  { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: 95, paint: "Metsaroheline" },
+  { kind: "passat", name: "Volkswagen Passat", plate: "190 VW", colour: 0x69374a, price: 145, paint: "Bordoopunane" },
+];
+let bmwOpen = false;
+const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };
+function bmwSave(g) {
+  return { bmws: bmwShop.map((a) => a.kind).filter((id) => Array.isArray(g.bmws) && g.bmws.includes(id)) };
+}
+function nearBMW() {
+  return !!(
+    renderer &&
+    !mapOpen &&
+    !intro &&
+    !race &&
+    !s.jail &&
+    !shopping &&
+    !wardrobeOpen &&
+    !shop.open &&
+    dist(...dealer) <= 5
+  );
+}
+function resetBMW() {
+  for (const { plate } of bmwShop) {
+    const car = findPlate(plate);
+    if (car) scene.remove(car);
+  }
+  bmwOpen = false;
+}
+function bmwRoom() {
+  const stage = new T.Scene(),
+    lens = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 45);
+  stage.background = new T.Color(0x121e32);
+  stage.environment = scene.environment;
+  const light = (color, power, x, y, z) => {
+    const l = new T.DirectionalLight(color, power);
+    l.position.set(x, y, z);
+    stage.add(l);
+  };
+  light(0xffefd7, 3.3, -4, 6, 5);
+  light(0x98ceff, 3.5, 2, 4, -3);
+  stage.add(new T.HemisphereLight(0xfffaff, 0x8293ad, 1.9));
+  lens.position.set(0, 4.2, 12);
+  lens.lookAt(0, 0.82, 0);
+  const plinth = new T.Group();
+  stage.add(plinth);
+  model(plinth, cube, 0x1d2c49, 0, -0.31, 0, 45, 0.2, 28);
+  model(plinth, new T.CylinderGeometry(3.12, 3.16, 0.19, 80), 0x52667c, 0, -0.105, 0);
+  const strip = new T.MeshBasicMaterial({ color: 0x8be4ff });
+  model(plinth, new T.CylinderGeometry(3.16, 3.16, 0.036, 80), strip, 0, -0.128, 0);
+  model(plinth, new T.RingGeometry(2.94, 2.965, 80), strip, 0, -0.007, 0).rotation.x = -pi / 2;
+  for (let i = -12; i <= 12; i++) {
+    model(plinth, cube, 0x2d4463, i * 0.74, 3, -4, 0.721, 7, 0.2);
+    if (i % 3 === 0) model(plinth, cube, strip, i * 0.74, 3, -3.86, 0.037, 7, 0.028);
+  }
+  return { stage, lens, plinth };
+}
+function bmwSelect(at) {
+  const studio = bmwStudio;
+  studio.at = (at + bmwShop.length) % bmwShop.length;
+  studio.note = "";
+  const { plate, kind, colour } = bmwShop[studio.at];
+  if (!studio.cars.has(plate)) {
+    let car = findPlate(plate);
+    if (!car) {
+      car = vehicle([colour, plate, kind]);
+      scene.remove(car);
+    }
+    // Share the meshes' immutable geometry and paint without deep-copying
+    // wheel and driver references, or disturbing the car on the road.
+    const preview = new T.Group();
+    for (const part of car.children) if (part !== car.userData.driver) preview.add(part.clone());
+    studio.room.plinth.add(preview);
+    studio.cars.set(plate, { car, preview });
+  }
+  for (const [id, entry] of studio.cars) entry.preview.visible = id === plate;
+}
+function bmwDelivery(spec) {
+  // Leave the roller display and space for the old car clear. Check the
+  // whole footprint, including vehicles parked on mission points.
+  const selected = findPlate(spec.plate);
+  const returning = bmwShop.some((a) => a.plate === myCar.userData.look[1]);
+  const other = [myCar, ...parked, ...traffic.map((t) => t.car)].filter(
+    (car) => car !== selected && !(returning && car === myCar),
+  );
+  const walls = obstacles.filter((wall) => wall !== selected?.userData.wall);
+  for (const dz of [2, 3, 4, 5, 6, 7, 8, 9]) {
+    for (const dx of [0, 4, -4, 6, -6, 9, -9]) {
+      const x = dealer[0] + dx,
+        z = dealer[1] + dz;
+      if (!inside(x, z) || walls.some(([a, b, w, d]) => Math.abs(a - x) < w + 1.15 && Math.abs(b - z) < d + 2.5))
+        continue;
+      if (other.some(({ position: p }) => Math.abs(x - p.x) < 3.7 && Math.abs(z - p.z) < 5.1)) continue;
+      return [x, z, pi];
+    }
+  }
+}
+function bmwCollect() {
+  const spec = bmwShop[bmwStudio.at],
+    { plate, kind, price } = spec;
+  const cost = s.bmws.includes(kind) ? 0 : price;
+  if (cost > 0 && s.money < cost) {
+    bmwStudio.note = "Ostuks puudub " + (cost - s.money) + " €";
+    return;
+  }
+  const at = bmwDelivery(spec);
+  if (!at) {
+    bmwStudio.note = "Plats on täis. Proovi uuesti.";
+    return;
+  }
+  const car = findPlate(plate) || bmwStudio.cars.get(plate).car;
+  if (car !== myCar) {
+    unpark(car);
+    if (bmwShop.some((a) => a.plate === myCar.userData.look[1])) scene.remove(myCar);
+    else parkCar(myCar, ...s.carAt);
+    myCar = car;
+    scene.add(car);
+  }
+  if (cost) {
+    s.money -= cost;
+    s.bmws.push(kind);
+  }
+  s.carAt = at;
+  s.carLook = car.userData.look;
+  car.visible = true;
+  placeCar(car, ...at);
+  turnWheels(car, 0, 0);
+  bmwOpen = false;
+  takeCar({ kind: "own", car });
+  bell();
+  say(spec.name + "   •   " + plate + "   •   G välju");
+}
+function bmwAction(k) {
+  if (k === "arrowleft" || k === "arrowup") bmwSelect(bmwStudio.at - 1);
+  else if (k === "arrowright" || k === "arrowdown") bmwSelect(bmwStudio.at + 1);
+  else if (k === "a" || k === "d") bmwStudio.turn += k === "a" ? -0.38 : 0.38;
+  else if (k === "enter") bmwCollect();
+  else if (k === "escape" || k === "ä") bmwOpen = false;
+  if (!bmwOpen) {
+    keys = {};
+    cameraHeight = null;
+    bmwStudio.hit = [];
+  }
+}
+function bmwKey(e) {
+  const k = e.code === "Quote" ? "ä" : e.key.toLowerCase();
+  if (bmwOpen) {
+    e.preventDefault();
+    if (!e.repeat || k === "a" || k === "d") bmwAction(k);
+    return true;
+  }
+  if (
+    k !== "ä" ||
+    !renderer ||
+    mapOpen ||
+    book.open ||
+    intro ||
+    shopping ||
+    wardrobeOpen ||
+    shop.open ||
+    s.jail ||
+    race ||
+    phone
+  )
+    return false;
+  e.preventDefault();
+  if (e.repeat) return true;
+  if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
+  else if (!nearBMW()) {
+    setWaypoint(...dealer);
+    go(...dealer);
+    if (route.length) say("Kärdla autopood  •  Kohal vajuta Ä");
+  } else {
+    Object.assign(s, bmwSave(s));
+    keysOpen = false;
+    keys = {};
+    velocity = 0;
+    route = [];
+    quiet();
+    bmwStudio.room ??= bmwRoom();
+    bmwStudio.turn = 0.86;
+    bmwSelect(
+      Math.max(
+        0,
+        bmwShop.findIndex((a) => a.plate === myCar.userData.look[1]),
+      ),
+    );
+    bmwOpen = true;
+  }
+  return true;
+}
+function drawBMW() {
+  const { room, at, turn, cars, note } = bmwStudio,
+    { stage, lens, plinth } = room;
+  const scale = Math.min(hudWidth / 1280, hudHeight / 850),
+    w = hudWidth / scale,
+    h = hudHeight / scale;
+  const split = w * 0.61,
+    px = 7.15 / Math.min(850, split);
+  lens.left = (-w * px) / 2;
+  lens.right = -lens.left;
+  lens.top = (h * px) / 2;
+  lens.bottom = -lens.top;
+  lens.updateProjectionMatrix();
+  plinth.position.x = ((split - w) * px) / 2;
+  const spec = bmwShop[at],
+    owned = s.bmws.includes(spec.kind),
+    kit = cars.get(spec.plate).car.userData.kit;
+  cars.get(spec.plate).preview.rotation.y = pi - turn + 0.06 * sin(clock);
+  renderer.setRenderTarget(null);
+  renderer.render(stage, lens);
+  ctx.setTransform(2880 / w, 0, 0, 1880 / h, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const sky = "#77dfff",
+    white = "#f5f8ff",
+    muted = "#acc4da",
+    dark = "#0d1929",
+    x = split + (w - split - 406) / 2,
+    y = (h - 746) / 2;
+  bmwStudio.hit = [];
+  function button(a, b, width, height, key) {
+    bmwStudio.hit.push({ x: a / w, y: b / h, w: width / w, h: height / h, key });
+  }
+  box(0, 0, split, y + 102, dark);
+  box(0, y + 100, split, 3, sky);
+  txt("K Ä R D L A    /    A U T O P O O D", 48, y + 21, 18, sky);
+  txt(spec.name, 46, y + 74, 45, white, "left", 900);
+  box(split - 196, y + 16, 146, 52, white, 6);
+  box(split - 196, y + 16, 19, 52, "#174d9d", 4);
+  txt(spec.plate, split - 114, y + 51, 26, dark, "center", 900);
+  box(split / 2 - 186, y + 665, 372, 57, dark, 14);
+  txt("‹     A  /  D      Pööra autot     ›", split / 2, y + 702, 22, white, "center");
+  button(split / 2 - 186, y + 665, 186, 57, "a");
+  button(split / 2, y + 665, 186, 57, "d");
+  box(split, 0, w - split, h, dark);
+  txt("MU GARAAŽ", x, y + 27, 20, sky);
+  txt(s.money + " €", x + 406, y + 28, 28, white, "right");
+  bmwShop.forEach(({ name, plate, kind, colour, price, paint }, i) => {
+    const b = y + 55 + i * 71,
+      sel = at === i;
+    box(x, b, 406, 64, sel ? white : "#1b3148", 13);
+    dot(x + 32, b + 32, 15, "#869fb5");
+    dot(x + 32, b + 32, 13, "#" + colour.toString(16).padStart(6, "0"));
+    txt(name, x + 62, b + 28, 21, sel ? dark : white);
+    txt(paint, x + 62, b + 50, 16, sel ? "#435972" : muted);
+    txt(
+      myCar.userData.look[1] === plate ? "Valitud" : s.bmws.includes(kind) ? "Oma" : price + " €",
+      x + 383,
+      b + 40,
+      19,
+      sel ? dark : sky,
+      "right",
+    );
+    button(x, b, 406, 64, i);
+  });
+  txt("Tippkiirus", x, y + 516, 21, muted);
+  txt(Math.round((kit?.top ?? 36) * 3.6) + " km/h", x + 406, y + 516, 23, white, "right");
+  txt("Teljevahe", x, y + 552, 21, muted);
+  txt(((kit?.base ?? 2.7) * 100).toFixed(0) + " cm", x + 406, y + 552, 23, white, "right");
+  const text = note || (owned ? "Võta kasutusele" : "Osta  ·  " + spec.price + " €");
+  box(x, y + 580, 406, 66, note ? "#ffb58a" : sky, 13);
+  txt("Enter    " + text, x + 203, y + 621, 21, dark, "center", 900);
+  button(x, y + 580, 406, 66, "enter");
+  txt("←  →   Vali auto", x, y + 709, 20, white);
+  txt("Esc    Loobu", x + 406, y + 709, 20, white, "right");
+  button(x + 246, y + 666, 160, 63, "escape");
+}
+canvas.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!bmwOpen) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const r = canvas.getBoundingClientRect(),
+      x = (e.clientX - r.left) / r.width,
+      y = (e.clientY - r.top) / r.height;
+    const hit = bmwStudio.hit.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    if (!hit) return;
+    if (typeof hit.key === "number") bmwSelect(hit.key);
+    else bmwAction(hit.key);
+  },
+  true,
+);

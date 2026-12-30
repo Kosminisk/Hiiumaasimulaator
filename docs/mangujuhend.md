@@ -25,7 +25,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | Z või klõps | Lase relvaga, tühja käega löö rusikaga |
 | F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
 | N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
-| P | Ava telefon ja vali töö klahvidega 1–4 |
+| P | Ava telefon ja vali lugu või töö klahvidega 1–8 |
 | M | Ava saarekaart. Klõps kohal avab selle kaardi, klõps tühjal kohal märgib sihi. Kaldkriips / avab otsingu. Rull suumib, lohistamine liigutab kaarti. |
 | R ja X | Sõida sihini automaatselt või peatu |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
@@ -34,6 +34,10 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | C ja Q | Vaheta kaamerat või graafika kvaliteeti |
 | F ja H | Täisekraan ja rattakell |
 | K | Lülita tegelaste hääled sisse või välja |
+| F1 | Vaheta esimese ja kolmanda isiku vaadet. Esimeses isikus hoia ringivaatamiseks hiire paremat nuppu ja lohista |
+| U | Hoia jalgsi all, et kükitada ja aeglaselt liikuda |
+| 8 | Kui telefon on kinni, sõida Samaaria riidepoodi. Ukse ees vajuta jalgsi E |
+| Ä | Sõida Kärdla autopoodi. Kohal vajuta uuesti Ä. USA klaviatuuril kasuta ülakoma |
 | Tab | Näita klahve |
 
 ## Seaded
@@ -45,6 +49,21 @@ Vajuta mängus **Esc** või **,**. Seadetes seisavad ka missiooni, vangla ja spr
 - Juhtimise all saad muuta rooli tundlikkust, vahetada pööramissuundi ning valida kaamera kauguse ja jälgimiskiiruse.
 
 Seaded jäävad selle brauseri mällu ka uut mängu alustades. Algseadete taastamine küsib kinnitust ja jätab mänguseisu alles.
+
+## Kärdla Keskväljak ja müügiplats
+
+Otsi kaardilt **Samaaria** või **Kärdla Keskväljak**. Samaaria proovikabiinis on kaheksa komplekti. Vaheta komplekti nooltega ja pööra tegelast klahvidega A ja D. Enter ostab valitud riided või paneb juba ostetud riided selga. Esc tühistab proovimise.
+
+Selveri vastas on nii autode kui rollerite müügiplats. Autopoes kehtivad samad valiku- ja pööramisklahvid nagu Samaaria poes. Enter annab auto kohe kätte. Ostetud mudeli saad poest uuesti välja võtta tasuta. Poode saab kasutada tööde ja tagaajamiste vahel.
+
+| Auto | Hind mängus |
+| --- | ---: |
+| Opel Omega | 95 € |
+| BMW E36 | 120 € |
+| Volkswagen Passat | 145 € |
+| BMW E46 | 280 € |
+| BMW E60 | 355 € |
+| BMW E92 | 440 € |
 
 ## Kärdla rolleripood
 
@@ -72,11 +91,15 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Külad ja teed.** Kaardil on 19 küla oma päris kohas, Suuremõisa loss, Pühalepa kirik, Reigi puidust Eiffeli torn, Kärdla lennujaam ja Orjaku sadam. Kassarisse viib tee üle tammi.
 - **Vangla.** Kui politsei tabab sind kahe või kolme tähega, lähed Kärdla vanglasse. Pooleli ülesande ajal piirdub politsei trahviga. Oota aeg ära, maksa 1-ga 30 € kautsjonit või hoia E-d ja saagi trellid läbi. Põgenejat otsib politsei kahe tähega. Kui avad salvestuse vanglas, jätkub järelejäänud aeg. 2D-kaardil saad oodata või kautsjoni maksta.
 - **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja hoia auto kõrval E-d 2,5 sekundit. Juht maksab 35 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
-- **Läänetuule järel.** Viimases loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
+- **Läänetuule järel.** Seitsmendas loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
-- **Lood.** Seitse autoga sõidetavat lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
-- **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
+- **Lood.** Kõik 27 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
+- **Kohvikutepäevad ja kalapüük.** 22. loos avad Keskväljakul kohviku. Järgmises loos mine Lehtma kai algusse jalgsi ja hoia E all, kuni kala on väljas. Kalale saad minna ka kohe telefonist.
+- **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata.
+- **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (32 €). 6 kutsub parandama Selveri kassade võrguühendust (58 €). 7 viib Uudo kalakohta ahvenat püüdma (43 €). 8 alustab külmaringi (65 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ning hoia E all, kuni riba täitub.
+- **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 5 € trahvi. Loo, töö, võistluse ja automaatsõidu ajal radar trahvi ei tee. Patrullid sõidavad Škoda Superb Combi ja Mercedes-Benz Vitoga.
+- **Tupikteed.** Sinine T-märk hoiatab tee lõpu eest. Punavalgete tõkete ja vilkurite juures pööra tagasi. Rambi peale sõida madalast otsast.
 - **Trahv missiooni ajal.** Saad jätkata samast kohast ja sama sõidukiga. Aeg jookseb edasi. Kui ülesanne nõuab politsei eest põgenemist, algab tagaajamine üheksa sekundi pärast uuesti.
 - **Automaatsõit.** Auto ja rolleri spidomeeter näitab kiirust ka automaatsõidu ajal.
 - **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale.
