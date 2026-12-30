@@ -367,7 +367,7 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
-  stopLookDrag();
+  releaseMouseLook();
   if (mapOpen) quiet();
   grab = null;
   ride.side = ride.spin = steerNow = 0;
@@ -380,8 +380,9 @@ function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen().catch(() => {});
 }
-function hudClick(x, y) {
-  if (race) return;
+function hudClick(x, y, mouse = true) {
+  // Captured events may carry a stale cursor position over a menu or another action.
+  if (isMouseLookLocked() || race || keysOpen) return;
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
   if (s.jail) {
@@ -395,6 +396,9 @@ function hudClick(x, y) {
   else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
   else if (px < 520 && py < 125) navigate();
+  else if (mouseLookRequest && !mouseLookRequest.cancelled) return;
+  else if (mouse && Math.abs(px - hudWidth / 2) < hudWidth * .28 &&
+           Math.abs(py - hudHeight * .48) < hudHeight * .26 && captureMouseLook()) return;
   else if (fireGadget() || punch()) return;
   else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
   else wide = !wide;

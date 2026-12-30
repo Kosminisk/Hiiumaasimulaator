@@ -35,7 +35,7 @@ function openBench(step, solved) {
   document.body.append(panel);
   workPanel = panel;
   keys = {};
-  stopLookDrag();
+  releaseMouseLook();
   quiet();
   panel.showModal();
   task.focus({preventScroll:true});

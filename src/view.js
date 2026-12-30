@@ -1,8 +1,9 @@
-// Free look does not move the character or steer the car. Third-person WASD
-// uses the selected orbit; first-person look still springs back on release.
+// Free look changes the lens, not the character or the steering. The third-
+// person walking axes follow the visible camera.
 let firstPerson = false, crouchAmount = 0;
 const eyeLook = { id: null, azimuth: 0, pitch: 0 };
 const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
+let mouseLookRequest = null, mouseLookOwned = false, mouseLookLeaving = false, mouseLookFallback = false;
 function isCrouching() {
   return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
     !mapOpen && !s.jail && !intro && !shopping && !shop.open && !book.open && !hop);
@@ -24,7 +25,8 @@ function toggleFirstPerson() {
   eyeLook.azimuth = eyeLook.pitch = 0;
   orbitLook.azimuth = orbitLook.pitch = orbitLook.toAzimuth = orbitLook.toPitch = 0;
   cameraHeight = null;
-  say(firstPerson ? craft ? "1. isik" : "1. isik • Lohista hiire parema nupuga" : "3. isik • Lohista hiire parema nupuga");
+  const mode = firstPerson ? "1. isik" : "3. isik";
+  say(craft ? mode : mode + (isMouseLookLocked() ? " • Liiguta hiirt" : " • Klõpsa keskele või vajuta F2"));
 }
 
 function useOrbitView() {
@@ -32,12 +34,82 @@ function useOrbitView() {
 }
 function lookInputMode() {
   if (!renderer || openingActive || mapOpen || book.open || phone || keysOpen || shop.open ||
-      optionsPanel.open || workPanel || community.panel.open || s.jail) return null;
+      optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
+function isMouseLookLocked() {
+  return document.pointerLockElement === canvas;
+}
+function releaseMouseLook() {
+  stopLookDrag();
+  if (mouseLookRequest) mouseLookRequest.cancelled = true;
+  if (isMouseLookLocked() && !mouseLookLeaving) {
+    mouseLookLeaving = true;
+    keys = {};
+    document.exitPointerLock?.();
+  }
+}
+function mouseLookDenied(request) {
+  if (!request || mouseLookRequest !== request) return;
+  mouseLookRequest = null;
+  if (!request.cancelled && lookInputMode()) {
+    mouseLookFallback = true;
+    say("Hiir jäi vabaks. Vaatamiseks hoia paremat hiirenuppu ja lohista.");
+  }
+}
+function captureMouseLook() {
+  if (!lookInputMode()) return false;
+  if (isMouseLookLocked() || mouseLookRequest) return true;
+  stopLookDrag();
+  const request = mouseLookRequest = { cancelled: false };
+  try {
+    if (typeof canvas.requestPointerLock !== "function") mouseLookDenied(request);
+    else canvas.requestPointerLock()?.catch?.(() => mouseLookDenied(request));
+  } catch {
+    // Embedded previews may forbid pointer lock, but normal RMB still works.
+    mouseLookDenied(request);
+  }
+  return true;
+}
+function syncMouseLook() {
+  if ((isMouseLookLocked() || mouseLookRequest || eyeLook.id !== null) && !lookInputMode())
+    releaseMouseLook();
+}
+function mouseLookKey(e) {
+  if (!(isMouseLookLocked() || (mouseLookRequest && !mouseLookRequest.cancelled))) {
+    if (e.key !== "F2" || !lookInputMode()) return false;
+    e.preventDefault();
+    if (!e.repeat) captureMouseLook();
+    return true;
+  }
+  if (e.key !== "Escape" && e.key !== "F2") return false;
+  e.preventDefault();
+  if (!e.repeat) releaseMouseLook();
+  return true;
+}
+document.addEventListener("pointerlockchange", () => {
+  if (isMouseLookLocked()) {
+    const request = mouseLookRequest;
+    mouseLookRequest = null;
+    // Ignore a grant that arrived just after the user opened an overlay.
+    if (!request || request.cancelled || !lookInputMode()) return releaseMouseLook();
+    mouseLookOwned = true;
+    mouseLookFallback = false;
+    say("Vaba hiirevaade • Esc vabastab hiire");
+  } else {
+    mouseLookLeaving = false;
+    if (mouseLookOwned) {
+      mouseLookOwned = false;
+      keys = {};
+    }
+  }
+});
+document.addEventListener("pointerlockerror", () => mouseLookDenied(mouseLookRequest));
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseMouseLook(); });
+
 function updateCameraOrbit(dt) {
   if (eyeLook.id !== null && lookInputMode() !== eyeLook.mode) stopLookDrag();
-  const blend = 1 - Math.exp(-dt * 19);
+  const blend = 1 - Math.exp(-dt * (isMouseLookLocked() ? 30 : 19));
   orbitLook.azimuth += (orbitLook.toAzimuth - orbitLook.azimuth) * blend;
   orbitLook.pitch += (orbitLook.toPitch - orbitLook.pitch) * blend;
   // Wrap both values together only after settling so fast drags keep their direction.
@@ -47,11 +119,33 @@ function updateCameraOrbit(dt) {
   }
   if (Math.abs(orbitLook.toPitch - orbitLook.pitch) < 0.001) orbitLook.pitch = orbitLook.toPitch;
 }
+function moveLook(mode, dx, dy, locked) {
+  const sensitivity = prefs.mouseLook ?? 1;
+  dx *= sensitivity;
+  dy *= sensitivity;
+  if (mode === "orbit") {
+    orbitLook.toAzimuth += dx * .006;
+    orbitLook.toPitch = T.MathUtils.clamp(orbitLook.toPitch + dy * .0045, -.28, .64);
+    // Relative mouse input should be reflected in the next movement step, not
+    // caught up to by the old dragged-camera easing.
+    if (locked) orbitLook.azimuth = orbitLook.toAzimuth;
+  } else {
+    const next = eyeLook.azimuth + dx * .006;
+    eyeLook.azimuth = locked ? Math.atan2(sin(next), cos(next)) : T.MathUtils.clamp(next, -2.6, 2.6);
+    eyeLook.pitch = T.MathUtils.clamp(eyeLook.pitch - dy * .005, -.76, .77);
+  }
+}
+document.addEventListener("mousemove", (e) => {
+  if (!mouseLookOwned || mouseLookLeaving || !isMouseLookLocked()) return;
+  const mode = lookInputMode();
+  if (mode) moveLook(mode, e.movementX || 0, e.movementY || 0, true);
+  else releaseMouseLook();
+});
 canvas.addEventListener("contextmenu", (e) => {
   if (lookInputMode()) e.preventDefault();
 });
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.button !== 2) return;
+  if (e.button !== 2 || isMouseLookLocked()) return;
   const mode = lookInputMode();
   if (!mode) return;
   e.preventDefault();
@@ -63,14 +157,7 @@ canvas.addEventListener("pointerdown", (e) => {
 canvas.addEventListener("pointermove", (e) => {
   if (eyeLook.id !== e.pointerId) return;
   if (!(e.buttons & 2) || lookInputMode() !== eyeLook.mode) return stopLookDrag();
-  const dx = e.clientX - eyeLook.x, dy = e.clientY - eyeLook.y;
-  if (eyeLook.mode === "orbit") {
-    orbitLook.toAzimuth += dx * .006;
-    orbitLook.toPitch = T.MathUtils.clamp(orbitLook.toPitch + dy * .0045, -.28, .64);
-  } else {
-    eyeLook.azimuth = T.MathUtils.clamp(eyeLook.azimuth + dx * .006, -2.6, 2.6);
-    eyeLook.pitch = T.MathUtils.clamp(eyeLook.pitch - dy * .005, -.76, .77);
-  }
+  moveLook(eyeLook.mode, e.clientX - eyeLook.x, e.clientY - eyeLook.y, false);
   eyeLook.x = e.clientX;
   eyeLook.y = e.clientY;
 });
@@ -78,7 +165,7 @@ for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
   canvas.addEventListener(type, (e) => {
     if (e.pointerId === eyeLook.id && (type !== "pointerup" || !(e.buttons & 2))) stopLookDrag();
   });
-window.addEventListener("blur", stopLookDrag);
+window.addEventListener("blur", releaseMouseLook);
 
 // The parked cars have opaque windows. Use a lightweight interior while
 // driving and restore the exterior model after drawing the frame.
@@ -113,7 +200,7 @@ function buildCockpit() {
 
 function positionEyes(dt) {
   const car = s.car && !myCar.userData.kit?.bike;
-  if (eyeLook.id === null) {
+  if (eyeLook.id === null && !isMouseLookLocked()) {
     eyeLook.azimuth *= Math.exp(-dt*9);
     eyeLook.pitch *= Math.exp(-dt*9);
   }
