@@ -966,8 +966,9 @@
       try { localStorage.hiiu1backup = localStorage.hiiu1; } catch {}
     }
     function readLocalState(raw) {
-      const defaults = state(), stored = JSON.parse(raw), data = widerSave(stored);
-      if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
+      const defaults = state(), stored = JSON.parse(raw);
+      if (!stored || typeof stored !== "object" || Array.isArray(stored)) throw Error();
+      const data = widerSave(stored);
       // Preserve optional fields from older and newer saves, but never install a
       // partial or wrong-typed state before the early startup checks succeed.
       const game = { ...defaults, ...data };

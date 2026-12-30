@@ -70,6 +70,58 @@ check = """() => {
     return {length: Math.round(segments.reduce((n, one) => n + one[4], 0)), slow: Math.round(slow), most}
 }"""
 
+save_checks = """() => {
+    const stop = (...text) => { throw Error(text.join(' ')) };
+    const close = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01;
+    const cases = [];
+    // Synthetic fixtures shaped like the tagged 1.0.0 save, not exported player files.
+    for (const story of [0, 6, 19]) for (const mode of ['foot', 'car', 'prison']) {
+        const old = {
+            x: mode === 'prison' ? 812 : 210, y: mode === 'prison' ? 372 : 398,
+            stage: 5, story, money: 77, distance: 100, seen: [1],
+            carAt: [488, 452, 1.5], foot: mode === 'foot', car: mode === 'car',
+            jail: mode === 'prison' ? 50 : 0,
+        };
+        // A later unversioned shape adds fields but is not a claimed 1.1 release.
+        for (const fixture of [old, {...old, tune: 3, fuel: {'036 HIU': 28}, best: 41}]) {
+            const raw = ' ' + JSON.stringify(fixture) + ' ';
+            localStorage.hiiu1 = raw;
+            const loaded = readLocalState(raw);
+            if (loaded.map !== 2 || !close([loaded.x, loaded.y], worldAt(old.x, old.y)) ||
+                !close(loaded.carAt, worldAt(...old.carAt)) || loaded.carAt[2] !== 1.5 ||
+                loaded.story !== story || loaded.stage !== 5 || loaded.money !== 77 ||
+                loaded.distance !== 250 || loaded.best !== undefined ||
+                loaded.foot !== old.foot || loaded.car !== old.car || loaded.jail !== old.jail ||
+                (fixture.tune && (loaded.tune !== 3 || loaded.fuel['036 HIU'] !== 28)))
+                stop('Legacy save', story, mode);
+            if (localStorage.hiiu1backup !== raw) stop('Legacy backup lost the original bytes');
+            const again = readLocalState(JSON.stringify(loaded));
+            if (!close([again.x, again.y], [loaded.x, loaded.y]) || !close(again.carAt, loaded.carAt))
+                stop('Legacy save moved twice', story, mode);
+            cases.push(mode);
+        }
+    }
+    const original = JSON.stringify({version: 1, game: {
+        x: 754, y: 270, stage: 5, power: 0, ride: false, seen: [], distance: 100,
+        story: 6, carAt: [488, 452, 1.75], carLook: [0x8c1010, '123 HII'],
+        journal: {task: 0, round: 0, seconds: 0, finished: [], paint: 0},
+    }});
+    const album = validateAlbum(JSON.parse(original));
+    if (album.story !== 6 || !close(album.carAt, worldAt(488, 452)) ||
+        album.carAt[2] !== 1.75 || album.carLook?.[0] !== 0x8c1010 ||
+        album.carLook[1] !== '123 HII' || album.carLook[1] === s.carLook?.[1])
+        stop('Album did not restore its own parked car');
+    const again = readLocalState(JSON.stringify(album));
+    if (!close(again.carAt, album.carAt) || again.carAt[2] !== 1.75 || again.carLook[1] !== '123 HII')
+        stop('Album car moved or changed on reload');
+    for (const malformed of ['[1,2]', JSON.stringify('broken'), '42', 'true']) {
+        let rejected = false;
+        try { readLocalState(malformed); } catch { rejected = true; }
+        if (!rejected) stop('Invalid save root accepted', malformed);
+    }
+    return cases.length;
+}"""
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 400})
@@ -80,6 +132,16 @@ with sync_playwright() as p:
     page.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
     page.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
     result = page.evaluate(check)
+    assert page.evaluate(save_checks) == 18
+
+    invalid = browser.new_page(viewport={"width": 640, "height": 400})
+    invalid.on("pageerror", lambda e: errors.append(str(e)))
+    invalid.add_init_script("""localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});
+                              localStorage.hiiu1=' [1,2] ';""")
+    invalid.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
+    invalid.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
+    assert invalid.evaluate("""s.stage === 0 && !Object.hasOwn(s, '0') &&
+                               localStorage.hiiu1backup === ' [1,2] '""")
     assert not errors, errors
     browser.close()
 print(f"{result['length']} m of road, slowest route {result['slow']} ms, at most {result['most']} pieces of ground, island ok")
