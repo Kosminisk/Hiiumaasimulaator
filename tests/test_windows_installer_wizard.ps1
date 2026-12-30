@@ -131,7 +131,7 @@ function Invoke-Wizard([string]$File, [string[]]$Flags, [bool]$Uninstall) {
                 $text = $null
                 $check = $null
                 if (-not $Uninstall) {
-                    $text = '^(Next >|Install|Finish)$'
+                    $text = '^(Next(?: >)?|Install|Finish)$'
                     $check = 'install'
                 } elseif ($caption -match 'Kas kustutada') {
                     $text = '^(No|Ei)$'
