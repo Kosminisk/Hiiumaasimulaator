@@ -2,7 +2,7 @@
 name: Windows window
 on:
   pull_request:
-    paths: [launcher.zig, launcher.rc, launcher-version.rc, tools/build.sh, vendor/**, .github/workflows/windows.yml]
+    paths: [launcher.zig, launcher.rc, launcher-version.rc, tools/build.sh, vendor/**, .github/workflows/windows.yml, tests/test_launcher_state.ps1]
 permissions:
   contents: read
 jobs:
@@ -36,6 +36,12 @@ jobs:
           $null = $game.CloseMainWindow()
           if (-not $game.WaitForExit(15000)) { throw "The program did not close" }
           if ($game.ExitCode) { throw "Exit code $($game.ExitCode)" }
+      - name: Verify the launcher state lifecycle
+        shell: pwsh
+        run: |
+          python -m ziglang test launcher.zig
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & .\tests\test_launcher_state.ps1 -Exe .\Hiiumaa.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with:
