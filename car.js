@@ -383,19 +383,24 @@ const parked = [],
 function makeCars() {
   carMaterials();
   myCar = e36(...(s.carLook || [0x8c0b14, "036 HIU"]));
+  const mine = myCar.userData.look[1];
+  // The red car waits outside Selver while you use a borrowed one.
+  const homeX = Math.hypot(s.carAt[0] - 773.6, s.carAt[1] - 247.8) < 4 ? 770.5 : 773.6;
   // Estoril blue, Boston green and arctic silver outside the shop and at the harbour.
   for (const [colour, plate, x, z, a] of [
+    [0x8c0b14, "036 HIU", homeX, 247.8, 0],
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
     [0x0b4a45, "325 KRD", 767.5, 247.9, 0],
     [0xb4b9bd, "320 HEL", 977, 483.5, 1.9],
   ]) {
-    if (s.carLook?.[1] !== plate) parkCar(e36(colour, plate), x, z, a);
+    if (mine !== plate) parkCar(e36(colour, plate), x, z, a);
   }
   // A few cars keep to the right-hand lane of the main road.
   const path = smoothRoads[0],
     total = path.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0), 0);
   [0x20242b, 0xd8d6cc, 0xc7a01b].forEach((colour, i) => {
-    traffic.push({ car: e36(colour, ["777 EST", "101 KDL", "246 KPU"][i]), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
+    const plate = ["777 EST", "101 KDL", "246 KPU"][i];
+    if (mine !== plate) traffic.push({ car: e36(colour, plate), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
   });
 }
 function along(path, d) {

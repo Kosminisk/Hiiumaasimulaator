@@ -162,13 +162,17 @@ function carBumps() {
 
 // ---- Police ----
 const cops = [];
-// Officer Liida Minja steps out of the patrol car when you are caught. Change the
-// look and the lines here; then run make_voices.py and pack.py.
-const officerLook = { coat: 0x1f3f7a, legs: 0x161c2b, cap: 0x141c33, hair: 0x4a3424, badge: true };
+// Officer Liida steps out of the patrol car when you are caught: decades on patrol,
+// no bargaining, dry humour. The lines are written for the game. After changing
+// them, run make_voices.py and pack.py.
+const officerLook = { coat: 0x24406e, legs: 0x161c2b, cap: 0x141c33, hair: 0xb9a27c, tone: 0xd6a283, vest: true };
 const officerLines = [
   "Liida • Mootor seisma. Dokumendid, palun!",
-  "Liida • Saar on väike, ma leian su alati üles.",
-  "Liida • Seekord trahv, järgmine kord jalgsi koju.",
+  "Liida • Saar on väike ja mina tunnen kõiki nägupidi.",
+  "Liida • Minuga ei kaubelda. Trahv on trahv.",
+  "Liida • Hiiumaa valgusfoor näitab sulle punast.",
+  "Liida • Vabandusi olen kuulnud juba neljakümnendat aastat.",
+  "Liida • Inimene võib muutuda. Alusta gaasipedaalist.",
 ];
 let officer, officerUntil = 0, officerLine = "", officerTurn = 0;
 function showOfficer(patrol) {
@@ -197,7 +201,7 @@ function updateOfficer() {
   bubble = {
     d: 0,
     at: new T.Vector3(officer.g.position.x, officer.g.position.y + 2.05, officer.g.position.z),
-    text: officerLine.replace("Liida •", "Liida Minja:"),
+    text: officerLine.replace(" •", ":"),
   };
   speak(officerLine, true);
 }

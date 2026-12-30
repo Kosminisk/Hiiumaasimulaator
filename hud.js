@@ -260,7 +260,7 @@ function phoneClick(px, py) {
   } else if (key) phoneKey(key);
   return true;
 }
-const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto või ratta peale ja maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", "Reisipäevik / 11 minimängu"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
+const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", "Reisipäevik / 11 minimängu"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
 function drawKeys(W, H) {
   const w = 480, h = 62 + keyList.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);

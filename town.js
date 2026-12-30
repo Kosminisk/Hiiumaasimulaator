@@ -403,6 +403,17 @@ function person(x, z, look) {
     model(hand, trunk, glass, 0, -0.16, 0.13, 0.014, 0.1, 0.014);
     model(hand, trunk, 0xe8dfc6, 0, -0.31, 0.13, 0.0375, 0.08, 0.0375);
   }
+  if (look.vest) {
+    // High-visibility patrol vest, radio and a low bun under the cap.
+    model(still, round, 0xd7ee2f, 0, 1.23, 0, 0.224, 0.29, 0.16);
+    model(still, trunk, 0xe9eef0, 0, 1.25, 0, 0.227, 0.035, 0.163);
+    model(still, trunk, 0xe9eef0, 0, 1.12, 0, 0.212, 0.035, 0.153);
+    model(still, cube, 0x15181b, -0.12, 1.36, 0.13, 0.05, 0.09, 0.035);
+    model(still, trunk, 0x15181b, 0, 0.99, 0, 0.196, 0.05, 0.15);
+    model(head, round, hair, 0, -0.03, -0.13, 0.055, 0.055, 0.05);
+    for (const f of [-1, 1]) model(head, round, hair, f * 0.092, 0.005, -0.012, 0.022, 0.07, 0.06);
+    model(head, trunk, 0xf2efe6, 0, 0.055, 0, 0.114, 0.012, 0.119);
+  }
   compact(still);
   compact(head);
   contact(g, 0.95, 0.8, 0.6);

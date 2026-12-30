@@ -1112,6 +1112,8 @@
         for (let k = prev[end]; k !== start; k = prev[k]) route.push(point(k));
     }
     function update(dt) {
+      // The 3D world stands still behind the open map, missions and police included.
+      if (mapOpen && renderer) return;
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);

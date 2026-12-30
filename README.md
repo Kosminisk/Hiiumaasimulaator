@@ -31,7 +31,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
 - **Lood.** Kuus autoga sõidetavat lugu algavad rohelistest ringidest. Iga lugu avab järgmise.
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
-- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kinni jäädes astub autost välja politseinik Liida Minja ja sa maksad trahvi.
+- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad trahvi.
 - **Raha.** Eurosid saab lugudest, tööotstest ja kristallidest. Vello, Kalju ja Uudo Selveri ees küsivad neid sinult.
 - **Sprint.** Neli väravat Heltermaani. Rekord salvestub.
 
@@ -45,7 +45,7 @@ Vajuta kohe pärast käivitamist **V** või klõpsa kollasel nupul **Tegevused**
 
 ## Reisipäevik
 
-Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** viib järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Sõidutee leiad mängu minikaardilt.
+Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** viib järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Teekonna leiad mängu minikaardilt.
 
 Aita Maril korraldada Kärdla Põhikoolis Hiiumaa näitus. Kümnes peatükis ootab kokku 60 ülesannet. Igas ülesandes on neli vooru, kolmandas proovid teist tegevust. Ülesannete seas on rannalindude pildistamine, kohviku tellimused, praamikauba sortimine, takistussõit, kalapüük, purjetamine, mustri kudumine, vooluringid, märgutuled, kaardipusle ja pildipaarid. Peatüki lõpetamisel saad albumisse mälestuse ja 3D-vaatesse uue kiivrivärvi.
 
@@ -55,7 +55,7 @@ Brauser salvestab iga lõpetatud vooru. Pooleli jäänud voor algab uuesti. Enne
 
 Kampaania peatükid on failis `story.js`, päevik failides `journal.html` ja `journal.js`, minimängud failides `arcade.js`, `puzzles.js` ja `tables.js`. Kõigi lähtefailide nimekiri ja juhend ülesannete lisamiseks on failis [AGENTS.md](AGENTS.md). Käsk `python3 pack.py` pakib need koos Three.js 0.160.0 teegiga faili `Hiiumaa.html`. Teegi MIT-litsents on failis `THREE-LICENSE` ja mängu sees. Windowsi käivitusfaili ehitamiseks käivita selles kaustas Zig 0.13.0 abil `sh build.sh`. Testiks käivita `python3 test_game.py` (Python Playwright ja Chromium).
 
-Codex ja Claude järgivad mõlemad faili AGENTS.md. Tegelaste hääled teeb `python3 make_voices.py` programmiga espeak-ng.
+Codex ja Claude järgivad mõlemad faili AGENTS.md. Tegelaste hääled teeb `python3 make_voices.py` Tartu Ülikooli TartuNLP kõnesünteesiga.
 
 Kampaania kontrollimiseks käivita pärast pakkimist `python3 test_arcade.py`, `python3 test_puzzles.py` ja `python3 test_campaign.py`. Viimane test alustab pärast dünamoülesannet ning kasutab voorude läbimiseks simuleeritud aega, ideaalseid sisendeid ja mõistatuste vihjeid. See ei mõõda inimese mänguaega.
 

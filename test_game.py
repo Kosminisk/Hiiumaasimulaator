@@ -44,6 +44,7 @@ with sync_playwright() as pw:
             print("Draw stats", page.evaluate("renderer.info.render"))
             page.keyboard.press("m")
             assert page.evaluate("mapOpen")
+            assert page.evaluate("(()=>{const x=s.x;keys.d=true;update(.1);keys={};return s.x===x})()"), "Map must pause the world"
             page.keyboard.press("m")
             page.keyboard.press("t")
             assert page.evaluate("!!race")
@@ -173,7 +174,13 @@ with sync_playwright() as pw:
         }""")
         if "disable" not in mode:
             assert len(result["gems"]) >= 5
+        if "disable" not in mode:
+            # A borrowed car survives a reload, exists once, and the red one is not lost.
+            page.evaluate("s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()
+        if "disable" not in mode:
+            plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
+            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 7, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         assert not errors, errors
         print("OK", mode)
