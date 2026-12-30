@@ -16,7 +16,8 @@ with sync_playwright() as pw:
         const s={car:true,x:1,y:1}, myCar={userData:{}}, motor={car:myCar}, ride={air:0}, route=[];
         const telemetry={speed:120,gear:3,brake:0,handbrake:true,slipAngle:.32};
         const getSurfaceAt=(_x,_y,out)=>Object.assign(out,{name:"asphalt",loose:0});
-        const book={open:false}, optionsPanel={open:false};
+        const book={open:false}, optionsPanel={open:false}, aid={open:false};
+        let damage=0; const carDamage=()=>damage;
         let craft=null, velocity=32, mapOpen=false, workPanel=false;
         """)
         page.add_script_tag(path=str(root / "src/sounds.js"))
@@ -32,12 +33,17 @@ with sync_playwright() as pw:
           const muted=rms();
           effects.gain.value=1; mapOpen=true; vehicleSounds.tick(); await after(120);
           const paused=rms();
-          mapOpen=false; s.car=false; vehicleSounds.crash(22);
+          mapOpen=false; damage=100; velocity=0; vehicleSounds.tick(); await after(120);
+          const totaled=rms();
+          damage=0; velocity=32; vehicleSounds.tick(); await after(120);
+          aid.open=true; vehicleSounds.tick(); await after(120);
+          const roadsideHelp=rms();
+          aid.open=false; s.car=false; vehicleSounds.crash(22);
           let impact=0; for(let i=0;i<7;i++){await after(15); impact=Math.max(impact,rms());}
           vehicleSounds.quiet(); await after(120);
-          return {driving,muted,paused,impact,quiet:rms(),state:audioCtx.state};
+          return {driving,muted,paused,totaled,roadsideHelp,impact,quiet:rms(),state:audioCtx.state};
         }""")
         print(out)
         assert out["state"] == "running" and out["driving"] > 0.003 and out["impact"] > 0.005
-        assert out["muted"] < 1e-5 and out["paused"] < 1e-5 and out["quiet"] < 1e-5
+        assert all(out[key] < 1e-5 for key in ("muted", "paused", "totaled", "roadsideHelp", "quiet"))
         print("PASS Chromium Web Audio signal, existing effects mute, map pause, crash, and silence")
