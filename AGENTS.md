@@ -51,6 +51,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama and scanned coastal rocks with two levels of detail |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
+| `byways.js` | Gravel roads (`gravelRoads`), forest `tracks`, `fields`, bus stops, signposts, the ferry queue and Sääretirp. All boards share one picture |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
 | `car.js` | Source: BMW E36 model, `driveCar` for two-wheelers, traffic, engine sound |
 | `scale.js` | Source: size of the island. `WORLD_SCALE`, `worldAt(x, z)`, `widen`, `widePath`, `widerSave`. Packed before the coastline |
@@ -148,6 +149,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A side job:** add an entry to `sideDrives`, then a key for it in `phoneKey` and an icon in `phoneApps` in `phone.js`.
 - **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them. Keep moving people out of that static list. Use `walkPastPeople` for walking clearance and `traceAction` for posed body parts. School patrol, pupils, walkers and passengers stay outside the target list.
 - **A road:** add it to the end of `mapRoads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to the list above `dams`. The test checks that new roads are dry and free.
+- **A forest track, field, bus stop or signpost:** add a row in `byways.js` in map units. Tracks are outside `roads`, so the GPS and the crystals leave them out. `onTrack(x, z)` is the distance to the closest one. `test_island.py` checks that tracks are dry and free.
 - **A village or landmark:** add a row to `villages` or `landmarks` in `atlas.js` with x = (longitude - 22) * 1000 and z = (59.12 - latitude) * 1930 (map units). The map, the search and the name sign pick it up. `landmarks` are unpacked in order in `makeVillages`. Don't copy map data from other services.
 - **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. A new four-wheeled kind also needs a row in `carSpecs`, in `economy.cars` and in the targets of `test_driving.py`. The test drives every kind and counts all vehicles.
 - **A plane or boat:** give it a model that faces -z, a row in `craftRules` and an `addCraft` call in `makeCrafts`. `craft` is what the player steers and is never saved. While it is set, `update` calls `steerCraft` instead of walking, `craftKey` takes the keys, and `save` stores the last dry place. Use `insideFerry` for both directions of boat and ferry contact. Like story missions, active mail and net jobs continue after a police fine.

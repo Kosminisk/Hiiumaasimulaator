@@ -527,7 +527,7 @@ function driveCar(turn, gas, dt) {
   const spec = carSpec();
   if (spec) return driveFourWheels(spec, turn, gas, dt);
   const kit = myCar.userData.kit,
-    rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
+    rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
     brake = keys[" "],
     top = kit.top * (keys.shift ? 1.39 : 1) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),

@@ -18,6 +18,7 @@ const landmarks = [
   { name: "Kärdla lennujaam", at: [840, 256], kind: "Transport", icon: "✈", note: "Lennuk ootab rajal. Astu ligi ja vajuta G" },
   { name: "Orjaku sadam", at: [792, 654], kind: "Transport", icon: "⚓", note: "Jahid ja mootorpaat, millega saab merele" },
   { name: "Viskoosa", at: [462, 262], kind: "Vaatamisväärsus", icon: "⌂", note: "Vana kivist tehasehoone Kõrgessaares" },
+  { name: "Sääretirp", at: [808, 687], kind: "Vaatamisväärsus", icon: "≈", note: "Kitsas kruusane neem Kassari lõunatipus" },
 ];
 landmarks.forEach(({ at }) => widen(at));
 const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]].map(([n, x, z]) => [n, ...worldAt(x, z)]);
@@ -33,7 +34,7 @@ function roomFor(x, z, w, d, gap = 3) {
   for (let a = -1; a <= 1; a++)
     for (let b = -1; b <= 1; b++) {
       const u = x + a * w, v = z + b * d;
-      if (!inside(u, v) || sample(shoreGap, u, v) < 5 || offRoad(u, v) < 4.8 || paved(u, v)) return false;
+      if (!inside(u, v) || sample(shoreGap, u, v) < 5 || offRoad(u, v) < 4.8 || onTrack(u, v) < 3.6 || paved(u, v)) return false;
     }
   return !obstacles.some(([p, q, e, f]) => Math.abs(p - x) < e + w + gap && Math.abs(q - z) < f + d + gap);
 }
@@ -58,6 +59,7 @@ function hall(x, z, w, d, h, wall, look, roof, roofLook, floors = 1, frame = 0xf
   doorAt(x, z + d / 2 + 0.03, 1.4, 2.3, 0x4a3322);
   obstacles.push([x, z, w / 2 + 0.5, d / 2 + 0.5]);
 }
+const nameSigns = [];
 function villageSign(name, x, z) {
   // Blue name board beside the closest road, readable from both directions.
   let best = null;
@@ -69,6 +71,7 @@ function villageSign(name, x, z) {
     }
   const { p, q, u, v } = best, sx = p - v * 5, sz = q + u * 5, y = ground(sx, sz);
   if (!inside(sx, sz)) return;
+  nameSigns.push([sx, sz]);
   const map = canvasTexture(384, 88, (g, w, h) => {
     g.fillStyle = "#f4f6f8";
     g.fillRect(0, 0, w, h);

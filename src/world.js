@@ -633,6 +633,7 @@ function setupWorld() {
   makeCars();
   setupSigns();
   pickSights();
+  makeByways();
   makeTerrain();
   makeRoads();
   makeTrees();

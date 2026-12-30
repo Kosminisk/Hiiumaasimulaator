@@ -6,6 +6,7 @@ const sheetCentre = { x: MAP.x + MAP.w / 2, y: MAP.z + 425 * WORLD_SCALE };
 // The painted map has a margin of 45 map units above the island.
 const drawSheet = (g, sheet) => g.drawImage(sheet, MAP.x, MAP.z - 45 * WORLD_SCALE, 1100 * WORLD_SCALE, 940 * WORLD_SCALE);
 const roadPaths = [];
+let trackPath;
 function mapBitmap(photo) {
   // One pixel per map unit, not per metre; roads and names are drawn as sharp lines on top.
   const W = 1100, H = 940, art = document.createElement("canvas");
@@ -54,6 +55,12 @@ function roadLines(g, k, photo, thin = 1) {
       g.lineWidth = pass ? w : w + 2 / k;
       g.stroke(roadPaths[i]);
     }
+  trackPath ??= tracks.reduce((path, line) => (line.forEach(([x, z], i) => (i ? path.lineTo(x, z) : path.moveTo(x, z))), path), new Path2D());
+  g.setLineDash([9, 6]);
+  g.strokeStyle = photo ? "#cbb890" : "#a08a62";
+  g.lineWidth = Math.max(2.4, (1.6 * thin) / k);
+  g.stroke(trackPath);
+  g.setLineDash([]);
 }
 function paintMap() {
   const m = bg.getContext("2d");

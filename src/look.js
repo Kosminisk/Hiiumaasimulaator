@@ -354,8 +354,11 @@ function makeHeights() {
         smooth(0.47, 0.56, fbm(x / 74 + 40, z / 74 + 11, 4)) *
         smooth(6, 20, c) *
         smooth(17, 42, near);
+      // Planes leave the runway to the east, over open ground.
+      if (x > runway[0] && x < runway[0] + 230) forest[n] *= smooth(14, 24, Math.abs(z - runway[1]));
     }
   }
+  levelByways();
   for (let k = 0; k < safe.length; k++) {
     const [x, z] = navAt(k);
     safe[k] = sample(shoreGap, x, z) > 3.6 || (offRoad(x, z) < 14 && ctxMap.isPointInPath(dams, x, z)) ? 1 : 0;
@@ -454,6 +457,7 @@ function makeTerrain() {
     for (let j = Math.max(0, Math.floor((b - d - 2 - MAP.z) / CELL) + 1); j < GH && MAP.z + j * CELL < b + d + 2; j++)
       for (let i = Math.max(0, Math.floor((a - w - 2 - MAP.x) / CELL) + 1); i < GW && MAP.x + i * CELL < a + w + 2; i++)
         tint[(j * GW + i) * 4 + 3] = 0;
+  tintByways(tint);
   tintMap = new T.DataTexture(tint, GW, GH);
   tintMap.magFilter = tintMap.minFilter = T.LinearFilter;
   tintMap.needsUpdate = true;
@@ -881,7 +885,9 @@ function makeAsphalt() {
 let asphalt;
 function makeRoads() {
   asphalt = makeAsphalt();
-  smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, asphalt, i));
+  const gravel = looseMaterial(false);
+  smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
+  drawTracks();
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
@@ -893,6 +899,7 @@ function makeRoads() {
   const dash = [],
     index = [];
   smoothRoads.forEach((road, r) => {
+    if (gravelRoads.has(r)) return;
     let left = 3;
     for (let i = 1; i < road.length; i++) {
       const [x, z] = road[i - 1],
@@ -1530,7 +1537,7 @@ function makeTrees() {
         kind = lrnd(),
         size = lrnd();
       const c = sample(shoreGap, x, z);
-      if (c < 7 || offRoad(x, z) < 6.6) continue;
+      if (c < 7 || offRoad(x, z) < 6.6 || onTrack(x, z) < 3.6 || onField(x, z)) continue;
       const wood = sample(forest, x, z);
       if (roll > wood * 0.86 + 0.045) continue;
       const near = Math.min(
@@ -1541,6 +1548,7 @@ function makeTrees() {
         (Math.abs(x - runway[0]) < runway[2] + 10 && Math.abs(z - runway[1]) < runway[3] + 3) ||
         paved(x, z) ||
         clearing(x, z) ||
+        (x > runway[0] && x < runway[0] + 230 && Math.abs(z - runway[1]) < 13) ||
         obstacles.some(
           ([a, b, w, d]) => Math.abs(a - x) < w + 3 && Math.abs(b - z) < d + 3,
         )

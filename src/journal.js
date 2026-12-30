@@ -419,6 +419,7 @@ function validateAlbum(data) {
   const { stage, power, ride, distance, seen, gems } = g;
   const { task, round, seconds, finished } = p;
   return {
+    map: 2,
     x,
     y,
     stage,
