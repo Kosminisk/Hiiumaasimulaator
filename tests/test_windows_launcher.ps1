@@ -1,0 +1,121 @@
+# Tests a path containing both õ and a space, not a different Windows account.
+param([Parameter(Mandatory)][ValidateSet('WebView', 'ForcedFallback')][string]$Mode)
+
+$ErrorActionPreference = 'Stop'
+if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+    throw 'Only run on a disposable GitHub-hosted Windows runner.'
+}
+
+$root = Split-Path $PSScriptRoot
+$report = Join-Path $env:RUNNER_TEMP 'hiiumaa-windows-qa-report'
+New-Item -ItemType Directory -Path $report | Out-Null
+$qa = Join-Path $env:RUNNER_TEMP ('Hiiumaa õ QA ' + [guid]::NewGuid().ToString('N'))
+$local = Join-Path $qa 'Local AppData'
+New-Item -ItemType Directory -Path $local | Out-Null
+$exe = Join-Path $qa 'Hiiumaa.exe'
+Copy-Item -LiteralPath (Join-Path $root 'Hiiumaa.exe') -Destination $exe
+$game = Join-Path $local 'HiiumaaSimulator\Hiiumaa.html'
+$profile = Join-Path $local 'HiiumaaSimulator\WebView'
+$filter = "Name='msedge.exe' OR Name='chrome.exe' OR Name='firefox.exe' OR Name='brave.exe' OR Name='opera.exe' OR Name='vivaldi.exe' OR Name='msedgewebview2.exe'"
+
+function Contains-Path([string]$Command, [string]$Path) {
+    if (-not $Command) { return $false }
+    $decoded = [uri]::UnescapeDataString($Command).Replace('/', '\')
+    return $decoded.IndexOf($Path, [StringComparison]::OrdinalIgnoreCase) -ge 0
+}
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class HiiumaaQaWin32 {
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr hwnd);
+}
+'@
+
+function Save-Screen {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $image = [System.Drawing.Bitmap]::new($area.Width, $area.Height)
+        try {
+            $graphics = [System.Drawing.Graphics]::FromImage($image)
+            try {
+                $graphics.CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+                $image.Save((Join-Path $report 'window.png'))
+            } finally { $graphics.Dispose() }
+        } finally { $image.Dispose() }
+    } catch { Write-Warning "Screenshot unavailable: $_" }
+}
+
+$start = [System.Diagnostics.ProcessStartInfo]::new($exe)
+$start.UseShellExecute = $false
+$start.WorkingDirectory = $qa
+# Zig 0.13 uses LOCALAPPDATA, which we scope only to this child process.
+$start.Environment['LOCALAPPDATA'] = $local
+$start.Environment.Remove('WEBVIEW2_USER_DATA_FOLDER') | Out-Null
+$start.Environment.Remove('WEBVIEW2_BROWSER_EXECUTABLE_FOLDER') | Out-Null
+if ($Mode -eq 'ForcedFallback') {
+    # Never remove the runner's installed browser/runtime. Use the documented
+    # fixed-runtime override, with a private empty folder for this process.
+    $missing = Join-Path $qa 'No fixed runtime'
+    New-Item -ItemType Directory -Path $missing | Out-Null
+    $start.Environment['WEBVIEW2_BROWSER_EXECUTABLE_FOLDER'] = $missing
+}
+
+$result = [ordered]@{
+    mode = $Mode
+    case = 'Unicode and space in EXE and local data paths; not an account-name test'
+    browser = $null
+    webview = $false
+    launcherDpi = $null
+    extractedHtmlMatches = $false
+    exitCode = $null
+    passed = $false
+}
+
+$proc = [System.Diagnostics.Process]::Start($start)
+try {
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    do {
+        $proc.Refresh()
+        $candidates = Get-CimInstance Win32_Process -Filter $filter
+        foreach ($candidate in $candidates) {
+            if ($candidate.Name -eq 'msedgewebview2.exe' -and (Contains-Path $candidate.CommandLine $profile)) {
+                $result.webview = $true
+            } elseif ($candidate.Name -ne 'msedgewebview2.exe' -and (Contains-Path $candidate.CommandLine $game)) {
+                $result.browser = $candidate.Name
+            }
+        }
+        if ($Mode -eq 'WebView' -and $result.webview -and $proc.MainWindowTitle -eq 'Hiiumaa simulaator') { break }
+        if ($Mode -eq 'ForcedFallback' -and $proc.HasExited -and $result.browser) { break }
+        Start-Sleep -Milliseconds 250
+    } while ($timer.Elapsed.TotalSeconds -lt 55)
+
+    $result.extractedHtmlMatches = (Test-Path -LiteralPath $game) -and (
+        (Get-FileHash -LiteralPath $game).Hash -eq (Get-FileHash -LiteralPath (Join-Path $root 'Hiiumaa.html')).Hash
+    )
+    if (-not $result.extractedHtmlMatches) { throw 'Launcher did not write the exact game to the private Unicode path.' }
+
+    if ($Mode -eq 'WebView') {
+        if ($proc.HasExited -or -not $result.webview -or $proc.MainWindowTitle -ne 'Hiiumaa simulaator') {
+            throw 'Did not observe the native game window and a WebView2 process using the private profile.'
+        }
+        $result.launcherDpi = [HiiumaaQaWin32]::GetDpiForWindow($proc.MainWindowHandle)
+        if (-not $result.launcherDpi) { throw 'Could not read the actual DPI of the launcher window.' }
+        Save-Screen
+        if (-not $proc.CloseMainWindow() -or -not $proc.WaitForExit(15000)) { throw 'Game window did not close cleanly.' }
+    } else {
+        Save-Screen
+        if (-not $proc.HasExited -or $result.webview -or -not $result.browser) {
+            throw 'Forced fallback inconclusive: need clean launcher exit, no private WebView2, and a browser command containing the exact game path.'
+        }
+    }
+
+    $result.exitCode = $proc.ExitCode
+    if ($result.exitCode) { throw "Nonzero launcher exit code: $($result.exitCode)" }
+    $result.passed = $true
+} finally {
+    $result | ConvertTo-Json | Tee-Object -FilePath (Join-Path $report 'launcher.json')
+    if (-not $proc.HasExited) { $proc.Kill() }
+    $proc.Dispose()
+}

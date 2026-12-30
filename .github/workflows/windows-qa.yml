@@ -1,0 +1,54 @@
+name: Windows release QA
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows-qa.yml
+      - tests/test_windows_launcher.ps1
+      - tests/test_windows_install_lifecycle.ps1
+      - launcher.zig
+      - Hiiumaa.exe
+      - tools/installer.iss
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    name: Launcher (${{ matrix.mode }})
+    runs-on: windows-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [WebView, ForcedFallback]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test checked-in EXE in a Unicode data path
+        shell: pwsh
+        run: ./tests/test_windows_launcher.ps1 -Mode '${{ matrix.mode }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-qa-${{ matrix.mode }}
+          path: ${{ runner.temp }}/hiiumaa-windows-qa-report
+          if-no-files-found: warn
+
+  installer:
+    name: Per-user installer (silent)
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile setup, install and uninstall in isolation
+        shell: pwsh
+        run: ./tests/test_windows_install_lifecycle.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-qa-installer-silent
+          path: ${{ runner.temp }}/hiiumaa-windows-qa-report
+          if-no-files-found: warn

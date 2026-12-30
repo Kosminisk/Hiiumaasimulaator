@@ -1,0 +1,30 @@
+# Windows release QA
+
+The Windows release QA workflow tests the checked-in EXE on disposable
+GitHub-hosted Windows VMs. It neither publishes nor modifies a release.
+
+- Native WebView2: starts under an isolated local data path containing õ
+  and a space, checks extracted HTML, and records the actual window DPI.
+  This is a path test, not a Windows account-name test.
+- Forced fallback: a process-only fixed-runtime override points at a new,
+  empty directory. Passing requires a browser process carrying the exact
+  game path and a clean launcher exit, without the isolated WebView2
+  profile in use. This is not a machine with WebView2 absent.
+- Silent Inno lifecycle: both desktop shortcut settings, the Start menu,
+  installed EXE and licenses, removal, and an unchanged mock save.
+  This does not cover the interactive wizard or its uninstall prompt.
+
+Before release, on disposable Windows test profiles:
+
+1. Set Windows display scaling to 150%, then 200%. Restart the launcher
+   after each change and make sure the visible game fills the client
+   area at normal, resized, maximized and full-screen sizes. Record
+   actual window DPI (144 and 192 respectively) and screenshots.
+2. Sign in with an actual Windows user whose name contains both õ and a
+   space. Launch and reload, verifying the user and local app data path.
+3. On a VM with no installed WebView2 Runtime, open the launcher and
+   verify that the browser opens the game normally.
+4. Use the normal install and uninstall wizards on a new profile.
+   Check the Start shortcut, both desktop shortcut choices, and decline
+   the uninstall prompt to delete shared game data; verify the dummy
+   save still exists after uninstall.
