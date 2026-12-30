@@ -21,6 +21,7 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width": 960, "height": 627})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(path=os.path.join(root,"tests","solve_bench.js"))
         page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
         # The pause dialog owns the keyboard and leaves movement and game time alone.
@@ -336,7 +337,9 @@ with sync_playwright() as pw:
                         if(step.work){
                             updateMissions(.02)
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
-                            keys.e=true
+                            keys.e=true;updateMissions(10)
+                            if(drive?.steps[drive.step]!==step)throw Error('Holding E skipped task')
+                            startWork();solveBench()
                             for(let t=0;t<step.work*10+2&&drive?.steps[drive.step]===step;t++)updateMissions(.1)
                             keys.e=false
                             if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
@@ -482,7 +485,7 @@ with sync_playwright() as pw:
                     const [x,z]=waypoint
                     go(x,z)
                     if(!route.length)throw Error('No route to repair '+i)
-                    route=[];s.x=x;s.y=z;keys.e=true
+                    route=[];s.x=x;s.y=z;keys.e=true;roadside.fix();solveBench()
                     for(let j=0;j<30;j++)roadside.tick(.1)
                     if(s.repairs!==i+1||s.money!==funds+35*(i+1))throw Error('Repair '+i)
                     keys={};roadside.tick(9)

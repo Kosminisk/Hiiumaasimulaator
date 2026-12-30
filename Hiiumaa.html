@@ -1684,6 +1684,7 @@ THE SOFTWARE.
       }
     }
     window.onkeydown = (e) => {
+      if (workPanel) return;
       let k = e.key.toLowerCase();
       if (book.open) {
         if (k === "j" && !e.repeat) leaveBook();
@@ -1763,8 +1764,8 @@ THE SOFTWARE.
       if (k === "h") bell();
       if (k === "x") route = [];
 
-      if (k === "e" && atWork()) return;
-      if (k === "e" && roadside.near()) return;
+      if (k === "e" && atWork()) return startWork();
+      if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
@@ -8269,7 +8270,7 @@ function bmwBody(colour, plate, later, sedan=false) {
 //   plate   require the vehicle with this plate until the step is complete
 //   cycle, foot   require a bicycle or walking, respectively
 //   speed   pass at or above this speed in km/h
-//   work    seconds to hold E without moving, within six metres of the target
+//   work    interactive task at the target, duration scales the catch animation
 //   prop    3D marker from cargo.js. dog and fish enable Pitsu and the rod
 //   charge  count bicycle travel. full requires a charged battery to finish work
 //   time    seconds for this step; running out fails the mission
@@ -8363,11 +8364,11 @@ const sideDrives = {
     build: () => ({
       pay: 58,
       steps: [
-        { text: "Kontrolli Selveri kassaterminali", to: 0, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
+        { text: "Kontrolli Selveri kassaterminali", to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
         { text: "Mõõda signaali Tubalas", to: [720,338], prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
         { text: "Võta Sassilt võrgukaabel", to: 2, prop: "box", work: 2 },
         { text: "Ühenda Keskväljaku võrgusõlm", to: squareStop, prop: "terminal", work: 3 },
-        { text: "Tee Selveris proovimakse", to: 0, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
+        { text: "Tee Selveris proovimakse", payment: true, to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
       ],
     }),
   },
@@ -8687,7 +8688,7 @@ function vehicleTick(dt) {
 }
 
 // Append only, after Liis's surf wagon. Save files store the number of completed stories.
-// work: hold E at the prop while stopped. cycle: pedal a bicycle. speed: minimum km/h.
+// work: press E to start an interactive task while stopped. cycle: pedal a bicycle. speed: minimum km/h.
 const fishingBank = [682,122];
 storyDrives.push(
   // 8–13. A message washed ashore leads to an old coastal radio network.
@@ -9032,7 +9033,8 @@ const updateStoryProps = (() => {
     return group;
   }
   return function updateStoryProps(){
-    const kind = !intro && drive?.steps[drive.step]?.prop;
+    const step = drive?.steps[drive.step];
+    const kind = !intro && !step?.shop && step?.prop;
     const target = kind && driveTarget();
     if (!target || dist(...target)>110) {
       if(active)active.visible=false;
@@ -9046,13 +9048,14 @@ const updateStoryProps = (() => {
       if(!obj)return;
       lastX=x;lastZ=z;
       // Try both sides of the goal before the diagonals at the shore.
-      for(const angle of [-pi/2,0,pi,pi/2,pi/4,-pi/4,3*pi/4,-3*pi/4]){
-        const a=x+2*cos(angle),b=z+2*sin(angle);
+      for(const radius of [2,3.5,5]) for(const angle of [-pi/2,0,pi,pi/2,pi/4,-pi/4,3*pi/4,-3*pi/4]){
+        const a=x+radius*cos(angle),b=z+radius*sin(angle);
+        if ((kind==="terminal" || kind==="cafe") && offRoad(a,b)<4.5) continue;
         if(!inside(a,b)||blocked(a,b))continue;
         obj.position.set(a,ground(a,b)+(offRoad(a,b)<3.5 ? .09 : .015),b);
         obj.rotation.y=Math.atan2(s.x-a,s.y-b);
         obj.visible=true;
-        break;
+        return;
       }
     }
   };
@@ -10164,7 +10167,7 @@ function startStory() {
 }
 function atWork() {
   const step = drive?.steps[drive.step];
-  return !!step?.work && dist(...spotOf(step.to)) < 6;
+  return !!step?.work && (!step.shop || inShop()) && dist(...spotOf(step.to)) < 6;
 }
 function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
@@ -10225,10 +10228,10 @@ function updateMissions(dt) {
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else if (step.work) {
-    const ready = atWork() && (!step.full || drive.charge >= 100) && inMissionVehicle(step) && !route.length && Math.abs(velocity) < 1;
-    drive.work = ready && keys.e && !phone ? drive.work + dt : 0;
-    if (step.fish && drive.work) yaw = pi/2;
-    done = drive.work >= step.work;
+    if (step.fish && drive.work) {
+      drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+      done = drive.work >= step.work;
+    }
   } else {
     const speed = route.length ? routeSpeed() : Math.abs(velocity);
     done = dist(...goal) < (step.stop ? 9 : 11) && inMissionVehicle(step) &&
@@ -11524,7 +11527,7 @@ const roadside = (() => {
     [133, 366, "Ristna"], [645, 265, "Kärdla tee"], [919, 340, "Lennujaama tee"],
     [520, 552, "Emmaste tee"]
   ];
-  let wreck, smoke, hazards, point, heading, elapsed = 0, repair = 0, phase = "waiting";
+  let wreck, smoke, hazards, point, heading, elapsed = 0, phase = "waiting";
   function setup() {
     // Match the nearest curved stretch of asphalt rather than the map polyline.
     for (const site of sites) {
@@ -11556,7 +11559,7 @@ const roadside = (() => {
     const site=sites[(s.repairs||0)%sites.length];
     const [x,z,a]=site.spot;
     point=[x,z,site[2]];heading=a;
-    elapsed=repair=0;phase="waiting";
+    elapsed=0;phase="waiting";
     placeCar(wreck,x,z,a);
   }
   function near(){
@@ -11594,9 +11597,11 @@ const roadside = (() => {
       m.material.opacity=(1-t)*.48;
       m.scale.setScalar(.16+t*.57);
     });
-    const working=near()&&s.foot&&!s.car&&keys.e&&Math.abs(velocity)<1;
-    repair=working?Math.min(1,repair+dt/2.5):0;
-    if(repair===1){
+  }
+  function fix(){
+    if(!near()||!s.foot||s.car||craft||phone||route.length||Math.abs(velocity)>=1)return;
+    openBench({prop:"wheel",text:"Paranda mootor",service:true},()=>{
+      if(!near())return;
       s.money+=35;
       s.repairs=(s.repairs||0)+1;
       phase="leaving";elapsed=0;
@@ -11604,20 +11609,19 @@ const roadside = (() => {
       if(tracking())waypoint=gps=null;
       banner={top:"Auto sõidab jälle",low:"+35 €   •   Teeabi "+s.repairs,until:clock+4};
       bell();save();
-    }
+    });
   }
   function hud(W,H){
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
       box(W/2-210,H-282,420,50,ui.dark,10);
-      txt(s.car||!s.foot?"G    Tule sõidukist välja":"Hoia E    Paranda mootor   +35 €",W/2,H-250,20,ui.cream,"center");
-      if(repair)box(W/2-204,H-240,408*repair,6,ui.gold,3);
+      txt(s.car||!s.foot?"G    Tule sõidukist välja":"E    Paranda mootor   +35 €",W/2,H-250,20,ui.cream,"center");
     }else if(!drive&&!stars){
       shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,146,17,ui.gold,"right");
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
-  return {setup,reset,tick,track,tracking,near,hud,map};
+  return {setup,reset,tick,track,tracking,near,fix,hud,map};
 })();
 
 // Scooter coordinates are in metres, with the front along -Z. Keep the two
@@ -12266,16 +12270,16 @@ function taskLines() {
       else if (s.car || s.scooter) hint = "G   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
       else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
-    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : "Hoia E   •   " + Math.ceil(step.work - drive.work) + " s";
+    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : "E   Alusta tegevust";
     if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
-    if (step.fish && drive.work) hint = drive.work > step.work * .7 ? "Näkkab!   •   Hoia E, keri sisse" : "Õng on vees   •   Hoia E";
+    if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
     const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : "";
     return [title + status, step.text, hint];
   }
   if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
-  if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   Hoia E, et parandada"];
+  if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   E   Paranda mootor"];
   if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
   if (!classicMode && giverSpot()) return ["Järgmine lugu",storyDrives[s.story].title,"P → 1   Märgi algus kaardile"];
   return null;
@@ -17293,6 +17297,491 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   return { prefs,savePrefs,openOptions,setupOptions,optionsKey,setQualityChoice };
 })();
 
+// A view from the checkout. The work sheet occupies the centre of the aisle.
+function shopRoom() {
+  const room=document.createElement("div");
+  room.setAttribute("aria-hidden","true");
+  room.style.cssText="position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#292633";
+  let svg=`<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1440 880" preserveAspectRatio="none">
+    <defs>
+      <linearGradient id="sr-wall" x2="0" y2="1">
+        <stop stop-color="#655e60"/><stop offset=".46" stop-color="#f6dfc0"/><stop offset="1" stop-color="#9d8173"/>
+      </linearGradient>
+      <linearGradient id="sr-floor" x2="0" y2="1">
+        <stop stop-color="#d8cabc"/><stop offset="1" stop-color="#938986"/>
+      </linearGradient>
+      <linearGradient id="sr-shelf">
+        <stop stop-color="#342b34"/><stop offset="1" stop-color="#806961"/>
+      </linearGradient>
+      <linearGradient id="sr-metal" x2=".24" y2="1">
+        <stop stop-color="#89949e"/><stop offset=".46" stop-color="#dfdfd7"/>
+        <stop offset=".51" stop-color="#909ba3"/><stop offset="1" stop-color="#4f535e"/>
+      </linearGradient>
+      <linearGradient id="sr-red" x2="0" y2="1">
+        <stop stop-color="#ec4441"/><stop offset="1" stop-color="#a60723"/>
+      </linearGradient>
+      <linearGradient id="sr-shade">
+        <stop stop-opacity=".24"/><stop offset=".28" stop-color="white" stop-opacity=".17"/>
+        <stop offset=".55" stop-color="white" stop-opacity="0"/><stop offset="1" stop-opacity=".34"/>
+      </linearGradient>
+      <radialGradient id="sr-dim"><stop offset=".48" stop-opacity="0"/><stop offset="1" stop-color="#150f1e" stop-opacity=".38"/></radialGradient>
+      <pattern id="sr-belt" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
+        <rect width="12" height="12" fill="#34383c"/><path d="M1 0V12" stroke="#424748"/>
+      </pattern>
+      <g id="sr-bottle">
+        <path d="M-7 -74H7V-62Q7 -58 17 -49V-5Q17 0 12 0H-12Q-17 0 -17 -5V-49Q-7 -58 -7 -62Z" fill="currentColor"/>
+        <rect x="-9" y="-78" width="18" height="8" rx="2" fill="#e3cea5"/>
+        <rect x="-17" y="-45" width="34" height="30" fill="#ffefc2"/>
+        <circle cy="-30" r="10" fill="currentColor"/><path d="M-6 -30H6" stroke="white" stroke-width="3"/>
+        <rect x="-17" y="-53" width="34" height="53" rx="6" fill="url(#sr-shade)"/>
+        <path d="M-12 -48L-7 -54M-12 -13V-6" fill="none" stroke="white" stroke-opacity=".62" stroke-width="3"/>
+      </g>
+      <g id="sr-packet">
+        <path d="M-20 0L-18 -9Q-25 -42 -18 -57L-20 -66H20L18 -57Q25 -42 18 -9L20 0Z" fill="currentColor"/>
+        <path d="M-19 -61H19M-19 -5H19" stroke="#2d2225" stroke-opacity=".35" stroke-width="2"/>
+        <path d="M-20 -44Q0 -62 20 -44L20 -34Q0 -43 -20 -34Z" fill="#fff3c9"/>
+        <g fill="#f3bf52" stroke="#ffe0a6" stroke-width="2"><ellipse cx="-5" cy="-23" rx="10" ry="6"/><ellipse cx="6" cy="-17" rx="9" ry="6"/></g>
+        <rect x="-21" y="-66" width="42" height="66" rx="5" fill="url(#sr-shade)"/>
+      </g>
+      <g id="sr-box">
+        <rect x="-18" y="-78" width="36" height="78" fill="currentColor"/>
+        <path d="M-18 -78L-11 -87H15L18 -78" fill="#fff0d5"/>
+        <path d="M-15 -57H15M-11 -51H11" stroke="white" stroke-width="3"/>
+        <path d="M-18 -12Q-10 -25 0 -18T18 -23V0H-18" fill="#f0ebc8"/>
+        <circle cy="-33" r="9" fill="#f8d164"/><rect x="-18" y="-78" width="36" height="78" fill="url(#sr-shade)"/>
+      </g>
+    </defs>
+    <rect width="1440" height="880" fill="url(#sr-wall)"/>
+    <path d="M0 464H1440V880H0Z" fill="url(#sr-floor)"/>`;
+  for(let i=-8;i<=8;i++){
+    svg+=`<path d="M720 420L${720+i*175} 880M720 400L${720+i*198} 0" stroke="#52494b" stroke-width="3" opacity=".42"/>`;
+  }
+  for(const y of [41,123,181,226,257,280,300,485,511,551,608,703,861])
+    svg+=`<path d="M0 ${y}H1440" stroke="#403b44" stroke-width="3" opacity=".48"/>`;
+
+  const palette=["#b3392b","#ee9630","#217967","#25739e","#982d50","#b8b041","#684196"];
+  for(const right of [false,true]){
+    svg+=right?'<g transform="translate(1440) scale(-1 1)">':'<g>';
+    for(let i=0;i<5;i++){
+      const s=.68**i;
+      svg+=`<g transform="translate(${720-475*s} ${354-330*s}) scale(${s})">
+        <path d="M0 0H107L220 84H153Z" fill="#fce4b5" opacity=".27" stroke="#fff4dd" stroke-width="27"/>
+        <path d="M0 0H107L220 84H153Z" fill="#fffbe4" stroke="#bdbab1" stroke-width="5"/>
+        <path d="M-24 64H60L70 71H-14Z" fill="#494349"/></g>`;
+    }
+    // Project every shelf and package toward the same vanishing point.
+    svg+='<path d="M0 120L618 333V478L0 813Z" fill="url(#sr-shelf)"/>';
+    const height=(x,y)=>400+(y-400)*(1-x/720);
+    for(let row=0;row<5;row++){
+      const base=273+row*128;
+      let j=0;
+      for(let x=14;x<555;){
+        const scale=1-x/720;
+        const type=["box","packet","bottle","box","packet"][(row+(right?1:0))%5];
+        const tone=palette[(Math.floor(j/3)+row*2+(right?3:0))%palette.length];
+        svg+=`<use href="#sr-${type}" transform="translate(${x} ${height(x,base)}) scale(${scale})" color="${tone}"/>`;
+        x+=(type==="packet"?46:39)*scale;
+        j++;
+      }
+      const end=height(570,base);
+      svg+=`<path d="M0 ${base}L570 ${end}v5L0 ${base+23}Z" fill="#ded7c9"/>
+        <path d="M0 ${base+21}L570 ${end+5}" stroke="#735d51" stroke-width="4"/>`;
+      for(let x=36;x<500;x+=118*(1-x/720)){
+        svg+=`<g transform="translate(${x} ${height(x,base)}) matrix(1 ${(400-base)/720} 0 1 0 0) scale(${1-x/720})">
+          <rect width="53" height="23" fill="${row%2?"#ffdb3a":"#fffaf0"}"/><path d="M4 5H23M4 10H19M4 15H21" stroke="#4b4143" stroke-width="2"/>
+          <path d="M29 4H46V17H29Z" fill="#302b2f"/></g>`;
+      }
+    }
+    svg+='<path d="M0 102L570 338V352L0 156Z" fill="url(#sr-red)"/><path d="M0 151L570 350" stroke="#e7b5a6" stroke-width="4"/></g>';
+  }
+  svg+=`<g font-family="Arial,sans-serif" text-anchor="middle" font-weight="900">
+    <path d="M543 0V40M897 0V40M88 0V118M1351 0V114" stroke="#29262c" stroke-width="5"/>
+    <rect x="483" y="33" width="474" height="110" rx="8" fill="#591d27"/>
+    <rect x="483" y="25" width="474" height="108" rx="8" fill="url(#sr-red)" stroke="#ff8180" stroke-width="3"/>
+    <text x="720" y="106" fill="white" font-size="80" letter-spacing="6">SELVER</text>
+    <g fill="#b42130" stroke="#f0e2d4" stroke-width="6">
+      <rect x="33" y="83" width="112" height="118" rx="9"/><rect x="1295" y="83" width="112" height="118" rx="9"/>
+    </g>
+    <g fill="#fff6e8" font-size="23">
+      <text x="89" y="116">KASSA</text><text x="1351" y="116">KASSA</text>
+      <text x="89" y="182" font-size="72">1</text><text x="1351" y="182" font-size="72">2</text>
+    </g>
+    </g>
+    <!-- Checkout attendant in a red apron -->
+    <g transform="translate(172 452)">
+      <ellipse cx="-7" cy="-44" rx="85" ry="87" fill="#41282a"/>
+      <circle cx="-71" cy="-94" r="42" fill="#432a29"/>
+      <path d="M-120 268L-136 161Q-137 82 -37 70H40Q129 74 138 161L133 273Z" fill="#f7ead8"/>
+      <path d="M-59 80L-36 71L-25 117H38L49 71L74 79L80 140L100 281H-95L-72 141Z" fill="url(#sr-red)"/>
+      <path d="M-25 15L-29 77Q2 120 33 76L27 17Z" fill="#c47f5d"/>
+      <ellipse cx="-60" cy="-9" rx="16" ry="22" fill="#db916b"/>
+      <path d="M-56 -51Q-49 -101 5 -96Q76 -104 70 -29L65 14Q57 57 16 62Q-28 60 -49 22Z" fill="#f3b487"/>
+      <path d="M-67 -68Q-26 -142 47 -106Q86 -85 74 -37Q51 -48 27 -79Q8 -40 -56 -28L-58 -9Z" fill="#45282a"/>
+      <path d="M-26 -28Q-11 -35 2 -28M36 -28Q51 -35 61 -26" stroke="#653633" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <g fill="#372b2d"><ellipse cx="-9" cy="-12" rx="5" ry="8"/><ellipse cx="48" cy="-12" rx="5" ry="8"/></g>
+      <path d="M24 -15L31 8L18 10" fill="#db8965"/>
+      <path d="M-1 23Q21 39 40 20" fill="none" stroke="#9e433b" stroke-width="5" stroke-linecap="round"/>
+      <rect x="-63" y="142" width="68" height="29" rx="4" fill="#ffeac8"/>
+      <text x="-57" y="162" font-family="Arial" font-size="16" font-weight="bold" fill="#a71a2b">SELVER</text>
+      <path d="M-133 168L-80 176L-68 223L-6 249L-16 282L-121 251Z" fill="#ecaa7b"/>
+    </g>
+    <!-- Brushed steel scanner, customer display and conveyor -->
+    <path d="M0 678H1440V880H0Z" fill="url(#sr-metal)"/>
+    <path d="M0 706H1440V844H0Z" fill="url(#sr-belt)" stroke="#20252a" stroke-width="8"/>
+    <path d="M31 696H297L370 859H-51Z" fill="url(#sr-metal)" stroke="#28343e" stroke-width="6"/>
+    <path d="M63 719H265L301 833H11Z" fill="#172533" stroke="#62666b" stroke-width="8"/>
+    <path d="M45 742L288 809M31 802L271 734M45 778H283" stroke="#f74943" stroke-width="4"/>
+    <path d="M1278 557V704" stroke="#202931" stroke-width="34"/>
+    <rect x="1151" y="481" width="259" height="123" rx="15" fill="#192128" stroke="#5b6672" stroke-width="9"/>
+    <rect x="1170" y="501" width="219" height="81" rx="5" fill="#152e30"/>
+    <text x="1279" y="552" text-anchor="middle" font-family="monospace" font-size="27" fill="#8fe8ad">TERE TULEMAST</text>
+    <g transform="translate(1160 758)">
+      <use href="#sr-box" transform="translate(51 2) scale(1.7)" color="#247eb2"/>
+      <use href="#sr-bottle" transform="translate(111 1) scale(2)" color="#358262"/>
+      <use href="#sr-packet" transform="translate(147 22) rotate(13) scale(1.4)" color="#c64627"/>
+      <path d="M-14 -36L51 53L197 -47" stroke="#242225" stroke-width="16" fill="none"/>
+      <path d="M-40 -48H216L193 86H-15Z" fill="url(#sr-red)"/>
+      <path d="M-47 -44H222" stroke="#ff6955" stroke-width="15"/>
+      <path d="M-12 -20L-2 64M9 -20L16 64M166 -20L159 64M188 -20L177 64" stroke="#732433" stroke-width="11"/>
+      <text x="83" y="33" fill="#fff3df" font-size="26" text-anchor="middle" font-family="Arial" font-weight="900">SELVER</text>
+    </g>
+    <rect width="1440" height="880" fill="url(#sr-dim)"/>
+    </svg>`;
+  room.innerHTML=svg;
+  return room;
+}
+
+// The dialog owns focus and Escape. All other controls live on this one node.
+// CSS moves the float so closing the dialog also stops the animation.
+function makeBenchTask(step, finish) {
+  const root = document.createElement("section");
+  root.className = "hiiu-bench";
+  root.tabIndex = 0;
+  const kind = step.fish ? "fish" : step.dog && !step.prop ? "dog" : step.prop;
+  const pick = (n) => Math.floor(Math.random() * n);
+  function shuffle(items) {
+    const copy = items.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = pick(i + 1);
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+  root.innerHTML = `<style>
+ .hiiu-bench{--teal:#70eed1;--sun:#ffda77;--ink:#10293b;box-sizing:border-box;font:600 clamp(13px,2.4vw,16px)/1.32 system-ui;color:#f7fdff;background:linear-gradient(145deg,#193c4b,#102338);padding:clamp(9px,2.5vw,18px);border-radius:16px;max-height:calc(96vh - 112px);overflow:auto;text-align:center;outline-offset:-3px}
+ .hiiu-bench *{box-sizing:border-box}
+ .hiiu-bench .bench-title{letter-spacing:.13em;text-transform:uppercase;font-size:.81em;color:var(--teal);margin-bottom:5px}
+ .hiiu-bench .bench-hint{margin-bottom:12px}
+ .hiiu-bench .bench-report{color:var(--sun);min-height:1.4em;font-size:.91em;margin-top:10px}
+ .hiiu-bench button{font:inherit;position:relative;cursor:pointer;background:#2e5062;color:white;border:1px solid #618393;border-radius:10px;padding:8px 4px;box-shadow:0 3px #0b1c28;min-height:38px;min-width:0;touch-action:manipulation;transition:background .12s}
+ .hiiu-bench button:hover:not(:disabled),.hiiu-bench button:focus-visible{background:#386981;outline:2px solid white;outline-offset:1px}
+ .hiiu-bench button:active{transform:translateY(2px)}
+ .hiiu-bench button[aria-pressed=true],.hiiu-bench button[data-check]{background:var(--sun);color:var(--ink);border-color:#ffebaf}
+ .hiiu-bench button:disabled{background:var(--teal);color:var(--ink);cursor:default;border-color:transparent;opacity:1}
+ .hiiu-bench .bench-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+ .hiiu-bench .loom{display:grid;grid-template-columns:1fr 30% 1fr;gap:7px 0}
+ .hiiu-bench .loom svg{grid-column:2;grid-row:1/5;height:100%;width:100%;min-height:0;align-self:stretch}
+ .hiiu-bench .wire{font-size:1.1em}
+ .hiiu-bench .dial{color:var(--teal);font:bold 2em monospace;background:#091c28;border-radius:12px;padding:14px;letter-spacing:.05em}
+ .hiiu-bench input[type=range]{width:100%;accent-color:var(--teal);height:34px;margin:12px 0}
+ .hiiu-bench .drum{position:relative;margin:0 auto;width:min(51vw,205px);aspect-ratio:1;border:8px solid #456474;border-radius:50%;background:radial-gradient(circle,#91baaf 7%,#0d202f 8% 19%,#284b59 20% 27%,#152c40 28% 58%,#0c2131 59%)}
+ .hiiu-bench .drum button{position:absolute;width:24%;aspect-ratio:1;border-radius:50%;min-height:0;padding:0;translate:-50% -50%}
+ .hiiu-bench .track{height:74px;border-radius:12px;overflow:hidden;position:relative;margin:15px 0;background:repeating-linear-gradient(90deg,#0c2838 0 9%,#1d4357 9% 10%)}
+ .hiiu-bench .zone{position:absolute;width:28%;height:100%;background:#359779;border-inline:3px solid var(--teal);display:grid;place-items:center}
+ .hiiu-bench .needle{width:6px;position:absolute;top:3%;height:94%;border-radius:5px;background:#ffe291;box-shadow:0 0 8px #fca932;animation:benchSweep 1.65s ease-in-out infinite alternate}
+ @keyframes benchSweep{from{left:1%}to{left:96%}}
+ .hiiu-bench [data-check]{padding-inline:19px}
+ .hiiu-bench .parcel{background:linear-gradient(90deg,#805535 44%,#a97545 44% 56%,#805535 56%);border-color:#d6a46a}
+ .hiiu-bench .parcel span{display:inline-block;background:#ffedc9;color:#3e281b;font:bold 1em monospace;padding:4px 5px;border-radius:3px}
+ </style><div class="bench-title"></div><div class="bench-hint"></div><div class="bench-area"></div><div class="bench-report" role="status"></div>`;
+  const area = root.querySelector(".bench-area"),
+    report = root.querySelector(".bench-report");
+  const say = (text) => (report.textContent = text);
+  function title(name, hint) {
+    root.querySelector(".bench-title").textContent = name;
+    root.querySelector(".bench-hint").textContent = hint;
+  }
+  let done = false,
+    key = () => false;
+  function solve() {
+    if (done) return;
+    done = true;
+    say("Valmis!");
+    finish();
+  }
+  function button(label, act, parent = area) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.onclick = () => {
+      if (!done) act(b);
+    };
+    parent.append(b);
+    return b;
+  }
+  function check(label, act) {
+    const b = button(label, act);
+    b.dataset.check = "";
+    key = (k) => {
+      if (k !== " " && k !== "Enter") return false;
+      b.click();
+      return true;
+    };
+    return b;
+  }
+  root.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" || e.key === "Tab") return;
+    e.stopPropagation();
+    if (e.repeat && (e.key === " " || e.key === "Enter")) {
+      e.preventDefault();
+      return;
+    }
+    if (!done && key(e.key)) e.preventDefault();
+  });
+  if (step.payment) {
+    const price = 45 + pick(50);
+    const money = n => "0," + n + " €";
+    title("Proovimakse  /  Kohuke", "Kontrolli hinda ja sisesta kassasse " + money(price));
+    area.className += " bench-grid";
+    let typed = "";
+    for (const digit of "123456789←0✓") button(digit, () => key(digit));
+    key = k => {
+      if (k === "Backspace" || k === "←") typed = typed.slice(0,-1);
+      else if (k === "Enter" || k === "✓") {
+        if (typed === String(price)) solve();
+        else { typed = ""; say("Hind ei klapi. Proovi uuesti."); }
+        return true;
+      } else if (/^[0-9]$/.test(k)) typed = (typed+k).slice(-2);
+      else return false;
+      say(money(typed.padStart(2,"0")) + "   •   ✓ Kinnita");
+      return true;
+    };
+    say("Sisesta summa sentides.");
+  } else if (kind === "terminal" || kind === "battery") {
+    title(
+      kind === "terminal" ? (step.shop ? "Kassa  /  Võrgusõlm" : "Keskväljak  /  Võrgusõlm") : "Varutoide  /  Aku",
+      "Ühenda sama märgiga pesad. Vali üks pesa kummaltki poolt.",
+    );
+    area.className += " loom";
+    area.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>';
+    const svg = area.firstChild,
+      pins = ["▲", "✚", "◆", "●"],
+      left = shuffle(pins),
+      right = shuffle(pins);
+    if (left.join("") === right.join("")) right.push(right.shift());
+    let first = null,
+      count = 0;
+    [left, right].forEach((list, col) =>
+      list.forEach((pin, row) => {
+        const b = button(pin, () => {
+          if (first) {
+            const a = first;
+            first = null;
+            a.setAttribute("aria-pressed", "false");
+            if (a.dataset.side !== b.dataset.side) {
+              if (a.dataset.pin !== pin) return say("Märgid ei ühti. Vali uus paar.");
+              a.disabled = b.disabled = true;
+              const y1 = 12.5 + 25 * left.indexOf(pin),
+                y2 = 12.5 + 25 * right.indexOf(pin);
+              svg.insertAdjacentHTML(
+                "beforeend",
+                `<path d="M0 ${y1} C52 ${y1} 48 ${y2} 100 ${y2}" fill="none" stroke="${["#ffcd68", "#66ecd0", "#e7a5fe", "#8dbfff"][pins.indexOf(pin)]}" stroke-width="4" vector-effect="non-scaling-stroke"/>`,
+              );
+              say(++count + " / 4 ühendust");
+              if (count === 4) solve();
+              return;
+            }
+          }
+          first = b;
+          b.setAttribute("aria-pressed", "true");
+          say("Leia teiselt poolt " + pin);
+        });
+        b.className = "wire";
+        b.dataset.pin = pin;
+        b.dataset.side = col;
+        b.style.gridColumn = 1 + 2 * col;
+        b.style.gridRow = row + 1;
+      }),
+    );
+    say("0 / 4 ühendust");
+  } else if (kind === "radio" || kind === "lamp") {
+    const radio = kind === "radio",
+      goal = 20 + pick(64),
+      unit = radio ? " MHz" : "°";
+    const label = (n) => (radio ? ((900 + n) / 10).toFixed(1).replace(".", ",") + unit : n + unit);
+    title(
+      radio ? "Hiiumaa  /  Rannaraadio" : "Tuletorn  /  Valgusvihk",
+      (radio ? "Leia sagedus " : "Suuna valgus märgile ") + label(goal),
+    );
+    area.innerHTML = '<div class="dial"></div><input type="range" min="0" max="100" step="1" value="5">';
+    const slider = area.querySelector("input");
+    slider.dataset.goal = goal;
+    slider.setAttribute("aria-label", radio ? "Sagedus" : "Suund");
+    function tune() {
+      const n = Number(slider.value);
+      area.firstChild.textContent = label(n);
+      slider.setAttribute("aria-valuetext", label(n));
+      say(n === goal ? "Märk leitud! Vajuta Enter." : "←  →  Täppishäälestus");
+    }
+    slider.oninput = tune;
+    tune();
+    check(radio ? "Kinnita sagedus" : "Süüta tuli", () =>
+      Number(slider.value) === goal ? solve() : say("Siht on " + label(goal) + ". Täpsusta nooltega."),
+    );
+    const confirm = key;
+    key = (k) => {
+      if (k !== "ArrowLeft" && k !== "ArrowRight") return confirm(k);
+      slider.value = Number(slider.value) + (k === "ArrowLeft" ? -1 : 1);
+      tune();
+      return true;
+    };
+  } else if (kind === "wheel" || kind === "sign") {
+    title(
+      step.service ? "Mootor  /  Kinnitused" : kind === "wheel" ? "Rattatöökoda  /  Rumm" : "Teeviit  /  Kinnitused",
+      "Keera poldid kinni numbrite järjekorras 1–5.",
+    );
+    area.className += " drum";
+    const offset = pick(5);
+    let next = 1;
+    for (let n = 1; n <= 5; n++) {
+      const a = ((offset + 2 * (n - 1)) * Math.PI * 2) / 5;
+      const b = button(n, () => {
+        if (n !== next) return say("Järgmisena keera polti " + next + ".");
+        b.disabled = true;
+        if (++next === 6) solve();
+        else say("Järgmine polt on " + next);
+      });
+      b.style.left = 50 + 34 * Math.sin(a) + "%";
+      b.style.top = 50 - 34 * Math.cos(a) + "%";
+    }
+    say("Alusta poldist 1.");
+  } else if (["fish", "cafe", "flag"].includes(kind)) {
+    const [name, act] =
+      kind === "fish"
+        ? ["Lehtma  /  Ahvenapüük", "Haagi kala"]
+        : kind === "flag"
+          ? ["Heltermaa  /  Lipumast", "Tõmba köit"]
+          : ["Keskväljak  /  Kohvik", "Peata vool"];
+    title(name, "Vajuta nuppu või tühikut, kui kollane joon jõuab rohelisse alasse.");
+    area.innerHTML = '<div class="track"><div class="zone">✓</div><div class="needle"></div></div>';
+    const zone = area.querySelector(".zone"),
+      needle = area.querySelector(".needle");
+    let hits = 0;
+    zone.style.left = 16 + pick(40) + "%";
+    check(act, () => {
+      const p = needle.getBoundingClientRect(),
+        r = zone.getBoundingClientRect();
+      const x = p.left + p.width / 2;
+      if (!r.width || x < r.left || x > r.right) return say("Proovi uuesti! Tabamusi " + hits + " / 2");
+      if (++hits === 2) return solve();
+      zone.style.left = parseInt(zone.style.left) > 35 ? "10%" : "62%";
+      say("1 / 2  •  Veel üks tabamus!");
+    });
+    say("0 / 2 tabamust");
+  } else if (kind === "ball" || kind === "dog") {
+    const dog = kind === "dog",
+      target = pick(9);
+    title("Kärdla  /  Pitsu", dog ? "Leia Pitsule maius." : "Leia põõsast Pitsu pall.");
+    area.className += " bench-grid";
+    for (let i = 0; i < 9; i++) {
+      const b = button("🌿", () => {
+        if (i === target) {
+          b.textContent = dog ? "🦴" : "⚽";
+          solve();
+          return;
+        }
+        b.textContent = "·";
+        b.disabled = true;
+        const dx = (target % 3) - (i % 3),
+          dy = Math.floor(target / 3) - Math.floor(i / 3);
+        say(
+          "Pitsu juhatab " +
+            (dy < 0 ? "üles " : dy > 0 ? "alla " : "") +
+            (dx < 0 ? "vasakule" : dx > 0 ? "paremale" : ""),
+        );
+      });
+      b.setAttribute("aria-label", "Põõsas " + (i + 1));
+    }
+    say("Vali põõsas ja jälgi vihjeid.");
+  } else {
+    const noun = kind === "bag" ? "kott" : kind === "buoy" ? "poi" : "pakk";
+    const prefix = shuffle(["KÕP", "KÄR", "SÕR", "KAL", "HEL"])[0],
+      base = 11 + pick(78);
+    const codes = shuffle(Array.from({ length: 9 }, (_, i) => prefix + "-" + (base + i)));
+    const target = codes[pick(9)];
+    title("Hiiumaa  /  Tähised", "Leia " + noun + " tähisega " + target);
+    area.className += " bench-grid";
+    for (const code of codes) {
+      const b = button("", () => {
+        if (code === target) return solve();
+        b.disabled = true;
+        say("Vale tähis. Leia " + target + ".");
+      });
+      b.className = "parcel";
+      const tag = document.createElement("span");
+      tag.textContent = code;
+      b.append(tag);
+    }
+    say("Kontrolli numbrit hoolikalt.");
+  }
+  return root;
+}
+
+// One modal per visit. Pausing keeps the player, traffic and mission clock together.
+let workPanel = null;
+function openBench(step, solved) {
+  if (workPanel) return;
+  const panel = document.createElement("dialog");
+  panel.id = "job-panel";
+  panel.setAttribute("aria-labelledby","job-title");
+  panel.innerHTML = `<style>
+    #job-panel {padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;color:#fff}
+    #job-panel::backdrop {background:#08191ec2;backdrop-filter:blur(4px)}
+    #job-panel .workwrap {position:relative;display:grid;place-items:center;min-height:100%;z-index:1}
+    #job-panel .workcard {width:min(640px,95vw);background:#102731;border:1px solid #ffffff44;box-shadow:0 20px 70px #0008;border-radius:20px;overflow:hidden}
+    #job-panel header {display:flex;align-items:center;justify-content:space-between;padding:14px 18px;font:700 17px system-ui;gap:12px}
+    #job-panel small {display:block;color:#81dfc9;font:700 11px system-ui;letter-spacing:2px;margin-bottom:4px}
+    #job-panel .exitjob {background:#29434c;color:white;border:1px solid #ffffff44;border-radius:9px;padding:9px;cursor:pointer;white-space:nowrap}
+  </style><div class="workwrap"><div class="workcard"><header><div><small></small><div id="job-title"></div></div>
+    <button class="exitjob">Sulge · Esc</button></header></div></div>`;
+  if (step.shop) panel.prepend(shopRoom());
+  panel.querySelector("small").textContent = step.shop ? "KÄRDLA SELVER   /   KASSA 02" : (step.service ? "TEEABI" : drive.title.toUpperCase());
+  panel.querySelector("#job-title").textContent = step.text;
+  const start = performance.now();
+  function leave(success) {
+    if (workPanel !== panel) return;
+    pausedMillis += performance.now() - start;
+    workPanel = null;
+    panel.close();
+    panel.remove();
+    keys = {};
+    if (success) solved();
+  }
+  panel.oncancel = e => { e.preventDefault(); leave(false); };
+  panel.querySelector(".exitjob").onclick = () => leave(false);
+  const task = makeBenchTask(step, () => leave(true));
+  panel.querySelector(".workcard").append(task);
+  document.body.append(panel);
+  workPanel = panel;
+  keys = {};
+  eyeLook.id = null;
+  quiet();
+  panel.showModal();
+  task.focus({preventScroll:true});
+}
+function startWork() {
+  const job = drive, step = job.steps[job.step];
+  if (craft || phone || !inMissionVehicle(step) || job.work || route.length || Math.abs(velocity)>=1 ||
+      (step.full && job.charge<100)) return;
+  openBench(step, () => {
+    if (drive !== job || job.steps[job.step] !== step) return;
+    // Show the catch being reeled onto the 3D quay after a successful strike.
+    if (step.fish) { yaw = pi/2; job.work = step.work*.68; return; }
+    if (step.say) say(step.say);
+    nextStep();
+  });
+}
+
     Object.assign(s, bmwSave(s));
     setupWorld();
     if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
@@ -17302,7 +17791,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     applyHelmet();
     let last = 0;
     function frame(ms) {
-      if (optionsPanel.open) { requestAnimationFrame(frame); return; }
+      if (optionsPanel.open || workPanel) { requestAnimationFrame(frame); return; }
       clock = Math.max(last, (ms - pausedMillis) / 1000);
       const dt = Math.min(0.1, clock - last);
       last = clock;
