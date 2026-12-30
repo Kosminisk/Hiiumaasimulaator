@@ -12,6 +12,8 @@ Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…
 
 Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
 
+**Facebook.** Vajuta **P → 0** ja loe gruppi „Hiiumaa heaks“. Kui sõidad öösel rolleriga, võid hommikul enda kohta kaebust lugeda. Postitused on väljamõeldud ja jäävad mängu sisse.
+
 **Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**, et auto korda teha.
 
 **27 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.

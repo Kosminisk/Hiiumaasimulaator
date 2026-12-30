@@ -1501,6 +1501,10 @@
     }
     window.onkeydown = (e) => {
       if (workPanel) return;
+      if (community.panel.open) {
+        if (e.key.toLowerCase()==="p" && !e.repeat) community.close();
+        return;
+      }
       let k = e.key.toLowerCase();
       if (book.open) {
         if (k === "j" && !e.repeat) leaveBook();

@@ -52,6 +52,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `fleet.js` | Source: the other cars, scooters and motorcycles, and how the player sits on anything rideable |
 | `sculpt.js` | Source: bodies of people and horses, made of capsules that melt into one skin |
 | `action.js` | Source: jump, Selver shop, toy weapons, punching, special places, ramps, mission opening scenes |
+| `community.js` | Offline Hiiumaa heaks phone feed, night scooter complaints and job reports |
 | `phone.js` | Source: phone in the hand and its screen |
 | `missions.js` | Source: story missions and side jobs. Data only |
 | `body.js` | Source: walking on foot: momentum, camera-relative steering, feet planted on the ground, landing |

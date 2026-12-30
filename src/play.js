@@ -494,7 +494,7 @@ function nextStep() {
   if (drive.step === drive.steps.length) {
     s.money += drive.pay;
     if (drive.kind === "story") s.story++;
-    else s.jobs++;
+    else { s.jobs++; community.job(drive.title); }
     banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €", until: clock + 5 };
     drive = null;
     gps = null;
@@ -721,6 +721,7 @@ function setWaypoint(x, z) {
 }
 function phoneKey(k) {
   if (!phone) return false;
+  if (k === "0") { phone=false; community.open(); return true; }
   if (k === "m") phone = false;
   if (k === "1") {
     const spot = giverSpot();
