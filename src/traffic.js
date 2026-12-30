@@ -1,9 +1,9 @@
 // Cars and gulls already live in car.js and look.js. Only add pedestrians and ferries.
 let trafficTick = () => {};
+const walkers = [];
 function setupTraffic() {
   if (!renderer) return;
-  const walkers = [],
-    ferries = [];
+  const ferries = [];
   const walkerLooks = [
     { coat: 0xdea638, legs: 0x35507a, hair: 0x6b3a22, top: "tee" },
     { coat: 0x7d3445, legs: 0x2a2d35, hair: 0x2a1c14, top: "tank", long: true, slim: true },
@@ -135,7 +135,7 @@ function setupTraffic() {
       }
     }
     compact(obj);
-    ferries.push({ obj, x, z, dx, dz });
+    ferries.push({ obj, x, z, dx, dz, phase: 0 });
   }
   ferry(1069, 468, 17, 30);
   ferry(598, 858, 41, -2);
@@ -171,12 +171,19 @@ function setupTraffic() {
       obj.rotation.y +=
         Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
     }
-    for (const { obj, x, z, dx, dz } of ferries) {
-      const wave = sin(time * 0.084);
+    for (const ship of ferries) {
+      const { obj, x, z, dx, dz, phase } = ship;
+      const next = phase + dt * 0.084, wave = sin(next), t = obj.rotation.y;
+      // Use the same clearance as ferryAt. A double-ended ferry can reverse
+      // early without pushing a stopped boat or waiting for it to leave.
+      const occupied = crafts.some((boat) => boat.kind === "boat" &&
+        insideFerry(boat.x - (x + dx * wave), boat.z - (z + dz * wave), t));
+      ship.phase = occupied ? pi - phase : next;
+      const travel = occupied ? sin(phase) : wave;
       obj.position.set(
-        x + dx * wave,
+        x + dx * travel,
         SEA + 0.05 + sin(time * 1.4) * 0.06,
-        z + dz * wave,
+        z + dz * travel,
       );
       obj.rotation.z = 0.014 * sin(time * 1.1);
       obj.visible = dist(obj.position.x, obj.position.z) < (lite ? 135 : 240);

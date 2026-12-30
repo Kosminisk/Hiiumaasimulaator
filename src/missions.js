@@ -9,7 +9,7 @@
 //   plate   require the vehicle with this plate until the step is complete
 //   cycle, foot   require a bicycle or walking, respectively
 //   speed   pass at or above this speed in km/h
-//   work    seconds to hold E without moving, within six metres of the target
+//   work    interactive task at the target, duration scales the catch animation
 //   prop    3D marker from cargo.js. dog and fish enable Pitsu and the rod
 //   charge  count bicycle travel. full requires a charged battery to finish work
 //   time    seconds for this step; running out fails the mission
@@ -103,11 +103,11 @@ const sideDrives = {
     build: () => ({
       pay: 58,
       steps: [
-        { text: "Kontrolli Selveri kassaterminali", to: 0, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
+        { text: "Kontrolli Selveri kassaterminali", to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
         { text: "Mõõda signaali Tubalas", to: [720,338], prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
         { text: "Võta Sassilt võrgukaabel", to: 2, prop: "box", work: 2 },
         { text: "Ühenda Keskväljaku võrgusõlm", to: squareStop, prop: "terminal", work: 3 },
-        { text: "Tee Selveris proovimakse", to: 0, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
+        { text: "Tee Selveris proovimakse", payment: true, to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
       ],
     }),
   },

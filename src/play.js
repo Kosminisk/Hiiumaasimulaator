@@ -50,13 +50,19 @@ function animateHero(dt) {
   for (const h of helmets) h.visible = !!kit;
   if (kit || !hero.visible || intro) crouchAmount = 0;
   else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
-  if (kit) return seatHero(kit);
-  hero.rotation.x = heroHead.rotation.x = hero.position.z = 0;
+  if (kit) {
+    hero.rotation.y = hero.rotation.z = heroHead.rotation.y = heroHead.rotation.z = 0;
+    return seatHero(kit);
+  }
+  hero.rotation.set(0, 0, 0);
+  heroHead.rotation.set(0, 0, 0);
+  hero.position.z = 0;
   for (const { f, leg, arm } of hero.userData.limbs) {
     leg.rotation.z = 0;
     arm.rotation.z = f * 0.08;
   }
   if (!hero.visible) return;
+  if (s.foot && crouchAmount < 0.001) return strideHero(dt);
   const moving = route.length ? 9 : Math.abs(velocity);
   strideTime += dt * (moving ? 3.4 + moving * 0.95 : 0);
   const reach = Math.min(1, moving / 6) * 0.8;
@@ -176,7 +182,8 @@ function takeCar(found) {
 }
 const pendingTraffic = new Map();
 function scheduleTraffic(slot) {
-  pendingTraffic.set(slot, setTimeout(() => refillTraffic(slot), 25000));
+  // Deadlines use the game clock so opening settings also pauses traffic.
+  pendingTraffic.set(slot, clock + 25);
 }
 function refillTraffic(slot) {
   pendingTraffic.delete(slot);
@@ -320,7 +327,13 @@ function busted() {
   route = [];
   showOfficer(patrol);
   say("Kinni peetud! Trahv " + fine + " €  •  Sul on " + s.money + " €");
-  if (level > 1 && !drive) sendToJail(level);
+  if (level > 1 && !drive && !errand) {
+    if (craft) {
+      if (craft.obj) sendHome(craft);
+      landHero(...craft.home);
+    }
+    sendToJail(level);
+  }
   save();
 }
 function updatePolice(dt) {
@@ -391,12 +404,12 @@ function updatePolice(dt) {
 function sirenSound(level) {
   if (!level && !siren) return;
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     if (!siren) {
       const tone = audioCtx.createOscillator(), gain = audioCtx.createGain();
       tone.type = "triangle";
       gain.gain.value = 0;
-      tone.connect(gain).connect(audioCtx.destination);
+      tone.connect(gain).connect(audioGroups.effects);
       tone.start();
       siren = { tone, gain };
     }
@@ -499,7 +512,8 @@ function nextStep() {
     const [x, z] = spotOf(step.to);
     for (let i = 0, tries = 0; i < step.bottles && tries < 500; tries++) {
       const a = Math.random() * 2 * pi, r = 5 + Math.random() * 32, u = x + cos(a) * r, v = z + sin(a) * r;
-      if (!inside(u, v) || blocked(u, v) || sample(shoreGap, u, v) < 5) continue;
+      // A narrow strip behind a coastal building can be dry but cut off from the path grid.
+      if (!inside(u, v) || blocked(u, v) || sample(shoreGap, u, v) < 5 || !routePart([u, v], [x, z], false)) continue;
       bottles[i].position.set(u, ground(u, v), v);
       bottles[i++].visible = true;
     }
@@ -566,12 +580,14 @@ function startStory() {
 }
 function atWork() {
   const step = drive?.steps[drive.step];
-  return !!step?.work && dist(...spotOf(step.to)) < 6;
+  return !!step?.work && (!step.shop || inShop()) && dist(...spotOf(step.to)) < 6;
 }
 function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
 }
 function inMissionVehicle(step) {
+  // A boat or a parked plane may reach a plain meeting point, but nothing counts from the air.
+  if (craft) return !craft.air && craft.kind !== "chute" && !step.car && !step.foot && !step.cycle && !step.plate;
   if (step.foot) return s.foot && !s.car && !s.scooter;
   if (step.plate) return s.car && myCar.userData.look[1] === step.plate;
   if (step.cycle) return onBicycle();
@@ -606,7 +622,7 @@ function updateMissions(dt) {
   bottles.forEach((b) => {
     if (!b.visible) return;
     b.rotation.y = clock * 2;
-    if (dist(b.position.x, b.position.z) < 2.4) {
+    if (!craft?.air && craft?.kind !== "chute" && dist(b.position.x, b.position.z) < 2.4) {
       b.visible = false;
       bell();
     }
@@ -625,10 +641,10 @@ function updateMissions(dt) {
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else if (step.work) {
-    const ready = atWork() && (!step.full || drive.charge >= 100) && inMissionVehicle(step) && !route.length && Math.abs(velocity) < 1;
-    drive.work = ready && keys.e && !phone ? drive.work + dt : 0;
-    if (step.fish && drive.work) yaw = pi/2;
-    done = drive.work >= step.work;
+    if (step.fish && drive.work) {
+      drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+      done = drive.work >= step.work;
+    }
   } else {
     const speed = route.length ? routeSpeed() : Math.abs(velocity);
     done = dist(...goal) < (step.stop ? 9 : 11) && inMissionVehicle(step) &&
@@ -655,6 +671,8 @@ function wayGoal() {
   return waypoint;
 }
 function updateGps() {
+  // Craft use the heading marker. A road route is only useful after disembarking.
+  if (craft) return;
   if (waypoint && !drive && dist(...waypoint) < 2) waypoint = null;
   const goal = wayGoal();
   if (!goal || route.length) {

@@ -29,7 +29,7 @@ function setupAngling() {
 }
 function fishFromShore(step) {
   const {gear,fish,bobber,line,rodMesh,up}=angling;
-  gear.visible=!!(step?.fish && atWork() && s.foot && !intro && !phone);
+  gear.visible=!!(step?.fish && atWork() && !craft && s.foot && !intro && !phone);
   if (!gear.visible) return;
   const t=drive.work/step.work, reel=smooth(.68,.98,t);
   if (t && !firstPerson) {
@@ -101,7 +101,7 @@ function updateCompanions(dt) {
   if(!dog.visible) p.set(755,0,259);
   dog.visible=true;
   const d=dist(p.x,p.z);
-  const travel=drive.step && s.foot ? Math.min(dt*10.4, Math.max(0,d-1.24)) : 0;
+  const travel=drive.step && !craft && s.foot ? Math.min(dt*10.4, Math.max(0,d-1.24)) : 0;
   if(d>.1) dog.rotation.y=Math.atan2(s.x-p.x,s.y-p.z);
   if(travel){
     // Follow at heel and try either side of a corner before catching up.

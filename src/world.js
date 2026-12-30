@@ -195,7 +195,7 @@ function player() {
 let cameraHeight = null;
 function animatePlayer(dt) {
   camYaw +=
-    Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6));
+    Math.atan2(sin(lookYaw() - camYaw), cos(lookYaw() - camYaw)) * (1 - Math.exp(-dt * 6 * prefs.follow));
   const floor = ground(s.x, s.y);
   const deck = rampDeckLift(dt);
   avatar.position.set(s.x, floor + deck + 0.08 + hop, s.y);
@@ -204,7 +204,7 @@ function animatePlayer(dt) {
   if (s.car && kit) {
     avatar.position.copy(myCar.position);
     avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
-  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -camYaw, 0, "YXZ");
+  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -heroYaw(dt), 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
   animateHero(dt);
@@ -223,6 +223,7 @@ function animatePlayer(dt) {
     return;
   }
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
+  distance *= prefs.distance;
   for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
       distance = d;
@@ -239,7 +240,7 @@ function animatePlayer(dt) {
     cx,
     cameraHeight === null || Math.abs(height - cameraHeight) > 12
       ? height
-      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9),
+      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow),
     cz,
   );
   cameraHeight = camera.position.y;
@@ -253,7 +254,7 @@ function animatePlayer(dt) {
 }
 function bell() {
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     const a = audioCtx;
     for (let t of [a.currentTime, a.currentTime + 0.12]) {
       const o = a.createOscillator(),
@@ -261,7 +262,7 @@ function bell() {
       o.frequency.value = 1260;
       g.gain.setValueAtTime(0.065, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.48);
-      o.connect(g).connect(a.destination);
+      o.connect(g).connect(audioGroups.effects);
       o.start(t);
       o.stop(t + 0.5);
     }
@@ -285,7 +286,7 @@ function collect() {
 }
 let boost = 0;
 function navigate() {
-  if (race || s.jail) return;
+  if (race || s.jail || craft) return;
   const mark = renderer && wayGoal();
   if (mark) {
     go(...mark);
@@ -314,6 +315,7 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
+  if (mapOpen) quiet();
   grab = null;
   ride.side = ride.spin = steerNow = 0;
   velocity = 0;
@@ -338,6 +340,7 @@ function hudClick(x, y) {
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  else if (craft) return;
   else if (px < 520 && py < 125) navigate();
   else if (fireGadget() || punch()) return;
   else if (Math.abs(px - hudWidth / 2) < 220 && py > hudHeight - 215) act();
@@ -396,6 +399,7 @@ function renderWorld(dt) {
   updateSigns(dt);
   updateAction(dt);
   updatePrison(dt);
+  craftTick(dt);
   introCamera(dt);
   updateGps();
   updateLook();
@@ -410,9 +414,12 @@ function renderWorld(dt) {
     const b = obj.boundingSphere;
     obj.visible =
       Math.hypot(s.x - b.center.x, s.y - b.center.z) <
-      (lite ? 120 : 260) + b.radius;
+      (lite ? 120 : 260) + (craft?.air ? (lite ? 60 : 200) : 0) + b.radius;
   }
   atmosphereTick(dt);
+  // The air is clearer above the trees.
+  if (craft && craft.kind !== "boat") scene.fog.density /= 1 + Math.min(lite ? 1 : 1.9, craft.alt / 32);
+  reflectSea();
   presentView();
   hud();
 }
@@ -558,6 +565,7 @@ function setupWorld() {
   bake();
   makeMeadow();
   makeWater();
+  makeShore();
   makeGulls();
   makeBeggars();
   crystals();
@@ -569,6 +577,7 @@ function setupWorld() {
   setupLiida();
   setupAngling();
   makePhone();
+  makeCrafts();
   makeSights();
   makePost();
   lighting();

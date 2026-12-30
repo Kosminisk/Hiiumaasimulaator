@@ -21,8 +21,25 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width": 960, "height": 627})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(path=os.path.join(root,"tests","solve_bench.js"))
         page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        # The pause dialog owns the keyboard and leaves movement and game time alone.
+        page.keyboard.press("Escape")
+        assert page.evaluate("optionsPanel.open")
+        paused = page.evaluate("[clock,s.x,s.y,s.money]")
+        page.keyboard.press("w")
+        page.keyboard.press("2")
+        page.locator('[data-option="engine"] input').press("ArrowLeft")
+        assert page.evaluate("prefs.engine===.95 && audioLevels.engine===.95 && prefs.master===1")
+        assert page.evaluate("[clock,s.x,s.y,s.money]") == paused
+        assert page.evaluate("JSON.parse(localStorage.hiiuSettings).engine===.95")
+        page.locator("#options .reset").click()
+        assert page.evaluate("prefs.engine===.95")
+        page.locator("#options .reset").click()
+        assert page.evaluate("prefs.engine===1")
+        page.keyboard.press("Escape")
+        assert page.evaluate("!optionsPanel.open && !keys.w")
         if "disable" not in mode:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")
@@ -57,6 +74,19 @@ with sync_playwright() as pw:
             assert page.evaluate("!classicMode")
             page.wait_for_function("renderer.info.render.frame > 1")
             print("Draw stats", page.evaluate("renderer.info.render"))
+            # Manual weather must leave wet roads, then return to the forecast.
+            page.keyboard.press("y")
+            assert page.evaluate("() => {atmosphereTick(0);return rainAmount.value===1 && wetness.value===1}")
+            page.keyboard.press("y")
+            assert page.evaluate("() => {atmosphereTick(0);return !rainAmount.value && wetness.value>0.5}")
+            page.keyboard.press("y")
+            assert page.evaluate("""() => {
+                const t=s.islandSeconds
+                s.islandSeconds=82;atmosphereTick(0)
+                const rain=rainAmount.value
+                s.islandSeconds=t;wetness.value=0;atmosphereTick(0)
+                return rain>.95 && !renderer.getContext().getError()
+            }""")
             page.keyboard.press("m")
             assert page.evaluate("mapOpen")
             page.evaluate("""() => {
@@ -307,7 +337,9 @@ with sync_playwright() as pw:
                         if(step.work){
                             updateMissions(.02)
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
-                            keys.e=true
+                            keys.e=true;updateMissions(10)
+                            if(drive?.steps[drive.step]!==step)throw Error('Holding E skipped task')
+                            startWork();solveBench()
                             for(let t=0;t<step.work*10+2&&drive?.steps[drive.step]===step;t++)updateMissions(.1)
                             keys.e=false
                             if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
@@ -453,7 +485,7 @@ with sync_playwright() as pw:
                     const [x,z]=waypoint
                     go(x,z)
                     if(!route.length)throw Error('No route to repair '+i)
-                    route=[];s.x=x;s.y=z;keys.e=true
+                    route=[];s.x=x;s.y=z;keys.e=true;roadside.fix();solveBench()
                     for(let j=0;j<30;j++)roadside.tick(.1)
                     if(s.repairs!==i+1||s.money!==funds+35*(i+1))throw Error('Repair '+i)
                     keys={};roadside.tick(9)
@@ -511,6 +543,39 @@ with sync_playwright() as pw:
                 camYaw=0;one.g.position.set(s.x,0,s.y-1);clock+=1;punch()
                 if(!one.push||!stars)throw Error('Punch')
                 clearPolice();one.push=null
+                {
+                    const [far,near]=people.filter(p=>p!==officer&&p!==rider3&&!p.off)
+                    const before=[far,near].map(p=>[p.g.position.clone(),p.g.scale.clone(),p.ouch,p.g.visible])
+                    const start=new T.Vector3(754,ground(754,270)+1.3,270),end=start.clone()
+                    end.z-=4.6
+                    const oldOfficer=officer.g.position.clone(),wasOff=officer.off
+                    const trace=()=>traceAction(start,end,.05,true)?.person
+                    try{
+                        for(const [p,z] of [[far,267],[near,269]])p.g.position.set(754,ground(754,z),z)
+                        far.g.visible=near.g.visible=true
+                        if(trace()!==near)throw Error('Nearest toy hit')
+                        near.g.visible=false
+                        if(trace()!==far)throw Error('Invisible target')
+                        near.g.visible=true
+                        officer.off=false;officer.g.position.set(754,start.y-1.3,269.5)
+                        if(trace()!==near||traceAction(start,end,.13,false)?.person!==near)throw Error('Officer targeted')
+                        const toy={kind:'water',m:new T.Group()}
+                        toy.m.scale.setScalar(.05);toy.m.position.copy(end)
+                        if(!shotHits(toy,start)||near.ouch!==clock+2.5)throw Error('Swept water')
+                        near.g.scale.setScalar(.55)
+                        if(trace()!==far)throw Error('Toy above small person')
+                        near.g.scale.setScalar(1)
+                        obstacles.push([754,269.5,.4,.01])
+                        try{
+                            if(trace()||traceAction(start,end,.13,false)?.person)throw Error('Hit through thin wall')
+                        }finally{obstacles.pop()}
+                        start.y=end.y=ground(754,270)+2.4
+                        if(trace())throw Error('Toy above heads')
+                    }finally{
+                        officer.g.position.copy(oldOfficer);officer.off=wasOff
+                        ;[far,near].forEach((p,i)=>{p.g.position.copy(before[i][0]);p.g.scale.copy(before[i][1]);p.ouch=before[i][2];p.g.visible=before[i][3]})
+                    }
+                }
                 // New Game must return a borrowed BMW without blocking the red car.
                 newGame()
                 const green=findPlate('325 KRD')
@@ -566,6 +631,7 @@ with sync_playwright() as pw:
                 const slot=traffic[0],borrowed=slot.car
                 takeCar({car:borrowed,x:borrowed.position.x,z:borrowed.position.z,kind:'traffic',extra:slot})
                 if(!pendingTraffic.has(slot))throw Error('Missing replacement')
+                if(pendingTraffic.get(slot)!==clock+25)throw Error('Traffic must use game time')
                 newGame()
                 if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
@@ -656,6 +722,200 @@ with sync_playwright() as pw:
             assert len(result["gems"]) >= 5
         if "disable" not in mode:
             page.evaluate("""() => {
+                const real=structuredClone(s),stop=text=>{throw Error('Craft '+text)}
+                const press=k=>onkeydown({key:k,repeat:false,preventDefault(){}})
+                const sim=(sec,held={},each)=>{for(let i=0;i<sec*60&&craft;i++){keys={...held,...each?.()};update(1/60);if(craft)craftTick(1/60)}keys={}}
+                const board=one=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=footing(one.x,one.z,11);press('g');if(craft!==one)stop('board '+one.kind)}
+                const plane=crafts[0]
+                if(crafts.length!==4)stop('count')
+                // This draw used to put a bottle between a Ristna building and the sea.
+                const random=Math.random
+                let seed=3481316843
+                try {
+                    Math.random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)
+                    startDrive(storyDrives[7],'story')
+                } finally { Math.random=random }
+                const placed=bottles.filter(b=>b.visible)
+                if(placed.length!==6||placed.some(b=>!routePart(spotOf(8),[b.position.x,b.position.z],false)))stop('Ristna bottle route')
+                failDrive('')
+                // Holding W alone must take off before the runway ends.
+                board(plane)
+                press('p');press('5')
+                if(phone || drive?.title!==sideDrives.dog.title)stop('phone app shortcut')
+                press('p');press('1')
+                if(drive || phone)stop('cancel phone job')
+                press('y')
+                if(prefs.weather!==1)stop('rain control')
+                press('y');press('y')
+                sim(6,{w:true})
+                if(craft!==plane||!craft.air)stop('take-off')
+                sim(4,{w:true,' ':true})
+                if(craft!==plane||craft.alt<25)stop('climb')
+                press('f1');craftTick(0)
+                const eye=camera.position.clone(),altitude=craft.alt
+                press(',')
+                if(!optionsPanel.open)stop('pause')
+                press('3')
+                const control=optionsPanel.querySelector('[data-option="distance"] input')
+                if(!control)stop('camera distance slider')
+                const previous=control.value
+                control.value=control.min;control.dispatchEvent(new Event('input'))
+                control.value=previous;control.dispatchEvent(new Event('input'))
+                if(eye.distanceTo(camera.position)>.001||craft.alt!==altitude)stop('moved camera on pause')
+                press('Escape');press('f1')
+                if(optionsPanel.open||firstPerson)stop('resume')
+                save()
+                const kept=JSON.parse(localStorage.hiiu1)
+                if(!dryGround(kept.x,kept.y)||blocked(kept.x,kept.y))stop('saved in the air')
+                stars=3;sim(16,{},()=>({a:true}))
+                if(stars||craft!==plane)stop('police in the air')
+                // Land from the sea, then stop on the runway and step out.
+                Object.assign(craft,{x:1000,z:246,heading:-pi/2,alt:45,speed:28,pitch:0,roll:0,vy:0,throttle:.4})
+                for(let i=0;i<3000&&craft?.air;i++){
+                    const far=craft.x-852,want=Math.max(.3,far*.36),over=craft.alt-ground(craft.x,craft.z)
+                    sim(1/60,{shift:over>want+1,' ':over<want-1,w:craft.speed<17,s:craft.speed>18.5||far<3})
+                }
+                if(craft!==plane)stop('landing')
+                sim(3,{},()=>({s:craft.speed>.5}));press('g')
+                if(craft||!s.foot||blocked(s.x,s.y))stop('step out')
+                // Mail: a parcel in the ring pays, a miss does not.
+                sendHome(plane);board(plane);press('e')
+                if(errand?.kind!=='mail'||errand.stops.length!==3)stop('mail')
+                Object.assign(craft,{air:9,alt:60,speed:25})
+                for(const step of [0,1,2]){
+                    const [x,z]=errand.stops[step].at,before=s.money
+                    Object.assign(craft,{x:x+60,z,alt:60});press('e');errand.fall.u=errand.fall.v=0
+                    for(let i=0;i<900&&errand.fall;i++)updateErrand(1/60)
+                    if(errand.step!==step||s.money!==before)stop('missed parcel')
+                    Object.assign(craft,{x,z});press('e');errand.fall.u=errand.fall.v=0
+                    for(let i=0;i<900&&errand.fall;i++)updateErrand(1/60)
+                    if(errand.step!==step+1||s.money!==before+15)stop('parcel')
+                }
+                const marks=[]
+                craftMarks((x,z,r,tone,sign)=>{if(sign==='★')marks.push([x,z])})
+                if(!marks.some(([x,z])=>x===runway[0]&&z===runway[1]))stop('return marker')
+                sendHome(plane);sim(.1)
+                if(errand)stop('mail end')
+                press('e');stars=2
+                const funds=s.money
+                busted()
+                if(s.jail||craft!==plane||errand?.kind!=='mail'||s.money!==funds-20)stop('mail fine')
+                Object.assign(craft,{x:997,z:179,alt:SEA+26,air:9,speed:30})
+                press('e');press('x')
+                if(errand||drops.some(d=>d.visible)||goalRing.visible)stop('cancel mail')
+                press('g')
+                if(craft!==plane)stop('jump height above sea')
+                press('p');press('5')
+                if(phone||drive?.title!==sideDrives.dog.title)stop('phone job')
+                failDrive('')
+                press('p');press('4')
+                const bottle=bottles.find(b=>b.visible)
+                s.x=craft.x=bottle.position.x;s.y=craft.z=bottle.position.z
+                updateMissions(.016)
+                if(!bottle.visible)stop('bottle from the air')
+                failDrive('')
+                // Jump: the canopy opens by itself and the plane goes home.
+                Object.assign(craft,{x:640,z:430,alt:110,air:9,speed:30});press('g')
+                if(craft?.kind!=='chute'||plane.x!==plane.start[0])stop('jump')
+                sim(60)
+                if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('chute landing')
+                // The sea and a hard landing cost a repair, never the player.
+                for(const place of [{x:900,z:200,alt:1},{x:829,z:246,alt:.2}]){
+                    const before=s.money
+                    board(plane);Object.assign(craft,{...place,air:9,speed:30,vy:-20,pitch:-.4});sim(.3,{shift:true})
+                    if(craft||s.money!==before-10||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
+                }
+                board(plane)
+                s.money=100;stars=2;busted()
+                if(craft||!s.jail||plane.wall[0]!==plane.start[0]||JSON.parse(localStorage.hiiu1).x!==myCell[0])stop('jail from runway')
+                press('1')
+                if(s.jail||s.money!==80-bail)stop('bail after flight')
+                for(const boat of crafts.slice(1)){
+                    board(boat)
+                    for(const key of ['w','s','w']){sim(5,{[key]:true,d:true});if(!afloat(craft.x,craft.z))stop('boat on land')}
+                    sendHome(boat);press('e')
+                    if(errand?.stops.length!==4)stop('nets')
+                    for(const one of errand.stops){
+                        [craft.x,craft.z]=one.at;craft.speed=0;sim(2)
+                        if(message.includes('Vii saak sadamasse')!==(errand.step===4))stop('early return hint')
+                    }
+                    const before=s.money
+                    sendHome(boat);sim(.1)
+                    if(errand||s.money<=before)stop('catch')
+                    press('e');press('x')
+                    if(errand||nets.some(m=>m.visible))stop('cancel nets')
+                    toggleMap();navigate();toggleMap()
+                    if(route.length)stop('boat started a road route')
+                    press('g')
+                    if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('step ashore')
+                    if(nearCraft()!==boat)stop('unreachable boat')
+                }
+                board(crafts[1])
+                craft.x=s.x=770.54627;craft.z=s.y=659.41288
+                if(craftRows().some(([k])=>k==='G'))stop('offshore exit prompt')
+                press('g')
+                if(!craft)stop('stranded boat')
+                sendHome(craft);press('g')
+                // A stopped boat in the Sõru ferry lane must stay afloat while the ferry turns back.
+                {
+                    const boat=crafts[3], ship=scene.children.find(o=>o.name==='Parvlaev'&&o.position.z>800)
+                    const [x,z]=ship.position.x>598?[578,859]:[618,857]
+                    const old=[boat.x,boat.z]
+                    boat.x=x;boat.z=z
+                    let nearest=Infinity,retreated=false
+                    for(let n=0;n<800;n++){
+                        trafficTick(.1)
+                        const d=Math.hypot(ship.position.x-x,ship.position.z-z)
+                        if(ferryAt(x,z)||boat.x!==x||boat.z!==z||!afloat(x,z))throw Error('Ferry crossed boat')
+                        nearest=Math.min(nearest,d)
+                        if(nearest<14&&d>20)retreated=true
+                    }
+                    ;[boat.x,boat.z]=old
+                    if(!retreated)throw Error('Ferry did not approach and reverse')
+                }
+                s=real;keys={};until=0;banner=null
+            }""")
+            page.evaluate("""() => {
+                const real=structuredClone(s),stop=text=>{throw Error('Walk '+text)}
+                const walk=(sec,held,each)=>{for(let i=0;i<sec*60;i++){keys={...held};for(let n=0;n<3;n++)update(1/180);updateHop(1/60);animatePlayer(1/60);each?.()}keys={}}
+                const start=()=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=[822,246];yaw=camYaw=pi/2;velocity=hop=0;walk(.5,{})}
+                if(firstPerson)toggleFirstPerson()
+                // W follows the camera, S runs towards it, A and D go sideways first.
+                start();walk(1,{w:true});if(s.x<825||Math.abs(s.y-246)>.1)stop('forward')
+                start();walk(1,{s:true});if(s.x>820||velocity<=0||Math.abs(angleGap(camYaw,pi/2))>.6)stop('towards the camera')
+                start();walk(.5,{d:true});if(s.y<246.8)stop('right')
+                start();walk(.5,{a:true});if(s.y>245.2)stop('left')
+                // A sprint builds up, and stopping takes a few steps.
+                start();walk(.4,{w:true,shift:true});if(velocity>7)stop('sprint starts too fast')
+                walk(1,{w:true,shift:true});if(velocity<8.5)stop('sprint '+velocity)
+                const from=s.x;walk(1,{});if(velocity||s.x-from<1||s.x-from>3.5)stop('braking '+(s.x-from))
+                // A planted foot stays put, walking, running and turning.
+                for(const held of [{w:true},{w:true,shift:true},{w:true,shift:true,d:true}]){
+                    start();walk(.8,held)
+                    let steps=0,last=[false,false]
+                    walk(1.2,held,()=>{
+                        avatar.updateMatrixWorld(true)
+                        hero.userData.limbs.forEach(({shin},i)=>{
+                            const foot=gait.feet[i],p=shin.localToWorld(new T.Vector3(0,-.42,0))
+                            if(![p.x,p.y,p.z].every(Number.isFinite))stop('broken pose')
+                            if(foot.held&&Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('foot slides')
+                            if(p.y<ground(p.x,p.z)+.03)stop('foot in the ground')
+                            if(foot.held&&!last[i])steps++
+                            last[i]=foot.held
+                        })
+                    })
+                    if(steps<3||steps>9)stop('steps '+steps)
+                }
+                // Landing bends the knees and then settles.
+                start();jump();let deepest=0;walk(1.6,{},()=>deepest=Math.min(deepest,gait.sink))
+                if(deepest>-.05||Math.abs(gait.sink)>.02||hop)stop('landing '+deepest)
+                // Turning the hero from outside also turns the camera, and first person steers as before.
+                yaw=0;walk(.1,{w:true});if(Math.abs(yaw)>.01)stop('outside turn')
+                walk(.6,{});toggleFirstPerson();const before=yaw;walk(.5,{d:true});if(yaw-before<.9||velocity)stop('first person')
+                toggleFirstPerson()
+                s=real;keys={};until=0;velocity=hop=0
+            }""")
+            page.evaluate("""() => {
                 // Recorded movements: whole numbers, seamless loops, feet on the ground, elbows and knees folding the right way.
                 const stop=text=>{throw Error('Movement '+text)}
                 for(const [name,move] of Object.entries(moves)){
@@ -722,6 +982,41 @@ with sync_playwright() as pw:
                 animateHero(.01)
                 s=real;rig.g.position.set(b.x,ground(b.x,b.z),b.z)
             }""")
+            page.evaluate("""()=>{
+                const saved = {s, keys, route, velocity, yaw, hop}, x=754, z=270;
+                const walker = scene.children.find(o=>o.name==='Jalutaja');
+                for(const g of [officer.g, liida.person.g, walker, rider3.g]){
+                  const pos=g.position.clone(), visible=g.visible, off=officer.off;
+                  g.position.set(x,ground(x,z),z);
+                  officer.off=false;
+                  const run=(offset=0,show=true,height=0)=>{
+                    s={...saved.s,foot:true,ride:false,car:false,scooter:false,x:x+offset,y:z+1.6};
+                    velocity=yaw=0;hop=height;keys={w:true,shift:true};route=[];g.visible=show;
+                    for(let n=0;n<36;n++)update(.03);
+                  }
+                  run();
+                  if(g===rider3.g){
+                    if(s.y>=z)throw Error('Passenger blocked walking')
+                  }else{
+                    if(Math.abs(dist(x,z)-.32*(1+g.scale.x))>.01)throw Error('Walked into pedestrian')
+                    if(Math.abs(velocity)>.01)throw Error('Stored sprint speed on contact')
+                    keys={s:true}
+                    for(let n=0;n<30;n++)update(.03)
+                    if(s.y<z+1)throw Error('Could not back away')
+                    run(.15)
+                    if(s.y>=z || s.x<x+.5)throw Error('Could not slide around NPC')
+                    run(0,false)
+                    if(s.y>=z)throw Error('Invisible NPC blocked walking')
+                    run(0,true,2.1)
+                    if(s.y>=z)throw Error('NPC blocked above head')
+                    run();keys={};route=[[x,z-2],[x,z]]
+                    for(let n=0;route.length&&n<80;n++)update(.03)
+                    if(route.length||dist(x,z-2)>.01)throw Error('Pedestrian blocked GPS')
+                  }
+                  g.position.copy(pos);g.visible=visible;officer.off=off;
+                }
+                ;({s,keys,route,velocity,yaw,hop}=saved)
+              }""")
             # A borrowed car survives a reload, exists once, and the red one is not lost.
             page.evaluate("s.money=-10;s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()

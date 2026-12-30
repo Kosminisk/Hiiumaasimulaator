@@ -359,6 +359,61 @@ function town() {
 
 // ---- People ----
 const people = [];
+// Keep the school patrol and walkers separate from gadget targets.
+function forEachPedestrian(visit) {
+  const local = p => {
+    if (!p.off && p.g.visible && p !== rider3) visit(p.g, p);
+  };
+  for (const p of people) local(p);
+  if (liida) {
+    local(liida.person);
+    liida.pupils.forEach(local);
+  }
+  for (const { obj } of walkers) if (obj.visible) visit(obj, null);
+}
+const pedestrianRadius = 0.32, pedestrianHeight = 1.8;
+let passingGoal, passingSide;
+function walkPastPeople(x, z, free, reached) {
+  const dx = x - s.x, dz = z - s.y, step = Math.hypot(dx, dz), near = [], goal = route.at(-1);
+  const feet = ground(s.x, s.y) + rampHeight(s.x, s.y) + hop,
+    head = feet + (isCrouching() ? 1.35 : pedestrianHeight);
+  forEachPedestrian(({ position: p, scale }) => {
+    const dx = s.x - p.x, dz = s.y - p.z, r = pedestrianRadius * (1 + scale.x);
+    if (Math.abs(dx) > r + step || Math.abs(dz) > r + step ||
+        feet >= p.y + pedestrianHeight * scale.y || head <= p.y) return;
+    const d = Math.hypot(dx, dz);
+    if (d && d < r + step) near.push({ nx: dx / d, nz: dz / d, gap: Math.max(0, d - r), p, r });
+  });
+  // Clip only inward motion against each tangent. A player already overlapping
+  // someone can always move out, even when both were at the same position.
+  for (const { nx, nz, gap, p, r } of near) {
+    if (nx * dx + nz * dz >= -gap) continue;
+    let slide = nx * dz - nz * dx;
+    if (Math.abs(slide) < 1e-8) slide = 0;
+    if (goal) {
+      const [a, b] = goal;
+      // Stop within reach of a person, or steer around them on longer trips.
+      if (Math.hypot(a - p.x, b - p.z) <= r + 0.01 && dist(a, b) <= r + 0.2) return [s.x, s.y, true];
+      // Remember the chosen side until the next waypoint, even in a crowd.
+      const sign = passingGoal === goal ? passingSide : slide < 0 ? -1 : 1;
+      slide = sign * Math.sqrt(Math.max(0, step * step - gap * gap));
+    }
+    // In a narrow gap the first tangent can lead into a wall or a neighbour.
+    const fits = (a, b) => near.every(o => o.nx * a + o.nz * b >= -o.gap - 1e-8) && free(s.x + a, s.y + b);
+    for (const side of goal ? [slide, -slide] : [slide]) {
+      const a = -nx * gap - nz * side, b = -nz * gap + nx * side;
+      if (fits(a, b)) {
+        if (goal) {
+          passingGoal = goal;
+          passingSide = Math.sign(side) || 1;
+        }
+        return [s.x + a, s.y + b, false];
+      }
+    }
+    return [s.x, s.y, false];
+  }
+  return [x, z, reached];
+}
 const capsule = new T.CapsuleGeometry(1, 1, 5, 12);
 function bone(parent, col, a, b, r) {
   const v = new T.Vector3(...a),
@@ -538,8 +593,13 @@ function updatePeople(dt) {
       p.g.position.z += sin(yaw) * side * dt * 7;
       bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Hei! Vaata, kuhu sõidad!" };
     } else if (!p.look.bottle && p !== rider3) {
-      p.g.position.x += (p.x - p.g.position.x) * Math.min(1, dt);
-      p.g.position.z += (p.z - p.g.position.z) * Math.min(1, dt);
+      const x = p.g.position.x + (p.x - p.g.position.x) * Math.min(1, dt),
+        z = p.g.position.z + (p.z - p.g.position.z) * Math.min(1, dt);
+      // Wait if the player now stands in the way back to our usual spot.
+      if (!s.foot || dist(x, z) >= Math.min(d, pedestrianRadius * (1 + p.g.scale.x))) {
+        p.g.position.x = x;
+        p.g.position.z = z;
+      }
     }
     if (d < 9 && !p.still) {
       const gap = turn - p.g.rotation.y;

@@ -28,7 +28,7 @@ const roadside = (() => {
     [133, 366, "Ristna"], [645, 265, "Kärdla tee"], [919, 340, "Lennujaama tee"],
     [520, 552, "Emmaste tee"]
   ];
-  let wreck, smoke, hazards, point, heading, elapsed = 0, repair = 0, phase = "waiting";
+  let wreck, smoke, hazards, point, heading, elapsed = 0, phase = "waiting";
   function setup() {
     // Match the nearest curved stretch of asphalt rather than the map polyline.
     for (const site of sites) {
@@ -60,7 +60,7 @@ const roadside = (() => {
     const site=sites[(s.repairs||0)%sites.length];
     const [x,z,a]=site.spot;
     point=[x,z,site[2]];heading=a;
-    elapsed=repair=0;phase="waiting";
+    elapsed=0;phase="waiting";
     placeCar(wreck,x,z,a);
   }
   function near(){
@@ -98,9 +98,11 @@ const roadside = (() => {
       m.material.opacity=(1-t)*.48;
       m.scale.setScalar(.16+t*.57);
     });
-    const working=near()&&s.foot&&!s.car&&keys.e&&Math.abs(velocity)<1;
-    repair=working?Math.min(1,repair+dt/2.5):0;
-    if(repair===1){
+  }
+  function fix(){
+    if(!near()||!s.foot||s.car||craft||phone||route.length||Math.abs(velocity)>=1)return;
+    openBench({prop:"wheel",text:"Paranda mootor",service:true},()=>{
+      if(!near())return;
       s.money+=35;
       s.repairs=(s.repairs||0)+1;
       phase="leaving";elapsed=0;
@@ -108,18 +110,17 @@ const roadside = (() => {
       if(tracking())waypoint=gps=null;
       banner={top:"Auto sõidab jälle",low:"+35 €   •   Teeabi "+s.repairs,until:clock+4};
       bell();save();
-    }
+    });
   }
   function hud(W,H){
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
       box(W/2-210,H-282,420,50,ui.dark,10);
-      txt(s.car||!s.foot?"G    Tule sõidukist välja":"Hoia E    Paranda mootor   +35 €",W/2,H-250,20,ui.cream,"center");
-      if(repair)box(W/2-204,H-240,408*repair,6,ui.gold,3);
+      txt(s.car||!s.foot?"G    Tule sõidukist välja":"E    Paranda mootor   +35 €",W/2,H-250,20,ui.cream,"center");
     }else if(!drive&&!stars){
       shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,146,17,ui.gold,"right");
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
-  return {setup,reset,tick,track,tracking,near,hud,map};
+  return {setup,reset,tick,track,tracking,near,fix,hud,map};
 })();
