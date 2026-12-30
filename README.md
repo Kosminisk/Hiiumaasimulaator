@@ -109,7 +109,7 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdu
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 
-Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
+Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
 
 **Facebook.** Vajuta **P → 0** ja loe gruppi „Hiiumaa heaks“. Kui sõidad öösel rolleriga, võid hommikul enda kohta kaebust lugeda. Postitused on väljamõeldud ja jäävad mängu sisse.
 

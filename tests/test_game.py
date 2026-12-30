@@ -346,6 +346,7 @@ with sync_playwright() as pw:
                 const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
                 if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
                 const fresh=s
+                progress()
                 const old=validateAlbum({version:1,game:{...s,story:28,money:491,stage:5}})
                 if(old?.story!==28||old.money!==491||old.stage!==5)throw Error('Old story save lost progress')
                 s=old
