@@ -195,6 +195,10 @@ function hud() {
     shade("Aku " + Math.floor(s.power) + "%", mini.x, y - 30, 17, ui.cream);
   }
   shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", mini.x + mini.w + 18, H - 32, 17, ui.cream);
+  if (s.car && ride.points > 60) {
+    shade(String(Math.round(ride.points)), W / 2, 118, 46, ui.gold, "center", 900);
+    shade("Triiv  ×" + ride.times, W / 2, 146, 19, ui.cream, "center");
+  }
   if (s.car || ridingScooter()) {
     if (ridingScooter()) shade(ridingScooter().name, W-30, H-100, 19, ui.gold, "right");
     shade(Math.round(Math.abs(velocity) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
@@ -309,6 +313,7 @@ function drawIsland() {
     ["Lood", s.story + " / " + storyDrives.length],
     ["Tööotsad", s.jobs],
     ["Paigad", s.seen.length + " / 10"],
+    ["Triivirekord", String(s.drift)],
     ["Erilised kohad", s.spots.length + " / " + sights.length],
     ["Kristallid", (s.gems?.length || 0) + " / " + tokens.length],
     ["Sõidetud", (s.distance * 0.0575).toFixed(1) + " km"],

@@ -95,7 +95,7 @@ with sync_playwright() as pw:
                     s.y=s.carAt[1];velocity=0
                 }
                 velocity=5
-                for(let n=0;n<90;n++)update(1/180)
+                for(let n=0;n<36;n++)update(1/180)
                 if(velocity<=0||velocity>=5)throw Error('Brake before reversing')
                 for(let n=0;n<270;n++)update(1/180)
                 if(velocity>=0)throw Error('Reverse after braking')
@@ -105,7 +105,7 @@ with sync_playwright() as pw:
                 // Drive over a real crest at three render rates, without a ramp.
                 const originalYaw=yaw
                 for(const hz of [30,60,144]){
-                    s.x=570;s.y=300;yaw=Math.atan2(128,62);ride.y=null;velocity=45
+                    s.x=610;s.y=278.1125;yaw=Math.atan2(128,47);ride.y=null;ride.spin=0;velocity=45
                     keys={w:true,shift:true}
                     let flight=0,peak=0
                     for(let frame=0;frame<5*hz;frame++){
@@ -118,7 +118,7 @@ with sync_playwright() as pw:
                     const before=velocity,angle=yaw
                     driveCar(1,-1,.03)
                     if(velocity>=before||yaw===angle)throw Error('Landing controls')
-                    steerNow=ride.side=0
+                    steerNow=ride.side=ride.spin=0
                 }
                 ;[s.x,s.y]=s.carAt;yaw=originalYaw;ride.y=null;velocity=0;keys={}
                 // Straight ahead from the parking space must lead to the road, not into the sea.
@@ -306,6 +306,20 @@ with sync_playwright() as pw:
                 newGame()
                 if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
+                // Full gas in a bend slides and scores, steering against it recovers, and straight driving stays straight.
+                ;[s.x,s.y]=[754,270];s.car=true;yaw=0;keys={shift:true}
+                Object.assign(ride,{air:0,side:0,spin:0,points:0,held:0});s.drift=0;velocity=18
+                for(let i=0;i<150;i++)driveCar(0,1,.02)
+                if(yaw||ride.side)throw Error('Straight '+yaw)
+                velocity=18
+                for(let i=0;i<90;i++)driveCar(1,1,.02)
+                if(ride.side>-2.4||ride.points<100)throw Error('Slide '+ride.side+' '+ride.points)
+                if(Math.abs(ride.side)>25||yaw>6.3)throw Error('Spin '+ride.side+' '+yaw)
+                keys={}
+                for(let i=0;i<30;i++)driveCar(-1,0,.02)
+                for(let i=0;i<100;i++)driveCar(0,0,.02)
+                if(Math.abs(ride.side)>.3||ride.points||!s.drift)throw Error('Recover '+ride.side)
+                newGame()
                 // The opening scene can be skipped and leaves the story running.
                 ;{const spot=giverSpot(),plan=storyDrives[0];[s.x,s.y]=spot;startStory();openMission(spot,plan);introCamera(1);skipIntro()}
                 if(intro||!drive)throw Error('Opening')

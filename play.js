@@ -137,6 +137,7 @@ function takeCar(found) {
   }
   s.scooter = false;
   s.car = true;
+  Object.assign(ride, { side: 0, spin: 0, points: 0, held: 0 });
   s.foot = false;
   s.ride = false;
   route = [];
@@ -665,6 +666,7 @@ function driveSave(g) {
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: count(g.money, 3, 1e6),
     given: count(g.given, 0, 1e6),
+    drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
