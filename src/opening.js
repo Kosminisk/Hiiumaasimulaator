@@ -136,6 +136,8 @@ function openingShot(t) {
     const q = (t - 6.1) / 3.1, path = smoothRoads[7];
     const travel = 4 + q * 30, [x, z, dx, dz] = along(path, travel);
     a.car.visible = true;
+    // The parked original faces south, which its copy can store as a roll of half a turn.
+    a.car.rotation.set(0, 0, 0, "YXZ");
     placeCar(a.car, x, z, Math.atan2(dx, -dz));
     a.wheelClones.forEach(w => w.rotation.x = -travel / .31);
     aim(x - dx * 3 - dz * 5, a.car.position.y + 1.7, z - dz * 3 + dx * 5, x + dx * 2, a.car.position.y + .7, z + dz * 2);
