@@ -20,14 +20,22 @@ jobs:
         run: python3 tools/pack.py && git diff --exit-code -- Hiiumaa.html
       - name: Test Discord IPC and cross-compile opt-in launcher
         run: |
-          python -m ziglang test discord.zig
           scratch=$(mktemp -d)
           trap 'rm -rf "$scratch"' EXIT
+          compile() {
+            if "$@" >"$scratch/compiler.log" 2>&1; then
+              cat "$scratch/compiler.log"
+            else
+              python3 -c 'import os,re,sys; s=open(sys.argv[1],encoding="utf-8",errors="replace").read(); s=s.replace(os.environ.get("GITHUB_WORKSPACE") or "\0","<workspace>").replace(os.environ.get("RUNNER_TEMP") or "\0","<tmp>").replace(sys.argv[2],"<build>"); s=re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]","",s); s=re.sub(r"[\x00-\x08\x0b-\x1f\x7f]","",s); print("::error title=Discord native build failed::"+s[-5000:].replace("%","%25").replace("\n","%0A"))' "$scratch/compiler.log" "$scratch"
+              return 1
+            fi
+          }
+          compile python -m ziglang test discord.zig
           cp -R src tools vendor launcher.zig launcher*.rc discord.zig discord-settings.js "$scratch/"
           # Compile only, never run it or publish this build. The shipped ID stays blank.
           sed -i 's/^const application_id = "";$/const application_id = "12345678901234567";/' "$scratch/discord.zig"
           grep -q '^const application_id = "12345678901234567";$' "$scratch/discord.zig"
-          (cd "$scratch" && ZIG="python -m ziglang" sh tools/build.sh)
+          compile env ZIG="python -m ziglang" sh "$scratch/tools/build.sh"
       - name: Play through the game
         env:
           CHROMIUM: /usr/bin/google-chrome
