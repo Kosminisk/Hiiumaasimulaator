@@ -10,7 +10,7 @@ Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…
 
 **Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **Esc** peatab mängu ja avab seaded. **Tab** näitab teisi klahve.
 
-Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
+Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
 
 **27 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
 

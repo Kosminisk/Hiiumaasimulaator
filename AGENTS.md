@@ -103,8 +103,8 @@ Search for these names, since line numbers move.
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
 | Cars | `e36`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js` |
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
-| The men outside Selver | `beggars`, `restBeggar`, `updatePeople` in `town.js`; `rest` says how one sits or sleeps while nobody is near |
 | Walking and running | `gait`, `walkHero` (steering), `strideHero` (legs, arms, hips) in `body.js`; `animateHero` picks between it, crouching and riding |
+| The men outside Selver | `beggars`, `restBeggar`, `updatePeople` in `town.js`; `rest` says how one sits or sleeps while nobody is near |
 | Looks of people | `heroLook` in `play.js`, `bodyGeo` in `sculpt.js`, `giverLooks` in `action.js` |
 | Shop, weapons, places | `goods`, `gadgets`, `sights`, `clearSpot` in `action.js` |
 | Missions | `storyDrives`, `sideDrives` in `missions.js`; `startDrive`, `updateMissions` in `play.js` |
