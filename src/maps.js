@@ -81,7 +81,8 @@ function atlas() {
     atlasList = [];
     places.forEach(([x, z, name], i) => add(name, [x, z], placeKinds[i], placeNotes[i], pinTone[i], pinSign[i], { place: i }));
     add("Kärdla Keskväljak", squareStop, "Vaatamist", "Kohvikutepäevade ja laternarongkäigu koht", "#c17425", "K");
-    add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "Y");
+    add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
+    add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "BMW, Opel Omega ja Volkswagen Passat • Ä", "#264bb0", "Ä");
     add("Rolleripood", dealer, "Poed", "Viis rolleri mudelit ja oma garaaž", "#25a58f", "O");
     add("Kärdla vangla", [jailhouse[0], jailhouse[1] + 20], "Teenus", "Siia satub, kes politsei eest liiga kaugele jookseb", "#4b5960", "V", { eye: [...jailhouse, 40, 15] });
@@ -485,6 +486,7 @@ function drawIsland() {
   if (!classicMode && view.zoom > 1.25) roadside.map((x, z, r, tone, sign) => icon([x, z], tone, sign, 9));
   if (view.zoom > 1.6) {
     for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) icon(one.at, "#2b2f33", "✦", 8);
+    for (const end of roadEnds) if (end.closed) icon([end.x,end.z], "#c43428", "−", 7);
     for (const r of ramps) icon([r.x, r.z], "#b98545", "", 5);
     tokens.forEach((m, i) => {
       if (s.gems?.includes(i)) return;
@@ -573,6 +575,7 @@ function mapControls(W, H, k) {
   txt(satellite ? "Kaart" : "Satelliit", lx + 41, ly + 72, 14, "#fff", "center", 700);
   mapButtons.push([lx, ly, 82, 82, () => (satellite = !satellite)]);
   const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / 0.0575) * k < 150) || 0.5, w = (step / 0.0575) * k;
+  halo("Kärdla  © OpenStreetMapi kaastöölised", lx + 98, H - 25, 13, sheetTone.ink, "left");
   halo(String(step).replace(".", ",") + " km", W - 24, H - 40, 14, sheetTone.ink, "right");
   for (const [tone, h] of [["#fff", 6], [sheetTone.ink, 3]]) box(W - 24 - w, H - 32 + (6 - h) / 2, w, h, tone);
 }

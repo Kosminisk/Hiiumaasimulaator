@@ -12,7 +12,35 @@ const updateStoryProps = (() => {
     const line = (color,a,b,r=.018) => rod(group,color,a,b,r);
     const ring = (color,y,r,t=.025,z=0) =>
       model(group,new T.TorusGeometry(r,t,8,32),color,0,y,z);
-    if (kind === "radio") {
+    if (kind === "ball") {
+      model(group,round,0xf5c626,0,.18,0,.18,.18,.18);
+      ring(cream,.18,.177,.012);
+    } else if (kind === "terminal" || kind === "cafe") {
+      block(pine,0,.89,0,2.16,.11,.84);
+      for(const f of [-1,1]) block(teal,f*.91,.42,0,.077,.84,.72);
+      if (kind === "terminal") {
+        block(ink,0,1.21,-.19,.78,.51,.067);
+        block(0x164460,0,1.22,-.15,.72,.44,.02);
+        for(let i=0;i<5;i++) block(i===4?red:0x56f693,-.09,1.37-.069*i,-.133,.47-.07*(i%3),.018,.02);
+        block(ink,0,.973,.13,.69,.061,.32);
+        block(steel,.68,1.04,0,.32,.2,.29);
+        for(let i=0;i<3;i++) block(gold,.6+i*.07,1.05,.15,.03,.027,.01);
+      } else {
+        for(const f of [-1,1]) block(pine,f*.99,1.19,-.32,.055,2.38,.06);
+        for(let i=-5;i<=5;i++){
+          const c=i%2 ? cream : red;
+          block(c,.21*i,2.34,0,.212,.077,1.29).rotation.x=.12;
+          block(c,.21*i,2.19,.64,.212,.175,.057);
+        }
+        block(teal,-.41,1.28,-.05,.62,.65,.48);
+        block(steel,-.41,1.41,.2,.56,.14,.08);
+        for(const x of [-.54,-.27,.1,.36]) {
+          tube(cream,x,1.025,.214,.066,.16);
+          tube(0x512d1d,x,1.107,.214,.054,.008);
+        }
+        for(let i=0;i<3;i++)model(group,round,gold,.72,.98+.078*i,.04,.192,.054,.181);
+      }
+    } else if (kind === "radio") {
       model(group,rounded(.48,.75,.22,.07),ink,0,.39,0);
       block(gold,0,.53,.115,.41,.35,.035);
       block(ink,0,.575,.14,.348,.145,.024);
@@ -124,7 +152,7 @@ const updateStoryProps = (() => {
       if(!obj)return;
       lastX=x;lastZ=z;
       // Try both sides of the goal before the diagonals at the shore.
-      for(const angle of [0,pi,pi/2,-pi/2,pi/4,-pi/4,3*pi/4,-3*pi/4]){
+      for(const angle of [-pi/2,0,pi,pi/2,pi/4,-pi/4,3*pi/4,-3*pi/4]){
         const a=x+2*cos(angle),b=z+2*sin(angle);
         if(!inside(a,b)||blocked(a,b))continue;
         obj.position.set(a,ground(a,b)+(offRoad(a,b)<3.5 ? .09 : .015),b);

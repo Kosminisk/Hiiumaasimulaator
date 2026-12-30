@@ -112,7 +112,9 @@ function unpark(car) {
 }
 function nearCar() {
   // After driving to a pickup, G should take the requested car, not re-enter ours.
-  const plate = drive?.steps[drive.step].take;
+  const step = drive?.steps[drive.step], plate = step?.take || step?.plate;
+  if (plate === myCar.userData.look[1] && dist(...s.carAt) < 6)
+    return { car: myCar, x: s.carAt[0], z: s.carAt[1], kind: "own" };
   const pickup = plate && parked.find((car) => car.userData.look[1] === plate);
   if (pickup) {
     const { x, z } = pickup.position;
@@ -151,7 +153,8 @@ function takeCar(found) {
     myCar = car;
     s.carAt = [x, z, heading];
     s.carLook = car.userData.look;
-    const planned = drive?.steps[drive.step].take === car.userData.look[1];
+    const step = drive?.steps[drive.step];
+    const planned = (step?.take || step?.plate) === car.userData.look[1];
     if (!planned && !ownedAuto(car) && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
   }
   s.scooter = false;
@@ -454,7 +457,7 @@ function startDrive(plan, kind) {
     say("Lõpeta enne võistlus.");
     return;
   }
-  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, step: -1, left: null };
+  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, charge: 0, step: -1, left: null };
   say(plan.offer || plan.title);
   nextStep();
 }
@@ -569,6 +572,7 @@ function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
 }
 function inMissionVehicle(step) {
+  if (step.foot) return s.foot && !s.car && !s.scooter;
   if (step.plate) return s.car && myCar.userData.look[1] === step.plate;
   if (step.cycle) return onBicycle();
   return !step.car || s.car;
@@ -588,7 +592,7 @@ function updateMissions(dt) {
   beam.visible = false;
   if (!drive) return;
   const step = drive.steps[drive.step], goal = driveTarget();
-  if (goal && !step.bottles) {
+  if (goal && !step.bottles && !(step.work && atWork())) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }
@@ -621,8 +625,9 @@ function updateMissions(dt) {
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else if (step.work) {
-    const ready = atWork() && inMissionVehicle(step) && !route.length && Math.abs(velocity) < 1;
+    const ready = atWork() && (!step.full || drive.charge >= 100) && inMissionVehicle(step) && !route.length && Math.abs(velocity) < 1;
     drive.work = ready && keys.e && !phone ? drive.work + dt : 0;
+    if (step.fish && drive.work) yaw = pi/2;
     done = drive.work >= step.work;
   } else {
     const speed = route.length ? routeSpeed() : Math.abs(velocity);
@@ -638,7 +643,15 @@ function updateMissions(dt) {
 // ---- GPS and phone ----
 let gps = null, waypoint = null, gpsAt = 0, phone = false, banner = null;
 function wayGoal() {
-  if (drive) return driveTarget();
+  if (drive) {
+    const step = drive.steps[drive.step];
+    if (!s.car && (step.car || step.plate)) {
+      const car = step.plate && findPlate(step.plate);
+      if (car && car !== myCar) return [car.position.x, car.position.z];
+      return s.carAt.slice(0, 2);
+    }
+    return driveTarget();
+  }
   return waypoint;
 }
 function updateGps() {
@@ -689,6 +702,10 @@ function phoneKey(k) {
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
   else if (k === "4") sideJob("bottles");
+  else if (k === "5") sideJob("dog");
+  else if (k === "6") sideJob("network");
+  else if (k === "7") sideJob("catch");
+  else if (k === "8") sideJob("backup");
   else return false;
   phone = false;
   return true;

@@ -149,7 +149,7 @@ function shopAction(key) {
     const stored = save();
     bell();
     say(stored ? item.name + "  •  Riided seljas!" : "Riided seljas. Salvestamine ei õnnestunud.");
-  } else if (key !== "escape" && key !== "y") return;
+  } else if (key !== "escape" && key !== "8") return;
   wardrobeOpen = false;
   fitting.hit = [];
   keys = {};
@@ -163,7 +163,7 @@ function wardrobeKey(e) {
     return true;
   }
   if (!renderer || mapOpen || book.open || intro || shopping || shop.open || s.jail || race || phone) return false;
-  if (k !== "y" && !(k === "e" && nearWardrobe() && !drive && !stars)) return false;
+  if (k !== "8" && !(k === "e" && nearWardrobe() && !drive && !stars)) return false;
   e.preventDefault();
   if (e.repeat) return true;
   if (nearWardrobe()) openWardrobe();

@@ -1257,7 +1257,10 @@
       s.distance += travelled;
       spin += travelled * (velocity < 0 ? -1.45 : 1.45);
       collect();
-      if (s.stage === 3 && !s.ride && !s.car && !s.foot && !s.scooter) {
+      if (drive?.steps[drive.step]?.charge && onBicycle()) {
+        drive.charge = Math.min(100, drive.charge + travelled / 3.3);
+      }
+      if (s.stage === 3 && onBicycle()) {
         s.power = Math.min(100, s.power + travelled / 8);
         if (s.power >= 100) {
           s.stage = 4;

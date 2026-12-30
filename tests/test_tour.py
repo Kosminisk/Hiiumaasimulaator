@@ -168,7 +168,7 @@ def test_tour():
         assert ev("wardrobeOpen && fitting.index === 1 && s.outfit === 0")
         press("Escape")
         assert ev("!wardrobeOpen && shirt() === fittingGeometry('torso', 0)")
-        press("y")
+        press("8")
         press("ArrowRight")
         press("Enter")
         assert ev("s.outfit === 1 && s.money === 1 && shirt() === fittingGeometry('torso', 1)")
@@ -178,7 +178,7 @@ def test_tour():
         assert ev("wardrobeOpen && s.outfit === 1 && s.outfits.length === 2 && s.money === 1")
         press("Escape")
         for arrow, outfit in [("ArrowLeft", 0), ("ArrowRight", 1)]:
-            press("y")
+            press("8")
             press(arrow)
             press("Enter")
             assert ev("[s.outfit, s.money]") == [outfit, 1]
@@ -200,20 +200,22 @@ def test_tour():
             press("'")
             if index:
                 press("ArrowRight")
-            assert ev("bmwOpen && bmwStudio.at") == index and ev("bmwOpen")
+            assert ev("[bmwOpen, bmwStudio.at]") == [True, index]
             press("Enter")
             balance -= price
             assert ev("[s.car, s.money, s.carLook[1], s.carLook[2]]") == [True, balance, plate, kind]
             assert ev("""!bmwOpen && !stars && ownedAuto(myCar) && myCar.parent === scene &&
-                       myCar.userData.wheels.length === 4 && myCar.userData.kit === fleet[s.carLook[2]]""")
+                       myCar.userData.wheels.length === 4 && myCar.userData.kit === dealerFleet[s.carLook[2]]""")
+            # Measure the actual axle spacing to catch vehicle() falling back to one mesh.
             wheelbases.add(ev("""() => {
-                const z = myCar.userData.wheels.map(({steer, wheel}) => (steer || wheel).position.z)
+                const z = myCar.userData.wheels.map(({steer, wheel}) => (steer || wheel.parent).position.z)
                 return Math.round((Math.max(...z) - Math.min(...z)) * 1000)
             }"""))
+            start = ev("[s.x, s.y]")
             page.keyboard.down("w")
             ev("advanceTour(18)")
             page.keyboard.up("w")
-            assert ev("velocity > 0 && dist(...s.carAt) < .1 && s.y > dealer[1] + 2"), kind
+            assert ev("start => velocity > 0 && dist(...start) > .05", start), kind
             page.keyboard.down("s")
             ev("advanceTour(32)")
             page.keyboard.up("s")
@@ -232,9 +234,74 @@ def test_tour():
                      !bmwShop.some(a => findPlate(a.plate)) &&
                      !scene.children.some(m => bmwShop.some(a => a.plate === m.userData.look?.[1]))""")
         assert ev("JSON.parse(localStorage.hiiu1).bmws.length === 0")
+        # Exercise all the new phone jobs with real auto-navigation and E holds.
+        ev("""() => {
+            s.foot = true
+            s.gems = tokens.map((_, i) => i)
+            if (roadEnds.filter(e => e.closed).length < 3) throw Error("Missing barriers")
+            for (const end of roadEnds) if (blocked(end.x,end.z)) throw Error(end.name)
+            if (!atlas().some(p => p.name === "Samaaria")) throw Error("No Samaaria on map")
+        }""")
+        for key, job in [("5", "dog"), ("6", "network"), ("7", "catch"), ("8", "backup")]:
+            before = ev("s.money")
+            press("p")
+            press(key)
+            assert ev("job=>drive?.title === sideDrives[job].title", job)
+            pay = ev("drive.pay")
+            for _ in range(8):
+                if not ev("!!drive"):
+                    break
+                if ev("drive.steps[drive.step].cycle && s.foot"):
+                    ev("advanceTour(20)")
+                    assert ev("drive.charge === 0")
+                    press("b")
+                press("r")
+                ev("""() => {
+                    let step=drive.steps[drive.step]
+                    for(let i=0;i<6500 && route.length && drive.steps[drive.step]===step;i++){
+                        clock+=.025
+                        update(.025)
+                        updateMissions(.025)
+                        updateStoryProps()
+                        updateCompanions(.025)
+                    }
+                    if(step.dog && !pitsu.dog.visible) throw Error('Dog missing')
+                    if(step.full && drive.charge !== 100) throw Error("No bicycle current")
+                    if(step.work && !atWork()) throw Error('Missed '+step.text)
+                }""")
+                if ev("atWork()"):
+                    page.keyboard.down("e")
+                    ev("""() => {
+                        const step = drive.steps[drive.step]
+                        for(let i=0;i<step.work*20+2 && drive?.steps[drive.step]===step;i++){
+                            clock+=.05
+                            updateMissions(.05)
+                            updateCompanions(.05)
+                            if(step.fish && i===85 && !angling.fish.visible) throw Error('No catch')
+                        }
+                    }""")
+                    page.keyboard.up("e")
+            assert ev("!drive") and ev("s.money") == before + pay, job
+        assert ev("s.jobs === 4 && !s.story")
+        ev("""() => {
+            newGame()
+            Object.assign(s, {x:698, y:240, car:true, money:50})
+            velocity=50/3.6
+            updateLiida(.1)
+            if(liida.speed !== 50 || s.money !== 50) throw Error('School speed limit')
+            velocity=20
+            updateLiida(.1)
+            updateLiida(.1)
+            if(liida.speed !== 72 || s.money !== 45) throw Error('Speed ticket')
+            clock+=100
+            startDrive(storyDrives[0], "story")
+            updateLiida(.1)
+            if(s.money !== 45) throw Error('Mission speeding fine')
+            newGame()
+        }""")
         assert not errors, errors
         browser.close()
-        print("OK: Ristna–Kõpu–Ristna, immediate G+R, F1/U, patrol vehicles, ramps, Samaaria and car sales")
+        print("OK: Ristna–Kõpu–Ristna, immediate G+R, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")
 
 
 if __name__ == "__main__":

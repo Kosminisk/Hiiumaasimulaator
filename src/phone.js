@@ -36,6 +36,8 @@ function phoneApps() {
   return [
     ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "★", next ? "#d9a024" : "#4b5a5e"],
     ["2", "Kuller", "▣", "#3a7bd5"], ["3", "Takso", "T", "#e3b91f"], ["4", "Taararing", "♻", "#3f9a57"],
+    ["5", "Joonas · Pitsu", "🐾", "#ab6d3b"], ["6", "Joonas · IT", "⌁", "#3778a6"], ["7", "Kalapüük", "⚓", "#267f85"],
+    ["8", "Joonas · Aku", "ϟ", "#3c9869"],
     ...extra, ["m", "Kaart", "⌖", "#3f8f6a"],
   ];
 }
@@ -44,8 +46,8 @@ function phoneFrame() {
   return { w, h, x: hudWidth - w - 36, y: hudHeight - (h + 26) * phoneSlide };
 }
 function appSpot(i) {
-  const { x, y, w } = phoneFrame(), size = 66, gap = (w - 36 - size * 3) / 2;
-  return [x + 18 + (i % 3) * (size + gap), y + 196 + Math.floor(i / 3) * 104, size];
+  const { x, y, w } = phoneFrame(), size = 56, gap = (w - 36 - size * 3) / 2;
+  return [x + 18 + (i % 3) * (size + gap), y + 196 + Math.floor(i / 3) * 83, size];
 }
 function drawPhone(W, H) {
   if (phoneSlide < 0.02) return;
@@ -90,7 +92,7 @@ function drawPhone(W, H) {
   phoneApps().forEach(([key, name, icon, tone], i) => {
     const [u, v, size] = appSpot(i);
     box(u, v, size, size, tone, 17);
-    txt(icon, u + size / 2, v + 45, 32, "#fff", "center", 800);
+    txt(icon, u + size / 2, v + 38, 28, "#fff", "center", 800);
     box(u + size - 17, v - 6, 22, 21, "#f6f1e3", 7);
     txt(key.toUpperCase(), u + size - 6, v + 10, 14, ui.solid, "center", 900);
     txt(name, u + size / 2, v + size + 17, 12.5, "#fff", "center", 600);
@@ -101,7 +103,7 @@ function drawPhone(W, H) {
 function phoneClick(px, py) {
   const { x, y, w, h } = phoneFrame();
   if (px < x - 9 || px > x + w + 9 || py < y - 9) return false;
-  if (py > y + h - 40) {
+  if (py > y + h - 32) {
     phone = false;
     return true;
   }

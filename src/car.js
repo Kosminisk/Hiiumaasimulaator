@@ -475,6 +475,13 @@ function toggleCar() {
     leaveCar();
     return;
   }
+  if (!s.foot && (drive?.steps[drive.step]?.foot || nearWardrobe())) {
+    s.foot = true;
+    s.ride = false;
+    velocity = 0;
+    route = [];
+    return;
+  }
   const found = nearCar();
   if (found) takeCar(found);
   else if (s.foot) {

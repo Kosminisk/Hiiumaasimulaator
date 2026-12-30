@@ -1,5 +1,6 @@
 // Append only, after Liis's surf wagon. Save files store the number of completed stories.
 // work: hold E at the prop while stopped. cycle: pedal a bicycle. speed: minimum km/h.
+const fishingBank = [682,122];
 storyDrives.push(
   // 8–13. A message washed ashore leads to an old coastal radio network.
   {
@@ -120,7 +121,7 @@ storyDrives.push(
     ],
   },
 
-  // 20–25. The island prepares a lantern procession.
+  // 20–27. The island prepares a lantern procession.
   {
     title: "Laterna teine elu", at: 4, pay: 175,
     offer: "Majakavaht • Klaas on terve, aga taht puudub. Vaemlas osatakse uut kedrata.",
@@ -141,6 +142,26 @@ storyDrives.push(
     ],
   },
   {
+    title: "Kärdla kohvikutepäevad", at: 0, pay: 165,
+    offer: "Joonas • Kohvilähkrid on juba platsis! Kas aitad me õuekohviku lahti teha?",
+    steps: [
+      { text: "Võta Selverist kohvioad", to: 0, prop: "bag", work: 2, say: "Joonas • Kärdla rahvast hüütakse kohvilähkriteks. Meite kohv peab hea tulema!" },
+      { text: "Laena Samaaria juurest laudlina", to: clothingStop, prop: "box", foot: true, work: 2 },
+      { text: "Jahvata oad Keskväljakul", to: squareStop, prop: "cafe", foot: true, work: 3 },
+      { text: "Vala esimene tass Uudole", to: squareStop, prop: "cafe", foot: true, work: 2, say: "Uudo • Mo meelest ühna hää! Nüid oleks körvale üht kalaleiba tarvis." },
+    ],
+  },
+  {
+    title: "Lehtma ahvenad", at: 0, pay: 185,
+    offer: "Uudo • Lähme öngitsema! Lehtma kai ääres näkkab, kui kannatust jätkub.",
+    steps: [
+      { text: "Võta Lehtmast õng", to: [674,122], prop: "box", work: 2, say: "Uudo • Astu kaldale. Hoia õng paigal, kuni kork vee alla kaob." },
+      { text: "Püüa kaldalt esimene ahven", to: fishingBank, fish: true, foot: true, work: 5, say: "Uudo • Üks veel, siis jätkub külalistele ka!" },
+      { text: "Heida õng uuesti vette", to: fishingBank, fish: true, foot: true, work: 4 },
+      { text: "Too saak Keskväljaku kohvikusse", to: squareStop, prop: "cafe", work: 2, time: 160, say: "Joonas • Ahvenaleivad said valmis! Sõrus ootavad nad veel magusat." },
+    ],
+  },
+  {
     title: "Kakskümmend viis kohukest", at: 0, pay: 160,
     offer: "Joonas • Kohukesed lähevad Sõru peolauale. Külmakast peab vastu ainult ühe sõidu.",
     steps: [
@@ -152,7 +173,7 @@ storyDrives.push(
   },
   {
     title: "Kahe sadama vahel", at: 6, pay: 190,
-    offer: "Leida • Pillimeeste kohvrid sõitsid vale bussiga ära. Nad ootavad Heltermaal!",
+    offer: "Leida • Mo pillimehed ootavad Heltermaal. Nende kohvrid läksid vale bussi pääle!",
     steps: [
       { text: "Leia kohver Jausa tee äärest", to: [688,700], prop: "bag", work: 2 },
       { text: "Võta teine kohver Kassari teelt", to: [830,626], prop: "bag", work: 2 },

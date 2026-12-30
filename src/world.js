@@ -389,8 +389,11 @@ function renderWorld(dt) {
   trafficTick(dt);
   roadside.tick(dt);
   updateMissions(dt);
+  updateLiida(dt);
+  updateCompanions(dt);
   updateStoryProps();
   updateSquare(dt);
+  updateSigns(dt);
   updateAction(dt);
   updatePrison(dt);
   introCamera(dt);
@@ -547,6 +550,7 @@ function setupWorld() {
   town();
   setupSquare();
   makeCars();
+  setupSigns();
   pickSights();
   makeTerrain();
   makeRoads();
@@ -562,6 +566,8 @@ function setupWorld() {
   makeHero();
   makeCops();
   makeMissions();
+  setupLiida();
+  setupAngling();
   makePhone();
   makeSights();
   makePost();
