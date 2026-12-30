@@ -2,7 +2,8 @@
 let z3Route;
 function setupZ3Route() {
   if (z3Route) return;
-  const bay = [770.425, 247.8], controls = [];
+  // The end bay. Between two parked cars the Z3 could box a borrowed car in.
+  const bay = [776.55, 247.8], controls = [];
   const point = (x, z) => controls.push(new T.Vector3(x, 0, z));
   // Follow the right lane on the existing curved road meshes. Leave a few
   // metres at each junction for the turn onto the next road.
@@ -19,9 +20,9 @@ function setupZ3Route() {
   const main = smoothRoads[0];
   point(...bay);
   point(bay[0], 255);
-  point(772, 260);
-  point(779, 264.3);
-  lane(main, 780, 985); // Heltermaa
+  point(778.3, 260);
+  point(785, 265.8);
+  lane(main, 787, 985); // Heltermaa
   point(980, 484);
   point(980, 488);
   point(974, 491);
@@ -33,10 +34,10 @@ function setupZ3Route() {
   point(491, 319.9);
   lane(main, 495, 760); // Kärdla
   point(763, 261.2);
-  point(773, 261.7);
-  point(776, 258);
-  point(775.5, 253);
-  point(772.5, 252);
+  point(768, 261.2);
+  point(771, 258);
+  point(771.4, 253.2);
+  point(774.4, 252);
   point(bay[0], 254);
   point(bay[0], 257);
 

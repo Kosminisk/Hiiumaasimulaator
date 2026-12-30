@@ -1,6 +1,15 @@
 // Cars and gulls already live in car.js and look.js. Only add pedestrians and ferries.
 let trafficTick = () => {};
 const walkers = [];
+// What walkers say to someone passing on foot, in the order of walkerLooks. Each has two lines and a voice of their own.
+const hellos = [
+  ["Taavi • Tere-tere!", "Taavi • Noh, kuidas läheb?"],
+  ["Kärt • Tere! Kas puhkad saarel?", "Kärt • Tsau!"],
+  ["Villu • Tervist!", "Villu • Tere! Kas tulid praamiga?"],
+  ["Marko • Tšau!", "Marko • Tere! Kõik hästi?"],
+  ["Piret • Tere! Ilusat jalutuskäiku!", "Piret • Oi, tere!"],
+];
+const waveArm = new T.Quaternion();
 function setupTraffic() {
   if (!renderer) return;
   const ferries = [];
@@ -42,11 +51,11 @@ function setupTraffic() {
     obj.position.set(x, ground(x, z), z);
     scene.add(obj);
     // Their own eyes, instead of a copy of the player's sunglasses and hat.
-    const look = walkerLooks[i % walkerLooks.length], extras = copies.get(heroHead.children.find((part) => !part.isMesh));
+    const hello = hellos[i % hellos.length], look = walkerLooks[i % walkerLooks.length], extras = copies.get(heroHead.children.find((part) => !part.isMesh));
     extras.clear();
-    headExtras(extras, look);
+    headExtras(extras, look, false);
     compact(extras);
-    walkers.push({ g: obj, blink: i * 1.3, ...addLids(extras, look), obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
+    walkers.push({ hello, said: 0, ready: 0, helloEnd: 0, wave: 0, g: obj, blink: i * 1.3, ...addLids(extras, look), obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
   }
 
   // Keep the entire walk beside the asphalt and clear of local characters,
@@ -204,7 +213,8 @@ function setupTraffic() {
       const homeX = x + dx * offset, homeZ = z + dz * offset;
       const dodge = avoid(w,homeX,homeZ,dt);
       const px = dodge?.x ?? homeX, pz = dodge?.z ?? homeZ;
-      const close = dist(px, pz) < (s.car ? 3.7 : 1.3);
+      // They also stop and turn to the person they greet.
+      const close = dist(px, pz) < (s.car ? 3.7 : s.foot && clock < w.helloEnd ? 7 : 1.3);
       if (!close && !dodge) w.phase += dt * 0.42;
       // Recorded steps follow the distance walked. Slowing down blends into standing.
       const pace = dodge ? dodge.speed : close ? 0 : 3.8 * 0.42 * Math.abs(direction);
@@ -212,6 +222,24 @@ function setupTraffic() {
       w.stand = (w.stand ?? 1) + ((pace > 0.35 ? 0 : 1) - (w.stand ?? 1)) * Math.min(1, dt * 5);
       const step = movePose("walk", w.gone / moves.walk.speed), rest = movePose("wait", time + w.phase);
       setPose(w, blendPose(step, rest, w.stand));
+      // One greeting per meeting: a wave, and a line unless somebody else is talking.
+      const near = dist(px, pz), meets = s.foot && !s.car && !s.ride && !craft && !race && !intro && !stars;
+      if (meets && !bubble && near < 4 && clock >= w.ready) {
+        w.line = w.hello[w.said++ % 2];
+        w.helloEnd = clock + 2.6;
+        w.ready = clock + 45;
+      }
+      const greets = meets && near < 7 && clock < w.helloEnd;
+      w.wave += ((greets ? 1 : 0) - w.wave) * Math.min(1, dt * 7);
+      if (w.wave > 0.01) {
+        const { arm, fore } = w.limbs[1];
+        arm.quaternion.slerp(waveArm.setFromEuler(new T.Euler(0.35, 0, 2.2)), w.wave);
+        fore.quaternion.slerp(waveArm.setFromEuler(new T.Euler(0, 0, 0.35 + 0.4 * sin(clock * 9))), w.wave);
+      }
+      if (greets && !bubble) {
+        bubble = { d: near, at: new T.Vector3(px, ground(px, pz) + 2.05 * w.scale, pz), text: w.line, who: w };
+        speak(w.line, true, w);
+      }
       obj.position.set(
         px,
         ground(px, pz),
@@ -223,6 +251,8 @@ function setupTraffic() {
       const delta = target - obj.rotation.y;
       obj.rotation.y +=
         Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
+      // A smile for someone passing on foot, a fright from a car.
+      if (s.car ? close : dist(px, pz) < 4) feel(w, s.car ? "shock" : "glad");
       liveFace(w, dist(px, pz), dt);
     }
     for (const ship of ferries) {

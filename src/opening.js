@@ -243,7 +243,7 @@ function renderOpeningWorld(view, dawn, rave, t) {
 function paintOpening(t) {
   const full = renderer && !lite && !openingSimple;
   const film = full && t >= 1.65 ? openingShot(t) : null;
-  const W = 1280, H = W * Math.max(1, innerHeight) / Math.max(1, innerWidth);
+  const W = 1280, H = W * (canvas.clientHeight || canvas.height) / Math.max(1, canvas.clientWidth || canvas.width);
   c.save();
   const oldContext = ctx;
   ctx = c;
@@ -291,21 +291,22 @@ function paintOpening(t) {
     c.restore();
   }
 }
-// Re-drawn from the Culine mark supplied as visual reference, not a game logo.
+// Exact paths from the supplied Culine logo. Canvas keeps the card offline.
+let openingCulinePaths;
 function drawCulineOpening(W, H) {
   const size = Math.min(115, W * .13, H * .20);
+  const mark = openingCulinePaths ??= [
+    new Path2D("M107.3 29.8A61.2 61.2 0 0 1 144.8 53.6L124.5 68.5A36.1 36.1 0 0 0 102.4 54.5Z"),
+    new Path2D("M141.6 128.2A60.5 60.5 0 0 1 36.2 86L61.7 86A35.0 35.0 0 0 0 122.7 111.2Z"),
+  ];
   c.save();
-  c.translate(W / 2, H * .43);
-  c.scale(size / 100, size / 100);
+  c.translate(W / 2 - size / 2, H * .43 - size / 2);
+  c.scale(size / 180, size / 180);
   c.fillStyle = "#00493e";
-  c.beginPath(); c.arc(0, 0, 50, 0, pi * 2); c.fill();
-  c.fillStyle = "#fff8e9";
-  c.beginPath(); c.ellipse(-11, -18, 8, 6, -.35, 0, pi * 2); c.fill();
-  c.beginPath(); c.ellipse(14, -18, 8, 6, .35, 0, pi * 2); c.fill();
-  c.lineWidth = 9;
-  c.lineCap = "round";
-  c.strokeStyle = "#fff8e9";
-  c.beginPath(); c.arc(0, -4, 25, .16 * pi, .91 * pi); c.stroke();
+  c.beginPath(); c.arc(90, 90, 90, 0, pi * 2); c.fill();
+  c.fillStyle = "#fff";
+  c.beginPath(); c.arc(67.5, 51.6, 16.4, 0, pi * 2); c.fill();
+  for (const shape of mark) c.fill(shape);
   c.restore();
   openingWords("Culine.", W / 2, H * .43 + size * .84, size * .36, "#fff8e9", "center");
 }

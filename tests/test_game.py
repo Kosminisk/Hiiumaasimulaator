@@ -346,6 +346,7 @@ with sync_playwright() as pw:
                 const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
                 if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
                 const fresh=s
+                progress()
                 const old=validateAlbum({version:1,game:{...s,story:28,money:491,stage:5}})
                 if(old?.story!==28||old.money!==491||old.stage!==5)throw Error('Old story save lost progress')
                 s=old
@@ -1061,12 +1062,22 @@ with sync_playwright() as pw:
                     if(Math.abs(p.glance-.7)>.05)stop('looks past the player by '+p.glance)
                     // Only the speaker's mouth opens, and it closes when the voice stops.
                     const meter=voiceLevel,other=people.find(q=>q!==p&&!q.off)
-                    voiceLevel=()=>.8;voiceWho=p
+                    voiceLevel=()=>.8;voiceWho=p;voiceNow={stop(){}}
                     for(let i=0;i<10;i++){liveFace(p,4,1/30);liveFace(other,30,1/30)}
                     if(!p.mouth.visible||p.mouth.scale.y<.008||other.mouth.visible)stop('mouth')
+                    voiceWho=other
+                    liveFace(p,4,1/30);if(p.mouth.visible)stop('two mouths after a change of speaker')
+                    for(let i=0;i<5;i++)liveFace(other,30,1/30)
+                    if(!other.mouth.visible)stop('second speaker')
+                    voiceNow=null;liveFace(other,30,1/30)
+                    if(other.mouth.visible)stop('mouth stays open')
                     voiceLevel=meter;voiceWho=null
-                    for(let i=0;i<20;i++)liveFace(p,4,1/30)
-                    if(p.mouth.visible)stop('mouth stays open')
+                    // Expressions come and go.
+                    const shown=mood=>{feel(p,mood,9);for(let i=0;i<40;i++)liveFace(p,4,1/30);return [p.brows[1].position.y,p.brows[1].rotation.z,p.smile.visible&&p.smile.scale.y,p.mouth.visible]}
+                    const glad=shown('glad'),angry=shown('angry'),shock=shown('shock')
+                    if(!(glad[2]>.8&&angry[2]<-.6&&angry[1]>.3&&shock[3]&&shock[0]>glad[0]&&glad[0]>angry[0]))stop('moods '+JSON.stringify([glad,angry,shock]))
+                    clock+=10;for(let i=0;i<60;i++)liveFace(p,4,1/30)
+                    if(p.smile.visible||p.mouth.visible||Math.abs(p.brows[1].rotation.z)>.01)stop('mood stays')
                     // Pedestrians have eyes of their own and look at someone beside them.
                     const w=walkers[0],there=w.obj.position;let blinks=0
                     ;[s.x,s.y]=[there.x+2,there.z+2]
@@ -1075,6 +1086,17 @@ with sync_playwright() as pw:
                     const nose=new T.Vector3()
                     w.obj.updateMatrixWorld(true);nose.set(0,0,1).transformDirection(w.head.children.find(c=>!c.isMesh).matrixWorld)
                     if(Math.abs(w.glance)>=.95||Math.abs(nose.x-nose.z)>.12)stop('pedestrian looks away '+nose.toArray())
+                    // A walker greets once per meeting, waves, and leaves the next line to another time.
+                    {
+                        const was=[s.foot,s.ride,s.car,stars,bubble];[s.foot,s.ride,s.car,stars]=[true,false,false,0]
+                        for(const o of walkers)o.ready=o===w?0:1e9
+                        let said=0,up=0
+                        for(let i=0;i<240;i++){clock+=1/30;[s.x,s.y]=[w.obj.position.x+2,w.obj.position.z+2];bubble=null;trafficTick(1/30);if(bubble){said++;if(bubble.who!==w||bubble.text!==w.hello[0])stop('greeting')}up=Math.max(up,w.wave)}
+                        if(said<60||said>85||up<.95||w.wave>.05)stop('greeting '+[said,up,w.wave])
+                        for(const t of hellos.flat())if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
+                        for(const o of walkers)o.ready=0
+                        ;[s.foot,s.ride,s.car,stars,bubble]=was
+                    }
                     p.move='sleep';liveFace(p,4,1/30);if(!p.lids.visible)stop('sleeps with open eyes')
                     ;[s.x,s.y,p.g.rotation.y,p.move]=keep
                 }
