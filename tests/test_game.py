@@ -876,85 +876,6 @@ with sync_playwright() as pw:
                 s=real;keys={};until=0;banner=null
             }""")
             page.evaluate("""() => {
-                const real=structuredClone(s),stop=text=>{throw Error('Walk '+text)}
-                const walk=(sec,held,each)=>{for(let i=0;i<sec*60;i++){keys={...held};for(let n=0;n<3;n++)update(1/180);updateHop(1/60);animatePlayer(1/60);each?.()}keys={}}
-                const start=()=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=[822,246];yaw=camYaw=pi/2;velocity=hop=0;walk(.5,{})}
-                if(firstPerson)toggleFirstPerson()
-                // W follows the camera, S runs towards it, A and D go sideways first.
-                start();walk(1,{w:true});if(s.x<825||Math.abs(s.y-246)>.1)stop('forward')
-                start();walk(1,{s:true});if(s.x>820||velocity<=0||Math.abs(angleGap(camYaw,pi/2))>.6)stop('towards the camera')
-                start();walk(.5,{d:true});if(s.y<246.8)stop('right')
-                start();walk(.5,{a:true});if(s.y>245.2)stop('left')
-                // Sustained sideways input must not steer the camera in a circle.
-                start();[s.x,s.y]=[750,272];yaw=camYaw=0;walk(.1,{})
-                walk(4,{d:true})
-                if(s.x<765||Math.abs(angleGap(camYaw,0))>.12)stop('strafe drift')
-                // A sprint builds up, and stopping takes a few steps.
-                start();walk(.4,{w:true,shift:true});if(velocity>7)stop('sprint starts too fast')
-                walk(1,{w:true,shift:true});if(velocity<8.5)stop('sprint '+velocity)
-                const from=s.x;walk(1,{});if(velocity||s.x-from<1||s.x-from>3.5)stop('braking '+(s.x-from))
-                // A planted foot stays put, walking, running and turning.
-                for(const held of [{w:true},{w:true,shift:true},{w:true,shift:true,d:true}]){
-                    start();walk(.8,held)
-                    let steps=0,last=[false,false]
-                    walk(1.2,held,()=>{
-                        avatar.updateMatrixWorld(true)
-                        hero.userData.limbs.forEach(({shin},i)=>{
-                            const foot=gait.feet[i],p=shin.localToWorld(new T.Vector3(0,-.42,0))
-                            if(![p.x,p.y,p.z].every(Number.isFinite))stop('broken pose')
-                            if(foot.held&&Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('foot slides')
-                            if(p.y<ground(p.x,p.z)+.03)stop('foot in the ground')
-                            if(foot.held&&!last[i])steps++
-                            last[i]=foot.held
-                        })
-                    })
-                    if(steps<3||steps>9)stop('steps '+steps)
-                }
-                // Starting uphill from idle must not drag the planted ankle behind the hip.
-                start();s.x=577;s.y=587;yaw=camYaw=pi/2;gait.phase=0;walk(.7,{})
-                if(ground(595,587)-ground(577,587)<3)stop('missing incline')
-                let contact=0
-                walk(2.4,{w:true,shift:true},()=>{
-                    avatar.updateMatrixWorld(true)
-                    hero.userData.limbs.forEach(({shin},i)=>{
-                        const foot=gait.feet[i],p=shin.localToWorld(new T.Vector3(0,-.42,0))
-                        if(!foot.held)return
-                        contact++
-                        if(Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('uphill slide')
-                    })
-                })
-                if(contact<20||s.x<594)stop('uphill sprint')
-                // Back against Selver: keep the camera outside the wall and the hero in frame.
-                start()
-                ;[s.x,s.y]=[747,251.26];yaw=camYaw=pi
-                walk(.5,{})
-                camera.updateMatrixWorld()
-                if(blocked(camera.position.x,camera.position.z))stop('camera in wall')
-                for(const y of [1,1.75]){
-                    const point=new T.Vector3(s.x,ground(s.x,s.y)+y,s.y).project(camera)
-                    if(Math.abs(point.y)>.9||point.z>1)stop('hero off screen')
-                }
-                // Landing bends the knees and then settles.
-                start();jump();let deepest=0;walk(1.6,{},()=>deepest=Math.min(deepest,gait.sink))
-                if(deepest>-.05||Math.abs(gait.sink)>.02||hop)stop('landing '+deepest)
-                // Turning the hero from outside also turns the camera, and first person steers as before.
-                yaw=0;walk(.1,{w:true});if(Math.abs(yaw)>.01)stop('outside turn')
-                walk(.6,{});toggleFirstPerson();const before=yaw;walk(.5,{d:true});if(yaw-before<.9||velocity)stop('first person')
-                toggleFirstPerson()
-                start();walk(.6,{s:true});walk(.6,{})
-                toggleFirstPerson();walk(.9,{})
-                const heading=camYaw
-                toggleFirstPerson();walk(.3,{w:true})
-                if(Math.abs(angleGap(yaw,heading))>.12)stop('F1 reversed heading')
-                start();jump();walk(.28,{})
-                s.car=true;s.foot=false;hop=hopSpeed=0
-                walk(.5,{})
-                s.car=false;s.foot=true;s.x+=.9
-                walk(1/60,{})
-                if(gait.speed>.1||gait.wasUp||Math.abs(gait.sink)>.001)stop('false stride after driving')
-                s=real;keys={};until=0;velocity=hop=0
-            }""")
-            page.evaluate("""() => {
                 // Recorded movements: whole numbers, seamless loops, feet on the ground, elbows and knees folding the right way.
                 const stop=text=>{throw Error('Movement '+text)}
                 for(const [name,move] of Object.entries(moves)){
@@ -1036,6 +957,85 @@ with sync_playwright() as pw:
                 }
                 animateHero(.01)
                 s=real;rig.g.position.set(b.x,ground(b.x,b.z),b.z)
+            }""")
+            page.evaluate("""() => {
+                const real=structuredClone(s),stop=text=>{throw Error('Walk '+text)}
+                const walk=(sec,held,each)=>{for(let i=0;i<sec*60;i++){keys={...held};for(let n=0;n<3;n++)update(1/180);updateHop(1/60);animatePlayer(1/60);each?.()}keys={}}
+                const start=()=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=[822,246];yaw=camYaw=pi/2;velocity=hop=0;walk(.5,{})}
+                if(firstPerson)toggleFirstPerson()
+                // W follows the camera, S runs towards it, A and D go sideways first.
+                start();walk(1,{w:true});if(s.x<825||Math.abs(s.y-246)>.1)stop('forward')
+                start();walk(1,{s:true});if(s.x>820||velocity<=0||Math.abs(angleGap(camYaw,pi/2))>.6)stop('towards the camera')
+                start();walk(.5,{d:true});if(s.y<246.8)stop('right')
+                start();walk(.5,{a:true});if(s.y>245.2)stop('left')
+                // Sustained sideways input must not steer the camera in a circle.
+                start();[s.x,s.y]=[750,272];yaw=camYaw=0;walk(.1,{})
+                walk(4,{d:true})
+                if(s.x<765||Math.abs(angleGap(camYaw,0))>.12)stop('strafe drift')
+                // A sprint builds up, and stopping takes a few steps.
+                start();walk(.4,{w:true,shift:true});if(velocity>7)stop('sprint starts too fast')
+                walk(1,{w:true,shift:true});if(velocity<8.5)stop('sprint '+velocity)
+                const from=s.x;walk(1,{});if(velocity||s.x-from<1||s.x-from>3.5)stop('braking '+(s.x-from))
+                // A planted foot stays put, walking, running and turning.
+                for(const held of [{w:true},{w:true,shift:true},{w:true,shift:true,d:true}]){
+                    start();walk(.8,held)
+                    let steps=0,last=[false,false]
+                    walk(1.2,held,()=>{
+                        avatar.updateMatrixWorld(true)
+                        hero.userData.limbs.forEach(({shin},i)=>{
+                            const foot=gait.feet[i],p=shin.localToWorld(new T.Vector3(0,-.42,0))
+                            if(![p.x,p.y,p.z].every(Number.isFinite))stop('broken pose')
+                            if(foot.held&&Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('foot slides')
+                            if(p.y<ground(p.x,p.z)+.03)stop('foot in the ground')
+                            if(foot.held&&!last[i])steps++
+                            last[i]=foot.held
+                        })
+                    })
+                    if(steps<3||steps>9)stop('steps '+steps)
+                }
+                // Starting uphill from idle must not drag the planted ankle behind the hip.
+                start();s.x=577;s.y=587;yaw=camYaw=pi/2;gait.phase=0;walk(.7,{})
+                if(ground(595,587)-ground(577,587)<3)stop('missing incline')
+                let contact=0
+                walk(2.4,{w:true,shift:true},()=>{
+                    avatar.updateMatrixWorld(true)
+                    hero.userData.limbs.forEach(({shin},i)=>{
+                        const foot=gait.feet[i],p=shin.localToWorld(new T.Vector3(0,-.42,0))
+                        if(!foot.held)return
+                        contact++
+                        if(Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('uphill slide')
+                    })
+                })
+                if(contact<20||s.x<594)stop('uphill sprint')
+                // Back against Selver: keep the camera outside the wall and the hero in frame.
+                start()
+                ;[s.x,s.y]=[747,251.26];yaw=camYaw=pi
+                walk(.5,{})
+                camera.updateMatrixWorld()
+                if(blocked(camera.position.x,camera.position.z))stop('camera in wall')
+                for(const y of [1,1.75]){
+                    const point=new T.Vector3(s.x,ground(s.x,s.y)+y,s.y).project(camera)
+                    if(Math.abs(point.y)>.9||point.z>1)stop('hero off screen')
+                }
+                // Landing bends the knees and then settles.
+                start();jump();let deepest=0;walk(1.6,{},()=>deepest=Math.min(deepest,gait.sink))
+                if(deepest>-.05||Math.abs(gait.sink)>.02||hop)stop('landing '+deepest)
+                // Turning the hero from outside also turns the camera, and first person steers as before.
+                yaw=0;walk(.1,{w:true});if(Math.abs(yaw)>.01)stop('outside turn')
+                walk(.6,{});toggleFirstPerson();const before=yaw;walk(.5,{d:true});if(yaw-before<.9||velocity)stop('first person')
+                toggleFirstPerson()
+                start();walk(.6,{s:true});walk(.6,{})
+                toggleFirstPerson();walk(.9,{})
+                const heading=camYaw
+                toggleFirstPerson();walk(.3,{w:true})
+                if(Math.abs(angleGap(yaw,heading))>.12)stop('F1 reversed heading')
+                start();jump();walk(.28,{})
+                s.car=true;s.foot=false;hop=hopSpeed=0
+                walk(.5,{})
+                s.car=false;s.foot=true;s.x+=.9
+                walk(1/60,{})
+                if(gait.speed>.1||gait.wasUp||Math.abs(gait.sink)>.001)stop('false stride after driving')
+                s=real;keys={};until=0;velocity=hop=0
             }""")
             page.evaluate("""()=>{
                 const saved = {s, keys, route, velocity, yaw, hop}, x=754, z=270;
