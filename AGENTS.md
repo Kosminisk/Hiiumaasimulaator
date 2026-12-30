@@ -1,10 +1,12 @@
 # Working on Hiiumaa simulaator
 
-Two people work on this repo, one with Codex (ChatGPT) and one with Claude Code. Both agents follow this file. `CLAUDE.md` only imports it, so change rules here.
+Two people work on this repo with three agents: Codex (ChatGPT), Claude Code and Gemini (Jules). All agents follow this file. `CLAUDE.md` only imports it, so change rules here.
+
+To avoid conflicts, Claude makes models, movement, looks and new systems, Codex handles bugs, the Windows program and releases, and Gemini adds tests, checks texts and reviews. Gemini changes files under `src/` only when its task names them.
 
 ## Every task
 
-1. Run `git fetch origin` and start a new branch from the latest `origin/main`. Codex uses `codex/<topic>`, Claude uses `pleo-claude/<topic>`. If your tool already gave you a branch, use that one.
+1. Run `git fetch origin` and start a new branch from the latest `origin/main`. Codex uses `codex/<topic>`, Claude uses `pleo-claude/<topic>`, Gemini uses `gemini/<topic>`. If your tool already gave you a branch, use that one.
 2. If you can see GitHub, check the open pull requests. If one changes the same section (see "Where things are"), tell your user before you start.
 3. Do one thing per branch and keep the diff small. Leave unrelated code alone.
 4. Run the test. If you can't run it, say so in the pull request.
@@ -15,7 +17,7 @@ Two people work on this repo, one with Codex (ChatGPT) and one with Claude Code.
 ## Never
 
 - Push to `main`, or merge a pull request, unless your user tells you to.
-- Push to the other agent's branch, force-push it, or delete it.
+- Push to another agent's branch, force-push it, or delete it.
 - Reformat, minify, re-indent or rewrite whole source files. Edit only the lines you need.
 - Commit `Hiiumaa.exe` with a game change. Git can't merge it. See "Windows EXE".
 - Weaken `test_game.py` to make it pass.
@@ -32,7 +34,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 |---|---|
 | `wildlife.js`, `wildlife-model.js` | Road crossings, animated moose and deer, vehicle damage per plate and roadside repairs |
 | `work.js`, `workbench.js`, `shoproom.js` | Mission task dialog, controls and Selver checkout scenery. Browser tests use `tests/solve_bench.js` |
-| `discord.zig`, `discord-settings.js` | Optional local Discord presence and its EXE-injected settings toggle. The shipped Application ID is blank. |
+| `discord.zig`, `discord-settings.js` | Optional local Discord presence and its EXE-injected settings toggle. An empty Application ID disables the integration. |
 | `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
 | `opening.js` | Startup film, isolated from the mission intro and the game clock; original WebAudio sound when autoplay is allowed |
 | `menu.html`, `menu.js` | Main menu after the startup film. The game clock starts when it closes. Tests turn it off with `menu:false` in `localStorage.hiiuSettings` |

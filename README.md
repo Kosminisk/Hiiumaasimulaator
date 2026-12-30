@@ -33,7 +33,7 @@ Kõik pildid on tehtud mängus.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
 
-Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi.
+Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi. Kui mäng on juba WebView2 aknas avatud, toob järgmine käivitus sama akna esile. Mäng jätab meelde akna suuruse ja asukoha, kui see mahub endiselt ekraanile.
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
@@ -136,4 +136,4 @@ Joonase helesinine BMW Z3 seisab kell 06–22 Selveri parklas. Öösel sõidab t
 
 ### Discordi olek (ainult Windowsi EXE)
 
-Valik **Seaded → Discordi olek** on vaikimisi väljas. Ametlikus lähtekoodis on rakenduse ID tühi, seega ei loo mäng Discordiga ühendust ja valik on lukus. Oma ehituse jaoks määra `discord.zig` failis kehtiv Discordi rakenduse ID ja ehita EXE uuesti. Lubamisel kuvatakse ainult „Hiiumaa simulaator“ ja EXE seansi kestus. Mäng ise kasutab ainult kohalikku Discordi töölauarakenduse kanalit; ei saada salvestust ega isikuandmeid. HTML-versioonil seda valikut ei ole.
+Valik **Seaded → Discordi olek** on vaikimisi väljas. Kui Discordi töölauarakendus pole avatud, töötab mäng tavaliselt edasi. Lubamisel kuvatakse ainult „Hiiumaa simulaator“ ja EXE seansi kestus. Mäng ise kasutab ainult kohalikku Discordi töölauarakenduse kanalit; ei saada salvestust ega isikuandmeid. HTML-versioonil seda valikut ei ole.
