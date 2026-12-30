@@ -1,44 +1,59 @@
 // Open-world play: walking, borrowing cars, police, driving missions and the phone.
 // ---- On foot ----
 let hero, strideTime = 0;
+const heroLook = { coat: 0x17617a, legs: 0x3a5479, hair: 0x33241a, tone: 0xc08a63, beard: 0x33241a, shoes: 0xe6e2d8, top: "print", glasses: true };
+let heroHead;
 function makeHero() {
   hero = new T.Group();
   avatar.add(hero);
-  const coat = 0x1d566b, trousers = 0x222d40, body = new T.Group();
-  hero.add(body);
-  model(body, round, trousers, 0, 0.95, 0, 0.175, 0.13, 0.13);
-  model(body, round, coat, 0, 1.2, 0, 0.2, 0.31, 0.14);
-  model(body, round, coat, 0, 1.38, 0, 0.22, 0.12, 0.12);
-  model(body, rounded(0.27, 0.4, 0.11, 0.07), 0xb8561c, 0, 1.2, 0.17);
-  model(body, rounded(0.2, 0.15, 0.05, 0.03), 0x8e3f14, 0, 1.12, 0.26);
-  bone(body, skin, [0, 1.45, 0], [0, 1.56, 0], 0.055);
-  model(body, round, skin, 0, 1.66, -0.01, 0.092, 0.122, 0.105);
-  model(body, round, 0x4a3022, 0, 1.695, 0.015, 0.1, 0.105, 0.105);
-  compact(body);
+  // Figures face +z, the player walks towards -z.
+  const add = (parent, part) => {
+    const m = flesh(parent, bodyGeo(part, heroLook));
+    m.rotation.y = pi;
+    m.userData.part = part;
+    return m;
+  };
+  add(hero, "torso");
+  const head = (heroHead = new T.Group()), extras = new T.Group();
+  hero.add(head);
+  head.position.set(0, 1.66, -0.015);
+  head.add(extras);
+  extras.rotation.y = pi;
+  headExtras(extras, heroLook);
+  compact(extras);
+  const helmet = model(head, round, 0xffbf17, 0, 0.075, 0.012, 0.118, 0.092, 0.138);
+  helmet.visible = false;
+  helmets.push(helmet);
+  add(head, "head");
   const limbs = [];
   for (const f of [-1, 1]) {
     const leg = new T.Group(), shin = new T.Group(), arm = new T.Group(), fore = new T.Group();
-    leg.position.set(f * 0.095, 0.93, 0);
-    shin.position.y = -0.43;
-    bone(leg, trousers, [0, 0, 0], [0, -0.42, 0], 0.082);
-    bone(shin, trousers, [0, 0, 0], [0, -0.38, 0], 0.062);
-    model(shin, round, 0xd8d3c4, 0, -0.44, -0.05, 0.055, 0.05, 0.135);
-    arm.position.set(f * 0.215, 1.4, 0);
-    fore.position.y = -0.27;
-    bone(arm, coat, [0, 0, 0], [f * 0.02, -0.26, 0], 0.055);
-    bone(fore, coat, [f * 0.02, 0, 0], [f * 0.02, -0.21, 0], 0.045);
-    model(fore, round, skin, f * 0.02, -0.28, 0, 0.034, 0.055, 0.035);
-    [leg, shin, arm, fore].forEach((g) => compact(g));
+    leg.position.set(f * 0.093, 0.94, 0);
+    shin.position.y = -0.42;
+    arm.position.set(f * 0.212, 1.4, 0);
+    arm.rotation.z = f * 0.08;
+    fore.position.y = -0.28;
+    add(leg, "thigh");
+    add(shin, "shin");
+    add(arm, "arm");
+    add(fore, "fore");
     leg.add(shin);
     arm.add(fore);
     hero.add(leg, arm);
     limbs.push({ f, leg, shin, arm, fore });
   }
   hero.userData.limbs = limbs;
-  hero.traverse((m) => m.isMesh && (m.castShadow = m.receiveShadow = true));
 }
 function animateHero(dt) {
-  hero.visible = s.foot && !s.car;
+  const kit = rideKit();
+  hero.visible = !s.car || !!kit;
+  for (const h of helmets) h.visible = !!kit;
+  if (kit) return seatHero(kit);
+  hero.rotation.x = heroHead.rotation.x = hero.position.z = 0;
+  for (const { f, leg, arm } of hero.userData.limbs) {
+    leg.rotation.z = 0;
+    arm.rotation.z = f * 0.08;
+  }
   if (!hero.visible) return;
   const moving = route.length ? 9 : Math.abs(velocity);
   strideTime += dt * (moving ? 3.4 + moving * 0.95 : 0);
@@ -61,11 +76,13 @@ function mountBike() {
 
 // ---- Borrowing cars ----
 function parkCar(car, x, z, heading) {
-  const wall = [x, z, 1.1 + Math.abs(sin(heading)) * 1.1, 1.1 + Math.abs(cos(heading)) * 1.1];
+  const size = car.userData.kit?.bike ? 0.4 : 1.1,
+    wall = [x, z, size + Math.abs(sin(heading)) * size, size + Math.abs(cos(heading)) * size];
   // A car left on a mission spot must not block the way there.
   if (!places.some(([a, b]) => Math.hypot(a - x, b - z) < 9)) obstacles.push(wall);
   car.userData.wall = wall;
   placeCar(car, x, z, heading);
+  car.rotation.z = car.userData.kit?.bike ? 0.15 : 0;
   car.userData.heading = heading;
   parked.push(car);
 }
@@ -108,7 +125,7 @@ function takeCar(found) {
     s.carAt = [x, z, heading];
     s.carLook = car.userData.look;
     const planned = drive?.steps[drive.step].take === car.userData.look[1];
-    if (!planned) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
+    if (!planned && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
   }
   s.car = true;
   s.foot = false;
@@ -117,7 +134,7 @@ function takeCar(found) {
   velocity = 0;
   [s.x, s.y] = s.carAt;
   yaw = camYaw = s.carAt[2];
-  if (kind === "own") say("W gaas  •  S pidur  •  Shift täisgaas  •  G välju");
+  if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur  •  Shift täisgaas  •  G välju");
   save();
 }
 function refillTraffic(slot) {
@@ -165,7 +182,7 @@ const cops = [];
 // Officer Liida steps out of the patrol car when you are caught: decades on patrol,
 // no bargaining, dry humour. The lines are written for the game. After changing
 // them, run make_voices.py and pack.py.
-const officerLook = { coat: 0x24406e, legs: 0x161c2b, cap: 0x141c33, hair: 0xb9a27c, tone: 0xd6a283, vest: true };
+const officerLook = { coat: 0x24406e, legs: 0x161c2b, cap: 0x141c33, hair: 0xb9a27c, tone: 0xd6a283, vest: true, slim: true, long: true, shoes: 0x15171a };
 const officerLines = [
   "Liida • Mootor seisma. Dokumendid, palun!",
   "Liida • Saar on väike ja mina tunnen kõiki nägupidi.",
@@ -205,7 +222,7 @@ function updateOfficer() {
   };
   speak(officerLine, true);
 }
-let stars = 0, calm = 0, held = 0, siren;
+let stars = 0, calm = 0, held = 0, siren, copDue = 0;
 function makeCops() {
   for (let i = 0; i < 2; i++) {
     const car = e36(0xe9ebec, "PP " + (101 + i));
@@ -232,6 +249,8 @@ function makeCops() {
 }
 function crime(level, text) {
   if (!renderer || race) return;
+  // The first patrol needs time to arrive.
+  if (!stars) copDue = clock + 9;
   stars = Math.min(3, stars + level);
   calm = 0;
   if (text) say(text);
@@ -246,15 +265,18 @@ function sendCop(cop) {
           z = road[i - 1][1] + (road[i][1] - road[i - 1][1]) * t,
           d = dist(x, z),
           behind = (x - s.x) * sin(camYaw) - (z - s.y) * cos(camYaw) < 0;
-        if (d < 65 || !inside(x, z) || cops.some((c) => c.on && Math.hypot(c.x - x, c.z - z) < 20)) continue;
-        const score = Math.abs(d - 95) + (behind ? 0 : 60);
+        if (d < 105 || !inside(x, z) || cops.some((c) => c.on && Math.hypot(c.x - x, c.z - z) < 20)) continue;
+        const score = Math.abs(d - 135) + (behind ? 0 : 60);
         if (!best || score < best.score) best = { x, z, score };
       }
   if (!best) return;
+  calm = 0;
+  copDue = clock + 11;
   Object.assign(cop, { on: true, x: best.x, z: best.z, speed: 12, heading: Math.atan2(s.x - best.x, best.z - s.y) });
 }
 function clearPolice() {
   stars = calm = held = 0;
+  for (const cop of cops) cop.stall = 0;
   for (const cop of cops) {
     cop.on = false;
     cop.car.visible = false;
@@ -282,8 +304,17 @@ function updatePolice(dt) {
       if (officer.off) cop.car.visible = false;
       return;
     }
-    if (!cop.on || dist(cop.x, cop.z) > 210) sendCop(cop);
+    if (cop.on && dist(cop.x, cop.z) > 260) {
+      cop.on = false;
+      cop.car.visible = false;
+    }
+    if (!cop.on && clock > copDue) sendCop(cop);
     if (!cop.on) return;
+    if (cop.stall > clock) {
+      cop.speed = 0;
+      closest = Math.min(closest, dist(cop.x, cop.z) + 25);
+      return;
+    }
     const d = dist(cop.x, cop.z);
     closest = Math.min(closest, d);
     // Aim beside the player so two cars do not drive into the same spot.
@@ -302,9 +333,9 @@ function updatePolice(dt) {
       }
     const gap = Math.atan2(sin(want - cop.heading), cos(want - cop.heading));
     cop.heading += Math.max(-1, Math.min(1, gap * 2)) * dt * 2.1;
-    const top = d < 8 ? Math.abs(velocity) + 1 : 24 + stars * 3 + (d > 60 ? 6 : 0);
+    const top = d < 8 ? Math.abs(velocity) + 1 : 15.5 + stars * 2.5 + (d > 90 ? 4 : 0);
     const goal = top * (Math.abs(gap) > 1 ? 0.45 : 1);
-    cop.speed += (goal - cop.speed) * Math.min(1, dt * (goal < cop.speed ? 3 : 0.9));
+    cop.speed += (goal - cop.speed) * Math.min(1, dt * (goal < cop.speed ? 3 : 0.55));
     const x = cop.x + sin(cop.heading) * cop.speed * dt, z = cop.z - cos(cop.heading) * cop.speed * dt;
     if (inside(x, z) && !blocked(x, z) && (d > 3.2 || Math.hypot(x - s.x, z - s.y) > d)) {
       cop.x = x;
@@ -318,13 +349,14 @@ function updatePolice(dt) {
   });
   if (wanted) {
     // Hide far enough for a while, or stop next to a patrol and pay the fine.
-    calm = closest > 70 ? calm + dt : Math.max(0, calm - dt * 2);
-    if (calm > 9) {
+    const chased = cops.some((c) => c.on) || clock > copDue; // Nobody able to come also counts.
+    calm = chased && closest > 65 ? calm + dt : Math.max(0, calm - dt);
+    if (calm > 8) {
       clearPolice();
       say("Politsei kaotas su jälje");
     }
-    held = closest < 6.5 && Math.abs(velocity) < 2.5 && !route.length ? held + dt : 0;
-    if (held > 2.6) busted();
+    held = closest < 5.5 && Math.abs(velocity) < 2.5 && !route.length ? held + dt : 0;
+    if (held > 3.4) busted();
   }
   sirenSound(wanted ? Math.max(0, 1 - closest / 90) : 0);
 }
@@ -349,12 +381,13 @@ function sirenSound(level) {
 let drive = null, beam, rider3, giver;
 const bottles = [];
 const spotOf = (to) => (typeof to === "number" ? places[to].slice(0, 2) : to);
+const giverSpots = {};
 function giverSpot() {
   // Where the next story mission starts: on the grass opposite the building.
   const next = storyDrives[s.story];
   if (!next) return null;
   const [x, z] = places[next.at];
-  return [x - 6, z + 5];
+  return (giverSpots[next.at] ??= clearSpot(x - 6, z + 5, 4.8, 1.2));
 }
 function makeMissions() {
   const glow = (color, radius, height) => {
@@ -376,7 +409,7 @@ function makeMissions() {
     return m;
   };
   beam = glow(0xffc53a, 2.2, 9);
-  giver = glow(0x59e0b0, 1.2, 2.2);
+  giver = glow(0xffc53a, 1.1, 0.5);
   const glass = new T.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.08, emissive: 0x3f7a22, emissiveIntensity: 0.7 });
   for (let i = 0; i < 8; i++) {
     const b = new T.Group();
@@ -488,12 +521,16 @@ function startStory() {
   return true;
 }
 function updateMissions(dt) {
+  if (intro) {
+    giver.visible = beam.visible = false;
+    return;
+  }
   carBumps();
   updatePolice(dt);
   updateOfficer();
   const spot = !drive && giverSpot();
   giver.visible = !!spot && !race && dist(...spot) < 260;
-  if (giver.visible) giver.position.set(spot[0], ground(...spot) + 1.1, spot[1]);
+  if (giver.visible) giver.position.set(spot[0], ground(...spot) + 0.28, spot[1]);
   rider3.g.visible = !rider3.off;
   beam.visible = false;
   if (!drive) return;
@@ -573,12 +610,13 @@ function setWaypoint(x, z) {
 }
 function phoneKey(k) {
   if (!phone) return false;
+  if (k === "m") phone = false;
   if (k === "1") {
     const spot = giverSpot();
     if (drive) failDrive("Loobusid tööst");
     else if (spot) {
       setWaypoint(...spot);
-      say("Roheline ring  •  " + storyDrives[s.story].title);
+      say("Kaardil !  •  " + storyDrives[s.story].title);
     }
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
@@ -601,6 +639,9 @@ function driveSave(g) {
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: count(g.money, 3, 1e6),
     given: count(g.given, 0, 1e6),
+    ammo: count(g.ammo, 0, 1e6),
+    arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
+    spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: count(g.story, 0, storyDrives.length),
     jobs: count(g.jobs, 0, 1e6),
     car: false,

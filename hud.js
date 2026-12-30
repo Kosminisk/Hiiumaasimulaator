@@ -87,6 +87,9 @@ function mapMarks(k, turn = 0) {
   places.forEach(([x, z], i) => mark(x, z, 9, pinTone[i], pinSign[i], "#fffaf0"));
   if (!s.car) mark(s.carAt[0], s.carAt[1], 7, "#d8303a");
   if (!classicMode) roadside.map(mark);
+  sights.forEach((one, i) => mark(one.at[0], one.at[1], 8, one.tone, one.icon, "#fffaf0"));
+  for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
+  for (const r of ramps) mark(r.x, r.z, 5, "#b98545", "");
   const start = !drive && giverSpot();
   if (start) mark(start[0], start[1], 10, ui.green, "!");
   const goal = wayGoal();
@@ -132,6 +135,10 @@ function hud() {
   const W = hudWidth, H = hudHeight;
   ctx.setTransform(2880 / W, 0, 0, 1880 / H, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  if (intro) {
+    drawIntro(W, H);
+    return;
+  }
   // Goal, top left.
   const lines = taskLines();
   if (lines) {
@@ -205,15 +212,17 @@ function hud() {
     ctx.globalAlpha = 1;
   }
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
-  if (phone) drawPhone(W, H);
+  drawPhone(W, H);
+  drawShop(W, H);
   if (keysOpen) drawKeys(W, H);
 }
 function prompts(W, H) {
-  if (race || phone) return;
+  if (race || phone || shop.open) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
-  if (found) rows.push(["G", found.kind === "own" || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : "Võta auto (politsei!)"]);
-  if (b) rows.push(["E", "Anna 1 €: " + b.name]);
+  if (found) rows.push(["G", found.kind === "own" || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : found.car.userData.kit?.bike ? found.car.userData.kit.name + " · võti on ees" : "Võta " + (found.car.userData.kit?.name.toLowerCase() || "auto") + " (politsei!)"]);
+  if (inShop() && !s.car) rows.push(["E", "Osta poest"]);
+  else if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
   if (n === 0 && !s.car) rows.push(["T", "Heltermaa sprint"]);
@@ -230,49 +239,8 @@ let keysOpen = false;
 function sheet(x, y, w, h) {
   box(x, y, w, h, "rgba(12,21,25,.94)", 18);
 }
-function drawPhone(W, H) {
-  const w = 372, h = drive ? 266 : 458, x = W - w - 30, y = H - h - 110, next = storyDrives[s.story];
-  sheet(x, y, w, h);
-  txt("Telefon", x + 24, y + 42, 23, ui.cream, "left", 800);
-  txt("P", x + w - 26, y + 42, 18, ui.soft, "right");
-  const more = !classicMode ? [
-    ["V", "Teeabi", "Märgi suitsuga auto kaardile", true],
-    ["J", "Töökoda", "Mootori täiustus • 30 €", true],
-  ] : [
-    ["V", "Tegevused", "11 minimängu", true],
-    ["J", "Reisipäevik", mission() ? "Ülesanne " + (progress().task + 1) + " / " + total : "Albumid ja varukoopia", true],
-  ];
-  const rows = drive
-    ? [["1", "Loobu tööst", drive.title, true], ...more]
-    : [
-        ["1", next ? next.title : "Kõik lood on läbi", next ? "Lugu " + (s.story + 1) + " / " + storyDrives.length + "  ·  " + next.pay + " €" : "Tööd leiad altpoolt", !!next],
-        ...Object.values(sideDrives).map((job, i) => [String(i + 2), job.title, job.note, true]),
-        ...more,
-      ];
-  rows.forEach(([key, top, low, open], i) => {
-    const v = y + 64 + i * 64;
-    box(x + 16, v, w - 32, 56, i === 0 && open ? "#2b4a42" : "#1e2d33", 11);
-    box(x + 28, v + 14, 28, 28, open ? ui.cream : "#4b5a5e", 7);
-    txt(key, x + 42, v + 35, 18, ui.solid, "center", 900);
-    txt(top, x + 70, v + 25, 19, ui.cream);
-    txt(low, x + 70, v + 45, 15, ui.soft, "left", 500);
-  });
-}
-function phoneClick(px, py) {
-  // The same rows as in drawPhone, for the mouse.
-  const h = drive ? 266 : 458, x = hudWidth - 402, y = hudHeight - h - 110;
-  if (px < x || px > x + 372 || py < y || py > y + h) return false;
-  const key = (drive ? ["1", "v", "j"] : ["1", "2", "3", "4", "v", "j"])[Math.floor((py - y - 64) / 64)];
-  if (key === "v" || key === "j") {
-    phone = false;
-    if (!classicMode) islandKey(key);
-    else if (key === "v") activities();
-    else journal();
-  } else if (key) phoneKey(key);
-  return true;
-}
 function drawKeys(W, H) {
-  const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
+  const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Tühik", "Hüppa, autos käsipidur"], ["L / Z", "Võta relv / lase või löö"]];
   const w = 480, h = 62 + keyList.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
   keyList.forEach(([key, text], i) => {
@@ -336,6 +304,7 @@ function drawIsland() {
     ["Lood", s.story + " / " + storyDrives.length],
     ["Tööotsad", s.jobs],
     ["Paigad", s.seen.length + " / 10"],
+    ["Erilised kohad", s.spots.length + " / " + sights.length],
     ["Kristallid", (s.gems?.length || 0) + " / " + tokens.length],
     ["Sõidetud", (s.distance * 0.0575).toFixed(1) + " km"],
   ];

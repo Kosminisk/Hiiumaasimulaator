@@ -907,6 +907,9 @@
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
+      arms: [],
+      ammo: 0,
+      spots: [],
       jobs: 0,
     });
     let s = state(),
@@ -1115,7 +1118,7 @@
     }
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
-      if (mapOpen && renderer) return;
+      if (renderer && (mapOpen || intro || shop.open)) return;
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
@@ -1125,8 +1128,8 @@
         if (turn || gas) route = [];
         if (!route.length && s.car) {
           driveCar(turn, gas, dt);
-          u = Math.sin(yaw) * velocity;
-          v = -Math.cos(yaw) * velocity;
+          u = Math.sin(yaw) * velocity + Math.cos(yaw) * ride.side;
+          v = -Math.cos(yaw) * velocity + Math.sin(yaw) * ride.side;
         } else if (!route.length) {
           yaw += turn * dt * 2.35;
           const aim =
@@ -1173,7 +1176,9 @@
       );
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
-      const free = (a, b) => inside(a, b) && !blocked(a, b);
+      // Someone who already stands inside an obstacle may always walk out.
+      const caught = blocked(s.x, s.y);
+      const free = (a, b) => inside(a, b) && (caught || !blocked(a, b));
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.
         const side = Math.abs(x - s.x) > step * 0.25 && free(x, s.y),
@@ -1448,9 +1453,23 @@
         e.preventDefault();
         keysOpen = !keysOpen;
       }
+      if (intro) {
+        if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
+        return;
+      }
+      if (shopKey(k) || shop.open) return;
+      if (renderer && !mapOpen) {
+        if (k === " ") jump();
+        if (k === "l") drawGadget();
+        if (k === "z" && (fireGadget() || punch())) return;
+      }
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
       if (phoneKey(k)) return;
-      if (k === "n" && renderer && !mapOpen && !startStory()) say("Lugu algab rohelises ringis. P avab telefoni.");
+      if (k === "n" && renderer && !mapOpen) {
+        const spot = giverSpot(), plan = storyDrives[s.story];
+        if (startStory()) openMission(spot, plan);
+        else say("Mine kollase tärniga tegelase juurde. P avab telefoni.");
+      }
       if (k === "k") say(toggleVoice() ? "Hääled sees" : "Hääled väljas");
       if (k === "t") raceKey();
       if (race && ["e", " ", "b"].includes(k)) return;
@@ -1466,7 +1485,8 @@
       if (k === "x") route = [];
 
       if (k === "e" && roadside.near()) return;
-      if (k === "e" || (k === " " && !s.car)) act();
+      if (k === "e" && shopUse()) return;
+      if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");
         else if (s.foot) mountBike();

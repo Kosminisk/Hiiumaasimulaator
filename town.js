@@ -95,6 +95,7 @@ function lettering(label, back, fore = "#fff") {
 }
 function supermarket(x, b) {
   const front = b + 4;
+  shopWalls(x, b);
   // Hollow shop: walls, roof, lit shelves and glass, so the inside has real depth.
   fixed(cube, 0xb9b6ad, x, 0.06, b, 16, 0.16, 8, 0, surfaces.concrete);
   fixed(cube, 0xd5d2c8, x, 2.6, b - 3.9, 16, 5.2, 0.24, 0, surfaces.metal);
@@ -130,9 +131,18 @@ function supermarket(x, b) {
   for (let j = -8; j <= 8; j += 1.6)
     if (Math.abs(j) > 1.5) block(0x2c2f31, x + j, 2.05, front + 0.02, 0.09, 3.1, 0.14);
   block(0x2c2f31, x, 2.85, front + 0.02, 15.8, 0.09, 0.14);
-  model(scene, new T.PlaneGeometry(15.7, 3.5), glassMaterial, x, 1.85, front).castShadow = false;
+  // Fixed panes on both sides and two doors that slide open.
+  for (const side of [-1, 1]) {
+    model(scene, new T.PlaneGeometry(6.4, 3.5), glassMaterial, x + side * 4.65, 1.85, front).castShadow = false;
+    const door = new T.Group();
+    scene.add(door);
+    door.position.set(x + side * 0.7, 0, front - 0.08);
+    model(door, new T.PlaneGeometry(1.4, 2.45), glassMaterial, 0, 1.25, 0).castShadow = false;
+    for (const f of [-0.68, 0.68]) model(door, cube, 0x33373a, f, 1.25, 0, 0.05, 2.5, 0.06);
+    model(door, cube, 0x33373a, 0, 2.47, 0, 1.4, 0.07, 0.06);
+    shop.doors.push(door);
+  }
   block(0x33373a, x, 2.5, front + 0.03, 2.8, 0.14, 0.16);
-  block(0x33373a, x, 1.25, front + 0.03, 0.07, 2.5, 0.12);
   // Offers in the windows, opening hours by the door.
   const offer = (line1, price, tone) => (g, w, h) => {
     g.fillStyle = tone;
@@ -219,8 +229,8 @@ function lighthouse(x, b, i) {
 }
 function landmarkBuilding(i, x, b, label) {
   const front = b + 4;
-  obstacles.push([x, b, 8.7, 4.7]);
   if (i === 0) return supermarket(x, b);
+  obstacles.push([x, b, 8.7, 4.7]);
   if (i === 1) {
     // School: two plastered storeys with rows of tall windows.
     house(x, b, 16, 8, 6.4, 0xe3c784, "plaster", 0x6e3a2d);
@@ -282,6 +292,16 @@ function landmarkBuilding(i, x, b, label) {
     }
   }
 }
+function besideRoad(x, b) {
+  // Slide a building sideways until its whole footprint is off the asphalt.
+  const clear = (u) => {
+    for (let a = -8.7; a <= 8.7; a += 1.45)
+      for (let c = -4.7; c <= 4.7; c += 1.55) if (!inside(u + a, b + c) || offRoad(u + a, b + c) < 4.6) return false;
+    return !obstacles.some(([p, q, w, d]) => Math.abs(p - u) < w + 9 && Math.abs(q - b) < d + 5);
+  };
+  for (let d = 0; d < 34; d += 0.5) for (const f of [1, -1]) if (clear(x + d * f)) return x + d * f;
+  return x;
+}
 function town() {
   paneMaterial = new T.MeshStandardMaterial({ color: 0x1b262b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5 });
   glassMaterial = new T.MeshStandardMaterial({ color: 0xa9c4c6, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.2, envMapIntensity: 1.6, side: T.DoubleSide, depthWrite: false });
@@ -293,28 +313,32 @@ function town() {
     [0x5f7f78, "planks", 0x3f4548],
   ];
   places.forEach(([x, z, label], i) => {
-    const b = z - 10;
+    const b = z - (i === 0 ? 11.5 : 10);
     if (i === 7) x += 11;
+    const homeX = x;
+    if (![0, 4, 5, 7, 8].includes(i)) x = besideRoad(x, b);
     if ([4, 5, 8].includes(i)) lighthouse(x, b, i);
     else landmarkBuilding(i, x, b, label);
-    local(x + 2, z - 3, i === 0 ? scarlet : 0x2c5a68, i);
-    if (i === 2) local(x + 3.4, z - 3, 0x6b3f62, 11);
+    const [px, pz] = clearSpot(x + 2, i ? z - 3 : z - 5.4, i ? 5 : 0, 0.6);
+    local(px, pz, i === 0 ? scarlet : 0x2c5a68, i);
+    if (i === 2) local(px + 1.4, pz, 0x6b3f62, 11);
     if (i === 3)
       for (let j of [-6, -3]) {
         const h = new T.Group();
         scene.add(h);
         h.position.set(x + j, 0.05, z - 4.3);
         h.rotation.y = 1.1;
-        horseModel(h, false);
+        horseModel(h, false, j < -4 ? "chestnut" : "grey");
       }
     for (let j of [-1, 1])
       for (let n = 0; n < 3; n++) {
-        let a = x + j * (14 + n * 9),
+        let a = homeX + j * (14 + n * 9),
           d = b + 1 + rnd() * 3;
         if (
           !inside(a, d) ||
           sample(shoreGap, a, d) < 9 ||
           offRoad(a, d) < 8 ||
+          obstacles.some(([p, q, w, h]) => Math.abs(p - a) < w + 4.5 && Math.abs(q - d) < h + 4) ||
           (i === 0 && j === 1 && n < 2) ||
           places.some(([u, v]) => Math.hypot(a - u, d - v) < 12)
         )
@@ -345,55 +369,35 @@ function person(x, z, look) {
   const g = new T.Group();
   scene.add(g);
   g.position.set(x, ground(x, z), z);
-  const { coat, legs: trousers = 0x2b3340, hair = 0x4a3424, tone = 0xc98f6b, cap, beard, worn, badge } = look;
-  const still = new T.Group();
-  g.add(still);
-  for (const f of [-1, 1]) {
-    bone(still, trousers, [f * 0.1, 0.92, 0], [f * 0.13, 0.5, 0.03], 0.088);
-    bone(still, trousers, [f * 0.13, 0.5, 0.03], [f * 0.14, 0.1, -0.02], 0.068);
-    model(still, round, worn ? 0x3a2f27 : 0x1f1d1c, f * 0.145, 0.06, 0.05, 0.062, 0.062, 0.15);
-  }
-  model(still, round, trousers, 0, 0.95, 0, 0.185, 0.14, 0.135);
-  model(still, round, coat, 0, 1.2, 0, 0.205, 0.31, 0.142);
-  model(still, round, coat, 0, 1.38, -0.005, 0.225, 0.125, 0.125);
-  model(still, capsule, coat, 0, 0.98, 0, 0.19, 0.075, 0.142);
-  bone(still, tone, [0, 1.46, 0], [0, 1.57, 0.01], 0.06);
-  const head = new T.Group();
+  // Workers' shoes are dark unless the look says otherwise.
+  look = { shoes: look.worn ? 0x3a2f27 : 0x4a3a2c, ...look };
+  const still = new T.Group(), head = new T.Group(), figure = new T.Group();
+  g.add(still, head, figure);
   head.position.set(0, 1.66, 0.015);
-  g.add(head);
-  model(head, round, tone, 0, 0, 0, 0.098, 0.128, 0.112);
-  model(head, round, tone, 0, -0.055, 0.03, 0.07, 0.07, 0.075);
-  model(head, round, worn ? 0xb55b48 : tone, 0, -0.012, 0.11, 0.013, 0.024, 0.02);
-  model(head, round, hair, 0, 0.037, -0.022, 0.106, 0.108, 0.108);
+  flesh(figure, bodyGeo("torso", look));
   for (const f of [-1, 1]) {
-    model(head, round, 0xf2eee6, f * 0.037, 0.02, 0.098, 0.016, 0.011, 0.011);
-    model(head, round, 0x2a221d, f * 0.037, 0.019, 0.107, 0.007, 0.008, 0.005);
-    model(head, cube, hair, f * 0.038, 0.045, 0.106, 0.036, 0.008, 0.012);
-    model(head, round, tone, f * 0.099, -0.005, 0, 0.013, 0.027, 0.02);
+    const thigh = new T.Group(), shin = new T.Group();
+    figure.add(thigh);
+    thigh.position.set(f * 0.093, 0.94, 0);
+    thigh.rotation.set(-0.03, f * 0.14, f * 0.045);
+    thigh.add(shin);
+    shin.position.y = -0.42;
+    shin.rotation.x = 0.05;
+    flesh(thigh, bodyGeo("thigh", look));
+    flesh(shin, bodyGeo("shin", look));
   }
-  model(head, cube, 0x8d4a40, 0, -0.06, 0.103, 0.042, 0.007, 0.006);
-  if (beard) {
-    model(head, round, beard, 0, -0.092, 0.043, 0.076, 0.062, 0.067);
-    model(head, round, beard, 0, -0.045, 0.106, 0.036, 0.01, 0.011);
-  }
-  if (cap) {
-    model(head, round, cap, 0, 0.082, -0.008, 0.112, 0.075, 0.118);
-    if (!worn) model(head, cube, cap, 0, 0.07, 0.13, 0.14, 0.014, 0.1);
-    else model(head, trunk, cap, 0, 0.066, -0.004, 0.115, 0.035, 0.12);
-  }
-  if (badge) model(still, cube, 0xf2efe6, 0.09, 1.31, 0.128, 0.08, 0.035, 0.012);
-  model(still, cube, 0x23262b, 0, 1.17, 0.141, 0.012, 0.36, 0.01);
+  headExtras(head, look);
+  if (look.badge) model(still, cube, 0xf2efe6, 0.09, 1.31, 0.128, 0.08, 0.035, 0.012);
   const arms = [-1, 1].map((f) => {
-    const arm = new T.Group();
-    arm.position.set(f * 0.215, 1.4, 0);
+    const arm = new T.Group(), fore = new T.Group();
+    arm.position.set(f * (look.slim ? 0.19 : 0.212), 1.4, 0);
+    arm.rotation.z = f * 0.09;
     g.add(arm);
-    bone(arm, coat, [0, 0, 0], [f * 0.035, -0.29, 0], 0.06);
-    const fore = new T.Group();
-    fore.position.set(f * 0.035, -0.29, 0);
     arm.add(fore);
-    bone(fore, coat, [0, 0, 0], [0, -0.21, 0.04], 0.05);
-    model(fore, round, tone, 0, -0.28, 0.055, 0.036, 0.055, 0.033);
-    compact(fore);
+    fore.position.set(0, -0.28, 0);
+    fore.rotation.x = -0.12;
+    flesh(arm, bodyGeo("arm", look));
+    flesh(fore, bodyGeo("fore", look));
     return { arm, fore };
   });
   if (look.bottle) {
@@ -405,17 +409,16 @@ function person(x, z, look) {
   }
   if (look.vest) {
     // High-visibility patrol vest, radio and a low bun under the cap.
-    model(still, round, 0xd7ee2f, 0, 1.23, 0, 0.224, 0.29, 0.16);
-    model(still, trunk, 0xe9eef0, 0, 1.25, 0, 0.227, 0.035, 0.163);
-    model(still, trunk, 0xe9eef0, 0, 1.12, 0, 0.212, 0.035, 0.153);
+    model(still, round, 0xd7ee2f, 0, 1.23, 0, 0.222, 0.27, 0.142);
+    model(still, trunk, 0xe9eef0, 0, 1.25, 0, 0.224, 0.035, 0.145);
+    model(still, trunk, 0xe9eef0, 0, 1.12, 0, 0.205, 0.035, 0.135);
     model(still, cube, 0x15181b, -0.12, 1.36, 0.13, 0.05, 0.09, 0.035);
     model(still, trunk, 0x15181b, 0, 0.99, 0, 0.196, 0.05, 0.15);
-    model(head, round, hair, 0, -0.03, -0.13, 0.055, 0.055, 0.05);
-    for (const f of [-1, 1]) model(head, round, hair, f * 0.092, 0.005, -0.012, 0.022, 0.07, 0.06);
     model(head, trunk, 0xf2efe6, 0, 0.055, 0, 0.114, 0.012, 0.119);
   }
   compact(still);
   compact(head);
+  flesh(head, bodyGeo("head", look));
   contact(g, 0.95, 0.8, 0.6);
   const one = { g, head, arms, x, z, look, phase: lrnd() * 6 };
   people.push(one);
@@ -423,15 +426,15 @@ function person(x, z, look) {
 }
 function local(x, z, coat, i) {
   const looks = [
-    { cap: 0xb3202b, badge: true },
-    { hair: 0x8a5f33, legs: 0x4a4038 },
-    { cap: 0x2a2d30, beard: 0x5d432e },
+    { cap: 0xb3202b, badge: true, top: "tee", legs: 0x26303f },
+    { hair: 0x8a5f33, legs: 0x4a4038, long: true, slim: true, top: "jacket" },
+    { cap: 0x2a2d30, beard: 0x5d432e, top: "tank", glasses: true, legs: 0x35507a },
     { cap: 0x6b5b40, beard: 0x9c9385, hair: 0x9c9385 },
     { cap: 0x20303c, hair: 0x7d7468 },
     { cap: 0x20303c, beard: 0xb7b0a4, hair: 0xb7b0a4 },
-    { cap: 0xe8e4d8, hair: 0xa8783f },
+    { cap: 0xe8e4d8, hair: 0xa8783f, top: "print", legs: 0xb8a888 },
     { cap: 0x1c2b3a, beard: 0x6e5b47 },
-    { hair: 0xd0a85c, tone: 0xb97f58 },
+    { hair: 0xd0a85c, tone: 0xb97f58, long: true, slim: true, top: "tank", shorts: true, legs: 0x4f76a8, glasses: true },
     { cap: 0x46532f, beard: 0x6e4a2c },
   ];
   person(x, z, { coat, ...(looks[i] || { hair: 0x6b3a22, beard: 0x6b3a22 }) });
@@ -487,6 +490,7 @@ function updatePeople(dt) {
     if (!p.g.visible) continue;
     p.head.rotation.x = sin(clock * 0.9 + p.phase) * 0.05;
     const turn = Math.atan2(s.x - p.g.position.x, s.y - p.g.position.z);
+    if (p.ouch > clock) bubble = { d: 0, at: new T.Vector3(p.g.position.x, p.g.position.y + 2, p.g.position.z), text: "Ai! Kes seda tegi?" };
     if (s.car && d < 4.5 && Math.abs(velocity) > 5) {
       // Everyone hops out of the way of a moving car.
       const side = (p.g.position.x - s.x) * cos(yaw) + (p.g.position.z - s.y) * sin(yaw) < 0 ? -1 : 1;

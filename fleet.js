@@ -1,0 +1,289 @@
+// Every other vehicle: sedan, hatchback, van, pickup, scooter and motorcycle.
+// A vehicle is saved as [colour, plate, kind]; without a kind it is the BMW from car.js.
+// top: speed limit in m/s, pull: acceleration, base: wheelbase, tone: engine note.
+const fleet = {
+  sedan: { name: "Žiguli", top: 31, pull: 6.4, base: 2.42, tone: 0.85, wheel: 0.29, L: 2.02, W: 0.8, belt: 0.86, nose: 0.8, tail: 0.84, roof: 1.4, axles: [-1.24, 1.18], cab: [-0.72, -0.3, 0.86, 1.22], glass: [[0.06, 0.4], [0.45, 0.76], [0.81, 0.94]], square: 1 },
+  hatch: { name: "Väikeauto", top: 33, pull: 7.2, base: 2.36, tone: 1.1, wheel: 0.28, L: 1.78, W: 0.81, belt: 0.9, nose: 0.72, tail: 0.9, roof: 1.45, axles: [-1.14, 1.2], cab: [-1.02, -0.3, 1.2, 1.62], glass: [[0.1, 0.5], [0.55, 0.86]] },
+  van: { name: "Kaubik", top: 30, pull: 5.6, base: 2.95, tone: 0.65, wheel: 0.33, L: 2.38, W: 0.92, belt: 1.05, nose: 0.9, tail: 1.05, roof: 2.02, axles: [-1.5, 1.42], cab: [-1.72, -0.98, 2.24, 2.36], glass: [[0.06, 0.27]], blind: true },
+  pickup: { name: "Pikap", top: 34, pull: 7.6, base: 3.05, tone: 0.7, wheel: 0.37, L: 2.55, W: 0.93, belt: 1.08, nose: 1.0, tail: 1.06, roof: 1.76, axles: [-1.58, 1.46], cab: [-0.92, -0.32, 0.6, 0.82], glass: [[0.08, 0.48], [0.54, 0.88]], bed: true, grip: 1.35 },
+  scooter: { name: "Roller", top: 17, pull: 5, base: 1.28, tone: 1.9, wheel: 0.22, bike: true, seat: [0.87, 0.3], feet: [0.13, 0.33, -0.12], hands: [0.3, 1.05, -0.36], lean: 0.02 },
+  moto: { name: "Mootorratas", top: 45, pull: 12.5, base: 1.45, tone: 1.35, wheel: 0.31, bike: true, seat: [0.9, 0.24], feet: [0.17, 0.41, 0.2], hands: [0.32, 1.04, -0.42], lean: 0.3 },
+};
+// Colour, plate, kind, wanted place and heading. Free ones have the key in and bring no police.
+const fleetSpots = [
+  [0xc9b458, "210 LAD", "sedan", 712, 262, 1.2],
+  [0x2f7f8c, "455 KLK", "hatch", 787, 556, 0.4],
+  [0x7d2f25, "880 MAA", "pickup", 520, 420, 2.2],
+  [0xd9d6cc, "612 KAU", "van", 965, 470, 1.9],
+  [0x8fc4b7, "11 RO", "scooter", 744, 262, 0.6],
+  [0xd9573a, "22 RO", "scooter", 958, 486, 1.4],
+  [0xf0c23c, "33 RO", "scooter", 590, 765, 2.4],
+  [0x1f2937, "77 MC", "moto", 725, 268, 0.9],
+  [0xa32020, "88 MC", "moto", 110, 372, 1.8],
+  [0x2d5b3c, "99 MC", "moto", 560, 300, 0.2],
+];
+function vehicle([colour, plate, kind]) {
+  const spec = Object.hasOwn(fleet, kind || "") ? fleet[kind] : null;
+  if (!spec) return e36(colour, plate);
+  const car = spec.bike ? twoWheeler(colour, plate, kind, spec) : plainCar(colour, plate, spec);
+  car.userData.look = [colour, plate, kind];
+  car.userData.kit = spec;
+  return car;
+}
+function placeFleet(mine) {
+  for (const [colour, plate, kind, x, z, a] of fleetSpots) {
+    if (plate === mine) continue;
+    const spec = fleet[kind];
+    parkCar(vehicle([colour, plate, kind]), ...clearSpot(x, z, spec.bike ? 4.4 : 5.4, spec.bike ? 1.2 : 2.6), a);
+  }
+}
+function plateMesh(parent, plate, y, z, turn, w = 0.5, h = 0.11) {
+  const map = canvasTexture(256, 56, (g) => {
+    g.fillStyle = "#f4f3ec";
+    g.fillRect(0, 0, 256, 56);
+    g.fillStyle = "#1f4f9c";
+    g.fillRect(0, 0, 24, 56);
+    g.fillStyle = "#17181a";
+    g.font = "700 45px Arial";
+    g.textAlign = "center";
+    g.fillText(plate, 140, 45, 215);
+  });
+  model(parent, new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map, roughness: 0.5 }), 0, y, z).rotation.y = turn;
+}
+function plainWheel(parent, R, f, wide = 0.1) {
+  // Steel rim with a ring of holes and a hub cap.
+  const P = carParts, wheel = new T.Group();
+  parent.add(wheel);
+  const tyre = new T.LatheGeometry([[0.62, -1], [0.92, -1.02], [0.99, -0.7], [1, 0], [0.99, 0.7], [0.92, 1.02], [0.62, 1]].map(([r, y]) => new T.Vector2(r * R, y * wide)), 28);
+  model(wheel, tyre, P.tyre, 0, 0, 0).rotation.z = pi / 2;
+  model(wheel, trunk, P.alloy, f * wide * 0.35, 0, 0, R * 0.66, wide, R * 0.66).rotation.z = pi / 2;
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * pi * 2;
+    model(wheel, trunk, P.dark, f * wide * 0.86, sin(a) * R * 0.46, cos(a) * R * 0.46, R * 0.09, 0.01, R * 0.09).rotation.z = pi / 2;
+  }
+  model(wheel, round, P.chrome, f * wide * 0.88, 0, 0, 0.02, R * 0.24, R * 0.24);
+  compact(wheel);
+  return wheel;
+}
+function plainCar(colour, plate, k) {
+  const car = new T.Group(), shell = new T.Group(), P = carParts;
+  car.add(shell);
+  scene.add(car);
+  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.45, metalness: 0.12, clearcoat: 0.7, clearcoatRoughness: 0.08, envMapIntensity: 0.85 });
+  const mix = (a, b, t) => a + (b - a) * t, { L, W, belt, wheel: R, axles, cab } = k, arch = R + 0.07, sill = R * 0.72;
+  const soft = k.square ? 0.05 : 0.13;
+  const wide = (z) => W - soft * smooth(L * 0.62, L, -z) - soft * 0.7 * smooth(L * 0.68, L, z);
+  const deck = (z) => mix(mix(k.nose, belt, smooth(-L, cab[0], z)), k.tail, smooth(cab[3] - 0.1, L, z));
+  const under = (z) => axles.reduce((y, a) => (Math.abs(z - a) < arch ? Math.max(y, R + Math.sqrt(arch * arch - (z - a) ** 2)) : y), sill);
+  const flank = (z, y) => {
+    const t = Math.max(0, (y - sill) / (belt - sill));
+    const flare = axles.reduce((n, a) => n + (k.bed ? 0.045 : 0.02) * Math.exp(-(((z - a) / (arch * 1.05)) ** 2)), 0);
+    return wide(z) * (0.95 + 0.05 * smooth(0, 0.4, t) - 0.035 * smooth(0.75, 1, t)) + flare * (1 - t * 0.6);
+  };
+  const stations = Array.from({ length: 49 }, (_, i) => -L + (i / 48) * L * 2);
+  for (const a of axles) for (let i = 0; i <= 14; i++) stations.push(a - arch * cos((i / 14) * pi));
+  stations.sort((a, b) => a - b);
+  const count = stations.length - 1, zAt = (u) => stations[Math.round(u * count)];
+  for (const f of [-1, 1])
+    patchMesh(shell, paint, count, 10, (u, v) => {
+      const z = zAt(u), hi = deck(z) - 0.03, y = Math.max(mix(sill, hi, v), Math.min(under(z), hi));
+      return [f * flank(z, y), y, z];
+    });
+  // Bonnet and boot, or the open bed of the pickup.
+  patchMesh(shell, paint, count, 20, (u, v) => {
+    const z = zAt(u), x = v * 2 - 1, a = Math.abs(x);
+    const y = deck(z) - 0.03 + 0.03 * Math.sqrt(Math.max(0, 1 - a ** 6)) + (1 - a * a) * 0.022;
+    return [x * flank(z, deck(z)), k.bed && z > cab[3] + 0.06 && z < L - 0.09 && a < 0.88 ? 0.74 : y, z];
+  });
+  if (k.bed) {
+    model(shell, cube, P.dark, 0, 0.75, (cab[3] + L) / 2, W * 1.66, 0.03, L - cab[3] - 0.2);
+    for (const f of [-1, 1]) bone(shell, P.trim, [f * 0.68, belt, cab[3] + 0.12], [f * 0.6, k.roof + 0.03, cab[3] + 0.1], 0.03);
+    bone(shell, P.trim, [-0.6, k.roof + 0.03, cab[3] + 0.1], [0.6, k.roof + 0.03, cab[3] + 0.1], 0.03);
+  }
+  for (const end of [-1, 1]) {
+    patchMesh(shell, paint, 14, 6, (u, v) => {
+      const x = u * 2 - 1, z = end * L, y = mix(sill + 0.04, deck(z) - 0.03 + 0.03 * Math.sqrt(1 - x ** 6) + (1 - x * x) * 0.022, v);
+      return [x * flank(z, Math.min(y, deck(z) - 0.03)), y, z + end * (1 - x * x) * 0.06];
+    });
+    // Bumper.
+    const bar = model(shell, rounded(W * 2.02, 0.15, 0.13, 0.05), k.square ? P.chrome : P.trim, 0, sill + 0.17, end * (L + 0.07));
+    bar.castShadow = false;
+  }
+  model(shell, cube, P.dark, 0, sill + 0.2, 0, W * 1.35, 0.34, L * 1.86);
+  // Cabin: side line t runs front to back, h from belt to roof.
+  const side = (f, t, h, out = 0) => {
+    const z = mix(mix(cab[0], cab[3], t), mix(cab[1], cab[2], t), h), low = flank(mix(cab[0], cab[3], t), belt) - 0.05;
+    return [f * (mix(low, low * (k.blind ? 0.93 : 0.8), h) + 0.025 * sin(h * pi) + out), mix(belt - 0.02, k.roof - 0.05, h), z];
+  };
+  const strip = (material, a, b, lo, hi, out) => {
+    for (const f of [-1, 1]) patchMesh(shell, material, 8, 8, (u, v) => side(f, mix(a, b, u), mix(lo, hi, v), out));
+  };
+  strip(paint, 0, 1, 0, 1, 0);
+  for (const [a, b] of k.glass) {
+    strip(P.trim, a - 0.012, b + 0.012, 0.04, 0.93, 0.004);
+    strip(P.glass, a, b, 0.08, 0.89, 0.009);
+  }
+  for (const [t, bow] of [[0, -0.1], [1, 0.07]]) {
+    const pane = (material, edge, lo, hi, out) => patchMesh(shell, material, 14, 8, (u, v) => {
+      const h = mix(lo, hi, v), [w, y, z] = side(1, t, h), x = (u * 2 - 1) * edge;
+      return [x * w, y + out * 0.4, z + (bow + Math.sign(bow) * out) * (1 - x * x) + Math.sign(bow) * out];
+    });
+    pane(paint, 1, 0, 1, 0);
+    if (t && k.blind) for (const f of [-1, 1]) model(shell, rounded(0.52, 0.5, 0.01, 0.05), P.glass, f * 0.37, 1.55, cab[3] + 0.06);
+    else pane(P.glass, 0.9, 0.08, 0.93, 0.012);
+  }
+  patchMesh(shell, paint, 14, 12, (u, v) => {
+    const x = v * 2 - 1, [w, y, z] = side(1, u, 1);
+    return [x * w, y + 0.05 * Math.sqrt(Math.max(0, 1 - x ** 4)) * Math.sqrt(sin(Math.max(0.02, Math.min(0.98, u)) * pi)), z + mix(-0.1, 0.07, u) * (1 - x * x)];
+  });
+  for (const f of [-1, 1]) {
+    const lampY = deck(-L) - 0.14, tailY = deck(L) - 0.18, x = W * 0.72;
+    if (k.square) {
+      model(shell, rounded(0.42, 0.19, 0.03, 0.03), P.chrome, f * (x - 0.06), lampY, -L - 0.035);
+      for (const d of [-0.09, 0.09]) model(shell, round, P.lamp, f * (x - 0.06) + d, lampY, -L - 0.055, 0.075, 0.075, 0.025);
+    } else model(shell, rounded(0.32, 0.18, 0.05, 0.07), P.lamp, f * x, lampY, -L - 0.01).rotation.y = f * -0.25;
+    model(shell, rounded(0.08, 0.14, 0.03, 0.02), P.amber, f * (W * 0.98 - 0.045), lampY, -L + 0.01).rotation.y = f * -0.5;
+    model(shell, rounded(k.blind || k.bed ? 0.13 : 0.3, k.blind || k.bed ? 0.32 : 0.15, 0.03, 0.02), P.red, f * (W * (k.blind || k.bed ? 0.87 : 0.74)), tailY, L + 0.028).rotation.y = f * 0.12;
+    model(shell, rounded(0.17, k.blind ? 0.26 : 0.13, 0.07, 0.04), k.square ? P.chrome : P.trim, f * (W + 0.1), belt + 0.1, cab[0] + 0.3);
+    for (const [a, b] of k.glass.slice(0, 2)) {
+      const z0 = mix(cab[0], cab[3], b);
+      model(shell, rounded(0.16, 0.03, 0.02, 0.013), P.chrome, f * (flank(z0, belt - 0.12) + 0.012), belt - 0.12, z0 - 0.12).rotation.y = pi / 2;
+      patchMesh(shell, P.dark, 1, 8, (u, v) => {
+        const y = mix(sill + 0.05, belt - 0.04, v), z = z0 + 0.03 + u * 0.011;
+        return [f * (flank(z, y) + 0.003), y, z];
+      });
+    }
+  }
+  model(shell, rounded(W * 0.82, 0.15, 0.03, 0.03), P.dark, 0, deck(-L) - 0.14, -L - 0.065);
+  for (let i = -5; i <= 5; i++) model(shell, cube, P.chrome, i * W * 0.07, deck(-L) - 0.14, -L - 0.09, 0.012, 0.11, 0.012);
+  compact(shell);
+  shell.children.forEach((m) => m.isMesh && (m.material.side = T.DoubleSide));
+  plateMesh(shell, plate, sill + 0.17, -L - 0.152, pi);
+  plateMesh(shell, plate, sill + (k.blind ? 0.45 : 0.17), L + (k.blind ? 0.075 : 0.152), 0);
+  const wheels = axles.flatMap((z) => [-1, 1].map((f) => {
+    const steer = new T.Group();
+    steer.position.set(f * (W - 0.11), R, z);
+    car.add(steer);
+    return { steer: z < 0 ? steer : null, wheel: plainWheel(steer, R, f) };
+  }));
+  contact(car, W * 2.5, L * 2.25, 0.85);
+  car.userData = { wheels, shell };
+  return car;
+}
+let bikePaint;
+function twoWheeler(colour, plate, kind, k) {
+  const bike = new T.Group(), shell = new T.Group(), P = carParts, R = k.wheel, half = k.base / 2, moto = kind === "moto";
+  bike.add(shell);
+  scene.add(bike);
+  bikePaint ??= new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.1 });
+  const c = colour, body = sculpt(kind + colour, 0.019, () => moto ? [
+    [c, [0, 0.86, -0.24], [0, 0.8, 0.06], 0.155, 0.11, 0.05, 1, 0.8],
+    [0x17181a, [0, 0.79, 0.12], [0, 0.8, 0.42], 0.075, 0.09, 0.03, 1, 1.35],
+    [c, [0, 0.8, 0.48], [0, 0.88, 0.74], 0.08, 0.035, 0.04, 1, 1.2],
+    [c, [0, 0.58, -0.2], [0, 0.48, 0.12], 0.06, 0.05, 0.02, 1, 2.1],
+    [0x3c4044, [0, 0.42, -0.08], [0, 0.44, 0.14], 0.12, 0.12, 0.03, 1, 1.1],
+  ] : [
+    [c, [0, 0.44, 0.34], [0, 0.62, 0.52], 0.15, 0.13, 0.08, 1.2, 0.95],
+    [c, [0, 0.62, 0.2], [0, 0.66, 0.62], 0.1, 0.09, 0.06, 1, 1.25],
+    [0x2a1c15, [0, 0.77, 0.14], [0, 0.78, 0.56], 0.065, 0.065, 0.03, 1, 1.9],
+    [c, [0, 0.28, -0.26], [0, 0.28, 0.24], 0.05, 0.05, 0.04, 1, 3.2],
+    [c, [0, 0.32, -0.33], [0, 0.92, -0.44], 0.05, 0.05, 0.05, 1, 3.4],
+    [c, [0, 0.98, -0.45], [0, 1.0, -0.48], 0.085, 0.08, 0.04, 1, 1.2],
+  ]);
+  if (moto) {
+    for (const f of [-1, 1]) {
+      bone(shell, P.trim, [f * 0.075, 0.45, 0.1], [f * 0.085, R, half], 0.022);
+      bone(shell, P.trim, [f * 0.09, 0.78, 0.36], [f * 0.09, R + 0.03, half - 0.02], 0.02);
+      bone(shell, P.trim, [f * 0.03, 0.93, -0.42], [f * 0.1, 0.5, -0.12], 0.02);
+      bone(shell, P.chrome, [f * 0.12, 0.36, 0.2], [f * 0.24, 0.36, 0.2], 0.014);
+      for (const y of [0, 1, 2, 3]) model(shell, rounded(0.14, 0.012, 0.18, 0.005), P.alloy, 0, 0.52 + y * 0.03, -0.03);
+    }
+    bone(shell, P.chrome, [0.1, 0.52, -0.16], [0.13, 0.3, -0.1], 0.024);
+    bone(shell, P.chrome, [0.13, 0.3, -0.1], [0.15, 0.32, 0.32], 0.026);
+    bone(shell, P.chrome, [0.15, 0.32, 0.32], [0.17, 0.44, 0.78], 0.046);
+  } else {
+    bone(shell, P.trim, [0.1, 0.3, 0.3], [0.13, 0.34, 0.8], 0.04);
+    bone(shell, P.chrome, [-0.14, 0.86, 0.7], [0.14, 0.86, 0.7], 0.012);
+    for (const f of [-1, 1]) bone(shell, P.chrome, [f * 0.14, 0.86, 0.7], [f * 0.1, 0.72, 0.6], 0.012);
+  }
+  model(shell, rounded(0.13, 0.06, 0.03, 0.02), P.red, 0, moto ? 0.86 : 0.68, moto ? 0.78 : 0.72);
+  compact(shell);
+  flesh(shell, body).material = bikePaint;
+  plateMesh(shell, plate, moto ? 0.68 : 0.52, half + (moto ? 0.12 : 0.1), 0, 0.2, 0.09);
+  // Everything that turns with the handlebar hangs on the front steering group.
+  const wheels = [-1, 1].map((end) => {
+    const steer = new T.Group(), rear = end > 0;
+    steer.position.set(0, R, end * half);
+    bike.add(steer);
+    const wheel = new T.Group();
+    steer.add(wheel);
+    model(wheel, new T.TorusGeometry(R - 0.052, 0.054, 12, 40), P.tyre, 0, 0, 0).rotation.y = pi / 2;
+    model(wheel, new T.TorusGeometry(R - 0.105, 0.014, 8, 32), P.alloy, 0, 0, 0).rotation.y = pi / 2;
+    for (let i = 0; i < 5; i++) bone(wheel, P.alloy, [0, 0, 0], [0, sin(i * 1.2566) * (R - 0.1), cos(i * 1.2566) * (R - 0.1)], 0.014);
+    model(wheel, trunk, P.dark, 0.05, 0, 0, R * 0.45, 0.008, R * 0.45).rotation.z = pi / 2;
+    model(wheel, trunk, P.alloy, 0, 0, 0, 0.035, 0.15, 0.035).rotation.z = pi / 2;
+    compact(wheel);
+    const gear = new T.Group();
+    steer.add(gear);
+    const guard = new T.TorusGeometry(R + 0.025, 0.05, 6, 20, 1.7);
+    const g = model(gear, guard, mat(colour), 0, 0, 0);
+    g.rotation.set(0, pi / 2, 0);
+    g.geometry.rotateZ(rear ? 1.5 : 0.75);
+    if (rear) g.geometry.rotateY(pi);
+    if (!rear) {
+      const [hx, hy, hz] = k.hands, at = (y, z) => [y - R, z + half];
+      const headY = hy - 0.05, headZ = hz - 0.1;
+      for (const f of moto ? [-1, 1] : [1]) bone(gear, P.chrome, [f * 0.085, 0, 0], [f * (moto ? 0.085 : 0.03), ...at(headY, headZ)], 0.022);
+      for (const f of [-1, 1]) {
+        bone(gear, P.chrome, [0, ...at(headY, headZ)], [f * hx * 0.6, ...at(hy, hz - 0.05)], 0.013);
+        bone(gear, P.dark, [f * hx * 0.6, ...at(hy, hz - 0.05)], [f * (hx + 0.06), ...at(hy, hz + 0.02)], 0.018);
+        bone(gear, P.chrome, [f * hx * 0.7, ...at(hy, hz)], [f * hx * 0.85, ...at(hy + 0.17, hz - 0.03)], 0.006);
+        model(gear, round, P.chrome, f * hx * 0.87, ...at(hy + 0.2, hz - 0.03), 0.06, 0.045, 0.012);
+      }
+      const lampAt = at(headY - (moto ? 0.06 : -0.03), headZ - (moto ? 0.1 : 0.11));
+      model(gear, round, P.trim, 0, lampAt[0], lampAt[1] + 0.02, 0.1, 0.1, 0.08);
+      model(gear, round, P.lamp, 0, lampAt[0], lampAt[1] - 0.045, 0.082, 0.082, 0.03);
+    }
+    compact(gear);
+    return { steer: rear ? null : steer, wheel };
+  });
+  contact(bike, 0.75, 2.1, 0.7);
+  bike.userData = { wheels, shell };
+  return bike;
+}
+
+// ---- The rider ----
+const saddles = {
+  horse: { seat: [1.62, 0.04], feet: [0.33, 0.93, -0.08], hands: [0.09, 1.72, -0.4], lean: 0.03, splay: 0.2 },
+  cycle: { seat: [1.12, 0.17], hands: [0.35, 1.26, -0.56], lean: 0.5 },
+};
+function rideKit() {
+  if (s.car) return myCar.userData.kit?.bike ? myCar.userData.kit : null;
+  return s.foot ? null : s.ride ? saddles.horse : saddles.cycle;
+}
+function reachFor(root, joint, a, b, bend, target) {
+  // Two bones towards a target in the figure's own space. bend is the way the joint folds.
+  const [dx, dy, dz] = target.map((v, i) => v - root[i]);
+  const D = Math.min(a + b - 0.004, Math.hypot(dx, dy, dz)), k = Math.acos(Math.max(-1, Math.min(1, (D * D - a * a - b * b) / (2 * a * b)))) * bend;
+  const long = a + b * cos(k), out = Math.asin(Math.max(-1, Math.min(1, dx / long)));
+  joint[0].rotation.z = out;
+  joint[0].rotation.x = Math.atan2(dz, dy) - Math.atan2(-b * sin(k), -long * cos(out));
+  joint[1].rotation.x = k;
+}
+function seatHero(kit) {
+  // Hips on the seat, feet on pedals, pegs or stirrups, hands on the bars or reins.
+  const bounce = kit === saddles.horse ? Math.abs(sin(spin)) * Math.min(1, Math.abs(velocity) / 8) * 0.07 : 0;
+  const lean = kit.lean, [sy, sz] = kit.seat, c = cos(lean), n = sin(lean);
+  hero.rotation.x = -lean;
+  hero.position.set(0, sy + bounce - 0.94 * c, sz + 0.94 * n);
+  const own = ([x, y, z]) => {
+    const u = y - hero.position.y, v = z - hero.position.z;
+    return [x, u * c - v * n, u * n + v * c];
+  };
+  heroHead.rotation.x = lean * 0.85;
+  for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+    const foot = kit === saddles.cycle ? [0.12, 0.56 + cos(spin) * f * 0.19, sin(spin) * f * 0.19] : [kit.feet[0], kit.feet[1] + 0.07, kit.feet[2]];
+    reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, own([f * foot[0], foot[1], foot[2]]));
+    reachFor([f * 0.212, 1.4, 0], [arm, fore], 0.28, 0.3, 1, own([f * kit.hands[0], kit.hands[1], kit.hands[2]]));
+  }
+}

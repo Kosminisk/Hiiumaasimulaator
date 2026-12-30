@@ -6,7 +6,7 @@ def read(name):
     return Path(name).read_text(encoding="utf-8")
 
 
-scripts = ["world.js", "look.js", "town.js", "car.js", "missions.js", "vehicle.js", "play.js", "island.js", "hud.js", "voices.js", "voice.js",
+scripts = ["world.js", "sculpt.js", "look.js", "town.js", "car.js", "fleet.js", "missions.js", "vehicle.js", "play.js", "action.js", "phone.js", "island.js", "hud.js", "voices.js", "voice.js",
            "story.js", "tables.js", "puzzles.js", "arcade.js", "journal.js", "traffic.js", "atmosphere.js"]
 html = read("game.html")
 html = html.replace("/* THREE */", read("three.min.js") + "\n/*\n" + read("THREE-LICENSE") + "\n*/")

@@ -4,7 +4,13 @@ function setupTraffic() {
   if (!renderer) return;
   const walkers = [],
     ferries = [];
-  const coats = [0xdea638, 0x7d3445, 0x26604e, 0x384579, 0xbb5427];
+  const walkerLooks = [
+    { coat: 0xdea638, legs: 0x35507a, hair: 0x6b3a22, top: "tee" },
+    { coat: 0x7d3445, legs: 0x2a2d35, hair: 0x2a1c14, top: "tank", long: true, slim: true },
+    { coat: 0x26604e, legs: 0xa89878, hair: 0x9a7a4a, top: "print", beard: 0x7a5a34 },
+    { coat: 0xe6e2d8, legs: 0x4f76a8, hair: 0x1f1713, top: "tank", tone: 0x8a5a3c, shorts: true },
+    { coat: 0x33302e, legs: 0x3b4a63, hair: 0xc49a5a, top: "jacket", long: true, slim: true },
+  ];
 
   function walker(x, z, dx, dz) {
     // Share geometry with the walking player but keep each skeleton independent.
@@ -29,8 +35,7 @@ function setupTraffic() {
     obj.name = "Jalutaja";
     obj.scale.setScalar(0.91 + 0.04 * (i % 4));
     obj.traverse((m) => {
-      if (m.isMesh && m.material === mat(0x1d566b))
-        m.material = mat(coats[i % coats.length]);
+      if (m.userData.part) m.geometry = bodyGeo(m.userData.part, walkerLooks[i % walkerLooks.length]);
     });
     obj.position.set(x, ground(x, z), z);
     scene.add(obj);

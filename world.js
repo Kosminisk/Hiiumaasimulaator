@@ -80,7 +80,7 @@ const block = (...a) => fixed(cube, ...a);
 function blocked(x, z) {
   return obstacles.some(
     ([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d,
-  );
+  ) || (s.car && inShop(x, z));
 }
 const segments = [];
 for (const road of roads)
@@ -126,28 +126,6 @@ function rod(parent, col, a, b, r) {
   m.position.lerpVectors(v, w, 0.5);
   m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), w.sub(v).normalize());
   return m;
-}
-function horseModel(g, moving) {
-  const brown = 0x5a3320;
-  model(g, round, brown, 0, 1.14, 0, 0.49, 0.5, 1.01);
-  rod(g, brown, [0, 1.1, -0.63], [0, 2, -1], 0.29);
-  model(g, round, brown, 0, 1.96, -1.23, 0.26, 0.29, 0.49);
-  model(g, round, 0x2e1c15, 0, 1.91, -1.56, 0.23, 0.21, 0.23);
-  rod(g, navy, [0, 1.27, -0.41], [0, 2.1, -0.87], 0.16);
-  rod(g, navy, [0, 1.31, 0.84], [0, 0.49, 1.3], 0.125);
-  model(g, cube, 0x3b2219, 0, 1.5, 0, 0.89, 0.24, 0.71);
-  for (let f of [-1, 1]) {
-    model(g, cone, brown, 0.14 * f, 2.25, -1, 0.09, 0.32, 0.11);
-    model(g, round, navy, 0.23 * f, 2.04, -1.3, 0.05, 0.05, 0.05);
-    for (let z of [-0.61, 0.61]) {
-      const joint = new T.Group();
-      g.add(joint);
-      joint.position.set(f * 0.28, 1.08, z);
-      model(joint, trunk, brown, 0, -0.47, 0, 0.106, 0.98, 0.12);
-      model(joint, cube, navy, 0, -0.96, -0.02, 0.23, 0.2, 0.26);
-      if (moving) legs.push([joint, Math.sign(f * z)]);
-    }
-  }
 }
 const helmets = [];
 function player() {
@@ -203,98 +181,27 @@ function player() {
   model(bike, cube, navy, 0, 1.04, 0.17, 0.15, 0.06, 0.28);
   model(bike, cube, navy, 0, 1.24, -0.6, 0.78, 0.03, 0.03);
   model(bike, cube, scarlet, 0, 0.88, 0.32, 0.06, 0.07, 0.03);
-  for (let g of [bike, mount]) {
-    const riding = g === mount,
-      body = new T.Group();
-    g.add(body);
-    body.position.set(0, riding ? 1.69 : 1.09, riding ? 0 : 0.14);
-    // Jacket, small backpack and helmet in human proportions.
-    bone(body, 0x1d566b, [0, 0.03, 0.03], [0, 0.42, -0.17], 0.15);
-    bone(body, 0x1d566b, [-0.1, 0.45, -0.18], [0.1, 0.45, -0.18], 0.1);
-    const pack = model(
-      body,
-      rounded(0.27, 0.4, 0.11, 0.07),
-      0xb8561c,
-      0,
-      0.33,
-      0.05,
-    );
-    pack.rotation.x = -0.48;
-    model(body, rounded(0.2, 0.15, 0.05, 0.03), 0x8e3f14, 0, 0.27, 0.15)
-      .rotation.x = -0.48;
-    model(body, rounded(0.2, 0.012, 0.006, 0.005), 0xe8e4d2, 0, 0.42, 0.075)
-      .rotation.x = -0.48;
-    bone(body, skin, [0, 0.52, -0.2], [0, 0.6, -0.24], 0.055);
-    model(body, round, skin, 0, 0.69, -0.27, 0.088, 0.115, 0.1);
-    model(body, round, 0x4a3022, 0, 0.7, -0.245, 0.092, 0.1, 0.095);
-    helmets.push(model(body, round, 0xffbf17, 0, 0.765, -0.27, 0.115, 0.085, 0.15));
-    for (let f of [-1, 1]) {
-      for (const x of [0.022, 0.066])
-        model(body, round, navy, x * f, 0.835 - x * 0.35, -0.265, 0.009, 0.02, 0.1);
-      bone(
-        body,
-        0x1d566b,
-        [f * 0.18, 0.45, -0.18],
-        [f * 0.27, 0.27, -0.42],
-        0.052,
-      );
-      bone(body, 0x1d566b, [f * 0.27, 0.27, -0.42], [f * 0.35, 0.17, -0.68], 0.042);
-      model(body, round, 0x2a2d31, f * 0.36, 0.165, -0.73, 0.04, 0.035, 0.055);
-      if (riding) {
-        rod(body, navy, [f * 0.17, 0, 0], [f * 0.52, -0.65, -0.14], 0.13);
-        model(body, cube, navy, 0.52 * f, -0.72, -0.21, 0.2, 0.17, 0.36);
-      } else {
-        const thigh = model(g, trunk, navy, 0, 0, 0),
-          shin = model(g, trunk, 0x304568, 0, 0, 0);
-        const foot = model(
-          g,
-          cube,
-          0xd8d3c4,
-          f * 0.12,
-          0,
-          0,
-          0.09,
-          0.075,
-          0.26,
-        );
-        pedals.push([f, thigh, shin, foot]);
-      }
-    }
-  }
+  for (const f of [-1, 1]) pedals.push([f, model(bike, cube, navy, 0, 0, 0, 0.1, 0.025, 0.09)]);
 }
 let cameraHeight = null;
 function animatePlayer(dt) {
   camYaw +=
     Math.atan2(sin(yaw - camYaw), cos(yaw - camYaw)) * (1 - Math.exp(-dt * 6));
   const floor = ground(s.x, s.y);
-  avatar.position.set(s.x, floor + 0.08, s.y);
-  avatar.rotation.y = -camYaw;
-  avatar.visible = !s.car;
-  bike.visible = !s.ride && !s.foot;
-  mount.visible = s.ride && !s.foot;
+  avatar.position.set(s.x, floor + 0.08 + hop, s.y);
+  const kit = rideKit();
+  avatar.visible = !s.car || !!kit;
+  if (s.car && kit) {
+    avatar.position.copy(myCar.position);
+    avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
+  } else avatar.rotation.set(0, -camYaw, 0);
+  bike.visible = !s.ride && !s.foot && !s.car;
+  mount.visible = s.ride && !s.foot && !s.car;
   animateHero(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
-  for (let [f, thigh, shin, foot] of pedals) {
-    const y = 0.48 + cos(spin) * f * 0.19,
-      z = sin(spin) * f * 0.19;
-    foot.position.set(0.12 * f, y, z);
-    let dy = y - 1.11,
-      dz = z - 0.14,
-      L = Math.hypot(dy, dz),
-      h = Math.sqrt(Math.max(0, 0.45 ** 2 - (L * L) / 4));
-    let ky = 1.11 + dy / 2 - (dz * h) / L,
-      kz = 0.14 + dz / 2 + (dy * h) / L;
-    for (let [obj, a, b] of [
-      [thigh, 1.11, 0.14],
-      [shin, y, z],
-    ]) {
-      obj.position.set(0.12 * f, (ky + a) / 2, (kz + b) / 2);
-      obj.scale.set(0.068, Math.hypot(ky - a, kz - b), 0.105);
-      obj.rotation.x = Math.atan2(kz - b, ky - a);
-    }
-  }
-  let distance = (wide ? 12 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
+  for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
+  let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
   for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
       distance = d;
@@ -302,7 +209,7 @@ function animatePlayer(dt) {
     }
   const cx = s.x - sin(camYaw) * distance,
     cz = s.y + cos(camYaw) * distance,
-    rise = (wide ? 8 : s.car ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
+    rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
   const height = Math.max(floor + rise, ground(cx, cz) + 0.9);
   camera.position.set(
@@ -402,7 +309,10 @@ function hudClick(x, y) {
   if (race) return;
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
+  if (intro) return skipIntro();
+  if (shopClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
+  if (fireGadget() || punch()) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (px < 520 && py < 125) navigate();
@@ -446,11 +356,14 @@ function renderWorld(dt) {
   sun.target.position.set(sx, sy, sz);
   sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
   animatePlayer(dt);
+  poseHands(dt);
   updateCars(dt);
   updatePeople(dt);
   trafficTick(dt);
   roadside.tick(dt);
   updateMissions(dt);
+  updateAction(dt);
+  introCamera(dt);
   updateGps();
   updateLook();
   tokens.forEach((m, i) => {
@@ -604,6 +517,7 @@ function setupWorld() {
   makeSurfaces();
   town();
   makeCars();
+  pickSights();
   makeTerrain();
   makeRoads();
   makeTrees();
@@ -618,6 +532,8 @@ function setupWorld() {
   makeHero();
   makeCops();
   makeMissions();
+  makePhone();
+  makeSights();
   makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {

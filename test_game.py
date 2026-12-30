@@ -156,7 +156,7 @@ with sync_playwright() as pw:
                 for(let n=0;n<200&&stars;n++)updatePolice(.02)
                 if(stars||s.money!==15)throw Error('Fine '+s.money)
                 if(officer.off||!inside(officer.x,officer.z)||blocked(officer.x,officer.z))throw Error('Officer')
-                stars=1
+                stars=1;copDue=0 // The clock stands still here, so skip the wait for the patrol.
                 for(let n=0;n<600&&stars;n++){
                     if(cops[0].on)Object.assign(cops[0],{x:s.x+100,z:s.y})
                     updatePolice(.02)
@@ -187,8 +187,61 @@ with sync_playwright() as pw:
                 s.foot=false;s.car=true
                 for(let i=0;i<5;i++)islandKey('j')
                 if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
+                s.car=false
+                // No building or parked car stands on the asphalt.
+                for(const [x,z,w,d] of obstacles)for(const a of [-1,0,1])for(const b of [-1,0,1])
+                    if(offRoad(x+a*w,z+b*d)<3)throw Error('On the road: '+x+' '+z)
+                // Jumping lifts the player and lands again.
+                s.foot=true;[s.x,s.y]=[754,270];keys={}
+                jump()
+                let high=0
+                for(let i=0;i<80;i++){updateHop(.02);high=Math.max(high,hop)}
+                if(high<.6||hop)throw Error('Jump '+high)
+                // Walk in through the shop door and buy something.
+                ;[s.x,s.y]=[shop.x,shop.z+8]
+                go(shop.x,shop.z+3)
+                for(let i=0;i<600&&route.length;i++)update(.03)
+                if(!inShop()||!shopUse())throw Error('Shop door '+s.x+' '+s.y)
+                s.money=5;shopKey('3')
+                if(s.money!==1||s.ammo!==10)throw Error('Shop')
+                shopKey('3')
+                if(s.money!==1)throw Error('Credit')
+                shopKey('e')
+                // Every gadget and place can be reached; a potato stalls the patrol.
+                for(const {at} of [...Object.values(gadgets),...sights]){
+                    ;[s.x,s.y]=[at[0],at[1]+9]
+                    if(!inside(...at)||offRoad(...at)<5)throw Error('Place '+at)
+                }
+                for(const {at} of Object.values(gadgets)){;[s.x,s.y]=at;updateGadgets(.02)}
+                if(s.arms.length!==3)throw Error('Gadgets')
+                ;[s.x,s.y]=[754,270];camYaw=0;armed='potato'
+                Object.assign(cops[0],{on:true,stall:0});cops[0].car.position.set(754,ground(754,262),262)
+                fireGadget()
+                for(let i=0;i<60;i++)updateGadgets(.02)
+                if(!(cops[0].stall>clock))throw Error('Potato')
+                clearPolice();armed=null
+                // A punch makes a bystander stumble, never the officer.
+                const one=people.find(p=>p!==officer&&!p.off)
+                camYaw=0;one.g.position.set(s.x,0,s.y-1);clock+=1;punch()
+                if(!one.push||!stars)throw Error('Punch')
+                clearPolice();one.push=null
+                // Each vehicle drives off and is saved with its kind.
+                for(const kind of Object.keys(fleet)){
+                    const car=parked.find(c=>c.userData.look[2]===kind)
+                    s.foot=true;[s.x,s.y]=[car.position.x,car.position.z]
+                    takeCar({car,x:s.x,z:s.y,kind:'parked'})
+                    if(s.carLook[2]!==kind||!s.car)throw Error('Vehicle '+kind)
+                    ride.air=0
+                    for(let i=0;i<150;i++)driveCar(0,1,.02)
+                    if(velocity<6)throw Error('Slow '+kind+' '+velocity)
+                    velocity=0;leaveCar();clearPolice()
+                }
+                // The opening scene can be skipped and leaves the story running.
                 newGame()
-                if(s.tune||s.repairs)throw Error('Reset')
+                ;{const spot=giverSpot(),plan=storyDrives[0];[s.x,s.y]=spot;startStory();openMission(spot,plan);introCamera(1);skipIntro()}
+                if(intro||!drive)throw Error('Opening')
+                newGame()
+                if(s.tune||s.repairs||s.arms.length||s.ammo)throw Error('Reset')
                 s=real;s.carLook=null;s.x=754;s.y=270
             }""")
         result = page.evaluate("""() => {
@@ -212,7 +265,7 @@ with sync_playwright() as pw:
         page.reload()
         if "disable" not in mode:
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
-            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 8, plates
+            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 18, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         assert not errors, errors
         print("OK", mode)

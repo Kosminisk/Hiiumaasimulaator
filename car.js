@@ -388,16 +388,17 @@ function makeCars() {
   for (const [colour, plate, x, z, a] of [
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
     [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
-    [0xb4b9bd, "320 HEL", 977, 483.5, 1.9],
+    [0xb4b9bd, "320 HEL", ...clearSpot(980, 484, 6, 2.5), 1.9],
   ]) {
     if (mine !== plate) parkCar(e36(colour, plate), x, z, a);
   }
+  placeFleet(mine);
   // A few cars keep to the right-hand lane of the main road.
   const path = smoothRoads[0],
     total = path.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0), 0);
   [0x20242b, 0xd8d6cc, 0xc7a01b].forEach((colour, i) => {
     const plate = ["777 EST", "101 KDL", "246 KPU"][i];
-    if (mine !== plate) traffic.push({ car: e36(colour, plate), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
+    if (mine !== plate) traffic.push({ car: vehicle([colour, plate, ["", "van", "sedan"][i]]), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
   });
 }
 function along(path, d) {
@@ -413,19 +414,20 @@ function along(path, d) {
 }
 function placeCar(car, x, z, heading, dt = 1) {
   // Tilt with the slope under the axles.
-  const fx = sin(heading),
-    fz = -cos(heading),
-    a = ground(x + fx * 1.35, z + fz * 1.35),
-    b = ground(x - fx * 1.35, z - fz * 1.35),
+  const base = car.userData.kit?.base || 2.7,
+    fx = (sin(heading) * base) / 2,
+    fz = (-cos(heading) * base) / 2,
+    a = ground(x + fx, z + fz),
+    b = ground(x - fx, z - fz),
     lift = offRoad(x, z) < 3.4 || paved(x, z) ? 0.075 : 0.02;
   car.position.set(x, (a + b) / 2 + lift, z);
   car.rotation.order = "YXZ";
   car.rotation.y = -heading;
-  car.rotation.x += (Math.atan2(a - b, 2.7) - car.rotation.x) * Math.min(1, dt * 8);
+  car.rotation.x += (Math.atan2(a - b, base) - car.rotation.x) * Math.min(1, dt * 8);
 }
 function turnWheels(car, travel, angle) {
   for (const { steer, wheel } of car.userData.wheels) {
-    wheel.rotation.x -= travel / 0.31;
+    wheel.rotation.x -= travel / (car.userData.kit?.wheel || 0.31);
     if (steer) steer.rotation.y = -angle;
   }
 }
@@ -467,18 +469,79 @@ function leaveCar() {
   }
   save();
 }
+// Sideways speed of the car, its height above the ground and what the tyres are doing.
+const ride = { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0 };
 function driveCar(turn, gas, dt) {
-  // Slow build-up, strong brakes, and grass that eats speed.
-  const rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
-    limit = ((keys.shift ? 50 : 34) + 2 * (s.tune || 0)) * (rough ? 0.42 : 1),
-    aim = gas > 0 ? limit : gas < 0 ? (velocity > 0.5 ? 0 : -8) : 0,
-    rate = gas < 0 && velocity > 0.5 ? 2.6 : gas ? (rough && velocity > limit ? 2.4 : 0.55) : 0.4;
-  velocity += (aim - velocity) * (1 - Math.exp(-dt * rate));
-  if (Math.abs(velocity) < 0.05) velocity = 0;
-  steerNow += (turn - steerNow) * Math.min(1, dt * 6);
-  if (keys[" "]) velocity *= Math.exp(-dt * 5);
-  const grip = Math.min(1, Math.abs(velocity) / 7) / (1 + Math.abs(velocity) * 0.028);
-  yaw += steerNow * Math.sign(velocity) * grip * 1.75 * dt;
+  // Forces along the car, then a turn that leaves some of the old direction as a slide.
+  if (ride.air > 0.12) return; // No grip in the air.
+  const kit = myCar.userData.kit || { top: 36, pull: 8, base: 2.7 },
+    rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
+    brake = keys[" "],
+    top = (kit.top * (keys.shift ? 1.39 : 1) + 2 * (s.tune || 0)) * (rough ? 0.62 * (kit.grip || 1) : 1),
+    speed = Math.abs(velocity),
+    pull = kit.pull * (keys.shift ? 1.3 : 1) + 0.6 * (s.tune || 0);
+  let force = 0;
+  if (gas > 0) force = velocity < 0 ? 15 : pull * Math.max(-0.6, 1 - (velocity / top) ** 2);
+  else if (gas < 0) force = velocity > 0.4 ? -15 : -5 * Math.max(0, 1 + velocity / 9);
+  // Rolling and air drag, weaker grip on grass.
+  if (!gas) force -= Math.sign(velocity) * Math.min(speed / dt, rough ? 3 : 1.4);
+  if (brake) force -= Math.sign(velocity) * Math.min(speed / dt, 9);
+  force *= rough ? 0.8 : 1;
+  ride.push += (force - ride.push) * Math.min(1, dt * 6);
+  velocity += force * dt;
+  if (!gas && Math.abs(velocity) < 0.08) velocity = 0;
+  // The wheels turn less at speed; the tyres can only hold a certain sideways pull.
+  steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
+  const wheel = (steerNow * (kit.bike ? 0.42 : 0.6)) / (1 + speed * 0.045),
+    hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
+  let rate = (velocity / kit.base) * Math.tan(wheel);
+  if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
+  const d = rate * dt, v = velocity;
+  yaw += d;
+  velocity = v * cos(d) + ride.side * sin(d);
+  ride.side = ride.side * cos(d) - v * sin(d);
+  const grip = brake ? 1.3 : rough ? 4 : kit.bike ? 11 : gas > 0 && keys.shift ? 4.6 : 7.5;
+  ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
+  ride.side *= Math.exp(-dt * grip);
+  if (Math.abs(ride.side) < 0.02) ride.side = 0;
+}
+const puffs = [];
+function tyreSmoke(dt) {
+  if (!puffs.length)
+    for (let i = 0; i < 16; i++) {
+      const m = model(scene, round, new T.MeshBasicMaterial({ color: 0xc9c6bf, transparent: true, depthWrite: false }), 0, 0, 0);
+      m.visible = false;
+      puffs.push({ m, age: 9 });
+    }
+  const sliding = s.car && !myCar.userData.kit?.bike && ride.air < 0.05 && Math.abs(ride.side) > 2.6;
+  for (const p of puffs) {
+    p.age += dt;
+    if (sliding && p.age > 0.9 && Math.random() < dt * 5) {
+      const f = Math.random() < 0.5 ? -0.7 : 0.7, x = s.x - sin(yaw) * 1.3 + cos(yaw) * f, z = s.y + cos(yaw) * 1.3 + sin(yaw) * f;
+      p.m.position.set(x, ground(x, z) + 0.2, z);
+      p.age = 0;
+    }
+    p.m.visible = p.age < 0.9;
+    p.m.position.y += dt * 0.7;
+    p.m.scale.setScalar(0.2 + p.age * 0.9);
+    p.m.material.opacity = Math.max(0, 0.32 - p.age * 0.36);
+  }
+}
+function carHeight(dt) {
+  // Follow the ground, and fly when it drops away faster than the car can fall.
+  const floor = ground(s.x, s.y) + rampHeight(s.x, s.y, yaw);
+  if (ride.y === null || Math.abs(ride.y - floor) > 9) Object.assign(ride, { y: floor, vy: 0, air: 0 });
+  const step = Math.max(dt, 0.001), fly = ride.y + ride.vy * dt - 7 * dt * dt;
+  if (fly > floor + 0.03) {
+    ride.vy -= 14 * dt;
+    ride.y = fly;
+  } else {
+    if (ride.air > 0.35) ride.push = -14; // The nose dips on landing.
+    ride.vy = Math.max(-9, Math.min(8, (floor - ride.y) / step));
+    ride.y = floor;
+  }
+  ride.air = ride.y - floor;
+  return ride.y - ground(s.x, s.y);
 }
 function engineSound() {
   if (!s.car) {
@@ -506,7 +569,7 @@ function engineSound() {
     const v = Math.abs(velocity) / 10,
       rev = 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72;
     for (const [o, k] of engine.notes)
-      o.frequency.setTargetAtTime((52 + rev * 120) * k, audioCtx.currentTime, 0.05);
+      o.frequency.setTargetAtTime((52 + rev * 120) * k * (myCar.userData.kit?.tone || 1), audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
     engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}
@@ -520,10 +583,28 @@ function updateCars(dt) {
     placeCar(myCar, s.x, s.y, yaw, dt);
     turnWheels(myCar, moved, steerNow * 0.5);
     // Body roll in corners.
-    const lean = steerNow * Math.min(1, Math.abs(velocity) / 25) * 0.045;
-    myCar.userData.shell.rotation.z += (lean - myCar.userData.shell.rotation.z) * Math.min(1, dt * 5);
+    const shell = myCar.userData.shell,
+      lean = steerNow * Math.min(1, Math.abs(velocity) / 22) * 0.06 - ride.side * 0.008;
+    shell.rotation.z += (lean - shell.rotation.z) * Math.min(1, dt * 5);
+    shell.rotation.x += (ride.push * 0.0032 - shell.rotation.x) * Math.min(1, dt * 5);
+    const lift = carHeight(dt);
+    myCar.position.y += lift;
+    const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : lift > 0.02 ? 0.21 : 0;
+    ride.pitch += (slope - ride.pitch) * Math.min(1, dt * 7);
+    myCar.rotation.x += ride.pitch * Math.min(1, dt * 8);
+    // Two-wheelers lean into the corner instead.
+    if (myCar.userData.kit?.bike) {
+      shell.rotation.z = shell.rotation.x = 0;
+      myCar.rotation.z += (-(ride.lean || 0) - myCar.rotation.z) * Math.min(1, dt * 7);
+    }
     s.carAt = [s.x, s.y, yaw];
-  } else placeCar(myCar, ...s.carAt, dt);
+  } else {
+    placeCar(myCar, ...s.carAt, dt);
+    myCar.rotation.z = myCar.userData.kit?.bike ? 0.15 : 0;
+    ride.y = null;
+    ride.side = 0;
+  }
+  tyreSmoke(dt);
   lastSpot = [s.x, s.y];
   myCar.visible = s.car || dist(s.carAt[0], s.carAt[1]) < 260;
   for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200;
@@ -537,7 +618,7 @@ function updateCars(dt) {
         v = Math.abs((a - px) * dz - (b - pz) * dx);
       return u > 0 && u < 13 && v < 2.4;
     };
-    const stop = ahead(s.x, s.y) || (!s.car && ahead(s.carAt[0], s.carAt[1]));
+    const stop = t.stall > clock || ahead(s.x, s.y) || (!s.car && ahead(s.carAt[0], s.carAt[1]));
     t.speed += ((stop ? 0 : 15) - t.speed) * Math.min(1, dt * (stop ? 4 : 0.7));
     t.at += t.speed * t.way * dt;
     if (t.at < 12 || t.at > t.total - 12) {

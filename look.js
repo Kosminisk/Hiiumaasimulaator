@@ -1108,6 +1108,7 @@ function makeTrees() {
       if (
         near < 19 ||
         paved(x, z) ||
+        clearing(x, z) ||
         obstacles.some(
           ([a, b, w, d]) => Math.abs(a - x) < w + 3 && Math.abs(b - z) < d + 3,
         )

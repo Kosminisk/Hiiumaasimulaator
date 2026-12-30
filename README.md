@@ -13,14 +13,16 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | W ja S | Edasi ja tagasi |
 | A ja D | Pööra vasakule ja paremale |
 | Shift | Jookse, vänta kiiremini või anna täisgaasi |
-| G | Istu autosse, välju autost või astu ratta seljast maha |
+| G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
-| E | Räägi, kasuta talli või anna joodikule euro |
+| E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
 | V | Märgi teeabi väljakutse kaardile |
 | J | Täiusta seisva auto mootorit 30 € eest, kuni neli korda |
-| Tühik | Pidurda autoga |
+| Tühik | Hüppa. Autos on see käsipidur, millega saab külglibisemisse |
+| L | Võta leitud relv välja või pane ära |
+| Z või klõps | Lase relvaga, tühja käega löö rusikaga |
 | F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
-| N | Alusta lugu rohelises ringis |
+| N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
 | P | Ava telefon ja vali töö klahvidega 1–4 |
 | M | Ava saarekaart. Klõps märgib sihi, rull suumib |
 | R ja X | Sõida sihini automaatselt või peatu |
@@ -38,9 +40,13 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 - **Läänetuule järel.** Viimases loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
-- **Lood.** Seitse autoga sõidetavat lugu algavad rohelistest ringidest. Iga lugu avab järgmise.
+- **Lood.** Seitse autoga sõidetavat lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Iga lugu avab järgmise.
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
 - **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad trahvi.
+- **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Igaüks sõidab erinevalt.
+- **Selver.** Kõnni uksest sisse ja vajuta E. Kohuke ja kohv annavad kiirenduse, kartulid on kartulipüssile ja parkimiskell võtab maha ühe politseitähe.
+- **Relvad.** Ragulka, kartulipüss ja veepüstol on kaardil märgiga ✦. Kartul summutis peatab ka politseiauto. Keegi viga ei saa, aga politsei võib tulla.
+- **Erilised kohad.** Metsareiv, jaanilõke, suitsusaun, laevavrakk ja Hiiumaa silt. Iga leid annab 5 €. Pruunid täpid kaardil on hüpperambid.
 - **Raha.** Eurosid saab lugudest, tööotstest ja kristallidest. Vello, Kalju ja Uudo Selveri ees küsivad neid sinult.
 - **Sprint.** Neli väravat Heltermaani. Rekord salvestub.
 

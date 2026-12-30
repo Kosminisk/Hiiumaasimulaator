@@ -235,7 +235,7 @@ function setupVehicles() {
   });
   contact(v.car, 2.1, 4.6, 0.8);
   const ownSurf = s.carLook?.[1] === surfPlate;
-  myCar = ownSurf ? v.car : e36(...(s.carLook || [0x8c0b14, "036 HIU"]));
+  myCar = ownSurf ? v.car : vehicle(s.carLook || [0x8c0b14, "036 HIU"]);
   // Restore Joonas's car as well after loading a save with a borrowed car.
   if (s.carLook && s.carLook[1] !== "036 HIU")
     parkCar(e36(0x8c0b14, "036 HIU"), ...carStart);

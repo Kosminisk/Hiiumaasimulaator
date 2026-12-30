@@ -36,7 +36,11 @@ Read both sides and keep the intent of both. Never take a whole file from one si
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
-| `car.js` | Source: BMW E36 model, driving, traffic, engine sound |
+| `car.js` | Source: BMW E36 model, driving physics, traffic, engine sound |
+| `fleet.js` | Source: the other cars, scooters and motorcycles, and how the player sits on anything rideable |
+| `sculpt.js` | Source: bodies of people and horses, made of capsules that melt into one skin |
+| `action.js` | Source: jump, Selver shop, toy weapons, punching, special places, ramps, mission opening scenes |
+| `phone.js` | Source: phone in the hand and its screen |
 | `missions.js` | Source: story missions and side jobs. Data only |
 | `play.js` | Source: walking, taking cars, police, mission logic, GPS, phone |
 | `hud.js` | Source: screen texts, minimap, island map |
@@ -80,9 +84,11 @@ Search for these names, since line numbers move.
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
 | Cars | `e36`, `makeCars`, `driveCar`, `toggleCar` in `car.js` |
 | Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
+| Looks of people | `heroLook` in `play.js`, `bodyGeo` in `sculpt.js`, `giverLooks` in `action.js` |
+| Shop, weapons, places | `goods`, `gadgets`, `sights`, `clearSpot` in `action.js` |
 | Missions | `storyDrives`, `sideDrives` in `missions.js`; `startDrive`, `updateMissions` in `play.js` |
 | Journal campaign | `logbook` in `story.js`; `progress`, `mission`, `brief`, `validateAlbum` in `journal.js` |
-| Screen and map | `hud`, `prompts`, `drawPhone`, `paintMap`, `drawIsland` in `hud.js` |
+| Screen and map | `hud`, `prompts`, `paintMap`, `drawIsland` in `hud.js` |
 
 All files are packed into one script, so they share one set of names. Search all of them before you add a new top-level name.
 
@@ -91,11 +97,18 @@ All files are packed into one script, so they share one set of names. Search all
 Small steps are easiest to review. One mission, one building or one car per pull request is fine.
 
 - **A story mission:** add an object to the end of `storyDrives` in `missions.js`. The comment at the top of the file lists every step option. Never reorder the list, because saved games store how many are done. The test plays every mission by itself, checks that each target can be reached, and checks the pay.
-- **A side job:** add an entry to `sideDrives`, then a key for it in `phoneKey` and room for a row in `drawPhone`.
+- **A side job:** add an entry to `sideDrives`, then a key for it in `phoneKey` and an icon in `phoneApps` in `phone.js`.
 - **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them.
-- **A parked car:** add a row to the list in `makeCars`. Give it its own number plate.
+- **A vehicle:** add a row to `fleetSpots` in `fleet.js` with its own number plate, or a new kind to `fleet`. The test drives every kind and counts all vehicles.
+- **A shop item, weapon or special place:** add an entry to `goods`, `gadgets` or `sights` in `action.js`. Saved games store `sights` by index, so add new ones at the end. Positions go through `clearSpot`, which moves them off roads and buildings.
+- **A person's look:** pass `coat`, `legs`, `hair`, `beard`, `top` (`jacket`, `tee`, `tank`, `print`), `shorts`, `long`, `slim` or `glasses`. Reuse colours where you can, because each new combination takes time to build at startup.
 - **A spoken line:** write it as `Name • text`, give new speakers a voice in `cast` in `make_voices.py`, run `python3 make_voices.py`, then `python3 pack.py`. Lines without a clip stay silent.
-- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, Tab and 1–4. J and V are for the journal and its activities.
+- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, L, Z, Space, Tab and 1–4. J and V are for the journal and its activities.
+
+## Agreed limits
+
+- Weapons and fists stay playful: no blood, no injuries, and the officer Liida is never a target. Her character uses only her first name.
+- Characters are original. Reference pictures give clothing and proportions, not a real person's or another game's face.
 
 ## Keeping it fast
 
