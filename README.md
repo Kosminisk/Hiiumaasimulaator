@@ -1,14 +1,16 @@
 # Hiiumaa simulaator 3D
 
+**Katseversioon.** Siin on koos ilma, seadete, lennuki ja mootorpaatide muudatused. Ametliku mängu leiad [põhiharust](https://github.com/Kosminisk/Hiiumaasimulaator/tree/main).
+
 Avasta Hiiumaad ratta, hobuse või autoga. Alusta Kärdla Selveri juurest, päästa poe külmikud ja proovi Heltermaa sprinti. Autoga saad hüpata ka teeäärsetelt rampidelt.
 
-[Laadi alla brauserimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html) · [Windows x64](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe) · [Mängujuhend](docs/mangujuhend.md)
+[Laadi alla brauserimäng](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/codex/saareproov/Hiiumaa.html) · [Windows x64](https://github.com/Kosminisk/Hiiumaasimulaator/raw/refs/heads/codex/saareproov/Hiiumaa.exe) · [Mängujuhend](docs/mangujuhend.md)
 
 Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…**. Ava salvestatud `Hiiumaa.html` arvutis. Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
 ![Rattur Kärdla Selveri ees](docs/Hiiumaa.png)
 
-**Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **Tab** näitab teisi klahve.
+**Alustamiseks** liigu klahvidega **W A S D**, räägi **E**-ga ja istu autosse **G**-ga. **Esc** peatab mängu ja avab seaded. **Tab** näitab teisi klahve.
 
 **27 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
 
@@ -20,6 +22,10 @@ Brauseriversiooni jaoks tee lingil paremklõps ja vali **Salvesta link nimega…
 
 Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue katse.
 
+Kärdla lennurajalt saab **G**-ga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga käid merel võrke väljas.
+
 **M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 30 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
+
+**Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)

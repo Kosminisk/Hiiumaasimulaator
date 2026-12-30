@@ -23,6 +23,22 @@ with sync_playwright() as pw:
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        # The pause dialog owns the keyboard and leaves movement and game time alone.
+        page.keyboard.press("Escape")
+        assert page.evaluate("optionsPanel.open")
+        paused = page.evaluate("[clock,s.x,s.y,s.money]")
+        page.keyboard.press("w")
+        page.keyboard.press("2")
+        page.locator('[data-option="engine"] input').press("ArrowLeft")
+        assert page.evaluate("prefs.engine===.95 && audioLevels.engine===.95 && prefs.master===1")
+        assert page.evaluate("[clock,s.x,s.y,s.money]") == paused
+        assert page.evaluate("JSON.parse(localStorage.hiiuSettings).engine===.95")
+        page.locator("#options .reset").click()
+        assert page.evaluate("prefs.engine===.95")
+        page.locator("#options .reset").click()
+        assert page.evaluate("prefs.engine===1")
+        page.keyboard.press("Escape")
+        assert page.evaluate("!optionsPanel.open && !keys.w")
         if "disable" not in mode:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")
@@ -57,6 +73,19 @@ with sync_playwright() as pw:
             assert page.evaluate("!classicMode")
             page.wait_for_function("renderer.info.render.frame > 1")
             print("Draw stats", page.evaluate("renderer.info.render"))
+            # Manual weather must leave wet roads, then return to the forecast.
+            page.keyboard.press("y")
+            assert page.evaluate("() => {atmosphereTick(0);return rainAmount.value===1 && wetness.value===1}")
+            page.keyboard.press("y")
+            assert page.evaluate("() => {atmosphereTick(0);return !rainAmount.value && wetness.value>0.5}")
+            page.keyboard.press("y")
+            assert page.evaluate("""() => {
+                const t=s.islandSeconds
+                s.islandSeconds=82;atmosphereTick(0)
+                const rain=rainAmount.value
+                s.islandSeconds=t;wetness.value=0;atmosphereTick(0)
+                return rain>.95 && !renderer.getContext().getError()
+            }""")
             page.keyboard.press("m")
             assert page.evaluate("mapOpen")
             page.evaluate("""() => {
@@ -566,6 +595,7 @@ with sync_playwright() as pw:
                 const slot=traffic[0],borrowed=slot.car
                 takeCar({car:borrowed,x:borrowed.position.x,z:borrowed.position.z,kind:'traffic',extra:slot})
                 if(!pendingTraffic.has(slot))throw Error('Missing replacement')
+                if(pendingTraffic.get(slot)!==clock+25)throw Error('Traffic must use game time')
                 newGame()
                 if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
@@ -655,6 +685,93 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert len(result["gems"]) >= 5
         if "disable" not in mode:
+            page.evaluate("""() => {
+                const real=structuredClone(s),stop=text=>{throw Error('Craft '+text)}
+                const press=k=>onkeydown({key:k,repeat:false,preventDefault(){}})
+                const sim=(sec,held={},each)=>{for(let i=0;i<sec*60&&craft;i++){keys={...held,...each?.()};update(1/60);if(craft)craftTick(1/60)}keys={}}
+                const board=one=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=footing(one.x,one.z,11);press('g');if(craft!==one)stop('board '+one.kind)}
+                const plane=crafts[0]
+                if(crafts.length!==4)stop('count')
+                // Holding W alone must take off before the runway ends.
+                board(plane)
+                press('p');press('5')
+                if(phone || drive?.title!==sideDrives.dog.title)stop('phone app shortcut')
+                press('p');press('1')
+                if(drive || phone)stop('cancel phone job')
+                press('y')
+                if(prefs.weather!==1)stop('rain control')
+                press('y');press('y')
+                sim(6,{w:true})
+                if(craft!==plane||!craft.air)stop('take-off')
+                sim(4,{w:true,' ':true})
+                if(craft!==plane||craft.alt<25)stop('climb')
+                press('f1');craftTick(0)
+                const eye=camera.position.clone(),altitude=craft.alt
+                press(',')
+                if(!optionsPanel.open)stop('pause')
+                press('3')
+                const control=optionsPanel.querySelector('[data-option="distance"] input')
+                if(!control)stop('camera distance slider')
+                const previous=control.value
+                control.value=control.min;control.dispatchEvent(new Event('input'))
+                control.value=previous;control.dispatchEvent(new Event('input'))
+                if(eye.distanceTo(camera.position)>.001||craft.alt!==altitude)stop('moved camera on pause')
+                press('Escape');press('f1')
+                if(optionsPanel.open||firstPerson)stop('resume')
+                save()
+                const kept=JSON.parse(localStorage.hiiu1)
+                if(!dryGround(kept.x,kept.y)||blocked(kept.x,kept.y))stop('saved in the air')
+                stars=3;sim(16,{},()=>({a:true}))
+                if(stars||craft!==plane)stop('police in the air')
+                // Land from the sea, then stop on the runway and step out.
+                Object.assign(craft,{x:1000,z:246,heading:-pi/2,alt:45,speed:28,pitch:0,roll:0,vy:0,throttle:.4})
+                for(let i=0;i<3000&&craft?.air;i++){
+                    const far=craft.x-852,want=Math.max(.3,far*.36),over=craft.alt-ground(craft.x,craft.z)
+                    sim(1/60,{shift:over>want+1,' ':over<want-1,w:craft.speed<17,s:craft.speed>18.5||far<3})
+                }
+                if(craft!==plane)stop('landing')
+                sim(3,{},()=>({s:craft.speed>.5}));press('g')
+                if(craft||!s.foot||blocked(s.x,s.y))stop('step out')
+                // Mail: a parcel in the ring pays, a miss does not.
+                sendHome(plane);board(plane);press('e')
+                if(errand?.kind!=='mail'||errand.stops.length!==3)stop('mail')
+                Object.assign(craft,{air:9,alt:60,speed:25})
+                for(const step of [0,1,2]){
+                    const [x,z]=errand.stops[step].at,before=s.money
+                    Object.assign(craft,{x:x+60,z,alt:60});press('e');errand.fall.u=errand.fall.v=0
+                    for(let i=0;i<900&&errand.fall;i++)updateErrand(1/60)
+                    if(errand.step!==step||s.money!==before)stop('missed parcel')
+                    Object.assign(craft,{x,z});press('e');errand.fall.u=errand.fall.v=0
+                    for(let i=0;i<900&&errand.fall;i++)updateErrand(1/60)
+                    if(errand.step!==step+1||s.money!==before+15)stop('parcel')
+                }
+                sendHome(plane);sim(.1)
+                if(errand)stop('mail end')
+                // Jump: the canopy opens by itself and the plane goes home.
+                Object.assign(craft,{x:640,z:430,alt:110,air:9,speed:30});press('g')
+                if(craft?.kind!=='chute'||plane.x!==plane.start[0])stop('jump')
+                sim(60)
+                if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('chute landing')
+                // The sea and a hard landing cost a repair, never the player.
+                for(const place of [{x:900,z:200,alt:1},{x:829,z:246,alt:.2}]){
+                    const before=s.money
+                    board(plane);Object.assign(craft,{...place,air:9,speed:30,vy:-20,pitch:-.4});sim(.3,{shift:true})
+                    if(craft||s.money!==before-10||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
+                }
+                for(const boat of crafts.slice(1)){
+                    board(boat)
+                    for(const key of ['w','s','w']){sim(5,{[key]:true,d:true});if(!afloat(craft.x,craft.z))stop('boat on land')}
+                    sendHome(boat);press('e')
+                    if(errand?.stops.length!==4)stop('nets')
+                    for(const one of errand.stops){[craft.x,craft.z]=one.at;craft.speed=0;sim(2)}
+                    const before=s.money
+                    sendHome(boat);sim(.1)
+                    if(errand||s.money<=before)stop('catch')
+                    press('g')
+                    if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('step ashore')
+                }
+                s=real;keys={};until=0;banner=null
+            }""")
             # A borrowed car survives a reload, exists once, and the red one is not lost.
             page.evaluate("s.money=-10;s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()

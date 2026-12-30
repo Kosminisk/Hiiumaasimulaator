@@ -407,7 +407,6 @@ function resetCars() {
   const cars = [myCar, ...parked, ...traffic.map((t) => t.car)];
   const byPlate = new Map(cars.map((car) => [car.userData.look[1], car]));
   for (const car of [...parked]) unpark(car);
-  for (const timer of pendingTraffic.values()) clearTimeout(timer);
   pendingTraffic.clear();
   traffic.length = 0;
   for (const car of cars) {
@@ -667,12 +666,12 @@ function carHeight(dt) {
 }
 function engineSound() {
   const scooter = ridingScooter();
-  if (!s.car && !scooter) {
+  if (!s.car && !scooter && !craft?.tone) {
     engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
     return;
   }
   try {
-    audioCtx ??= new AudioContext();
+    if (!startAudio()) return;
     if (!engine) {
       const gain = audioCtx.createGain(),
         filter = audioCtx.createBiquadFilter(),
@@ -685,20 +684,21 @@ function engineSound() {
         });
       gain.gain.value = 0;
       filter.type = "lowpass";
-      filter.connect(gain).connect(audioCtx.destination);
+      filter.connect(gain).connect(audioGroups.engine);
       engine = { gain, filter, notes };
     }
     // Five gears: the note climbs, then drops on each change.
     const v = Math.abs(velocity) / 10,
-      rev = scooter ? Math.min(1, Math.abs(velocity) / scooter.speed) : 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72;
+      rev = craft ? 0.15 + craft.throttle * 0.85 : scooter ? Math.min(1, Math.abs(velocity) / scooter.speed) : 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72;
     for (const [o, k] of engine.notes)
-      o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
+      o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
     engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}
 }
 let lastSpot = null;
 function updateCars(dt) {
+  for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
   vehicleTick(dt);
   engineSound();

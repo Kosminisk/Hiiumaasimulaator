@@ -27,6 +27,7 @@
   </style>
   <canvas width="2880" height="1880" aria-label="Hiiumaa simulaator"></canvas>
   <!-- JOURNAL -->
+  <!-- SETTINGS -->
   <script>
     /* THREE */
   </script>
@@ -952,7 +953,8 @@
     } catch {}
     function save() {
       try {
-        localStorage.hiiu1 = JSON.stringify(s);
+        // At sea or in the air the last dry place is saved.
+        localStorage.hiiu1 = JSON.stringify(craft ? { ...s, x: craft.home[0], y: craft.home[1] } : s);
         return true;
       } catch { return false; }
     }
@@ -1178,10 +1180,12 @@
     function update(dt) {
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
+      if (craft) return steerCraft(dt);
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
-      const turn = u, gas = -v;
+      const turn = mapOpen || s.foot || s.ride ? u : u * prefs.steering * (prefs.invert ? -1 : 1),
+        gas = -v;
       if (!mapOpen) {
         if (turn || gas || keys[" "]) route = [];
         if (!route.length && s.car) {
@@ -1465,7 +1469,7 @@
       );
       box(1125, 714, 290, 1, "#57787c");
       [
-        "WASD / nooled   Liigu",
+        "WASD   Liigu      Esc   Seaded",
         "Klõps kaardil   Sõida kohale",
         "E   Suhtle     B   Ratas / ratsu",
       ].forEach((a, i) => txt(a, 1127, 754 + i * 33, 17, paper));
@@ -1489,7 +1493,8 @@
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
-      if (mapKey(e)) return;
+      if (optionsKey(e) || mapKey(e)) return;
+      if (renderer && craftKey(k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && k === "f1") {
         e.preventDefault();
@@ -1517,9 +1522,10 @@
       if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
       if (e.repeat) return;
+      if (k === "y" && renderer) cycleWeather();
       if (k === "q" && renderer) {
-        slowFrames = -1;
-        quality(!lite);
+        setQualityChoice(lite ? 1 : 2);
+        savePrefs();
         say(lite ? "Säästlik graafika" : "Detailne graafika");
       }
       if (renderer && k === "tab") {
@@ -1543,7 +1549,11 @@
         if (startStory()) openMission(spot, plan);
         else say("Mine kollase tärniga tegelase juurde. P avab telefoni.");
       }
-      if (k === "k") say(toggleVoice() ? "Hääled sees" : "Hääled väljas");
+      if (k === "k") {
+        prefs.voices = toggleVoice();
+        savePrefs();
+        say(prefs.voices ? "Hääled sees" : "Hääled väljas");
+      }
       if (k === "t") raceKey();
       if (race && ["e", " ", "b"].includes(k)) return;
       if (k === "m" || k === "escape") {
@@ -1625,11 +1635,13 @@
     setupWorld();
     if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
     if (!renderer) s.scooter = s.car = s.foot = false;
+    setupOptions();
     restorePrison();
     applyHelmet();
     let last = 0;
     function frame(ms) {
-      clock = ms / 1000;
+      if (optionsPanel.open) { requestAnimationFrame(frame); return; }
+      clock = Math.max(last, (ms - pausedMillis) / 1000);
       const dt = Math.min(0.1, clock - last);
       last = clock;
       if (mission() && !document.hidden && (!book.open || activeRound)) {

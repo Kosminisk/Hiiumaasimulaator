@@ -15,12 +15,13 @@ const landmarks = [
   { name: "Vaemla villavabrik", at: [858, 532], kind: "Vaatamisväärsus", icon: "⚙", note: "Vana vabrik, kus kedratakse lõnga" },
   { name: "Ristimägi", at: [664, 272], kind: "Vaatamisväärsus", icon: "✝", note: "Esmakordne tulija jätab siia risti" },
   { name: "Hiiumaa Eiffeli torn", at: [522, 330], kind: "Vaatamisväärsus", icon: "A", note: "Käsitsi ehitatud puidust torn Reigis" },
-  { name: "Kärdla lennujaam", at: [840, 256], kind: "Transport", icon: "✈", note: "Lennurada mere ääres" },
-  { name: "Orjaku sadam", at: [792, 654], kind: "Transport", icon: "⚓", note: "Jahid ja paadid Kassari lahes" },
+  { name: "Kärdla lennujaam", at: [840, 256], kind: "Transport", icon: "✈", note: "Lennuk ootab rajal. Astu ligi ja vajuta G" },
+  { name: "Orjaku sadam", at: [792, 654], kind: "Transport", icon: "⚓", note: "Jahid ja mootorpaat, millega saab merele" },
   { name: "Viskoosa", at: [462, 262], kind: "Vaatamisväärsus", icon: "⌂", note: "Vana kivist tehasehoone Kõrgessaares" },
 ];
 const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]];
 const runway = [829, 246, 28, 4.5]; // Middle and half size.
+const piers = []; // Middle, direction and half length, so that boats keep clear.
 const jailhouse = [812, 384]; // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
 const flatSpots = [...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
@@ -150,7 +151,7 @@ function makeVillages() {
     obstacles.push([x, z, 3.6, 3.6]);
   }
   {
-    // Airport: runway with markings, terminal, wind sock and a small aeroplane.
+    // Airport: runway with markings and terminal. The aeroplane is in craft.js.
     const [rx, rz, w, d] = runway;
     flat(rx, rz, w, d, 0, mat(0x3c3f42));
     for (let i = -5; i <= 5; i++) flat(rx + i * 4.6, rz, 1.1, 0.12, 0, mat(0xecebe4), 0.07);
@@ -158,29 +159,6 @@ function makeVillages() {
     const [x, z] = put(lennujaam, 6.5, 3);
     hall(x, z, 11, 4.8, 3.1, 0xdfe5e8, "metal", 0x3e5c74, "metal");
     board(x, 4, z + 3, 7, 0.8, lettering("KÄRDLA LENNUJAAM", "#1c3f63"), 0.35);
-    const plane = new T.Group();
-    scene.add(plane);
-    plane.position.set(rx - 14, 0.1, rz - 0.4);
-    plane.rotation.y = -0.9;
-    const white = 0xf0f1ee, blue = 0x1d5fa8;
-    flesh(plane, sculpt("plane", 0.05, () => [
-      [white, [0, 1.35, -1.9], [0, 1.45, 0.4], 0.5, 0.62, 0.15],
-      [white, [0, 1.45, 0.4], [0, 1.75, 4.3], 0.6, 0.16, 0.2],
-      [0x15212b, [0, 1.95, -0.75], [0, 2.02, 0.35], 0.36, 0.4, 0.05],
-      [white, [-5, 2.32, -0.35], [5, 2.32, -0.35], 0.11, 0.11, 0.05, 6],
-      [white, [-1.7, 1.85, 4.2], [1.7, 1.85, 4.2], 0.07, 0.07, 0.05, 5],
-      [blue, [0, 1.85, 4.05], [0, 3.1, 4.65], 0.09, 0.06, 0.05, 5],
-      [blue, [-4.2, 2.32, -0.35], [-5.1, 2.32, -0.35], 0.12, 0.12, 0.01, 6],
-      [blue, [4.2, 2.32, -0.35], [5.1, 2.32, -0.35], 0.12, 0.12, 0.01, 6],
-    ])).material = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.35, clearcoat: 0.7 });
-    model(plane, cube, 0x1c1f22, 0, 1.35, -2.48, 0.12, 1.9, 0.05).rotation.z = 0.5;
-    for (const f of [-1, 1]) {
-      bone(plane, 0xb9bdc0, [f * 0.45, 1.1, -0.2], [f * 1.1, 0.32, -0.2], 0.05);
-      bone(plane, 0xb9bdc0, [f * 0.5, 1.1, -0.3], [f * 2.6, 2.28, -0.35], 0.04);
-      model(plane, round, 0x17181a, f * 1.15, 0.26, -0.2, 0.1, 0.27, 0.27);
-    }
-    model(plane, round, 0x17181a, 0, 0.24, -2, 0.09, 0.23, 0.23);
-    obstacles.push([rx - 14, rz - 0.4, 3.6, 3.4]);
   }
   {
     // Boats rest on the water by the pier of Orjaku.
@@ -197,6 +175,7 @@ function makeVillages() {
       pier.position.set((a + x) / 2, 0.12, (b + z) / 2);
       pier.rotation.y = -t;
       const long = Math.hypot(x - a, z - b) + 9;
+      piers.push([(a + x) / 2, (b + z) / 2, t, long / 2]);
       model(pier, cube, surfaces.planks, 0, 0, 0, long, 0.14, 1.7);
       for (let i = -3; i <= 3; i++) for (const f of [-0.75, 0.75]) bone(pier, 0x5b412c, [(i / 6) * long, -1.6, f], [(i / 6) * long, 0.5, f], 0.08);
       for (let i = 0; i < 3; i++) {

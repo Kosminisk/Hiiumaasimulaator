@@ -1,0 +1,112 @@
+<style>
+#options {
+  --ink:#101c29; --gold:#ffe184; --peach:#ff976e; --dim:#c2d1d6;
+  color:#fff9ed; border:none; margin:0; width:100vw; max-width:none;
+  height:100dvh; max-height:none; padding:0;
+  background:linear-gradient(90deg,rgba(8,21,32,.98),rgba(8,21,32,.94) 27%,rgba(9,24,34,.79) 43%,rgba(7,19,29,.1) 76%),
+    linear-gradient(0deg,#071421d9,transparent 45%,#02122045);
+  font:500 clamp(14px,1.14vw,20px)/1.3 "Segoe UI",system-ui,sans-serif;
+  user-select:none;
+}
+#options::backdrop {background:transparent}
+#options[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.4vh,30px);padding:4.7vh 5vw 3.8vh}
+#options button {cursor:pointer;color:inherit;font:inherit;border:0;background:none;padding:0}
+#options :focus-visible {outline:3px solid var(--gold);outline-offset:3px}
+#options header,#options footer,#options nav,#options .brand,#options .row,#options .adjust,#options .keytips {display:flex;align-items:center}
+#options header,#options footer,#options .row {justify-content:space-between}
+#options .brand {gap:13px;font-size:.81em;font-weight:800;letter-spacing:.21em}
+#options .brand span {font-weight:600;letter-spacing:.13em;color:var(--dim);border-left:1px solid #ffffff50;padding-left:17px}
+#options .brand svg {width:3.3em;height:3.3em}
+#options .resume {background:var(--gold);color:var(--ink);font-weight:800;padding:.76em 1.45em;border-radius:4px;box-shadow:0 6px 26px #01101c29}
+#options .resume:hover {background:#fff1b7}
+#options .resume b {margin-left:1em;font-size:1.15em}
+#options main {display:flex;flex-direction:column;justify-content:center;min-height:0;width:min(47vw,780px);min-width:min(495px,90vw)}
+#options h1 {font:italic 1000 clamp(42px,min(7.7vw,10vh),122px)/1 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.052em;margin:0 0 .24em -.035em;text-transform:uppercase}
+#options h1 span {color:var(--peach)}
+#options nav {gap:2em;border-bottom:1px solid #d5faff45;margin-bottom:1em}
+#options nav button {display:flex;align-items:center;gap:.45em;font-size:1.03em;padding:.6em 0 .8em;color:var(--dim);font-weight:700;position:relative}
+#options nav svg {width:1.24em;height:1.24em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#options nav button[aria-pressed=true],#options nav button:hover {color:var(--gold)}
+#options nav button[aria-pressed=true]::after {content:"";position:absolute;inset:auto 0 -2px;height:4px;background:linear-gradient(90deg,var(--gold),var(--peach))}
+#options .choices {display:grid;gap:4px;overflow:auto;scrollbar-color:#ffc278 #122834;min-height:0;overscroll-behavior:contain}
+#options .row {min-height:clamp(41px,6.15vh,70px);border-radius:4px;padding:0 .9em 0 1.15em;background:#142c3dbf;gap:.6em;cursor:pointer;font-weight:600}
+#options .row.selected {background:#fff7e6;color:var(--ink);box-shadow:inset 5px 0 var(--peach)}
+#options .row.locked {opacity:.55;cursor:default}
+#options .adjust {gap:.6em;justify-content:flex-end;color:var(--gold)}
+#options .selected .adjust {color:#95411f}
+#options .adjust button {min-width:1.8em;height:1.8em;font-size:1.16em;font-weight:800;border-radius:4px}
+#options .adjust button:hover {background:#a991762f}
+#options button.value {font-size:.96em;min-width:7.3em;font-weight:700}
+#options .adjust input {width:clamp(88px,11vw,195px);height:22px;cursor:pointer;accent-color:var(--gold);margin:0}
+#options .selected input {accent-color:#c0552a}
+#options output {font-size:.93em;font-weight:700;min-width:3.35em;text-align:right;font-variant-numeric:tabular-nums}
+#options .switch {width:2.55em;height:1.35em!important;background:#75868d!important;border-radius:2em!important;position:relative;font-size:1em!important}
+#options .switch::after {content:"";position:absolute;inset:.19em auto auto .2em;width:.97em;height:.97em;border-radius:50%;background:white}
+#options .switch[aria-checked=true] {background:var(--gold)!important}
+#options .switch[aria-checked=true]::after {left:1.38em;background:var(--ink)}
+#options .selected .switch[aria-checked=true] {background:#ff9968!important}
+#options aside {position:absolute;right:5vw;bottom:15vh;width:min(29vw,420px);text-shadow:0 2px 6px #000;line-height:1.45}
+#options aside strong {display:block;font-weight:800;font-size:1.35em;margin-bottom:.3em;color:var(--gold)}
+#options footer {padding-top:1.2em;border-top:1px solid #fff4;font-size:.89em;font-weight:600}
+#options .keytips {gap:1.7em}
+#options kbd {font:700 .95em system-ui;border:1px solid #ffeecd8c;border-radius:4px;padding:.1em .43em;margin-right:.45em;color:#fff4d8}
+#options .reset {color:var(--dim);padding:.5em 0}
+#options .reset:hover {color:var(--gold)}
+#options .note {font-size:.91em;color:#ffe4a3}
+@media(max-width:850px),(max-height:600px){
+ #options[open]{gap:9px;padding:3vh 4vw;background:linear-gradient(90deg,#091c2bf7,#0b2233eb 55%,#0b1c2a94)}
+ #options main{width:min(610px,92vw);min-width:0;justify-content:flex-start}
+ #options aside,#options .keytips,#options .brand span{display:none}
+ #options h1{font-size:clamp(30px,7vh,54px);margin-bottom:0}
+ #options .row{min-height:41px;padding:0 .6em}
+ #options .resume{padding:.51em .9em}
+ #options nav{gap:1.2em;margin-bottom:8px}
+ #options footer{padding-top:.2em}
+ #options .brand svg{width:2.7em;height:2.7em}
+}
+@media(max-width:490px){
+ #options nav{justify-content:space-between;gap:.3em}
+ #options nav button{font-size:.93em}
+ #options .adjust{gap:.15em}
+ #options .row{font-size:.94em;min-height:48px}
+ #options .note{max-width:48%;text-align:right}
+ #options .resume b{margin-left:.3em}
+ #options[open]{background:#091c2bef}
+ #options aside{display:block;position:static;width:auto;min-height:4.6em;font-size:.92em;grid-row:3}
+ #options[open]{grid-template-rows:auto minmax(0,1fr) auto auto}
+}
+@media(max-height:460px){
+ #options h1,#options aside{display:none}
+ #options[open]{grid-template-rows:auto minmax(0,1fr) auto}
+ #options nav button{padding:.25em 0 .45em}
+}
+</style>
+<dialog id="options" aria-label="Mängu seaded">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <defs><linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#ffe799"/><stop offset="1" stop-color="#ff745b"/></linearGradient></defs>
+        <path fill="url(#sunset)" d="M2 29a22 22 0 1 1 44 0H2zm1 3h42l-2 4H5zm5 7h32l-4 3H12z"/>
+        <path fill="#0b1e2c" d="M17 33l4-16h6l4 16zm2-18v-2l5-4 5 4v2zm2 0h2v4h-2zm4 0h2v4h-2z"/>
+        <path d="M20 24h8" stroke="#ffe8b7" stroke-width="2.6"/>
+      </svg>
+      HIIUMAA <span>MÄNG PAUSIL</span>
+    </div>
+    <button class="resume">Jätka mängu <b aria-hidden="true">▶</b></button>
+  </header>
+  <main>
+    <h1>Seaded<span>.</span></h1>
+    <nav aria-label="Seadete rühmad">
+      <button><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M7 21h10"/></svg>Graafika</button>
+      <button><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>Heli</button>
+      <button><svg viewBox="0 0 24 24"><path d="M8 6h8c4 0 5 4 6 11q0 5-6-1H8q-6 6-6 1C3 10 4 6 8 6Z M6 11h4m-2-2v4m7-2h.3m2-2h.3"/></svg>Juhtimine</button>
+    </nav>
+    <div class="choices"></div>
+  </main>
+  <aside><strong></strong><div></div></aside>
+  <footer>
+    <button class="reset">↺ &nbsp; Taasta algseaded</button>
+    <div class="note" role="status"></div>
+    <div class="keytips"><span><kbd>↑ ↓</kbd>Vali</span><span><kbd>← →</kbd>Muuda</span><span><kbd>Esc</kbd>Jätka</span></div>
+  </footer>
+</dialog>
