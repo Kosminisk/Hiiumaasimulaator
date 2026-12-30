@@ -902,6 +902,7 @@
       seen: [],
       distance: 0,
       money: 3,
+      garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
       carAt: [773.6, 247.8, Math.PI],
@@ -990,6 +991,7 @@
       } else if (i === 3 && s.car) {
         say("Aadu • Autoga talli ei tule!");
       } else if (i === 3) {
+        s.scooter = false;
         s.ride = !s.ride;
         say(s.ride ? "Aadu • Hoia lakast kinni!" : "Aadu • Head väntamist!");
       } else
@@ -1123,8 +1125,9 @@
         const turn = u,
           gas = -v;
         if (turn || gas) route = [];
-        if (!route.length && s.car) {
-          driveCar(turn, gas, dt);
+        if (!route.length && (s.car || ridingScooter())) {
+          if (s.car) driveCar(turn, gas, dt);
+          else driveScooter(turn, gas, dt);
           u = Math.sin(yaw) * velocity;
           v = -Math.cos(yaw) * velocity;
         } else if (!route.length) {
@@ -1164,6 +1167,7 @@
             : route.length
               ? s.foot
                 ? 9
+                : ridingScooter() ? ridingScooter().speed
                 : clock < boost
                 ? 36
                 : s.ride
@@ -1196,7 +1200,7 @@
       s.distance += step;
       spin += step * 1.45;
       collect();
-      if (s.stage === 3 && !s.ride && !s.car && !s.foot) {
+      if (s.stage === 3 && !s.ride && !s.car && !s.foot && !s.scooter) {
         s.power = Math.min(100, s.power + step / 8);
         if (s.power >= 100) {
           s.stage = 4;
@@ -1425,6 +1429,11 @@
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
+      if (renderer && (shopping || k === "o" || k === "l")) {
+        e.preventDefault();
+        if (!e.repeat) scooterKey(k);
+        return;
+      }
       if (!e.repeat && k === "f9" && renderer && !drive && !race) {
         classicMode = !classicMode;
         phone = false;
@@ -1461,15 +1470,15 @@
       if (k === "c") wide = !wide;
       if (k === "r") navigate();
       if (k === "f") fullscreen();
-      if (k === "g") toggleCar();
+      if (k === "g") s.scooter ? scooterKey("l") : toggleCar();
       if (k === "h") bell();
       if (k === "x") route = [];
 
       if (k === "e" && roadside.near()) return;
-      if (k === "e" || (k === " " && !s.car)) act();
+      if (k === "e" || (k === " " && !s.car && !s.scooter)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");
-        else if (s.foot) mountBike();
+        else if (s.foot || s.scooter) mountBike();
         else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");
       }
@@ -1477,6 +1486,7 @@
     window.onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {
+      if (shopping) return;
       const r = canvas.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1440) / r.width,
         y = ((e.clientY - r.top) * 940) / r.height;
@@ -1526,8 +1536,8 @@
     };
     /* SCRIPTS */
     setupWorld();
-    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();}
-    if (!renderer) s.car = s.foot = false;
+    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();}
+    if (!renderer) s.scooter = s.car = s.foot = false;
     applyHelmet();
     let last = 0;
     function frame(ms) {

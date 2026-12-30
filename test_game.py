@@ -189,6 +189,37 @@ with sync_playwright() as pw:
                 if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
                 newGame()
                 if(s.tune||s.repairs)throw Error('Reset')
+                scooterKey('o')
+                if(!route.length)throw Error('Dealer GPS')
+                for(let n=0;route.length&&n<500;n++)update(.03)
+                scooterKey('o')
+                if(!shopping)throw Error('Dealer unreachable')
+                s.money=0
+                scooterKey('enter')
+                if(!shopping||s.garage.length)throw Error('Free scooter')
+                s.money=1000
+                for(const spec of scooters){
+                    selection=spec.style
+                    const before=s.money
+                    scooterKey('enter')
+                    if(ridingScooter()!==spec||s.money!==before-spec.price)throw Error(spec.name)
+                    scooterKey('o')
+                    scooterKey('enter')
+                    if(s.money!==before-spec.price)throw Error('Duplicate charge')
+                    scooterKey('o')
+                }
+                scooterKey('escape')
+                if(driveSave(s).garage.length!==5||driveSave(s).chosen!==4)throw Error('Garage backup')
+                s.stage=3;keys={w:true,shift:true};yaw=Math.PI
+                for(let i=0;i<20;i++)update(.03)
+                if(velocity<5||s.power)throw Error('Scooter throttle or dynamo')
+                keys={' ':true}
+                for(let i=0;i<20;i++)update(.03)
+                if(velocity)throw Error('Scooter brake')
+                keys={};scooterKey('l');scooterKey('l')
+                if(!ridingScooter())throw Error('Recall')
+                newGame()
+                if(s.garage.length||s.scooter)throw Error('Garage reset')
                 s=real;s.carLook=null;s.x=754;s.y=270
             }""")
         result = page.evaluate("""() => {

@@ -403,7 +403,7 @@ function makeTerrain() {
         smooth(5, 10, c) * smooth(3.9, 5.2, r) * (1 - forest[n] * 0.55);
       for (const [a, b, w, d] of obstacles)
         if (Math.abs(a - x) < w + 2 && Math.abs(b - z) < d + 2) grass = 0;
-      if (paved(x, z)) {
+      if (paved(x, z) || (Math.abs(x-dealer[0]) < 3.5 && Math.abs(z-dealer[1]+3) < 2.5)) {
         grass = 0;
         col = [0.23, 0.22, 0.2];
       }

@@ -29,6 +29,7 @@ Read both sides and keep the intent of both. Never take a whole file from one si
 | File | What it is |
 |---|---|
 | `game.html` | Source: data, rules, quest, input, 2D map |
+| `scooter.js`, `scooter-model.js` | Kärdla shop, garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and album mode switch |
 | `traffic.js` | Pedestrians and ferries |
 | `atmosphere.js` | Island clock, weather and night lighting |

@@ -203,6 +203,7 @@ function player() {
   model(bike, cube, navy, 0, 1.04, 0.17, 0.15, 0.06, 0.28);
   model(bike, cube, navy, 0, 1.24, -0.6, 0.78, 0.03, 0.03);
   model(bike, cube, scarlet, 0, 0.88, 0.32, 0.06, 0.07, 0.03);
+  pedalParts.push(...bike.children);
   for (let g of [bike, mount]) {
     const riding = g === mount,
       body = new T.Group();
@@ -276,9 +277,10 @@ function animatePlayer(dt) {
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (let [f, thigh, shin, foot] of pedals) {
-    const y = 0.48 + cos(spin) * f * 0.19,
-      z = sin(spin) * f * 0.19;
-    foot.position.set(0.12 * f, y, z);
+    const y = ridingScooter() ? 0.43 : 0.48 + cos(spin) * f * 0.19,
+      z = ridingScooter() ? -0.25 : sin(spin) * f * 0.19;
+    const legX = (ridingScooter() ? 0.185 : 0.12) * f;
+    foot.position.set(legX, y, z);
     let dy = y - 1.11,
       dz = z - 0.14,
       L = Math.hypot(dy, dz),
@@ -289,7 +291,7 @@ function animatePlayer(dt) {
       [thigh, 1.11, 0.14],
       [shin, y, z],
     ]) {
-      obj.position.set(0.12 * f, (ky + a) / 2, (kz + b) / 2);
+      obj.position.set(legX, (ky + a) / 2, (kz + b) / 2);
       obj.scale.set(0.068, Math.hypot(ky - a, kz - b), 0.105);
       obj.rotation.x = Math.atan2(kz - b, ky - a);
     }
@@ -446,6 +448,7 @@ function renderWorld(dt) {
   sun.target.position.set(sx, sy, sz);
   sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
   animatePlayer(dt);
+  animateScooters(dt);
   updateCars(dt);
   updatePeople(dt);
   trafficTick(dt);

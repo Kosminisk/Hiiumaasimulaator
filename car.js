@@ -481,7 +481,8 @@ function driveCar(turn, gas, dt) {
   yaw += steerNow * Math.sign(velocity) * grip * 1.75 * dt;
 }
 function engineSound() {
-  if (!s.car) {
+  const scooter = ridingScooter();
+  if (!s.car && !scooter) {
     engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
     return;
   }
@@ -504,9 +505,9 @@ function engineSound() {
     }
     // Five gears: the note climbs, then drops on each change.
     const v = Math.abs(velocity) / 10,
-      rev = 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72;
+      rev = scooter ? Math.min(1, Math.abs(velocity) / scooter.speed) : 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72;
     for (const [o, k] of engine.notes)
-      o.frequency.setTargetAtTime((52 + rev * 120) * k, audioCtx.currentTime, 0.05);
+      o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : 52 + rev * 120) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
     engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}

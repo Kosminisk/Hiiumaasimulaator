@@ -87,6 +87,7 @@ function mapMarks(k, turn = 0) {
   places.forEach(([x, z], i) => mark(x, z, 9, pinTone[i], pinSign[i], "#fffaf0"));
   if (!s.car) mark(s.carAt[0], s.carAt[1], 7, "#d8303a");
   if (!classicMode) roadside.map(mark);
+  mark(...dealer, 8, "#25c8af", "O");
   const start = !drive && giverSpot();
   if (start) mark(start[0], start[1], 10, ui.green, "!");
   const goal = wayGoal();
@@ -132,6 +133,7 @@ function hud() {
   const W = hudWidth, H = hudHeight;
   ctx.setTransform(2880 / W, 0, 0, 1880 / H, 0, 0);
   ctx.clearRect(0, 0, W, H);
+  if (shopping) return shopHud(W,H);
   // Goal, top left.
   const lines = taskLines();
   if (lines) {
@@ -152,7 +154,7 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race) {
-    shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "P  telefon     M  kaart     Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
   }
@@ -186,7 +188,8 @@ function hud() {
     shade("Aku " + Math.floor(s.power) + "%", mini.x, y - 30, 17, ui.cream);
   }
   shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", mini.x + mini.w + 18, H - 32, 17, ui.cream);
-  if (s.car) {
+  if (s.car || ridingScooter()) {
+    if (ridingScooter()) shade(ridingScooter().name, W-30, H-100, 19, ui.gold, "right");
     shade(Math.round(Math.abs(velocity) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
@@ -210,7 +213,9 @@ function hud() {
 }
 function prompts(W, H) {
   if (race || phone) return;
-  const b = nearBeggar(), n = nearest(), found = !s.car && nearCar(), spot = !drive && giverSpot(), rows = [];
+  const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
+  if (dist(...dealer)<=5) rows.push(["O", "Kärdla rolleripood"]);
+  if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
   if (found) rows.push(["G", found.kind === "own" || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : "Võta auto (politsei!)"]);
   if (b) rows.push(["E", "Anna 1 €: " + b.name]);
@@ -272,7 +277,7 @@ function phoneClick(px, py) {
   return true;
 }
 function drawKeys(W, H) {
-  const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
+  const keyList = [["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
   const w = 480, h = 62 + keyList.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
   keyList.forEach(([key, text], i) => {
@@ -385,6 +390,7 @@ function newGame() {
     }
   }
   resetSurfCar();
+  selection=0;
   s = state();
   roadside.reset();
   applyHelmet();

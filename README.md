@@ -16,9 +16,11 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | G | Istu autosse, välju autost või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli või anna joodikule euro |
+| O | Sõida rolleripoodi. Kohal vajuta uuesti O |
+| L | Võta valitud roller või astu maha |
 | V | Märgi teeabi väljakutse kaardile |
 | J | Täiusta seisva auto mootorit 30 € eest, kuni neli korda |
-| Tühik | Pidurda autoga |
+| Tühik | Pidurda auto või rolleriga |
 | F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
 | N | Alusta lugu rohelises ringis |
 | P | Ava telefon ja vali töö klahvidega 1–4 |
@@ -29,6 +31,20 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | F ja H | Täisekraan ja rattakell |
 | K | Lülita tegelaste hääled sisse või välja |
 | Tab | Näita klahve |
+
+## Kärdla rolleripood
+
+Vajuta **O** ja jõuad Selveri vastas asuvale müügiplatsile. Kui oled autos, välju G-ga. Vajuta kohapeal **O**, vaata pöörlevaid mudeleid nooltega **← →** ja osta **Enteriga**. Esc sulgeb poe. Varem ostetud rolleri saad poes tasuta uuesti valida. **L** toob valitud rolleri sinu juurde ja **B** vahetab selle jalgratta vastu.
+
+| Roller | Mänguraha | Tippkiirus mängus |
+| --- | ---: | ---: |
+| Aprilia SR 50 | 35 € | 65 km/h |
+| Yamaha Aerox 77BR | 85 € | 97 km/h |
+| Aprilia SR 77BR | 120 € | 108 km/h |
+| Piaggio Zip 88BR | 160 € | 115 km/h |
+| Aprilia SR 88BR | 210 € | 133 km/h |
+
+Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korraga all. Zip kiirendab kõige kiiremini, SR 88BR saavutab suurima tippkiiruse. Mudelid on inspireeritud päris rolleritest ja Big Racingu tuuningust. Kujundused, hinnad ja sõiduomadused on mängu jaoks välja mõeldud.
 
 ## Mida saarel teha
 
