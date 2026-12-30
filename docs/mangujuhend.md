@@ -19,7 +19,8 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
 | V | Märgi teeabi väljakutse kaardile |
-| J | Täiusta seisva auto mootorit 30 € eest, kuni neli korda |
+| J | Täiusta seisva auto mootorit garaažis, kuni neli korda (300, 900, 2400 ja 6000 €) |
+| 9 | Teeabi: tangi, kanister, puksiir ja remont |
 | O | Sõida rolleripoodi. Kohal vajuta uuesti O |
 | L | Võta valitud roller või astu maha |
 | Tühik | Hüppa. Autos on see käsipidur, millega saab külglibisemisse, rolleril pidur |
@@ -64,12 +65,12 @@ Selveri vastas on nii autode kui rollerite müügiplats. Autopoes kehtivad samad
 
 | Auto | Hind mängus |
 | --- | ---: |
-| Opel Omega | 95 € |
-| BMW E36 | 120 € |
-| Volkswagen Passat | 145 € |
-| BMW E46 | 280 € |
-| BMW E60 | 355 € |
-| BMW E92 | 440 € |
+| Opel Omega | 1200 € |
+| BMW E36 | 2400 € |
+| Volkswagen Passat | 3200 € |
+| BMW E46 | 7500 € |
+| BMW E60 | 12 000 € |
+| BMW E92 | 28 000 € |
 
 ## Kärdla rolleripood
 
@@ -79,13 +80,13 @@ Poevaates on müügiplatsile pargitud auto peidetud, et see ei varjaks rollerit.
 
 | Roller | Mänguraha | Tippkiirus mängus |
 | --- | ---: | ---: |
-| Aprilia SR 50 | 35 € | 65 km/h |
-| Yamaha Aerox 77BR | 85 € | 97 km/h |
-| Aprilia SR 77BR | 120 € | 108 km/h |
-| Piaggio Zip 88BR | 160 € | 115 km/h |
-| Aprilia SR 88BR | 210 € | 133 km/h |
+| Aprilia SR 50 | 350 € | 65 km/h |
+| Yamaha Aerox 77BR | 850 € | 97 km/h |
+| Aprilia SR 77BR | 1200 € | 108 km/h |
+| Piaggio Zip 88BR | 1600 € | 115 km/h |
+| Aprilia SR 88BR | 2100 € | 133 km/h |
 
-Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korraga all. Zip kiirendab kõige kiiremini, SR 88BR saavutab suurima tippkiiruse. Mudelid on inspireeritud päris rolleritest ja Big Racingu tuuningust. Kujundused, hinnad ja sõiduomadused on mängu jaoks välja mõeldud.
+Esimese rolleri raha teenid nelja teeabiotsaga. Hoia täisgaasiks W ja Shift korraga all. Zip kiirendab kõige kiiremini, SR 88BR saavutab suurima tippkiiruse. Mudelid on inspireeritud päris rolleritest ja Big Racingu tuuningust. Kujundused, hinnad ja sõiduomadused on mängu jaoks välja mõeldud.
 
 ## Lennuk, langevari ja paadid
 
@@ -105,8 +106,8 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 - **Õhkutõus.** Hoia W all ja vajuta umbes 50 km/h juures tühikut.
 - **Langevari.** Hüppa vähemalt 28 m kõrguselt maa või veepinna kohal. Ava vari tühikuga või oota automaatset avanemist.
 - **Kõpu tuletorn.** Redel on torni idaküljel. **G** haarab redelist, **W** ja **S** viivad üles ja alla ning **Shift** kiirendab. Rõdul kõnnid W, A ja D-ga ringi, S pöörab ümber, **E** võtab binokli (A ja D pööravad, W ja S suumivad), tühik hüppab langevarjuga ja redeli juures viib **G** tagasi alla.
-- **Maandumine.** Lähene merelt, võta gaas maha ja hoia kiirus veidi üle 50 km/h. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 10 €. Sinuga ei juhtu midagi.
-- **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 15 €, rõnga äär 9 € ja tagasi rajale jõudmine 12 €.
+- **Maandumine.** Lähene merelt, võta gaas maha ja hoia kiirus veidi üle 50 km/h. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 150 €. Sinuga ei juhtu midagi.
+- **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 45 €, rõnga äär 28 € ja tagasi rajale jõudmine 40 €.
 - **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **G**. Siis ulatud ka paati tagasi.
 - **Kaart ja politsei.** Lennukis ja paadis näitab suunamärk sihtkohta. Automaatne teekond töötab taas pärast väljumist. Õhuposti ja võrkude ajal saad kinnipidamisel trahvi ning töö jätkub.
 - **Politsei.** Patrull ei lenda ega uju. Kui püsid õhus või merel umbes veerand minutit, kaob jälitus.
@@ -117,12 +118,17 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 
 3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja praamid sõidavad merel. Ilm muutub ning kümne minutiga möödub saarel ööpäev. Öösel tasub vaadata Tahkuna majakat.
 
+- **Suurem saar.** Saar on 2,5 korda laiem ja pikem kui varem. Linnad ja sadamad on sama suured, aga nende vahel on pikem sõit. Vana salvestus kolib uuele saarele ise, ainult sprindi rekord algab otsast.
+- **Kruus ja metsarajad.** Sarve, Jausa ja Harju teed on kruusased ning läbi metsa viivad rajad, mis on kaardil katkendjoonega. Lahtisel pinnal libiseb auto rohkem kui asfaldil. Üle põldude võib samuti sõita.
+- **Sääretirp.** Kassarist lõunasse viib rada kitsale kruusaneemele.
+- **Viidad ja bussipeatused.** Ristmike siltidel on kaugus kilomeetrites. Heltermaal ootab praamijärjekorra väljak.
 - **Saarekaart.** Otsi küla, poodi või vaatamisväärsust. Kohakaart näitab pilti, kaugust ja kirjeldust. Nupp Juhised joonistab teekonna ning ütleb pöörded, kilomeetrid ja aja autoga, rattaga ja jalgsi. Pikema teekonna kõiki pöördeid näed vasakul juhiseid kerides. Alumisest nurgast saab satelliidivaate.
 - **Külad ja teed.** Kaardil on 19 küla oma päris kohas, Suuremõisa loss, Pühalepa kirik, Reigi puidust Eiffeli torn, Kärdla lennujaam ja Orjaku sadam. Kassarisse viib tee üle tammi.
-- **Vangla.** Kui politsei tabab sind kahe või kolme tähega, lähed Kärdla vanglasse. Pooleli ülesande ajal piirdub politsei trahviga. Oota aeg ära, maksa 1-ga 30 € kautsjonit või hoia E-d ja saagi trellid läbi. Põgenejat otsib politsei kahe tähega. Kui avad salvestuse vanglas, jätkub järelejäänud aeg. 2D-kaardil saad oodata või kautsjoni maksta.
-- **Metsloomad ja remont.** Maanteel võib põder või metskits üle tee joosta. Pidurda S-iga. Märg asfalt ja kruus vähendavad haardumist. Kokkupõrkel kaotab auto võimsust, raske avarii korral mootor seiskub. Kahju jääb numbrimärgi järgi meelde. Peatu, vajuta roolis **9** ja kinnita teeabi abil poldid õiges järjekorras. Remont on tasuta.
+- **Vangla.** Kui politsei tabab sind kahe või kolme tähega, lähed Kärdla vanglasse. Pooleli ülesande ajal piirdub politsei trahviga. Oota aeg ära, maksa 1-ga 250 € kautsjonit või hoia E-d ja saagi trellid läbi. Põgenejat otsib politsei kahe tähega. Kui avad salvestuse vanglas, jätkub järelejäänud aeg. 2D-kaardil saad oodata või kautsjoni maksta.
+- **Metsloomad ja remont.** Maanteel võib põder või metskits üle tee joosta. Pidurda S-iga. Märg asfalt ja kruus vähendavad haardumist. Kokkupõrkel kaotab auto võimsust, raske avarii korral mootor seiskub. Kahju jääb numbrimärgi järgi meelde. Kahju teeb ka kõva löök vastu seina või teist autot. Peatu, vajuta roolis **9** ja vali „Paranda ise“: kinnita poldid õiges järjekorras, siis jääb alles 25% kahju. See on tasuta. Lõpuni parandab auto Pompsude garaaž, hind sõltub autost ja kahjust.
+- **Kütus.** Riba kiiruse all näitab paaki. Täisgaas kulutab rohkem ja diisel vähem. Hiiu Kütuse tanklad on Kärdla, Luidja, Suuremõisa ja Emmaste juures. Peatu tankuri kõrval ja vajuta **9**, liiter maksab 1,80 €. Tühja paagiga mootor seiskub. Siis toob **9** kanistri (40 €) või puksiirib auto garaaži (150 €). Kui raha ei jätku, maksad nii palju, kui on. Jalgsi toob **9** sinu auto lähimale teele. Kaherattalised kütust ei vaja.
 - **Metsareiv.** Vaata DJ-puldi kõrvale, kus üks neoonprillides metskits tantsib muusika taktis.
-- **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja vajuta auto kõrval E. Kinnita poldid numbrite järjekorras. Juht maksab 35 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
+- **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja vajuta auto kõrval E. Kinnita poldid numbrite järjekorras. Juht maksab 90 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
 - **Läänetuule järel.** Seitsmendas loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
@@ -132,19 +138,19 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Kohvikutepäevad ja kalapüük.** 22. loos avad Keskväljakul kohviku. Järgmises loos mine Lehtma kai algusse jalgsi ja vajuta E. Haagi kala kahe täpse vajutusega, kui liikuv joon on rohelises alas. Kalale saad minna ka kohe telefonist.
 - **Hiiumaa heaks.** Vajuta P ja seejärel 0 või klõpsa Facebooki ikoonil. Uusi teateid tuleb ka lugemise ajal. Kerimiseks kasuta hiireratast või nooleklahve. Esc sulgeb grupi. Kell 22–06 häirib rollerimüra magajaid. Mäng salvestab kuni 32 postitust koos sinu meeldimistega.
 - **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata.
-- **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (32 €). 6 kutsub parandama Selveri kassade võrguühendust (58 €). 7 viib Uudo kalakohta ahvenat püüdma (43 €). 8 alustab külmaringi (65 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ja vajuta E. IT-töö algab ja lõpeb Selveri sees kassa juures. Ühenda sama märgiga pesad, häälesta raadiosagedus nooltega ning sisesta proovimakse sentides. Esc sulgeb töölaua, E lubab uuesti proovida.
-- **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 5 € trahvi. Loo, töö, võistluse ja automaatsõidu ajal radar trahvi ei tee. Patrullid sõidavad Škoda Superb Combi ja Mercedes-Benz Vitoga.
+- **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (80 €). 6 kutsub parandama Selveri kassade võrguühendust (120 €). 7 viib Uudo kalakohta ahvenat püüdma (95 €). 8 alustab külmaringi (130 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ja vajuta E. IT-töö algab ja lõpeb Selveri sees kassa juures. Ühenda sama märgiga pesad, häälesta raadiosagedus nooltega ning sisesta proovimakse sentides. Esc sulgeb töölaua, E lubab uuesti proovida.
+- **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 80 € trahvi. Loo, töö, võistluse ja automaatsõidu ajal radar trahvi ei tee. Patrullid sõidavad Škoda Superb Combi ja Mercedes-Benz Vitoga.
 - **Tupikteed.** Sinine T-märk hoiatab tee lõpu eest. Punavalgete tõkete ja vilkurite juures pööra tagasi. Rambi peale sõida madalast otsast.
 - **Trahv missiooni ajal.** Saad jätkata samast kohast ja sama sõidukiga. Aeg jookseb edasi. Kui ülesanne nõuab politsei eest põgenemist, algab tagaajamine üheksa sekundi pärast uuesti.
 - **Automaatsõit.** Auto ja rolleri spidomeeter näitab kiirust ka automaatsõidu ajal.
 - **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale. Autode omavaheline kokkupõrge arvestab kummagi kere pikkust, laiust ja pöördenurka. Külgriive korral ei kao kogu edasiliikumise hoog.
 - **Hüpped.** Rambi servalt läheb auto õhku ka väiksel kiirusel. Laugelt künkalt hüppamiseks võta hoogu. Rooli ja pidurda uuesti pärast maandumist.
-- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. W on täisgaas ja käigud vahetuvad ise. Gaasi vabastades pidurdab ka mootor. Igal autol on oma võimsus, kaal ja vedu: žiguli jõuab sajani umbes 17 sekundiga, E92 5,5 sekundiga. Kruusal, rohul, liival ja vihmaga on haaret vähem ja pidurdustee pikem. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad iga tähe eest 10 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
-- **Triiv.** Keera kurvi ja tõmba hetkeks Tühikuga käsipidurit, siis tuleb auto taga lahti. Tagaveolise autoga hoiab gaas triivi, esiveoline tõmbab end gaasiga sirgeks. Keera vastu või lase gaas lahti, et auto tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 1 €, ühe triivi eest saab kuni 10 €. Rekord on kaardil.
+- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. W on täisgaas ja käigud vahetuvad ise. Gaasi vabastades pidurdab ka mootor. Igal autol on oma võimsus, kaal ja vedu: žiguli jõuab sajani umbes 17 sekundiga, E92 5,5 sekundiga. Kruusal, rohul, liival ja vihmaga on haaret vähem ja pidurdustee pikem. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad ühe tähe eest 80 €, kahe eest 250 € ja kolme eest 600 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
+- **Triiv.** Keera kurvi ja tõmba hetkeks Tühikuga käsipidurit, siis tuleb auto taga lahti. Tagaveolise autoga hoiab gaas triivi, esiveoline tõmbab end gaasiga sirgeks. Keera vastu või lase gaas lahti, et auto tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 4 €, ühe triivi eest saab kuni 40 €. Rekord on kaardil.
 - **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Mootorratta tippkiirus on 90 km/h, Shiftiga ligikaudu 125 km/h. Auto mootoritäiustused kaherattalistele ei mõju. Uue mängu alguses naasevad kõik sõidukid oma algsetele kohtadele.
 - **Selver.** Kõnni uksest sisse ja vajuta E. Kohuke ja kohv annavad kiirenduse, kartulid on kartulipüssile ja parkimiskell võtab maha ühe politseitähe.
 - **Relvad.** Ragulka, kartulipüss ja veepüstol on kaardil märgiga ✦. Kartul summutis peatab ka politseiauto. Keegi viga ei saa, aga politsei võib tulla.
-- **Erilised kohad.** Metsareiv, jaanilõke, suitsusaun, laevavrakk ja Hiiumaa silt. Iga leid annab 5 €. Pruunid täpid kaardil on hüpperambid.
+- **Erilised kohad.** Metsareiv, jaanilõke, suitsusaun, laevavrakk ja Hiiumaa silt. Iga leid annab 25 €. Pruunid täpid kaardil on hüpperambid.
 - **Raha.** Eurosid saab lugudest, tööotstest ja kristallidest. Vello, Kalju ja Uudo Selveri ees küsivad neid sinult.
 - **Sprint.** Stardis istud alati jalgrattale. Läbi neli väravat Heltermaani. Rekord salvestub.
 

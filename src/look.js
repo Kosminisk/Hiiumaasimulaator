@@ -6,8 +6,8 @@ const windTime = { value: 0 },
   viewer = { value: new T.Vector3() };
 const SEA = -0.55,
   CELL = 2,
-  GW = 561,
-  GH = 449,
+  GW = 560 * WORLD_SCALE + 1,
+  GH = 448 * WORLD_SCALE + 1,
   TREE_NEAR = 46;
 const glsl = (v) => Number(v).toFixed(5);
 
@@ -259,30 +259,7 @@ function makeSurfaces() {
 
 // ---- Height map and distance fields ----
 let heights, roadGap, shoreGap, forest;
-const smoothRoads = roads.map((road) => {
-  // Round the corners a little so the asphalt has no sharp kinks.
-  const out = [road[0]];
-  for (let i = 1; i < road.length - 1; i++) {
-    const [x, z] = road[i];
-    const cut = ([a, b]) => {
-      const L = Math.hypot(a - x, b - z),
-        t = Math.min(9, L * 0.35) / L;
-      return [x + (a - x) * t, z + (b - z) * t];
-    };
-    const p = cut(road[i - 1]),
-      q = cut(road[i + 1]);
-    for (let j = 0; j <= 6; j++) {
-      const t = j / 6,
-        u = 1 - t;
-      out.push([
-        u * u * p[0] + 2 * u * t * x + t * t * q[0],
-        u * u * p[1] + 2 * u * t * z + t * t * q[1],
-      ]);
-    }
-  }
-  out.push(road.at(-1));
-  return out;
-});
+const smoothRoads = roads; // Already rounded and stretched by scale.js.
 function distanceTo(lines, limit) {
   // Exact distance near the line; the plain limit everywhere else is enough.
   const field = new Float32Array(GW * GH).fill(limit);
@@ -293,14 +270,14 @@ function distanceTo(lines, limit) {
         dx = a - x,
         dz = b - z,
         q = dx * dx + dz * dz || 1;
-      const i0 = Math.max(0, Math.floor((Math.min(x, a) - limit) / CELL)),
-        i1 = Math.min(GW - 1, Math.ceil((Math.max(x, a) + limit) / CELL)),
-        j0 = Math.max(0, Math.floor((Math.min(z, b) - limit) / CELL)),
-        j1 = Math.min(GH - 1, Math.ceil((Math.max(z, b) + limit) / CELL));
+      const i0 = Math.max(0, Math.floor((Math.min(x, a) - limit - MAP.x) / CELL)),
+        i1 = Math.min(GW - 1, Math.ceil((Math.max(x, a) + limit - MAP.x) / CELL)),
+        j0 = Math.max(0, Math.floor((Math.min(z, b) - limit - MAP.z) / CELL)),
+        j1 = Math.min(GH - 1, Math.ceil((Math.max(z, b) + limit - MAP.z) / CELL));
       for (let j = j0; j <= j1; j++)
         for (let k = i0; k <= i1; k++) {
-          const px = k * CELL - x,
-            pz = j * CELL - z,
+          const px = MAP.x + k * CELL - x,
+            pz = MAP.z + j * CELL - z,
             t = Math.max(0, Math.min(1, (px * dx + pz * dz) / q)),
             d = Math.hypot(px - dx * t, pz - dz * t),
             n = j * GW + k;
@@ -310,8 +287,8 @@ function distanceTo(lines, limit) {
   return field;
 }
 function sample(field, x, z) {
-  const u = Math.max(0, Math.min(GW - 1.001, x / CELL)),
-    v = Math.max(0, Math.min(GH - 1.001, z / CELL)),
+  const u = Math.max(0, Math.min(GW - 1.001, (x - MAP.x) / CELL)),
+    v = Math.max(0, Math.min(GH - 1.001, (z - MAP.z) / CELL)),
     i = Math.floor(u),
     j = Math.floor(v),
     n = j * GW + i,
@@ -334,22 +311,36 @@ function makeHeights() {
   shoreGap = distanceTo([[...coast, coast[0]]], 70);
   heights = new Float32Array(GW * GH);
   forest = new Float32Array(GW * GH);
-  for (let j = 0, n = 0; j < GH; j++)
-    for (let i = 0; i < GW; i++, n++) {
-      const x = i * CELL,
-        z = j * CELL;
-      if (!inside(x, z)) shoreGap[n] *= -1;
+  const shore = [...coast, coast[0]], flats = flatSpots.map(([a, b, extra]) => [a, b, 8 - extra * 1.5]);
+  for (let j = 0, n = 0; j < GH; j++) {
+    const z = MAP.z + j * CELL, cuts = [];
+    // Land lies between every other crossing of the shoreline with this row.
+    for (let i = 1; i < shore.length; i++) {
+      const [a, b] = shore[i - 1], [p, q] = shore[i];
+      if (b > z !== q > z) cuts.push(a + ((z - b) / (q - b)) * (p - a));
+    }
+    cuts.sort((a, b) => a - b);
+    for (let i = 0, k = 0; i < GW; i++, n++) {
+      const x = MAP.x + i * CELL;
+      while (k < cuts.length && cuts[k] < x) k++;
+      if (!(k % 2) && !(roadGap[n] < 14 && ctxMap.isPointInPath(dams, x, z))) shoreGap[n] *= -1;
       const c = shoreGap[n],
         r = roadGap[n];
+      if (c < 0) {
+        // The sea floor has no hills or forest.
+        const h = Math.max(-4, SEA + c * 0.12);
+        heights[n] = h * smooth(roadBed, 11, r);
+        continue;
+      }
       let near = 1e9;
       for (const [a, b] of places)
         near = Math.min(near, Math.hypot(a - x, b - z));
-      for (const [a, b, extra] of flatSpots)
-        near = Math.min(near, Math.hypot(a - x, b - z) + 8 - extra * 1.5);
+      for (const [a, b, more] of flats)
+        near = Math.min(near, Math.hypot(a - x, b - z) + more);
       const flat = smooth(44, 100, near);
       // The hill of crosses keeps its hill, only the trees give way.
       near = Math.min(near, Math.hypot(landmarks[4].at[0] - x, landmarks[4].at[1] - z) + 8);
-      let h = c < 0 ? Math.max(-4, SEA + c * 0.12) : Math.min(0, SEA + c * 0.1);
+      let h = Math.min(0, SEA + c * 0.1);
       const hill = Math.max(0, fbm(x / 130 + 3, z / 130 + 8, 3) - 0.36) * 27;
       h += hill * smooth(12, 70, c) * flat;
       h +=
@@ -363,7 +354,15 @@ function makeHeights() {
         smooth(0.47, 0.56, fbm(x / 74 + 40, z / 74 + 11, 4)) *
         smooth(6, 20, c) *
         smooth(17, 42, near);
+      // Planes leave the runway to the east, over open ground.
+      if (x > runway[0] && x < runway[0] + 230) forest[n] *= smooth(14, 24, Math.abs(z - runway[1]));
     }
+  }
+  levelByways();
+  for (let k = 0; k < safe.length; k++) {
+    const [x, z] = navAt(k);
+    safe[k] = sample(shoreGap, x, z) > 3.6 || (offRoad(x, z) < 14 && ctxMap.isPointInPath(dams, x, z)) ? 1 : 0;
+  }
 }
 
 // ---- Sky ----
@@ -428,12 +427,17 @@ let tintMap, heightMap, grainMap;
 function makeTerrain() {
   const tint = new Uint8Array(GW * GH * 4);
   const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const deepTint = [...[0.56, 0.47, 0.32].map((v) => Math.sqrt(v) * 255), 0];
   for (let j = 0, n = 0; j < GH; j++)
     for (let i = 0; i < GW; i++, n++) {
-      const x = i * CELL,
-        z = j * CELL,
+      const x = MAP.x + i * CELL,
+        z = MAP.z + j * CELL,
         c = shoreGap[n],
         r = roadGap[n];
+      if (c < -8) {
+        tint.set(deepTint, n * 4);
+        continue;
+      }
       const dry = smooth(0.38, 0.62, fbm(x / 34 + 90, z / 34, 4));
       let col = mix3([0.2, 0.26, 0.075], [0.4, 0.34, 0.13], dry);
       col = mix3(col, [0.105, 0.105, 0.045], forest[n] * 0.86);
@@ -441,8 +445,6 @@ function makeTerrain() {
       col = mix3([0.27, 0.24, 0.18], col, smooth(3.6, 5.2, r + dry * 0.8));
       let grass =
         smooth(5, 10, c) * smooth(3.9, 5.2, r) * (1 - forest[n] * 0.55);
-      for (const [a, b, w, d] of obstacles)
-        if (Math.abs(a - x) < w + 2 && Math.abs(b - z) < d + 2) grass = 0;
       if (paved(x, z) || (Math.abs(x-dealer[0]) < 3.5 && Math.abs(z-dealer[1]+3) < 2.5)) {
         grass = 0;
         col = [0.23, 0.22, 0.2];
@@ -450,6 +452,12 @@ function makeTerrain() {
       for (let k = 0; k < 3; k++) tint[n * 4 + k] = Math.sqrt(col[k]) * 255;
       tint[n * 4 + 3] = grass * 255;
     }
+  // No grass inside or right beside a building.
+  for (const [a, b, w, d] of obstacles)
+    for (let j = Math.max(0, Math.floor((b - d - 2 - MAP.z) / CELL) + 1); j < GH && MAP.z + j * CELL < b + d + 2; j++)
+      for (let i = Math.max(0, Math.floor((a - w - 2 - MAP.x) / CELL) + 1); i < GW && MAP.x + i * CELL < a + w + 2; i++)
+        tint[(j * GW + i) * 4 + 3] = 0;
+  tintByways(tint);
   tintMap = new T.DataTexture(tint, GW, GH);
   tintMap.magFilter = tintMap.minFilter = T.LinearFilter;
   tintMap.needsUpdate = true;
@@ -486,7 +494,7 @@ function makeTerrain() {
       )
       .replace(
         "#include <map_fragment>",
-        `vec4 land=texture2D(tintMap,(vLand.xz/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));
+        `vec4 land=texture2D(tintMap,((vLand.xz-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));
         float g1=texture2D(grainMap,vLand.xz*.21).r,g2=texture2D(grainMap,vLand.xz*.031).g;
         vec4 soil=texture2D(soilMap,vLand.xz*.83);
         float tide=1.-smoothstep(-.55,-.23,vLand.y+.15*(g1-.5));
@@ -508,14 +516,34 @@ function makeTerrain() {
     heights[
       Math.max(0, Math.min(GH - 1, j)) * GW + Math.max(0, Math.min(GW - 1, i))
     ];
+  // Pieces are built when the player comes near and their buffers are used again.
+  const spare = { 1: [], 4: [] }, indexes = {};
   function patch(ci, cj, step) {
     const n = 28 / step,
-      side = n + 3,
-      pos = [],
-      nor = [],
-      idx = [];
-    for (let j = -1; j <= n + 1; j++)
-      for (let i = -1; i <= n + 1; i++) {
+      side = n + 3;
+    if (!indexes[step]) {
+      const idx = [];
+      for (let j = 0; j < side - 1; j++)
+        for (let i = 0; i < side - 1; i++) {
+          const k = j * side + i;
+          idx.push(k, k + side, k + 1, k + 1, k + side, k + side + 1);
+        }
+      indexes[step] = new T.Uint16BufferAttribute(idx, 1);
+    }
+    let obj = spare[step].pop();
+    if (!obj) {
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.BufferAttribute(new Float32Array(side * side * 3), 3));
+      geo.setAttribute("normal", new T.BufferAttribute(new Float32Array(side * side * 3), 3));
+      geo.setIndex(indexes[step]);
+      obj = new T.Mesh(geo, material);
+      obj.receiveShadow = true;
+      scene.add(obj);
+    }
+    const { position, normal } = obj.geometry.attributes, pos = position.array, nor = normal.array;
+    let low = 1e9, high = -1e9;
+    for (let j = -1, k = 0; j <= n + 1; j++)
+      for (let i = -1; i <= n + 1; i++, k += 3) {
         const a = ci + Math.max(0, Math.min(n, i)) * step,
           b = cj + Math.max(0, Math.min(n, j)) * step;
         const edge = i < 0 || j < 0 || i > n || j > n,
@@ -525,30 +553,21 @@ function makeTerrain() {
           step === 1
             ? 0.22 * (1 - smooth(2.2, 4.4, r))
             : 0.9 * (1 - smooth(7, 18, r));
-        pos.push(
-          a * CELL,
-          height(a, b) - sink - (edge ? (step === 1 ? 0.6 : 2) : 0),
-          b * CELL,
-        );
-        const v = new T.Vector3(
-          height(a - 1, b) - height(a + 1, b),
-          4,
-          height(a, b - 1) - height(a, b + 1),
-        ).normalize();
-        nor.push(v.x, v.y, v.z);
+        const y = height(a, b) - sink - (edge ? (step === 1 ? 0.6 : 2) : 0);
+        pos[k] = MAP.x + a * CELL;
+        pos[k + 1] = y;
+        pos[k + 2] = MAP.z + b * CELL;
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+        const u = height(a - 1, b) - height(a + 1, b), v = height(a, b - 1) - height(a, b + 1), L = Math.hypot(u, 4, v);
+        nor[k] = u / L;
+        nor[k + 1] = 4 / L;
+        nor[k + 2] = v / L;
       }
-    for (let j = 0; j < side - 1; j++)
-      for (let i = 0; i < side - 1; i++) {
-        const k = j * side + i;
-        idx.push(k, k + side, k + 1, k + 1, k + side, k + side + 1);
-      }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
-    geo.setIndex(idx);
-    const obj = new T.Mesh(geo, material);
-    obj.receiveShadow = true;
-    scene.add(obj);
+    position.needsUpdate = normal.needsUpdate = true;
+    const half = 14 * CELL, ball = (obj.geometry.boundingSphere ??= new T.Sphere());
+    ball.center.set(MAP.x + (ci + 14) * CELL, (low + high) / 2, MAP.z + (cj + 14) * CELL);
+    ball.radius = Math.hypot(half, half, (high - low) / 2);
     return obj;
   }
   for (let cj = 0; cj < GH - 1; cj += 28)
@@ -559,12 +578,38 @@ function makeTerrain() {
           top = Math.max(top, height(ci + i, cj + j));
       if (top < -3.5) continue;
       chunks.push({
-        x: (ci + 14) * CELL,
-        z: (cj + 14) * CELL,
-        fine: patch(ci, cj, 1),
-        coarse: patch(ci, cj, 4),
+        x: MAP.x + (ci + 14) * CELL,
+        z: MAP.z + (cj + 14) * CELL,
+        fine: null,
+        coarse: null,
+        build(step) { return patch(ci, cj, step); },
+        drop(kind) {
+          this[kind].visible = false;
+          spare[kind === "fine" ? 1 : 4].push(this[kind]);
+          this[kind] = null;
+        },
       });
     }
+}
+// Show the ground around a point. Pieces far outside give their buffers back,
+// and up to `ahead` pieces per call are prepared before they come into view.
+function showGround(x, z, near, far, ahead = 1) {
+  for (const c of chunks) {
+    const d = Math.hypot(c.x - x, c.z - z), close = d < near;
+    if (c.fine && d > near + 70) c.drop("fine");
+    if (c.coarse && d > far + 140) c.drop("coarse");
+    if (close && !c.fine) c.fine = c.build(1);
+    if (!close && d < far && !c.coarse) c.coarse = c.build(4);
+    if (ahead > 0 && !close && !c.fine && d < near + 35) {
+      c.fine = c.build(1);
+      ahead--;
+    } else if (ahead > 0 && !c.coarse && d < far + 70) {
+      c.coarse = c.build(4);
+      ahead--;
+    }
+    if (c.fine) c.fine.visible = close;
+    if (c.coarse) c.coarse.visible = !close && d < far;
+  }
 }
 // Reproject the last mirrored view between captures so camera motion stays smooth.
 let reflectSea;
@@ -714,9 +759,9 @@ function makeWater() {
         }`,
       );
   };
-  const sea = new T.Mesh(new T.PlaneGeometry(3000, 3000), material);
+  const sea = new T.Mesh(new T.PlaneGeometry(9000, 9000), material);
   sea.rotation.x = -pi / 2;
-  sea.position.set(550, SEA + 0.03, 450);
+  sea.position.set(MAP.x + MAP.w / 2, SEA + 0.03, MAP.z + MAP.h / 2);
   sea.receiveShadow = true;
   scene.add(sea);
   reflectSea = makeSeaReflection(sea, reflection);
@@ -840,7 +885,9 @@ function makeAsphalt() {
 let asphalt;
 function makeRoads() {
   asphalt = makeAsphalt();
-  smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, asphalt, i));
+  const gravel = looseMaterial(false);
+  smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
+  drawTracks();
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
@@ -852,6 +899,7 @@ function makeRoads() {
   const dash = [],
     index = [];
   smoothRoads.forEach((road, r) => {
+    if (gravelRoads.has(r)) return;
     let left = 3;
     for (let i = 1; i < road.length; i++) {
       const [x, z] = road[i - 1],
@@ -949,9 +997,9 @@ function makeRoads() {
         }
     }
   });
-  for (let i = 0; i < 1500; i++) {
-    const x = lrnd() * 1100,
-      z = lrnd() * 890,
+  for (let i = 0; i < 1500 * WORLD_SCALE ** 2; i++) {
+    const x = MAP.x + lrnd() * MAP.w,
+      z = MAP.z + lrnd() * MAP.h,
       w = 0.4 + lrnd() ** 3 * 2.6;
     if (
       sample(shoreGap, x, z) < -3 ||
@@ -1113,9 +1161,9 @@ function plantMaterial(options, body, key) {
         "#include <common>",
         `#include <common>
         uniform float time;uniform vec2 lodCentre;uniform vec3 viewer;uniform sampler2D tintMap;uniform highp sampler2D heightMap;
-        float landAt(vec2 p){vec2 q=clamp(p/${glsl(CELL)},vec2(0.),vec2(${glsl(GW - 1.01)},${glsl(GH - 1.01)}));ivec2 i=ivec2(q);vec2 f=fract(q);
+        float landAt(vec2 p){vec2 q=clamp((p-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)},vec2(0.),vec2(${glsl(GW - 1.01)},${glsl(GH - 1.01)}));ivec2 i=ivec2(q);vec2 f=fract(q);
           return mix(mix(texelFetch(heightMap,i,0).r,texelFetch(heightMap,i+ivec2(1,0),0).r,f.x),mix(texelFetch(heightMap,i+ivec2(0,1),0).r,texelFetch(heightMap,i+ivec2(1,1),0).r,f.x),f.y);}
-        vec4 toneAt(vec2 p){vec4 c=texture2D(tintMap,(p/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));c.rgb*=c.rgb;return c;}
+        vec4 toneAt(vec2 p){vec4 c=texture2D(tintMap,((p-vec2(${glsl(MAP.x)},${glsl(MAP.z)}))/${glsl(CELL)}+.5)/vec2(${glsl(GW)},${glsl(GH)}));c.rgb*=c.rgb;return c;}
         ${body.head || ""}`,
       )
       .replace("#include <uv_vertex>", `#include <uv_vertex>\n${body.uv || ""}`)
@@ -1481,15 +1529,15 @@ function makeTrees() {
   makeUnderPlants();
   // Where the shared sequence stood when the forest was first planted.
   lookSeed = 814465738;
-  for (let j = 0; j < 890 / 4.6; j++)
-    for (let i = 0; i < 1100 / 4.6; i++) {
-      const x = (i + lrnd()) * 4.6,
-        z = (j + lrnd()) * 4.6,
+  for (let j = 0; j < MAP.h / 4.6; j++)
+    for (let i = 0; i < MAP.w / 4.6; i++) {
+      const x = MAP.x + (i + lrnd()) * 4.6,
+        z = MAP.z + (j + lrnd()) * 4.6,
         roll = lrnd(),
         kind = lrnd(),
         size = lrnd();
       const c = sample(shoreGap, x, z);
-      if (c < 7 || offRoad(x, z) < 6.6) continue;
+      if (c < 7 || offRoad(x, z) < 6.6 || onTrack(x, z) < 3.6 || onField(x, z)) continue;
       const wood = sample(forest, x, z);
       if (roll > wood * 0.86 + 0.045) continue;
       const near = Math.min(
@@ -1500,6 +1548,7 @@ function makeTrees() {
         (Math.abs(x - runway[0]) < runway[2] + 10 && Math.abs(z - runway[1]) < runway[3] + 3) ||
         paved(x, z) ||
         clearing(x, z) ||
+        (x > runway[0] && x < runway[0] + 230 && Math.abs(z - runway[1]) < 13) ||
         obstacles.some(
           ([a, b, w, d]) => Math.abs(a - x) < w + 3 && Math.abs(b - z) < d + 3,
         )
@@ -2059,9 +2108,5 @@ function updateLook() {
   viewer.value.copy(camera.position);
   updateTrees();
   updateGulls();
-  for (const c of chunks) {
-    const d = Math.hypot(c.x - s.x, c.z - s.y);
-    c.fine.visible = d < (lite ? 85 : 125);
-    c.coarse.visible = !c.fine.visible && d < (craft?.air && !lite ? 760 : 470);
-  }
+  showGround(s.x, s.y, lite ? 85 : 125, craft?.air && !lite ? 760 : 470);
 }

@@ -1,27 +1,22 @@
-# Sõidumissioonide ajalimiitide kontroll
+# Suurendatud saare sõidumissioonide ajalimiidid
 
-Alus: `main` @ `5a5791c46701c823a4144fb79fec49e3146cdfe0`, pärast [#64](https://github.com/maidla63/Hiiumaasimulaator/pull/64) uut sõidufüüsikat. Liitmise järel jooksnud [GitHubi Check](https://github.com/maidla63/Hiiumaasimulaator/actions/runs/52853995295) läbis kõik seitse testikogumit. Need testid annavad regressiooni baasjoone, aga paljud kampaania etapid liigutavad mängija testis etteantud asukohta ega mõõda kogu sõidu aega.
+Kontrollitud `main` @ [`a59cc8d`](https://github.com/maidla63/Hiiumaasimulaator/commit/a59cc8d9ba63cf9fb33a634f39dff0c9f05cc081), pärast [#68](https://github.com/maidla63/Hiiumaasimulaator/pull/68) saare suurendamist ja [#69](https://github.com/maidla63/Hiiumaasimulaator/pull/69) kruusateede lisamist. Need ajad asendavad väikese saare võrdlusmõõtmise (`5a5791c`): seal oli väikseim varu Sõru ja Kõpu vahel, suurel saarel on see Sõru ja Ristna vahel.
 
-## Tulemus
+## Alla 15% ajavaru
 
-Testitud marsruutidel ei kordunud ükski ajalimiidi ületamine. Väikseim mõõdetud varu oli aeglase Žiguliga märjal teel Sõru ja Kõpu vahelistel taksosõitudel, umbes 15 sekundit. See ei tähenda, et sama varu jääb liikluses või vale pöörde korral.
-
-- Marsruudimudelis: 31 autoga sõidetavat ajastatud looetappi (162 katset, 0 ületamist) ning 9 kulleri- ja 81 taksosõidu suunda (810 katset, 0 ületamist). Proovisin Žigulit, Passatit ja E36; ülesande nõudel ka universaali, kaubikut ja pikapit. Marsruudimudel kasutab mängu veojõudu, pinda ja finišitingimusi, kuid hoiab auto arvutatud marsruudil. Kiiruseesmärgid olid kuival umbes 70 km/h, märjal 55 km/h ja aeglase sõidu stressikatsel 40 km/h; kiirusväravate jaoks kasutasin vastava värava nõuet.
-- Eraldi 60 Hz roolimissimulatsioonis sõitis auto X/Y-tasandil mööda arvutatud teekonda päriselt välja: mängu roolimine, kiirendus, pidurdus, märja tee külglibisemine, pinnas ja maastik. Kaheksa looetappi ning kuus kõrvalotsa läbisid tähtaja. Ühelgi neist 14 katsest ei läinud auto mudelis üle lubatud maastikupiiri. Kampaania tööetappe (9; näiteks peale- ja mahalaadimine), jala või rattaga tehtavaid etappe, taksokliendi otsimise aega enne sihtkoha taimerit, täielikku takistusgeomeetriat, liiklust, politseid ega mängija eksimusi ei mõõdetud. Need on sünteetilised, mitte mänguaknas käsitsi sõidetud tulemused.
-
-## Eelisjärjekord mängus kordamiseks
-
-Märg tee, Žiguli sedaan, sihtkiirus umbes 40 km/h, aeg sõiduetapi algusest finišitingimuseni.
+Märg tee, täis paagiga tuunimata Žiguli sedaan, sihtkiirus u 40 km/h. Aeg algab takso sihtkoha kuvamisest ja lõpeb peatumistingimuse täitmisel. Varu = (limiit − mõõdetud aeg) / limiit.
 
 | Sõit | Aeg / limiit | Varu |
 | --- | ---: | ---: |
-| Takso Sõru → Kõpu | 81,88 / 97 s | 15,12 s |
-| Takso Kõpu → Sõru | 81,65 / 97 s | 15,35 s |
-| Takso Ristna → Sõru | 94,98 / 111 s | 16,02 s |
-| Takso Käina tall → Pompsud | 53,38 / 71 s | 17,62 s |
-| Kuller Selver → Käina tee | 43,05 / 68 s | 24,95 s |
-| Takso Käina tee → Pompsud | 23,97 / 50 s | 26,03 s |
+| Takso Sõru → Ristna | 221,92 / 260 s | 38,08 s (14,65%) |
+| Takso Ristna → Sõru | 221,50 / 260 s | 38,50 s (14,81%) |
 
-Looetappide näited samast roolimiskatsest märjal teel: Žiguli **Pompsude proovisõidu** 3. etapp Käina tee kandist Selverisse **15,18 / 50 s**; E36 Selveri parklast Kärdla kooli **9,17 / 60 s**; kaubik Heltermaalt Vaemlasse **11,05 / 95 s**; Žiguli Ristnast Heltermaale **86,08 / 240 s**. **Lääneranniku ekspressi** Luidja kiirusvärav läbiti Žiguliga **7,32 / 50 s**, kiirusega **58,88 km/h** (nõue 55 km/h).
+Samadel suundadel jäi Passatile 15,63% ja 15,87%, E36-le 16,09% ja 16,24%. Kõpu–Sõru suundadel jäi Žigulile vähemalt 18,40%. Liiklus, valed pöörded või peatused võivad varu vähendada. Mängus tasub esimesena proovida mõlemat Ristna–Sõru taksosõitu märjal teel.
 
-Järgmine kontroll on kaks Kõpu–Sõru taksosõitu mängus tavaliiklusega. Aeg käima panna siis, kui sihtkoht ja taimer ilmuvad; kirja panna ilm, auto, tegelik aeg ning peatumised või valed pöörded. Selle raporti põhjal ajalimiite, sõidufüüsikat ega muud mängukoodi ei muudeta.
+## Kuidas kontrollisin
+
+- **Marsruudimudel:** 31 autoga sõidetavat ajastatud looetappi ja 90 kõrvalotsa (9 kulleri- ning 81 taksosuunda), kokku 1003 katset. Kõik mahtusid limiiti, ükski ei jäänud alla 15%. Mudel hoiab auto arvutatud marsruudi keskel; tabeli ajad on täpsemast roolimiskatsest.
+- **60 Hz roolimissimulatsioon:** 270 kõrvalotsa (Žiguli, Passat ja E36) ning 31 looetappi (Žiguli või etapil nõutud auto), lisaks 9 ajastatud tööetappi. Kasutasin mängu suurendatud teid ja rada valivat GPS-i, jõuülekannet, `stepTime`-i ja `getSurfaceAt`-i, sh #69 kruusa- ja metsarajavälju. Simuleeritud rool, gaas ja pidur liigutasid auto X/Y-tasandil; 165 katses oli vähemalt ühe meetri ulatuses valdav pind kruus. Kõik 270 kõrvalotsa lõpetati ja ainult tabeli kaks tulemust jäid alla 15%.
+- **Tööetapid:** kõik üheksa jõudsid töö alustamise piirini (alla 6 m sihtkohast ja alla 1 m/s). Väikseim varu 65,11% („Hiiumaa tuled”, Sõru valgustus, 192,25 / 551 s). Töölaua dialoogi ajal taimer seisab; mõistatuste lahendamist eraldi ei testitud.
+- **Reigi kiirusvärav:** „Lääneranniku ekspressi” 2. etapil saavutas aeglane piloot märja teega vaid 45,97 km/h ning ei täitnud 50 km/h nõuet. Muutmata finišitingimustega korduskatses, sihtkiirusega 55 km/h, läbis Žiguli värava 8,83 / 65 s kiirusega 50,09 km/h; Passat 7,97 s ja E36 7,88 s. Ajalimiidi viga ei kordunud.
+- **Piirangud:** mänguaknas käsitsi ei sõidetud. Liiklust, politseid, kütuse lõppemist, kõiki hooneid/takistusi (sh praamijärjekorra platsi) ega mängija vigu simulatsioon ei katnud. Jala, rattaga ja ilma taimerita etapid ei kuulu kontrolli. Mängukoodi, füüsikat ega ajalimiite ei muudeta.

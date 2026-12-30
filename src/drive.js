@@ -56,8 +56,9 @@ function gearSpeeds(q) {
 function getSurfaceAt(x, z, out = surfaceHere) {
   // Blends over a metre or two, so grip never jumps at the edge of the road.
   const off = offRoad(x, z), hard = off >= 4.5 && paved(x, z);
-  const gravel = hard ? 0 : smooth(3.8, 6, off), grass = hard ? 0 : smooth(6.6, 8.6, off),
-    sand = gravel * (1 - smooth(7, 11, sample(shoreGap, x, z)));
+  // Gravel roads and forest tracks are loose, but firmer than grass.
+  const gravel = hard ? 0 : smooth(3.8, 6, sample(asphaltGap, x, z)), grass = hard ? 0 : smooth(6.6, 8.6, off) * smooth(1.8, 3.4, onTrack(x, z)),
+    sand = gravel * (1 - smooth(7, 11, sample(shoreGap, x, z))) * smooth(1.8, 3.4, onTrack(x, z));
   out.grip = out.slow = 0;
   let most = -1;
   for (const name in surfaceTypes) {
@@ -106,6 +107,7 @@ function pedalForces(q, gas, handbrake, changing, ground, dt) {
 // Sideways force of a tyre: grows with the slip angle, peaks near nine degrees and then fades a little.
 const tyre = (slip) => Math.sin(1.4 * Math.atan(13 * slip));
 function driveFourWheels(q, turn, gas, dt) {
+  if (velocity * gas >= 0 && outOfFuel()) gas = 0; // The brakes still work with an empty tank.
   const kit = myCar.userData.kit, base = kit?.base || 2.7, handbrake = !!keys[" "], ground = getSurfaceAt(s.x, s.y);
   tuning.power = 1 + 0.08 * (s.tune || 0);
   // All-terrain tyres bite better on loose ground.
@@ -194,6 +196,7 @@ function driveFourWheels(q, turn, gas, dt) {
 function motorRevs() {
   // On autopilot nobody works the carPush, so the revs follow the road speed.
   const q = carSpec();
+  if (outOfFuel()) return 0;
   if (!route.length) return Math.max(820, motor.rev * q.redline);
   const v = routeSpeed(), end = gearSpeeds(q).find((x) => x > v * 1.4) || q.speeds.at(-1);
   return Math.max(820, (v / end) * q.redline);

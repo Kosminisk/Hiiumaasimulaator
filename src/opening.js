@@ -133,14 +133,16 @@ function openingShot(t) {
       left.rotation.z = right.rotation.z = sin(ph * 4) * .48;
     });
   } else if (t < 9.2) {
-    const q = (t - 6.1) / 3.1, path = smoothRoads.find(road => road.at(-1)[0] === 92) ?? smoothRoads[0];
+    const q = (t - 6.1) / 3.1, path = smoothRoads[7];
     const travel = 4 + q * 30, [x, z, dx, dz] = along(path, travel);
     a.car.visible = true;
+    // The parked original faces south, which its copy can store as a roll of half a turn.
+    a.car.rotation.set(0, 0, 0, "YXZ");
     placeCar(a.car, x, z, Math.atan2(dx, -dz));
     a.wheelClones.forEach(w => w.rotation.x = -travel / .31);
     aim(x - dx * 3 - dz * 5, a.car.position.y + 1.7, z - dz * 3 + dx * 5, x + dx * 2, a.car.position.y + .7, z + dz * 2);
   } else if (t < 10.35) {
-    const q = (t - 9.2) / 1.15, x = 119 + q * 32, z = 322 + q * 8, y = 16 + q * 2;
+    const q = (t - 9.2) / 1.15, [px, pz] = worldAt(119, 322), x = px + q * 32, z = pz + q * 8, y = 16 + q * 2;
     a.plane.visible = true;
     a.plane.position.set(x, y, z);
     a.plane.rotation.set(.02, -1.82, -.12);
@@ -161,7 +163,7 @@ function openingShot(t) {
     a.deer.rotation.set(.045 * sin(t * 13), a.deerAngle + .32 * sin(t * 11), .1 * sin(t * 18));
     aim(home.x - 3 + 1.7 * q, home.y + 1.5, home.z + 4.7, home.x, home.y + .5, home.z);
   } else if (t < 13.8) {
-    const q = (t - 12.65) / 1.15, x = 770 + q * 6, z = 554 + q * 2.5;
+    const q = (t - 12.65) / 1.15, [hx, hz] = worldAt(770, 554), x = hx + q * 6, z = hz + q * 2.5;
     a.horse.visible = true;
     a.horse.position.set(x, ground(x, z) + .06 * sin(t * 20), z);
     a.horse.rotation.y = -1.9;
@@ -184,7 +186,8 @@ function openingShot(t) {
     view.rotation.set(-.055, -heading, 0, "YXZ");
   } else {
     const q = openingEase(Math.min(1, (t - 16.25) / 3.75));
-    aim(184 - 62 * q, 33 + 99 * q, 415 + 88 * q, 318 + 200 * q, 6, 335);
+    const eye = worldAt(184 - 62 * q, 415 + 88 * q), at = worldAt(318 + 200 * q, 335);
+    aim(eye[0], 40 + 210 * q, eye[1], at[0], 6, at[1]);
   }
   view.updateProjectionMatrix();
   renderOpeningWorld(view, dawn, rave, t);
@@ -198,7 +201,6 @@ function renderOpeningWorld(view, dawn, rave, t) {
     waterClock: windTime.value, viewer: viewer.value.clone(), lod: lodCentre.value.clone(),
     target: renderer.getRenderTarget() };
   const skyValues = ["daylight", "sunset", "overcast", "moonPower"].map(k => uniforms?.[k]?.value);
-  const terrain = chunks.map(o => [o.fine.visible, o.coarse.visible]);
   const actors = [avatar, myCar, ...aSceneExtras()].filter(Boolean), visibility = actors.map(o => o.visible);
   try {
     actors.forEach(o => o.visible = false);
@@ -207,23 +209,19 @@ function renderOpeningWorld(view, dawn, rave, t) {
       if (uniforms?.[k]) uniforms[k].value = [rave ? .18 : dawn ? .62 : 1, dawn ? .82 : .09, .04, 0][i];
     });
     fog.color.setHex(rave ? 0x32304c : dawn ? 0xb77d57 : 0x8eabbc);
-    fog.density = view.position.y > 55 ? .0017 : .0027;
+    fog.density = view.position.y > 55 ? .0008 : .0027;
     sun.color.setHex(rave ? 0xb49bff : dawn ? 0xffb16e : 0xffecd0);
     sun.intensity = rave ? 1.45 : 2.1;
     sun.target.position.set(view.position.x, 0, view.position.z);
     sun.position.copy(sun.target.position).addScaledVector(SUN, 85);
-    for (const o of chunks) {
-      const d = Math.hypot(o.x - view.position.x, o.z - view.position.z);
-      o.fine.visible = d < 115;
-      o.coarse.visible = !o.fine.visible && d < 1200;
-    }
+    showGround(view.position.x, view.position.z, 115, 1600, 0);
     windTime.value = t; viewer.value.copy(view.position); lodCentre.value.set(view.position.x, view.position.z);
     renderer.setRenderTarget(null);
     renderer.render(scene, view);
   } finally {
     renderer.setRenderTarget(saved.target);
     actors.forEach((o, i) => o.visible = visibility[i]);
-    chunks.forEach((o, i) => { [o.fine.visible, o.coarse.visible] = terrain[i]; });
+    showGround(s.x, s.y, lite ? 85 : 125, 470, 0);
     sky?.position.copy(saved.sky);
     ["daylight", "sunset", "overcast", "moonPower"].forEach((k, i) => {
       if (uniforms?.[k]) uniforms[k].value = skyValues[i];

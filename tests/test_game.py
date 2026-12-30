@@ -216,16 +216,20 @@ with sync_playwright() as pw:
             page.keyboard.press("t")
             assert page.evaluate("!!race && !phone && !s.scooter && !s.ride && !s.car && !s.foot")
             assert page.evaluate("s.garage.includes(4) && s.chosen===4")
-            # Drive each straight leg with the same acceleration and steering as WASD.
+            # Drive each leg with the same acceleration and steering as WASD.
             page.evaluate("""() => {
                 keys.w = true
                 for(const [a,b] of circuit.slice(1)){
                     let n=0
-                    while(dist(a,b)>1 && ++n<600){
-                        yaw=Math.atan2(a-s.x,s.y-b)
+                    // The road bends between the gates, so steer along the way the GPS finds.
+                    const way=onAsphalt(routePart([s.x,s.y],[a,b],false))
+                    while(dist(a,b)>1 && ++n<1800){
+                        while(way.length>1&&dist(...way.at(-1))<4)way.pop()
+                        const [u,v]=way.at(-1)
+                        yaw=Math.atan2(u-s.x,s.y-v)
                         update(.02);raceUpdate()
                     }
-                    if(n>=600)throw Error('Blocked at '+s.x+','+s.y)
+                    if(n>=1800)throw Error('Blocked at '+s.x+','+s.y)
                 }
                 keys={};velocity=0
                 if(race || !s.best)throw Error('Finish failed')
@@ -271,18 +275,22 @@ with sync_playwright() as pw:
                 }
                 // Follow the raised road and the grass verge across the coastal inlet.
                 for(const edge of [0,-4.3]){
-                    yaw=Math.atan2(93,12);s.x=365;s.y=366-54*12/93+edge
+                    const inlet=roads[0].filter(p=>p.map[0]>=364&&p.map[0]<=398)
+                    ;[s.x,s.y]=inlet[0];s.y+=edge
                     velocity=10;keys={w:true}
-                    for(let n=0;n<150;n++){
+                    for(let n=0,k=1;n<1500&&k<inlet.length;n++){
+                        const [a,b]=[inlet[k][0],inlet[k][1]+edge]
+                        if(dist(a,b)<3){k++;continue}
+                        yaw=Math.atan2(a-s.x,s.y-b);velocity=Math.min(velocity,15)
                         update(.02)
                         if(ride.stuck||message.includes('Tee on kinni'))throw Error('False road warning')
                     }
-                    if(s.x<396)throw Error('Inlet '+edge)
+                    if(dist(inlet.at(-1)[0],inlet.at(-1)[1]+edge)>4)throw Error('Inlet '+edge)
                 }
                 // Driving off the verge toward open water still stops the car.
-                s.x=378;s.y=357.35;yaw=0;velocity=10
+                const verge=worldAt(378,357.35);[s.x,s.y]=verge;yaw=0;velocity=10
                 for(let n=0;n<100;n++)update(.02)
-                if(velocity||s.y<352||!ride.stuck)throw Error('Drove into sea')
+                if(velocity||s.y<verge[1]-5.35||!ride.stuck)throw Error('Drove into sea')
                 // A parked car stops either direction without overwriting dialogue.
                 for(const key of ['w','s']){
                     s.x=767.5;s.y=251;yaw=key==='w'?0:Math.PI
@@ -307,7 +315,7 @@ with sync_playwright() as pw:
                 if(ride.stuck||dist(767.5,250.1)<1.5)throw Error('Stuck against parked car')
                 resetCarMotion();velocity=0
                 // At the two forest houses, even a head-on stop must allow steering away.
-                for(const [x,z] of [[533,409],[497,404]]){
+                for(const [x,z] of obstacles.filter(o=>o[2]===3.8&&o[3]===3.2&&Math.hypot(o[0]-places[9][0],o[1]-places[9][1])<60).map(o=>[o[0],o[1]-5.5]).filter(p=>inside(...p)&&!blocked(...p)).slice(0,2)){
                     s.x=x;s.y=z;yaw=Math.PI;keys={w:true}
                     for(let n=0;n<360;n++)update(1/180) // Grass gives little grip, so allow two seconds.
                     if(velocity||blocked(s.x,s.y))throw Error('Wall contact '+x)
@@ -326,19 +334,19 @@ with sync_playwright() as pw:
                     // At 15 m/s the car must roll over a natural crest but fly off a ramp.
                     if(!ramps.length)throw Error('Missing ramps')
                     for(const ramp of [null,...ramps]){
-                        yaw=ramp ? ramp.heading : Math.atan2(128,47)
+                        yaw=ramp ? ramp.heading : Math.atan2(.3115,-.9503)
                         ride.y=null
                         let peak=0
                         for(let f=0;f<=3*hz;f++){
                             const d=f*15/hz-(ramp ? 9 : 0)
-                            s.x=(ramp ? ramp.x : 610)+sin(yaw)*d
-                            s.y=(ramp ? ramp.z : 278.1125)-cos(yaw)*d
+                            s.x=(ramp ? ramp.x : 1230)+sin(yaw)*d
+                            s.y=(ramp ? ramp.z : 586)-cos(yaw)*d
                             carHeight(1/hz)
                             peak=Math.max(peak,ride.air)
                         }
                         if(ride.air || (ramp ? peak<1.6 : peak>0))throw Error('Low-speed lift '+hz+' '+peak)
                     }
-                    s.x=610;s.y=278.1125;yaw=Math.atan2(128,47);ride.y=null;ride.spin=0;velocity=45
+                    s.x=1230;s.y=586;yaw=Math.atan2(.3115,-.9503);ride.y=null;ride.spin=0;velocity=45
                     keys={w:true,shift:true}
                     let flight=0,peak=0
                     for(let frame=0;frame<5*hz;frame++){
@@ -354,6 +362,8 @@ with sync_playwright() as pw:
                     steerNow=ride.side=ride.spin=0
                 }
                 ;[s.x,s.y]=s.carAt;yaw=originalYaw;ride.y=null;velocity=0;keys={}
+                if(!carDamage())throw Error('Walls and parked cars cost nothing')
+                s.damage={}
                 // Straight ahead from the parking space must lead to the road, not into the sea.
                 if(!s.car)throw Error('car')
                 keys.w=true
@@ -510,7 +520,7 @@ with sync_playwright() as pw:
                 }
                 // Stopping beside a patrol costs a fine; hiding far away clears the stars.
                 if(s.car)leaveCar()
-                stars=1;s.money=25;velocity=0
+                stars=1;s.money=95;velocity=0
                 Object.assign(cops[0],{on:true,x:s.x+5,z:s.y,speed:0})
                 for(let n=0;n<200&&stars;n++)updatePolice(.02)
                 if(stars||s.money!==15)throw Error('Fine '+s.money)
@@ -528,19 +538,19 @@ with sync_playwright() as pw:
                 updateMissions(.02)
                 drive.left=21;stars=1;ride.side=3;ride.spin=.5
                 busted();updateMissions(.1)
-                if(!s.car||stars||ride.side||ride.spin||s.money!==-7||drive?.step!==1||Math.abs(drive.left-20.9)>.001)throw Error('Interrupted delivery')
+                if(!s.car||stars||ride.side||ride.spin||s.money!==3-80||drive?.step!==1||Math.abs(drive.left-20.9)>.001)throw Error('Interrupted delivery')
                 ;[s.x,s.y]=driveTarget()
                 updateMissions(.02)
-                if(drive||s.story!==1||s.money!==8)throw Error('Delivery after fine')
+                if(drive||s.story!==1||s.money!==3-80+storyDrives[0].pay)throw Error('Delivery after fine')
                 // During the escape objective, a fine grants a head start, never a free pass.
                 s.story=4
                 startDrive(storyDrives[s.story],"story")
                 nextStep()
                 busted()
                 for(let i=0;i<80;i++)updateMissions(.1)
-                if(stars||drive?.step!==1||s.money!==-12)throw Error('Chase grace period')
+                if(stars||drive?.step!==1||s.money!==3-80+storyDrives[0].pay-250)throw Error('Chase grace period')
                 for(let i=0;i<12;i++)updateMissions(.1)
-                if(stars!==2||drive?.step!==1||s.money!==-12)throw Error('Chase restart')
+                if(stars!==2||drive?.step!==1||s.money!==3-80+storyDrives[0].pay-250)throw Error('Chase restart')
                 clearPolice();updateMissions(.02)
                 if(drive?.step!==2)throw Error('Escape after fine')
                 newGame()
@@ -551,11 +561,11 @@ with sync_playwright() as pw:
                     updateMissions(.02)
                     const job=drive, balance=s.money
                     stars=level;busted();updateMissions(.1)
-                    if(s.jail||stars||!s.car||!job||drive!==job||s.money!==balance-10*level)throw Error('Jailed on a job')
+                    if(s.jail||stars||!s.car||!job||drive!==job||s.money!==balance-economy.fines[level-1])throw Error('Jailed on a job')
                     newGame()
                 }
                 // Police charge the full fine even with an empty wallet or debt.
-                for (const [balance,wanted,expected] of [[0,1,-10],[-10,2,-30],[3,3,-27]]) {
+                for (const [balance,wanted,expected] of [[0,1,-80],[-10,2,-260],[3,3,-597]]) {
                     s.money=balance;stars=wanted
                     Object.assign(cops[0],{on:true,x:s.x+5,z:s.y,speed:0})
                     busted()
@@ -590,8 +600,8 @@ with sync_playwright() as pw:
                 if(s.y<openGate[1])throw Error('Stuck in the yard '+s.x+','+s.y)
                 // Older backups may be on the new church site or the dry coastal road.
                 for(const [x,y] of [[925,432],[376,357.6]]){
-                    const restored=validateAlbum({version:1,game:{...s,x,y,money:147,story:3,gems:[10,11]}})
-                    if(blocked(restored.x,restored.y)||Math.hypot(restored.x-x,restored.y-y)>30||restored.money!==147||restored.story!==3||restored.gems.join()!=='10,11')throw Error('Old save position')
+                    const restored=validateAlbum({version:1,game:{...s,map:undefined,x,y,money:147,story:3,gems:[10,11]}})
+                    if(blocked(restored.x,restored.y)||Math.hypot(restored.x-worldAt(x,y)[0],restored.y-worldAt(x,y)[1])>30||restored.money!==147||restored.story!==3||restored.gems.join()!=='10,11')throw Error('Old save position')
                 }
                 let seaRejected=false
                 try{validateAlbum({version:1,game:{...s,x:1,y:1}})}catch{seaRejected=true}
@@ -614,7 +624,7 @@ with sync_playwright() as pw:
                 const {k,cx,cy}=mapFrame(),[u,v]=toLand(cx+(754-700)*k,cy+(258-300)*k)
                 if(Math.hypot(u-754,v-258)>.01)throw Error('Map')
                 view.zoom=1;moveView(0,0)
-                setWaypoint(210,398)
+                setWaypoint(...worldAt(210,398))
                 if(!gps?.path.length)throw Error('GPS')
                 newGame()
                 if(myCar.userData.look[1]!=='036 HIU'||s.story||waypoint)throw Error('New game')
@@ -626,6 +636,7 @@ with sync_playwright() as pw:
                 if(classicMode)throw Error('Expected open world')
                 s.foot=true
                 const funds=s.money
+                const helped=funds+10*economy.jobs.roadside
                 for(let i=0;i<10;i++){
                     islandKey('v')
                     const [x,z]=waypoint
@@ -633,7 +644,7 @@ with sync_playwright() as pw:
                     if(!route.length)throw Error('No route to repair '+i)
                     route=[];s.x=x;s.y=z;keys.e=true;roadside.fix();solveBench()
                     for(let j=0;j<30;j++)roadside.tick(.1)
-                    if(s.repairs!==i+1||s.money!==funds+35*(i+1))throw Error('Repair '+i)
+                    if(s.repairs!==i+1||s.money!==funds+economy.jobs.roadside*(i+1))throw Error('Repair '+i)
                     keys={};roadside.tick(9)
                 }
                 s.foot=false;s.car=true
@@ -645,16 +656,16 @@ with sync_playwright() as pw:
                 }
                 ;[s.x,s.y]=places[2];velocity=ride.side=ride.air=0;route=[]
                 islandKey('j');shopApp()
-                if(s.tune||s.money!==funds+350)throw Error('Tuned outside garage')
+                if(s.tune||s.money!==helped)throw Error('Tuned outside garage')
                 const bay=atlas().find(p=>p.name==='Pompsude garaaž')
                 if(!bay || blocked(...bay.at))throw Error('Garage inaccessible')
                 ;[s.x,s.y]=bay.at;velocity=3
                 islandKey('j');velocity=0
-                if(s.tune||s.money!==funds+350)throw Error('Tuned while moving')
-                shopApp()
-                if(s.tune!==1||s.money!==funds+320)throw Error('Workshop app in garage')
+                if(s.tune||s.money!==helped)throw Error('Tuned while moving')
+                s.money=20000;shopApp()
+                if(s.tune!==1||s.money!==20000-economy.tune[0])throw Error('Workshop app in garage')
                 for(let i=0;i<4;i++)islandKey('j')
-                if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
+                if(s.tune!==4||s.money!==20000-economy.tune.reduce((a,b)=>a+b))throw Error('Upgrade limit')
                 s.car=false
                 // Vehicle bodies use oriented outlines, not a circle around the centre.
                 const ownHull=vehicleFootprint(myCar,754,270,0)
@@ -769,9 +780,9 @@ with sync_playwright() as pw:
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
                     if(kind==='moto'){
                         const saved={x:s.x,y:s.y,tune:s.tune},cash=s.money
-                        ;[s.x,s.y]=garageStop;s.tune=0;s.money=100;velocity=0
+                        ;[s.x,s.y]=garageStop;s.tune=0;s.money=1000;velocity=0
                         islandKey('j')
-                        if(s.money!==100)throw Error('Car upgrade charged on a bike')
+                        if(s.money!==1000)throw Error('Car upgrade charged on a bike')
                         ;[s.x,s.y]=carStart
                         s.money=cash;s.tune=4
                         for(const shift of [false,true]){
@@ -855,7 +866,7 @@ with sync_playwright() as pw:
                 s.money=0
                 scooterKey('enter')
                 if(!shopping||s.garage.length)throw Error('Free scooter')
-                s.money=1000
+                s.money=10000
                 for(const spec of scooters){
                     selection=spec.style
                     const before=s.money
@@ -968,7 +979,7 @@ with sync_playwright() as pw:
                     if(errand.step!==step||s.money!==before)stop('missed parcel')
                     Object.assign(craft,{x,z});press('e');errand.fall.u=errand.fall.v=0
                     for(let i=0;i<900&&errand.fall;i++)updateErrand(1/60)
-                    if(errand.step!==step+1||s.money!==before+15)stop('parcel')
+                    if(errand.step!==step+1||s.money!==before+economy.mail.ring)stop('parcel')
                 }
                 const marks=[]
                 craftMarks((x,z,r,tone,sign)=>{if(sign==='★')marks.push([x,z])})
@@ -978,7 +989,7 @@ with sync_playwright() as pw:
                 press('e');stars=2
                 const funds=s.money
                 busted()
-                if(s.jail||craft!==plane||errand?.kind!=='mail'||s.money!==funds-20)stop('mail fine')
+                if(s.jail||craft!==plane||errand?.kind!=='mail'||s.money!==funds-economy.fines[1])stop('mail fine')
                 Object.assign(craft,{x:997,z:179,alt:SEA+26,air:9,speed:30})
                 press('e');press('x')
                 if(errand||drops.some(d=>d.visible)||goalRing.visible)stop('cancel mail')
@@ -994,21 +1005,21 @@ with sync_playwright() as pw:
                 if(!bottle.visible)stop('bottle from the air')
                 failDrive('')
                 // Jump: the canopy opens by itself and the plane goes home.
-                Object.assign(craft,{x:640,z:430,alt:110,air:9,speed:30});press('g')
+                Object.assign(craft,{x:worldAt(640,430)[0],z:worldAt(640,430)[1],alt:110,air:9,speed:30});press('g')
                 if(craft?.kind!=='chute'||plane.x!==plane.start[0])stop('jump')
                 sim(60)
                 if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('chute landing')
                 // The sea and a hard landing cost a repair, never the player.
-                for(const place of [{x:900,z:200,alt:1},{x:829,z:246,alt:.2}]){
+                for(const place of [{x:worldAt(900,200)[0],z:worldAt(900,200)[1],alt:1},{x:829,z:246,alt:.2}]){
                     const before=s.money
                     board(plane);Object.assign(craft,{...place,air:9,speed:30,vy:-20,pitch:-.4});sim(.3,{shift:true})
-                    if(craft||s.money!==before-10||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
+                    if(craft||s.money!==before-economy.planeRepair||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
                 }
                 board(plane)
-                s.money=100;stars=2;busted()
+                s.money=100+economy.fines[1]+bail;stars=2;busted()
                 if(craft||!s.jail||plane.wall[0]!==plane.start[0]||JSON.parse(localStorage.hiiu1).x!==myCell[0])stop('jail from runway')
                 press('1')
-                if(s.jail||s.money!==80-bail)stop('bail after flight')
+                if(s.jail||s.money!==100)stop('bail after flight')
                 for(const boat of crafts.slice(1)){
                     board(boat)
                     for(const key of ['w','s','w']){sim(5,{[key]:true,d:true});if(!afloat(craft.x,craft.z))stop('boat on land')}
@@ -1066,15 +1077,15 @@ with sync_playwright() as pw:
                     if(craft||blocked(s.x,s.y)||hero.userData.limbs.some(l=>l.arm.rotation.y))stop('down the ladder')
                 }
                 board(crafts[1])
-                craft.x=s.x=770.54627;craft.z=s.y=659.41288
+                ;[craft.x,craft.z]=[s.x,s.y]=worldAt(770.54627,659.41288)
                 if(craftRows().some(([k])=>k==='G'))stop('offshore exit prompt')
                 press('g')
                 if(!craft)stop('stranded boat')
                 sendHome(craft);press('g')
                 // A stopped boat in the Sõru ferry lane must stay afloat while the ferry turns back.
                 {
-                    const boat=crafts[3], ship=scene.children.find(o=>o.name==='Parvlaev'&&o.position.z>800)
-                    const [x,z]=ship.position.x>598?[578,859]:[618,857]
+                    const boat=crafts[3], ship=scene.children.find(o=>o.name==='Parvlaev'&&o.position.z>places[6][1])
+                    const [x,z]=ship.position.x>places[6][0]+35?[places[6][0]+15,places[6][1]+141]:[places[6][0]+55,places[6][1]+139]
                     const old=[boat.x,boat.z]
                     boat.x=x;boat.z=z
                     let nearest=Infinity,retreated=false
@@ -1285,8 +1296,8 @@ with sync_playwright() as pw:
                     if(steps<3||steps>9)stop('steps '+steps)
                 }
                 // Starting uphill from idle must not drag the planted ankle behind the hip.
-                start();s.x=577;s.y=587;yaw=camYaw=pi/2;gait.phase=0;walk(.7,{})
-                if(ground(595,587)-ground(577,587)<3)stop('missing incline')
+                start();[s.x,s.y]=[-753,627];yaw=camYaw=pi/2;gait.phase=0;walk(.7,{})
+                if(ground(-735,627)-ground(-753,627)<3)stop('missing incline')
                 let contact=0
                 walk(2.4,{w:true,shift:true},()=>{
                     avatar.updateMatrixWorld(true)
@@ -1297,7 +1308,7 @@ with sync_playwright() as pw:
                         if(Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('uphill slide')
                     })
                 })
-                if(contact<20||s.x<594)stop('uphill sprint')
+                if(contact<20||s.x<-736)stop('uphill sprint')
                 // Back against Selver: keep the camera outside the wall and the hero in frame.
                 start()
                 ;[s.x,s.y]=[747,251.26];yaw=camYaw=pi
@@ -1436,7 +1447,7 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert page.evaluate("() => {newGame();return traffic.length===3&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
         # Resume a prison save before accepting clicks or steering.
-        page.evaluate("s.jail=51;s.money=41;s.foot=true;[s.x,s.y]=myCell;save()")
+        page.evaluate("s.jail=51;s.money=bail+11;s.foot=true;[s.x,s.y]=myCell;save()")
         page.reload(timeout=120000)
         assert page.evaluate("s.jail>0 && s.jail<=51 && prison.bars[2]>0 && dist(...myCell)<.1")
         if "disable" not in mode:
@@ -1486,7 +1497,7 @@ with sync_playwright() as pw:
         page.evaluate("progress().paint=1; journal()")
         with page.expect_download() as downloaded:
             page.get_by_text("Laadi varukoopia alla", exact=True).click()
-        page.evaluate("sessionStorage.nextSave=JSON.stringify({money:10,story:1})")
+        page.evaluate("sessionStorage.nextSave=JSON.stringify({map:2,money:10,story:1})")
         page.reload(timeout=120000)
         assert page.evaluate("s.money===10 && s.story===1 && progress().task===0")
         page.evaluate("journal()")

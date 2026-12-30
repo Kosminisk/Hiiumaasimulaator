@@ -100,7 +100,7 @@ function panel(label, content) {
 function poster(node, index) {
   // A postcard with each chapter's route drawn over the same map used for travel.
   const g = node.getContext("2d"),
-    stops = logbook[index][4].map(([i]) => places[i]);
+    stops = logbook[index][4].map(([i]) => onSheet(places[i]));
   g.drawImage(bg, 0, 0, 660, 564);
   g.save();
   g.scale(0.6, 0.6);
@@ -389,15 +389,15 @@ function savedPaint({paint, task}) {
   return Number.isInteger(paint) && helmetColors[paint] && paint <= Math.floor(task / perPage) ? paint : 0;
 }
 function validateAlbum(data) {
-  const g = data.game,
+  const g = widerSave(data.game),
     p = g.journal;
   const number = (x, max) => Number.isFinite(x) && x >= 0 && x <= max;
   const integer = (x, max) => number(x, max) && Number.isInteger(x);
   const list = (a, max) => Array.isArray(a) && a.every((n) => integer(n, max));
   if (
     data.version !== 1 ||
-    !number(g.x, 1100) ||
-    !number(g.y, 900) ||
+    !Number.isFinite(g.x) || Math.abs(g.x - MAP.x - MAP.w / 2) > MAP.w / 2 ||
+    !Number.isFinite(g.y) || Math.abs(g.y - MAP.z - MAP.h / 2) > MAP.h / 2 ||
     !dryGround(g.x, g.y) ||
     !integer(g.stage, 5) ||
     !number(g.power, 100) ||
@@ -419,6 +419,7 @@ function validateAlbum(data) {
   const { stage, power, ride, distance, seen, gems } = g;
   const { task, round, seconds, finished } = p;
   return {
+    map: 2,
     x,
     y,
     stage,

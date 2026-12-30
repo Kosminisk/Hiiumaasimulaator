@@ -1,12 +1,12 @@
 // Persistent IDs are the model codes. A bought car keeps its plate when
 // collected again, including after borrowing a different vehicle in town.
 const bmwShop = [
-  { kind: "e36", name: "BMW E36", plate: "336 HII", colour: 0xb72025, price: 120, paint: "Kirsipunane" },
-  { kind: "e46", name: "BMW E46", plate: "346 HII", colour: 0x145bb9, price: 280, paint: "Koobaltsinine" },
-  { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: 440, paint: "Jäävalge" },
-  { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: 355, paint: "Grafiithall" },
-  { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: 95, paint: "Metsaroheline" },
-  { kind: "passat", name: "VW Passat 1.9 TDI", plate: "190 VW", colour: 0x85898d, price: 145, paint: "Metallikhall" },
+  { kind: "e36", name: "BMW E36", plate: "336 HII", colour: 0xb72025, price: economy.cars.e36.price, paint: "Kirsipunane" },
+  { kind: "e46", name: "BMW E46", plate: "346 HII", colour: 0x145bb9, price: economy.cars.e46.price, paint: "Koobaltsinine" },
+  { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: economy.cars.e92.price, paint: "Jäävalge" },
+  { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: economy.cars.e60.price, paint: "Grafiithall" },
+  { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: economy.cars.omega.price, paint: "Metsaroheline" },
+  { kind: "passat", name: "VW Passat 1.9 TDI", plate: "190 VW", colour: 0x85898d, price: economy.cars.passat.price, paint: "Metallikhall" },
 ];
 let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };

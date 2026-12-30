@@ -5,11 +5,11 @@ const crafts = [], drops = [], nets = [];
 let wakeMesh, wakeAt = 0, wakeDue = 0, goalRing, canopy, footShade;
 const wakes = [], craftPoint = new T.Vector3();
 const craftRules = {
-  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: 10 },
+  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: economy.planeRepair },
   boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
 };
 const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
-const afloat = (x, z) => x > 6 && z > -40 && x < 1114 && z < 890 && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
+const afloat = (x, z) => x > MAP.x && z > MAP.z && x < MAP.x + MAP.w && z < MAP.z + MAP.h && !dryGround(x, z) && ground(x, z) < SEA - 0.35 && !piers.some(([a, b, t, half]) => Math.abs((x - a) * cos(t) + (z - b) * sin(t)) < half + 1 && Math.abs((z - b) * cos(t) - (x - a) * sin(t)) < 5);
 
 // ---- Models. They face -z and stand on y = 0 like the cars ----
 function craftPaint(color, rough = 0.32) {
@@ -353,11 +353,11 @@ function steerCraft(dt) {
   else glide(turn, dt);
   if (!craft) return;
   // Turn back gently at the edge of the world.
-  const x = Math.max(8, Math.min(1112, craft.x)), z = Math.max(-38, Math.min(888, craft.z));
+  const x = Math.max(MAP.x + 8, Math.min(MAP.x + MAP.w - 8, craft.x)), z = Math.max(MAP.z + 8, Math.min(MAP.z + MAP.h - 8, craft.z));
   if (x !== craft.x || z !== craft.z) {
     craft.x = x;
     craft.z = z;
-    const back = Math.atan2(550 - x, z - 430);
+    const back = Math.atan2(MAP.x + MAP.w / 2 - x, z - MAP.z - MAP.h / 2);
     craft.heading += Math.atan2(sin(back - craft.heading), cos(back - craft.heading)) * Math.min(1, dt * 1.6);
     if (clock > until) say("Edasi on avameri. Pöörame tagasi saare poole.");
   }
@@ -400,7 +400,9 @@ function flyPlane(turn, dt) {
   c.air += dt;
   const slow = Math.max(0, c.lift - c.speed);
   c.speed += (12 + c.throttle * (c.top - 12) - c.pitch * 15 - c.speed) * Math.min(1, dt * 0.55);
-  c.pitch += (up * 0.42 - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
+  // With full throttle and no other key it still climbs clear of the ground.
+  const lift = !up && c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : 0;
+  c.pitch += (up * 0.42 + lift - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
   c.roll += (turn * 0.85 - c.roll) * Math.min(1, dt * 2.6);
   c.heading += sin(c.roll) * dt * 1.05;
   c.vy += (sin(c.pitch) * c.speed - slow * 1.5 - (c.throttle < 0.05 ? 1.6 : 0) - c.vy) * Math.min(1, dt * 3);
@@ -422,8 +424,8 @@ function flyPlane(turn, dt) {
   c.air = c.vy = 0;
   if (runwayHit && long && !errand) {
     const soft = sink > -2.2;
-    if (soft) s.money += 5;
-    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +5 €" : "Järgmine kord pehmemalt", until: clock + 4 };
+    if (soft) s.money += economy.mail.softLanding;
+    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +" + economy.mail.softLanding + " €" : "Järgmine kord pehmemalt", until: clock + 4 };
   }
 }
 function sailBoat(turn, dt) {
@@ -484,7 +486,7 @@ function startErrand() {
     while (stops.length < 3) {
       const near = stops.length ? stops.at(-1).at : [craft.x, craft.z];
       const pick = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
-      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
+      if (spots.length < 5 || (Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) > 60 && Math.hypot(pick.at[0] - near[0], pick.at[1] - near[1]) < 330 * WORLD_SCALE)) stops.push({ ...pick, at: clearSpot(...pick.at, 5, 3) });
     }
     errand = { kind: "mail", stops, step: 0, earned: 0, fall: null };
     return say("Õhupost  •  Lenda küla kohale ja lase pakk lahti enne rõngast.");
@@ -535,19 +537,19 @@ function updateErrand(dt) {
         f.y = floor;
         f.obj.userData.sail.visible = false;
         errand.fall = null;
-        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? 15 : miss < 14 ? 9 : 0;
+        const miss = Math.hypot(f.x - goal.at[0], f.z - goal.at[1]), pay = miss < 6 ? economy.mail.ring : miss < 14 ? economy.mail.edge : 0;
         if (pay) {
           s.money += pay;
           errand.earned += pay;
           errand.step++;
           bell();
-          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
+          say((pay > economy.mail.edge ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
         } else say("Pakk maandus " + Math.round(miss) + " m kaugusel. Proovi uuesti.");
       }
       f.obj.position.set(f.x, f.y, f.z);
       f.obj.rotation.y += dt;
     }
-    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(12, "Õhupost toodud");
+    if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(economy.mail.home, "Õhupost toodud");
     return;
   }
   errand.stops.forEach((one, i) => {
@@ -564,7 +566,7 @@ function updateErrand(dt) {
     bell();
     say("Võrgus " + fish + " kala" + (errand.step === errand.stops.length ? "  •  Vii saak sadamasse" : ""));
   });
-  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
+  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(economy.nets + economy.fish * errand.fish, "Saak maale toodud");
 }
 function finishErrand(pay, top) {
   s.money += pay;

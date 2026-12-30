@@ -7,39 +7,41 @@ function setupZ3Route() {
   const point = (x, z) => controls.push(new T.Vector3(x, 0, z));
   // Follow the right lane on the existing curved road meshes. Leave a few
   // metres at each junction for the turn onto the next road.
+  // Positions are in map units; `from` and `to` compare the x of the same units.
+  const near = (x, z) => point(...worldAt(x, z));
   function lane(road, from, to) {
     const path = from < to ? road : road.slice().reverse();
     for (let i = 1; i < path.length - 1; i++) {
-      const [x, z] = path[i];
-      if (x <= Math.min(from, to) || x >= Math.max(from, to)) continue;
+      const [x, z] = path[i], at = path[i].map[0];
+      if (at <= Math.min(from, to) || at >= Math.max(from, to)) continue;
       const dx = path[i+1][0] - path[i-1][0], dz = path[i+1][1] - path[i-1][1];
       const offset = 1.45 / Math.hypot(dx, dz);
       point(x - dz * offset, z + dx * offset);
     }
   }
   const main = smoothRoads[0];
-  point(...bay);
-  point(bay[0], 255);
-  point(778.3, 260);
-  point(785, 265.8);
+  near(...bay);
+  near(bay[0], 255);
+  near(778.3, 260);
+  near(785, 265.8);
   lane(main, 787, 985); // Heltermaa
-  point(980, 484);
-  point(980, 488);
-  point(974, 491);
+  near(980, 484);
+  near(980, 488);
+  near(974, 491);
   lane(smoothRoads[2], 973, 782); // Käina
-  point(775, 551.5);
+  near(775, 551.5);
   lane(smoothRoads[3], 773, 481); // Sõru, then back north
-  point(482, 327);
-  point(484, 322);
-  point(491, 319.9);
+  near(482, 327);
+  near(484, 322);
+  near(491, 319.9);
   lane(main, 495, 760); // Kärdla
-  point(763, 261.2);
-  point(768, 261.2);
-  point(771, 258);
-  point(771.4, 253.2);
-  point(774.4, 252);
-  point(bay[0], 254);
-  point(bay[0], 257);
+  near(763, 261.2);
+  near(768, 261.2);
+  near(771, 258);
+  near(771.4, 253.2);
+  near(774.4, 252);
+  near(bay[0], 254);
+  near(bay[0], 257);
 
   // The final few metres are in reverse. Allocate extra time at both ends
   // for low-speed manoeuvres in the car park. One game night lasts 200 s.

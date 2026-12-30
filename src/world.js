@@ -108,15 +108,27 @@ function crystals() {
       roughness: 0.18,
       metalness: 0.7,
     });
-  for (const [x, z, dx, dz, L] of segments)
-    for (let j = 12; j < L; j += 30) {
-      const X = x + (dx * j) / L,
-        Z = z + (dz * j) / L;
+  // Counted in map units, so that saved numbers keep pointing at the same crystal.
+  for (const road of mapRoads)
+    for (let i = 1; i < road.length; i++) {
+      const [x, z] = road[i - 1], dx = road[i][0] - x, dz = road[i][1] - z, L = Math.hypot(dx, dz);
+      for (let j = 12; j < L; j += 30) {
+      const [X, Z] = roadSpot(...worldAt(x + (dx * j) / L, z + (dz * j) / L));
       if (!inside(X, Z) || blocked(X, Z)) continue;
       const coin = model(scene, gem, gold, X, 1, Z);
       model(coin, ring, gold, 0, 0, 0);
       tokens.push(coin);
+      }
     }
+}
+// The closest point in the middle of a road.
+function roadSpot(x, z) {
+  let best = Infinity, spot = [x, z];
+  for (const [a, b, u, v, L] of segments) {
+    const t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (L * L || 1))), p = a + u * t, q = b + v * t, d = Math.hypot(p - x, q - z);
+    if (d < best) [best, spot] = [d, [p, q]];
+  }
+  return spot;
 }
 function nearRoad(x, z, r) {
   return segments.some(([a, b, u, v, L]) => {
@@ -390,7 +402,7 @@ function hudClick(x, y, mouse = true) {
     return;
   }
   if (intro) return skipIntro();
-  if (shopClick(px, py)) return;
+  if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
   else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
@@ -483,7 +495,7 @@ function renderWorld(dt) {
   presentView();
   hud();
 }
-const onRoad = new Uint8Array(40000);
+const onRoad = new Uint8Array(safe.length);
 let race = null;
 const circuit = [
   [754, 258],
@@ -491,7 +503,7 @@ const circuit = [
   [919, 340],
   [947, 424],
   [985, 490],
-];
+].map((at) => roadSpot(...worldAt(...at)));
 const gates = [];
 function buildRace() {
   for (let [i, [x, z]] of circuit.entries()) {
@@ -593,6 +605,7 @@ function lighting() {
 }
 
 function setupWorld() {
+  widenStories();
   makeHeights();
   paintMap();
   const surface = document.createElement("canvas");
@@ -616,9 +629,11 @@ function setupWorld() {
   makeSurfaces();
   town();
   setupSquare();
+  makeStations();
   makeCars();
   setupSigns();
   pickSights();
+  makeByways();
   makeTerrain();
   makeRoads();
   makeTrees();
@@ -644,13 +659,15 @@ function setupWorld() {
   lighting();
   for (let k = 0; k < safe.length; k++) {
     if (!safe[k]) continue;
-    const x = (k % 220) * 5,
-      z = Math.floor(k / 220) * 5;
-    if (blocked(x, z)) safe[k] = 0;
-    else onRoad[k] = nearRoad(x, z, 3.8) ? 1 : 0;
+    const [x, z] = navAt(k);
+    onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
+  for (const [x, z, w, d] of obstacles)
+    for (let j = Math.ceil((z - d - MAP.z) / 5); j * 5 + MAP.z < z + d; j++)
+      for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
+        if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y)) {
+  if (blocked(s.x, s.y) || !dryGround(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }

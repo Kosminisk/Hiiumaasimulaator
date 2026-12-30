@@ -526,8 +526,9 @@ function makeShore() {
   );
 
   // West of Ristna and north of Tahkuna, well away from both ferry routes.
-  reef(28, 347, 3.04, 1.12, 1.25, 0.39);
-  reef(76, 315, 1.63, 1.25, 0.92, 0.55);
-  reef(636, 51, 2.45, 1.6, 1.56, 0.46);
-  reef(659, 51, 0.27, 0.95, 0.86, 0.56);
+  const [[a, b], [c, d]] = [places[8], places[5]];
+  reef(a - 53, b - 3, 3.04, 1.12, 1.25, 0.39);
+  reef(a - 5, b - 35, 1.63, 1.25, 0.92, 0.55);
+  reef(c + 10, d - 48, 2.45, 1.6, 1.56, 0.46);
+  reef(c + 33, d - 48, 0.27, 0.95, 0.86, 0.56);
 }
