@@ -1,10 +1,10 @@
 // Game balance values in metres per second, not manufacturers' specifications.
 const scooters = [
-  {name:"Aprilia SR 50", style:0, paint:0xf23937, accent:0xffffff, price:35, speed:18, accel:7, turn:2.6, detail:"50 cm³  •  Linnasõit  •  Väike pöörderaadius"},
-  {name:"Yamaha Aerox 77BR", style:1, paint:0x225ceb, accent:0xffe725, price:85, speed:27, accel:11, turn:2.3, detail:"77 cm³  •  Big Racing  •  Kiire start"},
-  {name:"Aprilia SR 77BR", style:2, paint:0x222434, accent:0x39fcb0, price:120, speed:30, accel:10, turn:2.55, detail:"77 cm³  •  Big Racing  •  Kurvilistele teedele"},
-  {name:"Piaggio Zip 88BR", style:3, paint:0xb63bfc, accent:0x61edff, price:160, speed:32, accel:15, turn:2.4, detail:"88 cm³  •  Big Racing  •  Parim kiirendus"},
-  {name:"Aprilia SR 88BR", style:4, paint:0xff5414, accent:0x191c29, price:210, speed:37, accel:13, turn:2.1, detail:"88 cm³  •  Big Racing  •  Suurim tippkiirus"},
+  {name:"Aprilia SR 50", style:0, paint:0xf23937, accent:0xffffff, price:350, speed:18, accel:7, turn:2.6, detail:"50 cm³  •  Linnasõit  •  Väike pöörderaadius"},
+  {name:"Yamaha Aerox 77BR", style:1, paint:0x225ceb, accent:0xffe725, price:850, speed:27, accel:11, turn:2.3, detail:"77 cm³  •  Big Racing  •  Kiire start"},
+  {name:"Aprilia SR 77BR", style:2, paint:0x222434, accent:0x39fcb0, price:1200, speed:30, accel:10, turn:2.55, detail:"77 cm³  •  Big Racing  •  Kurvilistele teedele"},
+  {name:"Piaggio Zip 88BR", style:3, paint:0xb63bfc, accent:0x61edff, price:1600, speed:32, accel:15, turn:2.4, detail:"88 cm³  •  Big Racing  •  Parim kiirendus"},
+  {name:"Aprilia SR 88BR", style:4, paint:0xff5414, accent:0x191c29, price:2100, speed:37, accel:13, turn:2.1, detail:"88 cm³  •  Big Racing  •  Suurim tippkiirus"},
 ];
 const dealer = [764,272];
 let shopping = false, selection = 0, scooterLean = 0;

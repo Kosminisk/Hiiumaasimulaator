@@ -79,6 +79,7 @@ function mapMarks(k, turn = 0) {
   for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
   for (const end of roadEnds) if (end.closed) mark(end.x,end.z,7,"#c43428","−","#fff");
   for (const r of ramps) mark(r.x, r.z, 5, "#b98545", "");
+  for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
   mark(...clothingStop, 8, "#c95287", "8");
   mark(...dealer, 8, "#25c8af", "O");
   craftMarks(mark);
@@ -220,7 +221,8 @@ function hud() {
     ctx.scale(k, k);
     ctx.rotate(-miniYaw);
     ctx.translate(-s.x, -s.y);
-    ctx.drawImage(bg, 0, -45, 1100, 940);
+    drawSheet(ctx, bg);
+    roadLines(ctx, k, false, 0.6);
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
@@ -255,6 +257,7 @@ function hud() {
     shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
+  drawFuel(W, H);
   wildlife.hud(W,H);
   drawCraft(W, H);
   if (!s.jail) prompts(W, H);
@@ -277,15 +280,19 @@ function hud() {
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);
+  drawAid();
 }
 function prompts(W, H) {
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
-  if (race || phone || shop.open || atWork()) return;
+  if (race || phone || shop.open || aid.open || atWork()) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? ["S", "Tagurda või pööra kõrvale"] : ["W", "Sõida edasi või pööra kõrvale"]);
   if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay() && (s.tune || 0) < 4)
-    rows.push(["J", "Tuuni mootorit • 30 €"]);
+    rows.push(["J", "Tuuni mootorit • " + economy.tune[s.tune || 0] + " €"]);
+  if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
+  else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
+  else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
   if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
@@ -322,7 +329,7 @@ function sheet(x, y, w, h) {
 function drawKeys(W, H) {
   const groups = [
     ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või kiirenda rattal"], ["Tühik", "Hüppa, autos käsipidur"], ["U", "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
-    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"]],
+    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
   box(0, 0, W, H, "rgba(8,21,32,.86)");
@@ -360,7 +367,7 @@ function newGame() {
   roadside.reset();
   applyHelmet();
   yaw = velocity = boost = 0;
-  Object.assign(view, { zoom: 1, x: 550, y: 425 });
+  Object.assign(view, { zoom: 1, ...sheetCentre });
   route = [];
   waypoint = gps = null;
   until = 0;

@@ -2,8 +2,13 @@
 // Everything is drawn from the game's own coastline, height map and road list.
 const sheetTone = { land: [246, 243, 234], forest: [205, 230, 200], sand: [250, 238, 208], sea: [156, 205, 226], deep: [128, 186, 214], ink: "#26343a", soft: "#66757b", line: "#dfe3e2", blue: "#1a6bd0", road: "#ffffff", main: "#ffd966", edge: "#b9bfb9" };
 let aerial = null, satellite = false;
+const sheetCentre = { x: MAP.x + MAP.w / 2, y: MAP.z + 425 * WORLD_SCALE };
+// The painted map has a margin of 45 map units above the island.
+const drawSheet = (g, sheet) => g.drawImage(sheet, MAP.x, MAP.z - 45 * WORLD_SCALE, 1100 * WORLD_SCALE, 940 * WORLD_SCALE);
+const roadPaths = [];
+let trackPath;
 function mapBitmap(photo) {
-  // One pixel per map unit; roads and names are drawn as sharp lines on top.
+  // One pixel per map unit, not per metre; roads and names are drawn as sharp lines on top.
   const W = 1100, H = 940, art = document.createElement("canvas");
   art.width = W;
   art.height = H;
@@ -11,16 +16,16 @@ function mapBitmap(photo) {
   const blend = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   for (let y = 0, k = 0; y < H; y++)
     for (let x = 0; x < W; x++, k += 4) {
-      const z = y - 45, on = z >= 0 && z < 895, shore = on ? sample(shoreGap, x, z) : -70;
+      const flat = [x, y - 45], X = MAP.x + x * WORLD_SCALE, z = MAP.z + flat[1] * WORLD_SCALE, on = flat[1] >= 0 && flat[1] < 890, shore = on ? sample(shoreGap, X, z) : -70;
       let col;
       if (shore < 0) {
-        const t = Math.max(smooth(0, 55, -shore), smooth(40, 4, Math.min(W - x, x, H - y, y)));
+        const t = Math.max(smooth(0, 68, -shore), smooth(40, 4, Math.min(W - x, x, H - y, y)));
         col = photo ? blend([92, 128, 122], [21, 52, 68], Math.sqrt(t)) : blend(sheetTone.sea, sheetTone.deep, t);
       } else {
-        const slope = ground(x - 2, z) - ground(x + 2, z) + ground(x, z - 2) - ground(x, z + 2), wood = sample(forest, x, z);
+        const slope = ground(X - 2, z) - ground(X + 2, z) + ground(X, z - 2) - ground(X, z + 2), wood = sample(forest, X, z);
         if (photo) {
           // Fields in patches, dark forest with a rough canopy, pale beach.
-          const field = noise(Math.floor(x / 13) * 7.3, Math.floor(z / 10) * 5.1), rough = noise(x * 0.9, z * 0.9) - 0.5;
+          const field = noise(Math.floor(x / 13) * 7.3, Math.floor(flat[1] / 10) * 5.1), rough = noise(x * 0.9, flat[1] * 0.9) - 0.5;
           col = blend([112, 122, 68], [150, 138, 88], field);
           col = blend(col, [38, 54, 32], Math.min(1, wood * 1.15)).map((v) => v * (1 + rough * (0.2 + wood * 0.5)));
           col = blend([196, 182, 148], col, smooth(1, 5, shore));
@@ -36,28 +41,40 @@ function mapBitmap(photo) {
   g.putImageData(image, 0, 0);
   return art;
 }
-function roadLines(g, k, photo) {
-  // Width in map units with a lower limit in screen pixels.
+function roadLines(g, k, photo, thin = 1) {
+  // Width in metres with a lower limit in screen pixels.
   g.lineJoin = g.lineCap = "round";
   for (const pass of [0, 1])
     for (let i = smoothRoads.length - 1; i >= 0; i--) {
-      const main = i < 5, w = Math.max(main ? 4.6 : 3.4, (main ? 5 : 3.2) / k);
-      g.beginPath();
-      for (const p of smoothRoads[i]) g.lineTo(...p);
+      const main = i < 5, w = Math.max(main ? 6.6 : 5.6, ((main ? 5 : 3.2) * thin) / k);
+      if (!roadPaths[i]) {
+        roadPaths[i] = new Path2D();
+        for (const p of smoothRoads[i]) roadPaths[i].lineTo(...p);
+      }
       g.strokeStyle = pass ? (i === 0 ? sheetTone.main : photo ? "#f2efe4" : sheetTone.road) : i === 0 ? "#d9a93c" : photo ? "rgba(20,28,24,.6)" : sheetTone.edge;
       g.lineWidth = pass ? w : w + 2 / k;
-      g.stroke();
+      g.stroke(roadPaths[i]);
     }
+  trackPath ??= tracks.reduce((path, line) => (line.forEach(([x, z], i) => (i ? path.lineTo(x, z) : path.moveTo(x, z))), path), new Path2D());
+  g.setLineDash([9, 6]);
+  g.strokeStyle = photo ? "#cbb890" : "#a08a62";
+  g.lineWidth = Math.max(2.4, (1.6 * thin) / k);
+  g.stroke(trackPath);
+  g.setLineDash([]);
 }
 function paintMap() {
   const m = bg.getContext("2d");
   m.setTransform(2, 0, 0, 2, 0, 0);
   m.drawImage(mapBitmap(false), 0, 0);
-  m.translate(0, 45);
+  m.save();
+  m.scale(1 / WORLD_SCALE, 1 / WORLD_SCALE);
+  m.translate(-MAP.x, 45 * WORLD_SCALE - MAP.z);
   m.strokeStyle = "#7fb0c4";
-  m.lineWidth = 1.2;
+  m.lineWidth = 1.2 * WORLD_SCALE;
   m.stroke(land);
-  roadLines(m, 1.6, false);
+  roadLines(m, 1.6 / WORLD_SCALE, false);
+  m.restore();
+  m.translate(0, 45);
   m.textAlign = "center";
   m.font = "italic 600 19px Georgia";
   m.fillStyle = "#4b87a3";
@@ -84,11 +101,12 @@ function atlas() {
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "BMW, Opel Omega ja Volkswagen Passat • Ä", "#264bb0", "Ä");
-    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J • 30 €", "#2f5a4e", "J");
+    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J tuunib, 9 parandab", "#2f5a4e", "J");
+    for (const one of stations) add(one.name, one.at, "Teenus", "Sõida tankuri kõrvale ja vajuta 9 • " + economy.fuel.toFixed(2).replace(".", ",") + " €/l", "#1f6f8b", "+");
     add("Rolleripood", dealer, "Poed", "Viis rolleri mudelit ja oma garaaž", "#25a58f", "O");
     add("Kärdla vangla", [jailhouse[0], jailhouse[1] + 20], "Teenus", "Siia satub, kes politsei eest liiga kaugele jookseb", "#4b5960", "V", { eye: [...jailhouse, 40, 15] });
     for (const one of landmarks) add(one.name, one.at, one.kind === "Transport" ? "Transport" : "Vaatamist", one.note, one.kind === "Transport" ? "#2f7fa5" : "#8a5fb0", one.icon, { near: true });
-    for (const one of sights) add(one.name, one.at, "Vaatamist", "Eriline koht. Esimene külastus toob 5 €", one.tone, one.icon, { near: true });
+    for (const one of sights) add(one.name, one.at, "Vaatamist", "Eriline koht. Esimene külastus toob " + economy.sight + " €", one.tone, one.icon, { near: true });
     for (const [name, x, z] of villages) add(name, [x, z], "Küla", "Hiiumaa küla", "#7b8a8f", "", { village: true, eye: [x, z, 28, 17] });
   }
   return atlasList;
@@ -99,12 +117,12 @@ function myCarPlace() {
 const plain = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 // ---- State and input ----
-const view = { zoom: 1, x: 550, y: 425 };
+const view = { zoom: 1, ...sheetCentre };
 const finder = { open: false, text: "", kind: "", pick: null, first: 0 };
 let grab = null, mapButtons = [];
 const PANEL = 372;
 function mapFrame() {
-  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1080, H / 870), k = fit * view.zoom;
+  const W = hudWidth, H = hudHeight, fit = Math.min((W - PANEL) / 1080, H / 870) / WORLD_SCALE, k = fit * view.zoom;
   return { W, H, k, cx: PANEL + (W - PANEL) / 2, cy: H / 2 };
 }
 function toLand(px, py) {
@@ -112,13 +130,13 @@ function toLand(px, py) {
   return [(px - cx) / k + view.x, (py - cy) / k + view.y];
 }
 function moveView(dx, dy) {
-  view.x = Math.max(0, Math.min(1100, view.x + dx));
-  view.y = Math.max(-45, Math.min(895, view.y + dy));
-  if (view.zoom === 1) Object.assign(view, { x: 550, y: 425 });
+  view.x = Math.max(MAP.x, Math.min(MAP.x + MAP.w, view.x + dx));
+  view.y = Math.max(MAP.z, Math.min(MAP.z + MAP.h, view.y + dy));
+  if (view.zoom === 1) Object.assign(view, sheetCentre);
 }
 function zoomMap(factor, px, py) {
   const before = toLand(px, py);
-  view.zoom = Math.max(1, Math.min(9, view.zoom * factor));
+  view.zoom = Math.max(1, Math.min(20, view.zoom * factor));
   const after = toLand(px, py);
   moveView(before[0] - after[0], before[1] - after[1]);
 }
@@ -160,7 +178,7 @@ function pickPlace(p, look = true) {
   finder.open = false;
   finder.route = null;
   if (look) {
-    view.zoom = Math.max(view.zoom, 2.6);
+    view.zoom = Math.max(view.zoom, 5);
     Object.assign(view, { x: p.at[0], y: p.at[1] });
     moveView(0, 0);
   }
@@ -257,11 +275,11 @@ addEventListener("pointerup", (e) => {
 
 // ---- Directions ----
 const km = (units) => {
-  const d = units * 0.0575;
+  const d = units * unitKm;
   return d < 1 ? Math.max(10, Math.round((d * 1000) / 10) * 10) + " m" : d.toFixed(1).replace(".", ",") + " km";
 };
 const minutes = (units, speed) => {
-  const t = Math.max(1, Math.round(((units * 0.0575) / speed) * 60));
+  const t = Math.max(1, Math.round(((units * unitKm) / speed) * 60));
   return t < 60 ? t + " min" : Math.floor(t / 60) + " h " + (t % 60) + " min";
 };
 function segmentGap([a, b], [c, d], x, z) {
@@ -416,7 +434,7 @@ function drawIsland() {
   ctx.scale(k, k);
   ctx.translate(-view.x, -view.y);
   if (satellite) aerial ??= mapBitmap(true);
-  ctx.drawImage(satellite ? aerial : bg, 0, -45, 1100, 940);
+  drawSheet(ctx, satellite ? aerial : bg);
   if (view.zoom > 1.5 || satellite) {
     // Sharp shore, roads and house outlines over the soft bitmap.
     if (!satellite) {
@@ -427,7 +445,7 @@ function drawIsland() {
       box(rx - rw, rz - rd, rw * 2, rd * 2, "#c9d2dc");
     }
     roadLines(ctx, k, satellite);
-    if (view.zoom > 2.4)
+    if (view.zoom > 4)
       for (const [x, z, w, d] of obstacles) if (w > 1.2 && d > 0.3) box(x - w, z - d, w * 2, d * 2, satellite ? "#a88f7c" : "#d9d3c7");
   }
   const goal = wayGoal();
@@ -553,7 +571,7 @@ function mapControls(W, H, k) {
   ctx.stroke();
   dot(x + 22, H - 210, 4.5, sheetTone.blue);
   mapButtons.push([x, H - 232, 44, 44, () => {
-    view.zoom = Math.max(view.zoom, 3.4);
+    view.zoom = Math.max(view.zoom, 7);
     Object.assign(view, { x: s.x, y: s.y });
     moveView(0, 0);
   }]);
@@ -576,7 +594,7 @@ function mapControls(W, H, k) {
   ctx.restore();
   txt(satellite ? "Kaart" : "Satelliit", lx + 41, ly + 72, 14, "#fff", "center", 700);
   mapButtons.push([lx, ly, 82, 82, () => (satellite = !satellite)]);
-  const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / 0.0575) * k < 150) || 0.5, w = (step / 0.0575) * k;
+  const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / unitKm) * k < 150) || 0.5, w = (step / unitKm) * k;
   halo("Kärdla  © OpenStreetMapi kaastöölised", lx + 98, H - 25, 13, sheetTone.ink, "left");
   halo(String(step).replace(".", ",") + " km", W - 24, H - 40, 14, sheetTone.ink, "right");
   for (const [tone, h] of [["#fff", 6], [sheetTone.ink, 3]]) box(W - 24 - w, H - 32 + (6 - h) / 2, w, h, tone);
@@ -705,7 +723,7 @@ function overview(x, y, w, H) {
   }
   const rows = [
     ["Lood", s.story + " / " + storyDrives.length], ["Tööotsad", s.jobs], ["Paigad", s.seen.length + " / 10"], ["Erilised kohad", s.spots.length + " / " + sights.length],
-    ["Kristallid", (s.gems?.length || 0) + " / " + tokens.length], ["Triivirekord", String(s.drift)], ["Sõidetud", (s.distance * 0.0575).toFixed(1).replace(".", ",") + " km"],
+    ["Kristallid", (s.gems?.length || 0) + " / " + tokens.length], ["Triivirekord", String(s.drift)], ["Sõidetud", (s.distance * unitKm).toFixed(1).replace(".", ",") + " km"],
   ];
   if (s.best) rows.push(["Sprindi rekord", s.best.toFixed(2).replace(".", ",") + " s"]);
   rows.forEach(([a, b], i) => {

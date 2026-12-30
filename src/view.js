@@ -6,7 +6,7 @@ const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
 let mouseLookRequest = null, mouseLookOwned = false, mouseLookLeaving = false, mouseLookFallback = false;
 function isCrouching() {
   return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
-    !mapOpen && !s.jail && !intro && !shopping && !shop.open && !book.open && !hop);
+    !mapOpen && !s.jail && !intro && !shopping && !shop.open && !aid.open && !book.open && !hop);
 }
 function useEyeView() {
   return firstPerson && !craft && !mapOpen && !intro && !shopping && !wardrobeOpen && !bmwOpen;
@@ -33,7 +33,7 @@ function useOrbitView() {
   return !firstPerson && !craft && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
 }
 function lookInputMode() {
-  if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open ||
+  if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open || aid.open ||
       optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
