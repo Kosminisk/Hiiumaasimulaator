@@ -236,6 +236,20 @@ with sync_playwright() as pw:
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
                     velocity=0;leaveCar();clearPolice()
                 }
+                // Full gas in a bend slides and scores, steering against it recovers, and straight driving stays straight.
+                ;[s.x,s.y]=[754,270];s.car=true;myCar=vehicle([0x8c0b14,'TEST 1']);yaw=0;keys={shift:true}
+                Object.assign(ride,{air:0,side:0,spin:0,points:0,held:0});s.drift=0;velocity=18
+                for(let i=0;i<150;i++)driveCar(0,1,.02)
+                if(yaw||ride.side)throw Error('Straight '+yaw)
+                velocity=18
+                for(let i=0;i<90;i++)driveCar(1,1,.02)
+                if(ride.side>-2.4||ride.points<100)throw Error('Slide '+ride.side+' '+ride.points)
+                if(Math.abs(ride.side)>25||yaw>6.3)throw Error('Spin '+ride.side+' '+yaw)
+                keys={}
+                for(let i=0;i<30;i++)driveCar(-1,0,.02)
+                for(let i=0;i<100;i++)driveCar(0,0,.02)
+                if(Math.abs(ride.side)>.3||ride.points||!s.drift)throw Error('Recover '+ride.side)
+                scene.remove(myCar);s.carLook=null;leaveCar()
                 // The opening scene can be skipped and leaves the story running.
                 newGame()
                 ;{const spot=giverSpot(),plan=storyDrives[0];[s.x,s.y]=spot;startStory();openMission(spot,plan);introCamera(1);skipIntro()}

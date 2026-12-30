@@ -59,6 +59,7 @@ Esimese rolleri raha teenid ühe teeabiotsaga. Hoia täisgaasiks W ja Shift korr
 - **Lood.** Seitse autoga sõidetavat lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Iga lugu avab järgmise.
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
 - **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad trahvi.
+- **Triiv.** Hoia kurvis Shifti ja W-d või tõmba Tühikuga käsipidurit, siis tuleb auto taga lahti. Keera vastu, et see tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 1 €, ühe triivi eest saab kuni 10 €. Rekord on kaardil.
 - **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Igaüks sõidab erinevalt.
 - **Selver.** Kõnni uksest sisse ja vajuta E. Kohuke ja kohv annavad kiirenduse, kartulid on kartulipüssile ja parkimiskell võtab maha ühe politseitähe.
 - **Relvad.** Ragulka, kartulipüss ja veepüstol on kaardil märgiga ✦. Kartul summutis peatab ka politseiauto. Keegi viga ei saa, aga politsei võib tulla.

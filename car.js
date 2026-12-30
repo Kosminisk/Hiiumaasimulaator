@@ -470,7 +470,7 @@ function leaveCar() {
   save();
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0 };
+const ride = { side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
   if (ride.air > 0.12) return; // No grip in the air.
@@ -496,35 +496,75 @@ function driveCar(turn, gas, dt) {
     hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
-  const d = rate * dt, v = velocity;
+  // The body has inertia. In a slide it answers more slowly, and gas pushes the tail further out.
+  const loose = !kit.bike && Math.abs(ride.side) > 1.8 && speed > 5;
+  if (loose && gas > 0) rate -= Math.sign(ride.side) * 0.22;
+  ride.spin += (rate - ride.spin) * Math.min(1, dt * (loose ? 4.5 : 12));
+  if (speed < 1) ride.spin = rate;
+  const d = ride.spin * dt, v = velocity;
   yaw += d;
   velocity = v * cos(d) + ride.side * sin(d);
   ride.side = ride.side * cos(d) - v * sin(d);
-  const grip = brake ? 1.3 : rough ? 4 : kit.bike ? 11 : gas > 0 && keys.shift ? 4.6 : 7.5;
+  // Rear-wheel drive: full gas in a bend breaks the tail loose, lifting off or steering against it brings it back.
+  const kick = gas > 0 && keys.shift && Math.abs(steerNow) > 0.55 && speed > 8,
+    against = steerNow * ride.side > 0;
+  const grip = kit.bike ? (brake ? 3 : 11) : brake ? 1.2 : loose ? (against ? 4.5 : gas > 0 ? 1.9 : 3.4) : rough ? 4 : kick ? 2.6 : 7.5;
   ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
   ride.side *= Math.exp(-dt * grip);
   if (Math.abs(ride.side) < 0.02) ride.side = 0;
+  driftScore(dt);
+}
+function driftScore(dt) {
+  // Points for angle and speed. Linked slides raise the multiplier; the total pays out when the car is straight again.
+  const speed = Math.hypot(velocity, ride.side);
+  if (!myCar.userData.kit?.bike && Math.abs(ride.side) > 2.4 && speed > 7) {
+    ride.held += dt;
+    ride.times = Math.min(5, 1 + Math.floor(ride.held / 1.5));
+    ride.points += Math.abs(ride.side) * speed * dt * ride.times * 2;
+    ride.rest = 1.4;
+  } else if (ride.points && (ride.rest -= dt) < 0) {
+    const points = Math.round(ride.points), pay = Math.min(10, Math.floor(points / 600));
+    if (points >= 300) {
+      const best = points > s.drift;
+      s.drift = Math.max(s.drift, points);
+      s.money += pay;
+      banner = { top: "Triiv " + points, low: (best ? "Uus rekord" : "Rekord " + s.drift) + (pay ? "  ·  +" + pay + " €" : ""), until: clock + 3 };
+      save();
+    }
+    ride.points = ride.held = 0;
+  }
 }
 const puffs = [];
 function tyreSmoke(dt) {
-  if (!puffs.length)
-    for (let i = 0; i < 16; i++) {
-      const m = model(scene, round, new T.MeshBasicMaterial({ color: 0xc9c6bf, transparent: true, depthWrite: false }), 0, 0, 0);
+  if (!puffs.length) {
+    const map = canvasTexture(64, 64, (g) => {
+      const haze = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+      haze.addColorStop(0, "rgba(255,255,255,1)");
+      haze.addColorStop(0.45, "rgba(255,255,255,.45)");
+      haze.addColorStop(1, "rgba(255,255,255,0)");
+      g.clearRect(0, 0, 64, 64);
+      g.fillStyle = haze;
+      g.fillRect(0, 0, 64, 64);
+    });
+    for (let i = 0; i < 26; i++) {
+      const m = new T.Sprite(new T.SpriteMaterial({ map, color: 0xb9b5ad, transparent: true, depthWrite: false, rotation: i }));
+      scene.add(m);
       m.visible = false;
       puffs.push({ m, age: 9 });
     }
+  }
   const sliding = s.car && !myCar.userData.kit?.bike && ride.air < 0.05 && Math.abs(ride.side) > 2.6;
   for (const p of puffs) {
     p.age += dt;
-    if (sliding && p.age > 0.9 && Math.random() < dt * 5) {
+    if (sliding && p.age > 0.9 && Math.random() < dt * 9) {
       const f = Math.random() < 0.5 ? -0.7 : 0.7, x = s.x - sin(yaw) * 1.3 + cos(yaw) * f, z = s.y + cos(yaw) * 1.3 + sin(yaw) * f;
       p.m.position.set(x, ground(x, z) + 0.2, z);
       p.age = 0;
     }
     p.m.visible = p.age < 0.9;
     p.m.position.y += dt * 0.7;
-    p.m.scale.setScalar(0.2 + p.age * 0.9);
-    p.m.material.opacity = Math.max(0, 0.32 - p.age * 0.36);
+    p.m.scale.setScalar(0.7 + p.age * 2.6);
+    p.m.material.opacity = Math.max(0, 0.42 - p.age * 0.47);
   }
 }
 function carHeight(dt) {
