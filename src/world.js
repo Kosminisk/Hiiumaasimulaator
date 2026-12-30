@@ -195,8 +195,8 @@ function player() {
 let cameraHeight = null;
 // Clip the camera arm at the near face of a wall, even when the player
 // is closer to it than the first regular camera sample.
-function footCameraDistance(distance) {
-  const dx = -sin(camYaw), dz = cos(camYaw);
+function clippedCameraDistance(distance, heading) {
+  const dx = -sin(heading), dz = cos(heading);
   for (const [x, z, w, h] of obstacles) {
     const a = x - s.x, b = z - s.y;
     if (Math.abs(a) > w + distance || Math.abs(b) > h + distance) continue;
@@ -210,6 +210,7 @@ function footCameraDistance(distance) {
   return distance;
 }
 function animatePlayer(dt) {
+  updateCameraOrbit(dt);
   camYaw +=
     Math.atan2(sin(lookYaw() - camYaw), cos(lookYaw() - camYaw)) * (1 - Math.exp(-dt * 6 * prefs.follow));
   const floor = ground(s.x, s.y);
@@ -239,35 +240,38 @@ function animatePlayer(dt) {
     positionEyes(dt);
     return;
   }
+  const orbit = useOrbitView();
+  const orbitYaw = orbit ? orbitLook.azimuth : 0, tilt = orbit ? orbitLook.pitch : 0;
+  const heading = camYaw + orbitYaw;
+  const dx = sin(heading), dz = cos(heading);
+  const orbiting = orbitYaw !== 0 || tilt !== 0;
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
-  distance *= prefs.distance;
+  distance *= prefs.distance * cos(tilt);
   const normalDistance = distance, walking = onOwnFeet();
-  if (walking) distance = footCameraDistance(distance);
-  else for (let d = 0.8; d < distance; d += 0.3)
-    if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
-      distance = d;
+  if (walking || orbiting) distance = clippedCameraDistance(distance, heading);
+  if (!walking) for (let d = 0.8; d < distance; d += 0.3)
+    if (blocked(s.x - dx * d, s.y + dz * d)) {
+      distance = orbiting ? Math.max(0, d - 0.3) : d;
       break;
     }
-  // As the wall closes in, look down toward the hero instead of past them.
-  const close = walking ? 1 - T.MathUtils.smoothstep(distance, 0, Math.min(4.1, normalDistance)) : 0;
-  const cx = s.x - sin(camYaw) * distance,
-    cz = s.y + cos(camYaw) * distance,
+  // Facing the player or closing in on a wall brings the focus back to the body.
+  const close = walking || orbiting ? 1 - T.MathUtils.smoothstep(distance, 0, Math.min(4.1, normalDistance)) : 0;
+  const focus = Math.max(close, Math.min(1, Math.abs(sin(orbitYaw / 2)) + Math.abs(tilt) * 2));
+  const cx = s.x - dx * distance, cz = s.y + dz * distance,
     rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
   // Follow the deck on the way up so leaving the ramp does not jerk the camera.
   const lift = s.car ? ride.air + (ride.ramp || 0) : deck + hop;
-  const height = Math.max(floor + lift + rise + close, ground(cx, cz) + 0.9);
-  camera.position.set(
-    cx,
-    cameraHeight === null || Math.abs(height - cameraHeight) > 12
-      ? height
-      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow),
-    cz,
-  );
+  const clearance = ground(cx, cz) + 0.9;
+  const height = Math.max(floor + lift + rise + close + Math.tan(tilt) * distance, clearance);
+  const eased = cameraHeight === null || Math.abs(height - cameraHeight) > 12
+    ? height
+    : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow);
+  camera.position.set(cx, orbiting ? Math.max(eased, clearance) : eased, cz);
   cameraHeight = camera.position.y;
-  const ahead = 0.3 + 4.7 * (1 - close) ** 4,
-    ax = s.x + sin(camYaw) * ahead,
-    az = s.y - cos(camYaw) * ahead;
+  const ahead = 0.3 + 4.7 * (1 - focus) ** 4,
+    ax = s.x + dx * ahead,
+    az = s.y - dz * ahead;
   camera.lookAt(
     ax,
     (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3) - close * 0.35,
@@ -337,6 +341,7 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
+  stopLookDrag();
   if (mapOpen) quiet();
   grab = null;
   ride.side = ride.spin = steerNow = 0;

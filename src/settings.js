@@ -178,7 +178,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   function openOptions() {
     if (panel.open) return;
     began = performance.now();
-    eyeLook.id = null;
+    stopLookDrag();
     keys = {};
     quiet();
     note.textContent = "";

@@ -214,6 +214,265 @@ storyDrives.push(
   },
 );
 
+// 29–67. Keep the original story indices: an old save at 28 opens Meretähe hommik.
+{
+  const kalana = [92, 383], luidja = [404, 354], reigi = [490, 318.7],
+    lehtma = [674, 122], ristimagi = [645, 265], tubala = [720, 338],
+    palade = [870, 328], vaemla = [858, 532], kassari = [830, 626],
+    orjaku = [792, 654], loss = [912, 448], sarve = [1022, 512],
+    emmaste = [622, 752], jausa = [704, 577];
+  const visit = (to, text, rules = {}) => ({ to, text, stop: true, ...rules });
+  const task = (to, text, prop) => ({ to, text, prop, work: 2 });
+  const game = (to, text, islandTask, prop) => ({ ...task(to, text, prop), islandTask });
+  const add = (title, at, pay, offer, steps, ending) => {
+    const speaker = offer.split(" • ")[0];
+    steps[steps.length - 1].say = speaker + " • " + ending;
+    storyDrives.push({ title, at, pay, offer, steps });
+  };
+
+  // 29–36: Meretäht tuleb tagasi ja sadamad seavad tormijärgse kaubaringi korda.
+  add("Meretähe hommik", 4, 125,
+    "Majakavaht • Meretäht sai ööga kaldale. Vii Kalana meestele termosega kohvi ja pane paadi leidmine kirja.", [
+      task(4, "Pane Meretähe leiukoht logiraamatusse", "box"),
+      visit(kalana, "Vii termos Kalana kai algusse"),
+      visit(8, "Vaata, kas Liis sai paadi kohta teate"),
+    ], "Nüüd teab terve rannik, et mehed on ilusasti kaldal.");
+  add("Jää Lehtma kastides", 5, 135,
+    "Uudo • Lehtmas on püük sees, aga paadi kõik kastid on omavahel segi. Lest ei oota sul lõunani.", [
+      visit(lehtma, "Peatu Lehtma sadama juures"),
+      game(lehtma, "Sorteeri saak, tarvikud ja parandamist vajavad asjad", "kala", "box"),
+      visit(0, "Too puhas kast Kärdlasse tagasi"),
+    ], "Kala läks jääle ja katkine kahv parandusse. Sedasi saab homme jälle merele.");
+  add("Tuul pöörab Ristnas", 8, 140,
+    "Liis • Ära praegu lauda vette vii. Vaata, mis lipp teeb, ja aita mul rannaring ära lõpetada.", [
+      game(8, "Pane tuulise õhtu tööd õigesse järjekorda", "tuul", "flag"),
+      visit(kalana, "Vaata kai juures, kas paadid on kaldas"),
+      task(4, "Jäta majakavahile tuulenäit", "radio"),
+    ], "Hea. Mõni päev ongi õige laine see, mille jätad sõitmata.");
+  add("Rohuküla saadetis", 7, 150,
+    "Rein • Üks kast tuli praamiga, teine on siinsamas kuuris. Enne lõunat peame väikesele kärule koorma peale saama.", [
+      game(7, "Koosta Heltermaal tellimusele vastav koorem", "heli", "box"),
+      visit(loss, "Jäta tööriistad Suuremõisa juurde"),
+      visit(6, "Vii Sõru post ja varuaku kai juurde"),
+    ], "Üks sõit, kolm asja kohal. Just nii siin hakkama saab.");
+  add("Orjaku vaikne ring", 3, 125,
+    "Aadu • Lahes on linnud pausil. Mari tahtis teada, millisest kaldapunktist saab vaadata nii, et neid üles ei aja.", [
+      visit(orjaku, "Peatu Orjaku sadama juures ja vaata lahe poole", { foot: true }),
+      visit(kassari, "Märgi Kassaris üles vaikne vaatluskoht", { foot: true }),
+      task(1, "Pane kooli jaoks vaatluskoha kaart kokku", "box"),
+    ], "Nüüd saab klass minna sinna, kust linnud jäävad ka pärast meid paigale.");
+  add("Kadunud ujuvpoi", 6, 125,
+    "Leida • Pärast tormi on üks poi vales kohas. Uue numbri asemel otsi kõigepealt vana sedel üles.", [
+      task(6, "Kontrolli Sõru kuuris poi tähist", "buoy"),
+      visit(orjaku, "Otsi sama tähist Orjaku kai märkmikust", { foot: true }),
+      task(6, "Anna Leida logiraamatusse kinnitus", "radio"),
+    ], "Õige number. Saatsin paranduse ära, pole tarvis uut märki tellida.");
+  add("Sõru fotokast", 6, 145,
+    "Leida • Muuseumi avamine on ülehomme. Pildid on kohal, aga vanainimene ei pea küll kinnise värava taga ootama.", [
+      visit(emmaste, "Võta Emmaste tee juurest varuvõti"),
+      game(6, "Sea Sõru muuseumipäeva tööd järjekorda", "soru", "box"),
+      visit(6, "Tule jalgsi värava juurde avamist kontrollima", { foot: true }),
+    ], "Pildid on väljas. Esimene külaline tunneb juba oma isa ära.");
+  add("Heltermaa tagasikoorem", 7, 130,
+    "Rein • Tagasi ei sõideta tühjalt. Kärdla ootab korduskaste, Suuremõisas on veel üks pakk peale võtta.", [
+      visit(loss, "Võta Suuremõisa juurest pakk peale", { car: true }),
+      visit(palade, "Peatu Palade tee ääres laadimiseks", { car: true }),
+      visit(0, "Too pakid Kärdla kogumispunkti", { car: true }),
+    ], "Homme saadame samad kastid tagasi. Kulus vähem kui uute tellimine.");
+
+  // 37–45: laadahooaeg. Vill, mesi, töökojad ja ühine sügislaat.
+  add("Vill enne vihma", 3, 145,
+    "Aadu • Vii need kaks kotti Vaemlasse enne, kui vihm peale jõuab. Villaladu ajab järje segi, kui sildid kotist kaovad.", [
+      task(3, "Kinnita Käinas villakottidele sildid", "bag"),
+      game(vaemla, "Sorteeri Vaemla villalao saadetis", "vaemla", "bag"),
+      visit(kassari, "Anna lõngakott Kassaris kudujale"),
+    ], "Esimene pehme sall on juba vardal.");
+  add("Muster vana foto pealt", 1, 120,
+    "Mari • Ühel vanal pildil on seesama muster, mida Kassaris kooti. Kas leiad üles, milline värv puudub?", [
+      visit(kassari, "Too Kassari juurest kuduja näidis"),
+      task(vaemla, "Leia Vaemla kastist puuduva värvi etikett", "box"),
+      task(1, "Kinnita näidis kooli näituse tahvlile", "sign"),
+    ], "Õpilased saavad nüüd päris lõnga pildi kõrvale katsuda.");
+  add("Palade meepurgid", 1, 140,
+    "Mari • Palade laadamees tahab tühjad purgid jälle käiku lasta. Tal läksid need proovipartiiga segamini.", [
+      visit(palade, "Võta Palade juures purgikast vastu"),
+      game(palade, "Jaga purgid müügiks, tagastusse ja kontrolli", "mesi", "box"),
+      visit(0, "Vii müügikast Kärdlasse"),
+    ], "Müügile läks ainult see, mis pidi. Ülejäänud purke ei visanudki ära.");
+  add("Plaaster Ristimäel", 1, 115,
+    "Mari • Kooli rattaring läheb Ristimäele. Tee enne meid üks rahulik ring ja vaata, kas sildid on alles.", [
+      visit(ristimagi, "Vänta rattaga Ristimäe teeotsani", { cycle: true }),
+      task(ristimagi, "Kinnita rattaringi suunamärk", "sign"),
+      visit(1, "Vänta kooli tagasi", { cycle: true }),
+    ], "Nüüd ei pea mina bussiga ees sõitma ja iga teeotsa näitama.");
+  add("Väike käru, suur laat", 0, 150,
+    "Joonas • Pikk pink näeb kena välja, aga proovi seda enne kärule tõstmist kaaluda. Homme läheb letile ka hinnatahvel.", [
+      game(0, "Vali laadakärule tellitud kaup lubatud kaalu piires", "laat", "box"),
+      visit(squareStop, "Too käru kaup Kärdla Keskväljakule"),
+      task(squareStop, "Pane hinnatahvel leti juurde", "sign"),
+    ], "Kõik mahtus ühe korraga. Pink jäi seekord kuuri.");
+  add("Velg pärast kruusa", 2, 130,
+    "Sass • Üks laadakäru hakkas Tubala kruusal kolisema. Too rumm siia, enne kui ratas päris ära kaob.", [
+      visit(tubala, "Mine Tubala tee äärde käru juurde"),
+      task(tubala, "Võta käru logisev ratas maha", "wheel"),
+      task(2, "Kinnita Pompsude juures uued poldid", "wheel"),
+    ], "Ratas jälle all. Nüüd keerab käru sinna, kuhu sina keerad.");
+  add("Luikedele ruumi", 3, 120,
+    "Aadu • Kassari kandi külalised peatuvad tee peal linde vaatama. Näitame, kuhu saab auto ohutult panna.", [
+      visit(kassari, "Vaata Kassari tee ääres peatumiskohta", { foot: true }),
+      task(orjaku, "Pane Orjakus vaikse vaatluskoha silt välja", "sign"),
+      visit(3, "Teata tallis, et silt on paigas"),
+    ], "Nüüd ei sõida keegi parema pildi nimel otse roostikku.");
+  add("Mõisa töötoa päev", 7, 135,
+    "Rein • Ametikool palus tuua näituse tööriistad. Üks kohver läks Paladel laadakastiga segamini.", [
+      task(palade, "Tuvasta kohvri märgistus Paladel", "box"),
+      visit(loss, "Vii tööriistad Suuremõisa", { car: true }),
+      task(loss, "Kontrolli enne üleandmist kohvri sisu", "box"),
+    ], "Kohver on lõpuks õige töökoja käes.");
+  add("Õhtune viimne purk", 0, 160,
+    "Joonas • Laat pannakse kinni. Too mesi kokku ja vii laenatud asjad tagasi, et järgmine kord julgetaks jälle anda.", [
+      game(squareStop, "Paki laadal üle jäänud tarvikud vastavalt veonimekirjale", "laat", "box"),
+      game(palade, "Jaga laadalt tagasi tulnud purgid", "mesi", "box"),
+      visit(0, "Anna Joonasele tühja laua võti"),
+    ], "Kolm purki jäi alles. Üks sulle ja kaks järgmise aasta loosiks.");
+
+  // 46–55: esimene öökülm, sügistorm ja märtsisula.
+  add("Öökülm tallis", 3, 145,
+    "Aadu • Öösel tõmbas külmaks. Üks põhupakk sai lekkiva katuse alt märjaks. Vali uus koorem.", [
+      game(3, "Vali tallile kuiv allapanu, sööt ja tekk", "talv", "bag"),
+      visit(jausa, "Vii varud Jausa teeotsas ootavale Aadule", { car: true }),
+      task(3, "Kinnita talli tuuleluuk", "wheel"),
+    ], "Nüüd on hobusel pehme ja kuiv. Viimase teki jätame varuks.");
+  add("Võrgud kuuri", 5, 120,
+    "Uudo • Suurem laine tuleb peale. Tõmbame Lehtmas kuuri ukse kinni, aga enne vaata varustus läbi.", [
+      visit(lehtma, "Peatu Lehtma kalurite kuuri juures"),
+      game(lehtma, "Jaga hommikuse püügi varustus ja saak", "kala", "box"),
+      task(lehtma, "Kontrolli kuuri uksekinnitust", "wheel"),
+    ], "Kuur lukus ja võrk kuivamas, ega tuul siia nüüd pääse.");
+  add("Väike aku, pikk öö", 7, 150,
+    "Rein • Ööks hoiatatakse tugeva tuule eest. Palun vali aku, tööriistad ja Sõru post, enne kui käruga teele lähed.", [
+      game(7, "Mahuta varuaku, tööriistad ja post käru peale", "heli", "battery"),
+      visit(sarve, "Peatu Sarve tee äärde jäetud teate juures", { car: true }),
+      visit(6, "Too koorem Sõru sadamasse", { car: true }),
+    ], "Väike aku jõudis kohale. Vana laeb uuesti hommikul.");
+  add("Tuulevari Kõpus", 8, 130,
+    "Liis • Pärast külma fronti kipub laud kuuri seinalt alla. Täna jääme kaldale, aga päeviku tahaks ikkagi täis saada.", [
+      game(8, "Koosta Ristna ilmaruande ja sulgemise plaan", "tuul", "flag"),
+      visit(luidja, "Peatu Luidja tee ääres tuulemurdude kontrolliks"),
+      task(4, "Anna tuulevaatlused Kõpu majakasse", "radio"),
+    ], "Kui homme lipp vaiksemalt käib, läheme jälle vaatama.");
+  add("Kruus pärast sula", 9, 135,
+    "Metsaülem • Öösel sulas, hommikul oli jälle jää. Lääne pool vajub tee nii pehmeks, et ei taha sinna asjata autoga minna.", [
+      game(reigi, "Sea Kõrgessaare kandi teekontrolli tööd järjekorda", "sula", "sign"),
+      visit(luidja, "Kontrolli Luidja teeotsa ohutust", { foot: true }),
+      task(9, "Anna teeolude kohta aruanne", "radio"),
+    ], "Märk on väljas. Laseme teel enne suuremate autode lubamist taheneda.");
+  add("Vanad kindad", 6, 120,
+    "Leida • Sõru kuurist leiti talvekast. Pooled kindad on kuivad, pooled on merevett täis. Aadu tunneb häid tööriistu.", [
+      task(6, "Tee Sõru kuuris tööriistakast lahti", "box"),
+      visit(emmaste, "Peatu Emmastes ja anna laenatud kindad tagasi"),
+      game(3, "Vali tallile järgmise öö kuiv varu", "talv", "bag"),
+    ], "Märg olgu kuivamas. Kuivad teevad juba täna tööd.");
+  add("Kassari sillajutt", 3, 130,
+    "Aadu • Jausa poolt räägitakse, et tee ääres üks märk logiseb. Võta tuulekartmatu sõiduriist, aga järsult ära pidurda.", [
+      visit(jausa, "Peatu Jausa teeotsas ja loe hoiatust"),
+      task(kassari, "Pinguta Kassari tee ääres suunamärgi poldid", "sign"),
+      visit(orjaku, "Kontrolli, kas suunaga sadamasse jõuab"),
+    ], "Kord majas. Enne kevadet kontrollime uuesti.");
+  add("Lumi Palade teeotsas", 1, 125,
+    "Mari • Kooli bussijuht ei näe lumevalli tagant märki. Vii uus helkur ja liigume täna suure katse asemel tasakesi.", [
+      task(palade, "Kinnita Palade teeotsale helkur", "sign"),
+      visit(tubala, "Vaata Tubala bussipeatuse ligipääsu", { foot: true }),
+      visit(1, "Anna õpetajale bussiringi märge"),
+    ], "Juba parem. Keegi ei pea nüüd pimedas keset sõiduteed seisma.");
+  add("Tahkuna varulamp", 5, 140,
+    "Majakavaht • Majaka tuli pole sinu hooldada. Aga kuuri varulatern vajab uut patareid ja Kõpu tahab vana klaasi tagasi.", [
+      task(5, "Kontrolli kuuri varulaterna patareid", "lamp"),
+      visit(reigi, "Peatu Reigi teeristil ja kontrolli pakendit"),
+      visit(4, "Anna vana laternaklaas Kõpu juures üle"),
+    ], "Homme on varulatern käepärast ja vana klaas jääb näitusele.");
+  add("Sulavesi üle tee", 9, 155,
+    "Metsaülem • Vesi tahaks üle tee saada, aga oksad hoiavad kinni. Pane hoiatus ja kutsu asja tundev inimene.", [
+      game(reigi, "Pane sulailma kontrollringi tööd õigesse järjekorda", "sula", "sign"),
+      visit(tubala, "Vaata, kas Tubala teeots on jalakäijale kuiv", { foot: true }),
+      task(2, "Saada Pompsude juurest ringi aruanne", "radio"),
+    ], "Tee sai märgi enne, kui sinna esimene masin jõudis.");
+
+  // 56–67: saare ring viib kogutud lood tagasi Kärdlasse.
+  add("Kärdla kevadring", 0, 125,
+    "Joonas • Esimest sooja päikest nägid? Läheme vaatame rattaga, kuidas linn pärast talve välja näeb.", [
+      visit(squareStop, "Vänta Keskväljakule", { cycle: true }),
+      visit(1, "Sõida rattaga kooli juurde", { cycle: true }),
+      visit(0, "Lõpeta rattaring Selveri juures", { cycle: true }),
+    ], "Pärast talve on saare esimene rattaring ikka teistmoodi.");
+  add("Kõpu külalisteraamat", 4, 125,
+    "Majakavaht • Meretähe päevast on külalised meile lugusid jätnud. Too Kalana leht ja lisa raamatusse, enne kui tuul selle viib.", [
+      visit(kalana, "Too Kalana kai juurest külalisteraamatu lahtine leht", { foot: true }),
+      visit(8, "Palu Ristnas Liisilt pildi jaoks pealkiri"),
+      task(4, "Pane leht Kõpu külalisteraamatu vahele", "box"),
+    ], "Üks kirjutas ainult „olen tagasi“. Mõnikord sellest täitsa piisab.");
+  add("Vaemla näitusepakk", 3, 145,
+    "Aadu • Pärast pikka talve tulevad külalised jälle vabrikusse. Üks näitusekast tuleb muuseumisse, ülejäänud tööks jätta.", [
+      game(vaemla, "Sorteeri Vaemla kevadise villalao saadetis", "vaemla", "bag"),
+      visit(kassari, "Too Kassari juurde valminud näidislõng"),
+      visit(1, "Vii kooli märgistatud villanäidised"),
+    ], "Nüüd on iga koti peal kirjas, kas see käib näitusele või masinasse.");
+  add("Kailt kööki", 5, 145,
+    "Uudo • Meil on Lehtmas päris kena saak. Kata jääga kinni, alles pärast vii see Kärdla kööki.", [
+      game(lehtma, "Sorteeri Lehtma kala ja varustus", "kala", "box"),
+      visit(ristimagi, "Peatu Ristimäe tee juures ja kontrolli koormat", { car: true }),
+      visit(0, "Vii jahutatud kast Kärdlasse", { car: true }),
+    ], "Saab täna pannile. Mis üle jääb, läheb homme supiks.");
+  add("Mõisapargi pink", 7, 130,
+    "Rein • Suuremõisa pargi pingilt kadus üks kinniti. Töökojas on uus olemas, kui viid vana mõõduks.", [
+      visit(loss, "Too Suuremõisa pingi kinniti mõõt"),
+      task(2, "Leia Pompsude juures õige kinnitus", "wheel"),
+      task(loss, "Kinnita pargipink enne külaliste tulekut", "wheel"),
+    ], "Nüüd võib ka vanem inimene pargiringil rahus puhata.");
+  add("Sõru teine uks", 6, 150,
+    "Leida • Muuseumi tuleb teine fotopartii. Sedakorda paneme sildid valmis enne, kui külalised väravani jõuavad.", [
+      visit(emmaste, "Võta Emmastest näitusevõti"),
+      game(6, "Sea fotonäituse avamine järjekorda", "soru", "box"),
+      visit(6, "Vaata jalgsi külastajate sissepääs üle", { foot: true }),
+    ], "Kõige ilusam on see pilt, kus kai peal ei paista veel ühtegi autot.");
+  add("Kassari vaiksed kaadrid", 3, 130,
+    "Aadu • Vii koolile kaks pilti lahest. Kui kajakas või luik teed annab, siis oled juba liiga lähedal.", [
+      visit(orjaku, "Vaata lahte sadamapoolsest punktist", { foot: true }),
+      visit(kassari, "Pane kaardile teine vaatluskoht", { foot: true }),
+      task(1, "Lisa vaatluskohad näituse kaardile", "sign"),
+    ], "Lahte saab vaadata ka teerajalt. Sellest pildist ongi kasu.");
+  add("Palade kevadlaat", 1, 140,
+    "Mari • Kevadlaadal proovime purgiringi uuesti. Paneme lõpetuseks kirja, kui mitu purki jäi prügisse viimata.", [
+      game(palade, "Sorteeri Palade purgid seisukorra järgi", "mesi", "box"),
+      visit(squareStop, "Vii müügipurgid Keskväljaku letile"),
+      visit(1, "Too kooli näituse jaoks laadapäeva märge"),
+    ], "Õpilased loevad seekord ära purgid, mitte ostetud plastkotid.");
+  add("Pilet üle Väinamere", 7, 150,
+    "Rein • Näituse viimane kast jõuab mandrilt täna. Kõigepealt tuleb teha tavaline kaubaring, muidu jäävad inimesed pakita.", [
+      game(7, "Koosta Heltermaa koorem enne näitusekasti vastuvõttu", "heli", "box"),
+      visit(6, "Vii Sõru post ja tellitud asjad sadamasse", { car: true }),
+      visit(squareStop, "Too näituse viimane kast Kärdlasse", { car: true }),
+    ], "Post sai kohalikele ja näitusekast linna. Keegi ei jäänud viimasele ootele.");
+  add("Lipp enne avamist", 8, 135,
+    "Liis • Kärdla avab õhtul näituse. Panen laua kinni ja viin sinna oma tuulise päeva märkmiku.", [
+      game(8, "Lõpeta Ristna tuulevaatlus õiges järjekorras", "tuul", "flag"),
+      visit(4, "Võta Kõpust Meretähe loo koopia"),
+      visit(squareStop, "Vii mõlemad lood Keskväljakule"),
+    ], "Pool aastat hiljem mäletan täpselt, mida see lipp tookord tegi.");
+  add("Viimane ring enne pidu", 0, 160,
+    "Joonas • Näituseletile on veel iste, purgid ja hinnatahvel puudu. Tühja käru pärast mitut ringi ei tee.", [
+      game(0, "Paki viimaseks laadaringiks õige koorem", "laat", "box"),
+      task(squareStop, "Ühenda näitusel vana latern", "lamp"),
+      visit(1, "Kutsu Mari koos klassiga Keskväljakule"),
+    ], "Nüüd on vaid uks lahti teha ja inimesed sisse lasta.");
+  add("Saar, mis jäi koju", 1, 300,
+    "Mari • Näitus on lahti. Too Sõrust foto, mille Leida kõige lõpuks valis, ja pane see Kärdlas teiste lugude kõrvale.", [
+      game(6, "Sea Sõru viimane fotokast näituse jaoks valmis", "soru", "box"),
+      task(squareStop, "Pane Meretähe foto ja saare kaart kõrvuti", "sign"),
+      visit(squareStop, "Vaata jalgsi valminud väljapanekut", { foot: true }),
+    ], "Suurest kaardist jäi mulle meelde hoopis see, kui paljud inimesed sellel üksteist aitavad.");
+}
+
 // Pick a clear patch of open sea in the binocular camera's field of view.
 // The boat stays put across repeated visits and isn't an enterable vehicle.
 let lostBoatAt, lostBoatModel;

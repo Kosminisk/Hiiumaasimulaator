@@ -2051,8 +2051,8 @@ function player() {
 let cameraHeight = null;
 // Clip the camera arm at the near face of a wall, even when the player
 // is closer to it than the first regular camera sample.
-function footCameraDistance(distance) {
-  const dx = -sin(camYaw), dz = cos(camYaw);
+function clippedCameraDistance(distance, heading) {
+  const dx = -sin(heading), dz = cos(heading);
   for (const [x, z, w, h] of obstacles) {
     const a = x - s.x, b = z - s.y;
     if (Math.abs(a) > w + distance || Math.abs(b) > h + distance) continue;
@@ -2066,6 +2066,7 @@ function footCameraDistance(distance) {
   return distance;
 }
 function animatePlayer(dt) {
+  updateCameraOrbit(dt);
   camYaw +=
     Math.atan2(sin(lookYaw() - camYaw), cos(lookYaw() - camYaw)) * (1 - Math.exp(-dt * 6 * prefs.follow));
   const floor = ground(s.x, s.y);
@@ -2095,35 +2096,38 @@ function animatePlayer(dt) {
     positionEyes(dt);
     return;
   }
+  const orbit = useOrbitView();
+  const orbitYaw = orbit ? orbitLook.azimuth : 0, tilt = orbit ? orbitLook.pitch : 0;
+  const heading = camYaw + orbitYaw;
+  const dx = sin(heading), dz = cos(heading);
+  const orbiting = orbitYaw !== 0 || tilt !== 0;
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
-  distance *= prefs.distance;
+  distance *= prefs.distance * cos(tilt);
   const normalDistance = distance, walking = onOwnFeet();
-  if (walking) distance = footCameraDistance(distance);
-  else for (let d = 0.8; d < distance; d += 0.3)
-    if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
-      distance = d;
+  if (walking || orbiting) distance = clippedCameraDistance(distance, heading);
+  if (!walking) for (let d = 0.8; d < distance; d += 0.3)
+    if (blocked(s.x - dx * d, s.y + dz * d)) {
+      distance = orbiting ? Math.max(0, d - 0.3) : d;
       break;
     }
-  // As the wall closes in, look down toward the hero instead of past them.
-  const close = walking ? 1 - T.MathUtils.smoothstep(distance, 0, Math.min(4.1, normalDistance)) : 0;
-  const cx = s.x - sin(camYaw) * distance,
-    cz = s.y + cos(camYaw) * distance,
+  // Facing the player or closing in on a wall brings the focus back to the body.
+  const close = walking || orbiting ? 1 - T.MathUtils.smoothstep(distance, 0, Math.min(4.1, normalDistance)) : 0;
+  const focus = Math.max(close, Math.min(1, Math.abs(sin(orbitYaw / 2)) + Math.abs(tilt) * 2));
+  const cx = s.x - dx * distance, cz = s.y + dz * distance,
     rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
   // Follow the deck on the way up so leaving the ramp does not jerk the camera.
   const lift = s.car ? ride.air + (ride.ramp || 0) : deck + hop;
-  const height = Math.max(floor + lift + rise + close, ground(cx, cz) + 0.9);
-  camera.position.set(
-    cx,
-    cameraHeight === null || Math.abs(height - cameraHeight) > 12
-      ? height
-      : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow),
-    cz,
-  );
+  const clearance = ground(cx, cz) + 0.9;
+  const height = Math.max(floor + lift + rise + close + Math.tan(tilt) * distance, clearance);
+  const eased = cameraHeight === null || Math.abs(height - cameraHeight) > 12
+    ? height
+    : cameraHeight + (height - cameraHeight) * Math.min(1, dt * 9 * prefs.follow);
+  camera.position.set(cx, orbiting ? Math.max(eased, clearance) : eased, cz);
   cameraHeight = camera.position.y;
-  const ahead = 0.3 + 4.7 * (1 - close) ** 4,
-    ax = s.x + sin(camYaw) * ahead,
-    az = s.y - cos(camYaw) * ahead;
+  const ahead = 0.3 + 4.7 * (1 - focus) ** 4,
+    ax = s.x + dx * ahead,
+    az = s.y - dz * ahead;
   camera.lookAt(
     ax,
     (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3) - close * 0.35,
@@ -2193,6 +2197,7 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
+  stopLookDrag();
   if (mapOpen) quiet();
   grab = null;
   ride.side = ride.spin = steerNow = 0;
@@ -2480,10 +2485,11 @@ function setupWorld() {
   toggleMap();
 }
 
-// Look direction is independent from steering. Releasing the right mouse
-// button centres the camera without changing the player's course.
+// Free look changes the lens, not the walking or steering direction. In first
+// person it springs back; in third person it keeps the selected orbit.
 let firstPerson = false, crouchAmount = 0;
 const eyeLook = { id: null, azimuth: 0, pitch: 0 };
+const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
 function isCrouching() {
   return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
     !mapOpen && !s.jail && !intro && !shopping && !shop.open && !book.open && !hop);
@@ -2491,42 +2497,75 @@ function isCrouching() {
 function useEyeView() {
   return firstPerson && !craft && !mapOpen && !intro && !shopping && !wardrobeOpen && !bmwOpen;
 }
+function stopLookDrag() {
+  const pointer = eyeLook.id;
+  eyeLook.id = null;
+  if (pointer !== null && canvas.hasPointerCapture(pointer)) canvas.releasePointerCapture(pointer);
+}
 function toggleFirstPerson() {
   if (!renderer || mapOpen || intro || shopping || book.open) return;
   firstPerson = !firstPerson;
   gait.yaw = null;
   gait.turn = 0;
-  eyeLook.id = null;
+  stopLookDrag();
   eyeLook.azimuth = eyeLook.pitch = 0;
+  orbitLook.azimuth = orbitLook.pitch = orbitLook.toAzimuth = orbitLook.toPitch = 0;
   cameraHeight = null;
-  say(firstPerson ? craft ? "1. isik" : "1. isik • Lohista hiire parema nupuga" : "Vaade selja tagant");
+  say(firstPerson ? craft ? "1. isik" : "1. isik • Lohista hiire parema nupuga" : "3. isik • Lohista hiire parema nupuga");
 }
 
-function allowLook() {
-  return useEyeView() && !book.open && !phone && !shop.open;
+function useOrbitView() {
+  return !firstPerson && !craft && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
+}
+function lookInputMode() {
+  if (!renderer || openingActive || mapOpen || book.open || phone || keysOpen || shop.open ||
+      optionsPanel.open || workPanel || community.panel.open || s.jail) return null;
+  return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
+}
+function updateCameraOrbit(dt) {
+  if (eyeLook.id !== null && lookInputMode() !== eyeLook.mode) stopLookDrag();
+  const blend = 1 - Math.exp(-dt * 19);
+  orbitLook.azimuth += (orbitLook.toAzimuth - orbitLook.azimuth) * blend;
+  orbitLook.pitch += (orbitLook.toPitch - orbitLook.pitch) * blend;
+  // Wrap both values together only after settling so fast drags keep their direction.
+  if (Math.abs(orbitLook.toAzimuth - orbitLook.azimuth) < 0.001) {
+    orbitLook.toAzimuth = Math.atan2(sin(orbitLook.toAzimuth), cos(orbitLook.toAzimuth));
+    orbitLook.azimuth = orbitLook.toAzimuth;
+  }
+  if (Math.abs(orbitLook.toPitch - orbitLook.pitch) < 0.001) orbitLook.pitch = orbitLook.toPitch;
 }
 canvas.addEventListener("contextmenu", (e) => {
-  if (allowLook()) e.preventDefault();
+  if (lookInputMode()) e.preventDefault();
 });
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.button !== 2 || !allowLook()) return;
+  if (e.button !== 2) return;
+  const mode = lookInputMode();
+  if (!mode) return;
+  e.preventDefault();
   e.stopImmediatePropagation();
-  eyeLook.id = e.pointerId;
-  eyeLook.x = e.clientX;
-  eyeLook.y = e.clientY;
+  stopLookDrag();
+  Object.assign(eyeLook, { id: e.pointerId, mode, x: e.clientX, y: e.clientY });
   canvas.setPointerCapture(e.pointerId);
 }, true);
 canvas.addEventListener("pointermove", (e) => {
-  if (eyeLook.id !== e.pointerId || !allowLook()) return;
-  eyeLook.azimuth = T.MathUtils.clamp(eyeLook.azimuth + (e.clientX - eyeLook.x) * .006, -2.6, 2.6);
-  eyeLook.pitch = T.MathUtils.clamp(eyeLook.pitch - (e.clientY - eyeLook.y) * .005, -.76, .77);
+  if (eyeLook.id !== e.pointerId) return;
+  if (!(e.buttons & 2) || lookInputMode() !== eyeLook.mode) return stopLookDrag();
+  const dx = e.clientX - eyeLook.x, dy = e.clientY - eyeLook.y;
+  if (eyeLook.mode === "orbit") {
+    orbitLook.toAzimuth += dx * .006;
+    orbitLook.toPitch = T.MathUtils.clamp(orbitLook.toPitch + dy * .0045, -.28, .64);
+  } else {
+    eyeLook.azimuth = T.MathUtils.clamp(eyeLook.azimuth + dx * .006, -2.6, 2.6);
+    eyeLook.pitch = T.MathUtils.clamp(eyeLook.pitch - dy * .005, -.76, .77);
+  }
   eyeLook.x = e.clientX;
   eyeLook.y = e.clientY;
 });
-canvas.addEventListener("lostpointercapture", (e) => {
-  if (e.pointerId === eyeLook.id) eyeLook.id = null;
-});
-window.addEventListener("blur", () => { eyeLook.id = null; });
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"])
+  canvas.addEventListener(type, (e) => {
+    if (e.pointerId === eyeLook.id && (type !== "pointerup" || !(e.buttons & 2))) stopLookDrag();
+  });
+window.addEventListener("blur", stopLookDrag);
 
 // The parked cars have opaque windows. Use a lightweight interior while
 // driving and restore the exterior model after drawing the frame.
@@ -2561,7 +2600,6 @@ function buildCockpit() {
 
 function positionEyes(dt) {
   const car = s.car && !myCar.userData.kit?.bike;
-  if (!allowLook()) eyeLook.id = null;
   if (eyeLook.id === null) {
     eyeLook.azimuth *= Math.exp(-dt*9);
     eyeLook.pitch *= Math.exp(-dt*9);
@@ -9773,6 +9811,265 @@ storyDrives.push(
   },
 );
 
+// 29–67. Keep the original story indices: an old save at 28 opens Meretähe hommik.
+{
+  const kalana = [92, 383], luidja = [404, 354], reigi = [490, 318.7],
+    lehtma = [674, 122], ristimagi = [645, 265], tubala = [720, 338],
+    palade = [870, 328], vaemla = [858, 532], kassari = [830, 626],
+    orjaku = [792, 654], loss = [912, 448], sarve = [1022, 512],
+    emmaste = [622, 752], jausa = [704, 577];
+  const visit = (to, text, rules = {}) => ({ to, text, stop: true, ...rules });
+  const task = (to, text, prop) => ({ to, text, prop, work: 2 });
+  const game = (to, text, islandTask, prop) => ({ ...task(to, text, prop), islandTask });
+  const add = (title, at, pay, offer, steps, ending) => {
+    const speaker = offer.split(" • ")[0];
+    steps[steps.length - 1].say = speaker + " • " + ending;
+    storyDrives.push({ title, at, pay, offer, steps });
+  };
+
+  // 29–36: Meretäht tuleb tagasi ja sadamad seavad tormijärgse kaubaringi korda.
+  add("Meretähe hommik", 4, 125,
+    "Majakavaht • Meretäht sai ööga kaldale. Vii Kalana meestele termosega kohvi ja pane paadi leidmine kirja.", [
+      task(4, "Pane Meretähe leiukoht logiraamatusse", "box"),
+      visit(kalana, "Vii termos Kalana kai algusse"),
+      visit(8, "Vaata, kas Liis sai paadi kohta teate"),
+    ], "Nüüd teab terve rannik, et mehed on ilusasti kaldal.");
+  add("Jää Lehtma kastides", 5, 135,
+    "Uudo • Lehtmas on püük sees, aga paadi kõik kastid on omavahel segi. Lest ei oota sul lõunani.", [
+      visit(lehtma, "Peatu Lehtma sadama juures"),
+      game(lehtma, "Sorteeri saak, tarvikud ja parandamist vajavad asjad", "kala", "box"),
+      visit(0, "Too puhas kast Kärdlasse tagasi"),
+    ], "Kala läks jääle ja katkine kahv parandusse. Sedasi saab homme jälle merele.");
+  add("Tuul pöörab Ristnas", 8, 140,
+    "Liis • Ära praegu lauda vette vii. Vaata, mis lipp teeb, ja aita mul rannaring ära lõpetada.", [
+      game(8, "Pane tuulise õhtu tööd õigesse järjekorda", "tuul", "flag"),
+      visit(kalana, "Vaata kai juures, kas paadid on kaldas"),
+      task(4, "Jäta majakavahile tuulenäit", "radio"),
+    ], "Hea. Mõni päev ongi õige laine see, mille jätad sõitmata.");
+  add("Rohuküla saadetis", 7, 150,
+    "Rein • Üks kast tuli praamiga, teine on siinsamas kuuris. Enne lõunat peame väikesele kärule koorma peale saama.", [
+      game(7, "Koosta Heltermaal tellimusele vastav koorem", "heli", "box"),
+      visit(loss, "Jäta tööriistad Suuremõisa juurde"),
+      visit(6, "Vii Sõru post ja varuaku kai juurde"),
+    ], "Üks sõit, kolm asja kohal. Just nii siin hakkama saab.");
+  add("Orjaku vaikne ring", 3, 125,
+    "Aadu • Lahes on linnud pausil. Mari tahtis teada, millisest kaldapunktist saab vaadata nii, et neid üles ei aja.", [
+      visit(orjaku, "Peatu Orjaku sadama juures ja vaata lahe poole", { foot: true }),
+      visit(kassari, "Märgi Kassaris üles vaikne vaatluskoht", { foot: true }),
+      task(1, "Pane kooli jaoks vaatluskoha kaart kokku", "box"),
+    ], "Nüüd saab klass minna sinna, kust linnud jäävad ka pärast meid paigale.");
+  add("Kadunud ujuvpoi", 6, 125,
+    "Leida • Pärast tormi on üks poi vales kohas. Uue numbri asemel otsi kõigepealt vana sedel üles.", [
+      task(6, "Kontrolli Sõru kuuris poi tähist", "buoy"),
+      visit(orjaku, "Otsi sama tähist Orjaku kai märkmikust", { foot: true }),
+      task(6, "Anna Leida logiraamatusse kinnitus", "radio"),
+    ], "Õige number. Saatsin paranduse ära, pole tarvis uut märki tellida.");
+  add("Sõru fotokast", 6, 145,
+    "Leida • Muuseumi avamine on ülehomme. Pildid on kohal, aga vanainimene ei pea küll kinnise värava taga ootama.", [
+      visit(emmaste, "Võta Emmaste tee juurest varuvõti"),
+      game(6, "Sea Sõru muuseumipäeva tööd järjekorda", "soru", "box"),
+      visit(6, "Tule jalgsi värava juurde avamist kontrollima", { foot: true }),
+    ], "Pildid on väljas. Esimene külaline tunneb juba oma isa ära.");
+  add("Heltermaa tagasikoorem", 7, 130,
+    "Rein • Tagasi ei sõideta tühjalt. Kärdla ootab korduskaste, Suuremõisas on veel üks pakk peale võtta.", [
+      visit(loss, "Võta Suuremõisa juurest pakk peale", { car: true }),
+      visit(palade, "Peatu Palade tee ääres laadimiseks", { car: true }),
+      visit(0, "Too pakid Kärdla kogumispunkti", { car: true }),
+    ], "Homme saadame samad kastid tagasi. Kulus vähem kui uute tellimine.");
+
+  // 37–45: laadahooaeg. Vill, mesi, töökojad ja ühine sügislaat.
+  add("Vill enne vihma", 3, 145,
+    "Aadu • Vii need kaks kotti Vaemlasse enne, kui vihm peale jõuab. Villaladu ajab järje segi, kui sildid kotist kaovad.", [
+      task(3, "Kinnita Käinas villakottidele sildid", "bag"),
+      game(vaemla, "Sorteeri Vaemla villalao saadetis", "vaemla", "bag"),
+      visit(kassari, "Anna lõngakott Kassaris kudujale"),
+    ], "Esimene pehme sall on juba vardal.");
+  add("Muster vana foto pealt", 1, 120,
+    "Mari • Ühel vanal pildil on seesama muster, mida Kassaris kooti. Kas leiad üles, milline värv puudub?", [
+      visit(kassari, "Too Kassari juurest kuduja näidis"),
+      task(vaemla, "Leia Vaemla kastist puuduva värvi etikett", "box"),
+      task(1, "Kinnita näidis kooli näituse tahvlile", "sign"),
+    ], "Õpilased saavad nüüd päris lõnga pildi kõrvale katsuda.");
+  add("Palade meepurgid", 1, 140,
+    "Mari • Palade laadamees tahab tühjad purgid jälle käiku lasta. Tal läksid need proovipartiiga segamini.", [
+      visit(palade, "Võta Palade juures purgikast vastu"),
+      game(palade, "Jaga purgid müügiks, tagastusse ja kontrolli", "mesi", "box"),
+      visit(0, "Vii müügikast Kärdlasse"),
+    ], "Müügile läks ainult see, mis pidi. Ülejäänud purke ei visanudki ära.");
+  add("Plaaster Ristimäel", 1, 115,
+    "Mari • Kooli rattaring läheb Ristimäele. Tee enne meid üks rahulik ring ja vaata, kas sildid on alles.", [
+      visit(ristimagi, "Vänta rattaga Ristimäe teeotsani", { cycle: true }),
+      task(ristimagi, "Kinnita rattaringi suunamärk", "sign"),
+      visit(1, "Vänta kooli tagasi", { cycle: true }),
+    ], "Nüüd ei pea mina bussiga ees sõitma ja iga teeotsa näitama.");
+  add("Väike käru, suur laat", 0, 150,
+    "Joonas • Pikk pink näeb kena välja, aga proovi seda enne kärule tõstmist kaaluda. Homme läheb letile ka hinnatahvel.", [
+      game(0, "Vali laadakärule tellitud kaup lubatud kaalu piires", "laat", "box"),
+      visit(squareStop, "Too käru kaup Kärdla Keskväljakule"),
+      task(squareStop, "Pane hinnatahvel leti juurde", "sign"),
+    ], "Kõik mahtus ühe korraga. Pink jäi seekord kuuri.");
+  add("Velg pärast kruusa", 2, 130,
+    "Sass • Üks laadakäru hakkas Tubala kruusal kolisema. Too rumm siia, enne kui ratas päris ära kaob.", [
+      visit(tubala, "Mine Tubala tee äärde käru juurde"),
+      task(tubala, "Võta käru logisev ratas maha", "wheel"),
+      task(2, "Kinnita Pompsude juures uued poldid", "wheel"),
+    ], "Ratas jälle all. Nüüd keerab käru sinna, kuhu sina keerad.");
+  add("Luikedele ruumi", 3, 120,
+    "Aadu • Kassari kandi külalised peatuvad tee peal linde vaatama. Näitame, kuhu saab auto ohutult panna.", [
+      visit(kassari, "Vaata Kassari tee ääres peatumiskohta", { foot: true }),
+      task(orjaku, "Pane Orjakus vaikse vaatluskoha silt välja", "sign"),
+      visit(3, "Teata tallis, et silt on paigas"),
+    ], "Nüüd ei sõida keegi parema pildi nimel otse roostikku.");
+  add("Mõisa töötoa päev", 7, 135,
+    "Rein • Ametikool palus tuua näituse tööriistad. Üks kohver läks Paladel laadakastiga segamini.", [
+      task(palade, "Tuvasta kohvri märgistus Paladel", "box"),
+      visit(loss, "Vii tööriistad Suuremõisa", { car: true }),
+      task(loss, "Kontrolli enne üleandmist kohvri sisu", "box"),
+    ], "Kohver on lõpuks õige töökoja käes.");
+  add("Õhtune viimne purk", 0, 160,
+    "Joonas • Laat pannakse kinni. Too mesi kokku ja vii laenatud asjad tagasi, et järgmine kord julgetaks jälle anda.", [
+      game(squareStop, "Paki laadal üle jäänud tarvikud vastavalt veonimekirjale", "laat", "box"),
+      game(palade, "Jaga laadalt tagasi tulnud purgid", "mesi", "box"),
+      visit(0, "Anna Joonasele tühja laua võti"),
+    ], "Kolm purki jäi alles. Üks sulle ja kaks järgmise aasta loosiks.");
+
+  // 46–55: esimene öökülm, sügistorm ja märtsisula.
+  add("Öökülm tallis", 3, 145,
+    "Aadu • Öösel tõmbas külmaks. Üks põhupakk sai lekkiva katuse alt märjaks. Vali uus koorem.", [
+      game(3, "Vali tallile kuiv allapanu, sööt ja tekk", "talv", "bag"),
+      visit(jausa, "Vii varud Jausa teeotsas ootavale Aadule", { car: true }),
+      task(3, "Kinnita talli tuuleluuk", "wheel"),
+    ], "Nüüd on hobusel pehme ja kuiv. Viimase teki jätame varuks.");
+  add("Võrgud kuuri", 5, 120,
+    "Uudo • Suurem laine tuleb peale. Tõmbame Lehtmas kuuri ukse kinni, aga enne vaata varustus läbi.", [
+      visit(lehtma, "Peatu Lehtma kalurite kuuri juures"),
+      game(lehtma, "Jaga hommikuse püügi varustus ja saak", "kala", "box"),
+      task(lehtma, "Kontrolli kuuri uksekinnitust", "wheel"),
+    ], "Kuur lukus ja võrk kuivamas, ega tuul siia nüüd pääse.");
+  add("Väike aku, pikk öö", 7, 150,
+    "Rein • Ööks hoiatatakse tugeva tuule eest. Palun vali aku, tööriistad ja Sõru post, enne kui käruga teele lähed.", [
+      game(7, "Mahuta varuaku, tööriistad ja post käru peale", "heli", "battery"),
+      visit(sarve, "Peatu Sarve tee äärde jäetud teate juures", { car: true }),
+      visit(6, "Too koorem Sõru sadamasse", { car: true }),
+    ], "Väike aku jõudis kohale. Vana laeb uuesti hommikul.");
+  add("Tuulevari Kõpus", 8, 130,
+    "Liis • Pärast külma fronti kipub laud kuuri seinalt alla. Täna jääme kaldale, aga päeviku tahaks ikkagi täis saada.", [
+      game(8, "Koosta Ristna ilmaruande ja sulgemise plaan", "tuul", "flag"),
+      visit(luidja, "Peatu Luidja tee ääres tuulemurdude kontrolliks"),
+      task(4, "Anna tuulevaatlused Kõpu majakasse", "radio"),
+    ], "Kui homme lipp vaiksemalt käib, läheme jälle vaatama.");
+  add("Kruus pärast sula", 9, 135,
+    "Metsaülem • Öösel sulas, hommikul oli jälle jää. Lääne pool vajub tee nii pehmeks, et ei taha sinna asjata autoga minna.", [
+      game(reigi, "Sea Kõrgessaare kandi teekontrolli tööd järjekorda", "sula", "sign"),
+      visit(luidja, "Kontrolli Luidja teeotsa ohutust", { foot: true }),
+      task(9, "Anna teeolude kohta aruanne", "radio"),
+    ], "Märk on väljas. Laseme teel enne suuremate autode lubamist taheneda.");
+  add("Vanad kindad", 6, 120,
+    "Leida • Sõru kuurist leiti talvekast. Pooled kindad on kuivad, pooled on merevett täis. Aadu tunneb häid tööriistu.", [
+      task(6, "Tee Sõru kuuris tööriistakast lahti", "box"),
+      visit(emmaste, "Peatu Emmastes ja anna laenatud kindad tagasi"),
+      game(3, "Vali tallile järgmise öö kuiv varu", "talv", "bag"),
+    ], "Märg olgu kuivamas. Kuivad teevad juba täna tööd.");
+  add("Kassari sillajutt", 3, 130,
+    "Aadu • Jausa poolt räägitakse, et tee ääres üks märk logiseb. Võta tuulekartmatu sõiduriist, aga järsult ära pidurda.", [
+      visit(jausa, "Peatu Jausa teeotsas ja loe hoiatust"),
+      task(kassari, "Pinguta Kassari tee ääres suunamärgi poldid", "sign"),
+      visit(orjaku, "Kontrolli, kas suunaga sadamasse jõuab"),
+    ], "Kord majas. Enne kevadet kontrollime uuesti.");
+  add("Lumi Palade teeotsas", 1, 125,
+    "Mari • Kooli bussijuht ei näe lumevalli tagant märki. Vii uus helkur ja liigume täna suure katse asemel tasakesi.", [
+      task(palade, "Kinnita Palade teeotsale helkur", "sign"),
+      visit(tubala, "Vaata Tubala bussipeatuse ligipääsu", { foot: true }),
+      visit(1, "Anna õpetajale bussiringi märge"),
+    ], "Juba parem. Keegi ei pea nüüd pimedas keset sõiduteed seisma.");
+  add("Tahkuna varulamp", 5, 140,
+    "Majakavaht • Majaka tuli pole sinu hooldada. Aga kuuri varulatern vajab uut patareid ja Kõpu tahab vana klaasi tagasi.", [
+      task(5, "Kontrolli kuuri varulaterna patareid", "lamp"),
+      visit(reigi, "Peatu Reigi teeristil ja kontrolli pakendit"),
+      visit(4, "Anna vana laternaklaas Kõpu juures üle"),
+    ], "Homme on varulatern käepärast ja vana klaas jääb näitusele.");
+  add("Sulavesi üle tee", 9, 155,
+    "Metsaülem • Vesi tahaks üle tee saada, aga oksad hoiavad kinni. Pane hoiatus ja kutsu asja tundev inimene.", [
+      game(reigi, "Pane sulailma kontrollringi tööd õigesse järjekorda", "sula", "sign"),
+      visit(tubala, "Vaata, kas Tubala teeots on jalakäijale kuiv", { foot: true }),
+      task(2, "Saada Pompsude juurest ringi aruanne", "radio"),
+    ], "Tee sai märgi enne, kui sinna esimene masin jõudis.");
+
+  // 56–67: saare ring viib kogutud lood tagasi Kärdlasse.
+  add("Kärdla kevadring", 0, 125,
+    "Joonas • Esimest sooja päikest nägid? Läheme vaatame rattaga, kuidas linn pärast talve välja näeb.", [
+      visit(squareStop, "Vänta Keskväljakule", { cycle: true }),
+      visit(1, "Sõida rattaga kooli juurde", { cycle: true }),
+      visit(0, "Lõpeta rattaring Selveri juures", { cycle: true }),
+    ], "Pärast talve on saare esimene rattaring ikka teistmoodi.");
+  add("Kõpu külalisteraamat", 4, 125,
+    "Majakavaht • Meretähe päevast on külalised meile lugusid jätnud. Too Kalana leht ja lisa raamatusse, enne kui tuul selle viib.", [
+      visit(kalana, "Too Kalana kai juurest külalisteraamatu lahtine leht", { foot: true }),
+      visit(8, "Palu Ristnas Liisilt pildi jaoks pealkiri"),
+      task(4, "Pane leht Kõpu külalisteraamatu vahele", "box"),
+    ], "Üks kirjutas ainult „olen tagasi“. Mõnikord sellest täitsa piisab.");
+  add("Vaemla näitusepakk", 3, 145,
+    "Aadu • Pärast pikka talve tulevad külalised jälle vabrikusse. Üks näitusekast tuleb muuseumisse, ülejäänud tööks jätta.", [
+      game(vaemla, "Sorteeri Vaemla kevadise villalao saadetis", "vaemla", "bag"),
+      visit(kassari, "Too Kassari juurde valminud näidislõng"),
+      visit(1, "Vii kooli märgistatud villanäidised"),
+    ], "Nüüd on iga koti peal kirjas, kas see käib näitusele või masinasse.");
+  add("Kailt kööki", 5, 145,
+    "Uudo • Meil on Lehtmas päris kena saak. Kata jääga kinni, alles pärast vii see Kärdla kööki.", [
+      game(lehtma, "Sorteeri Lehtma kala ja varustus", "kala", "box"),
+      visit(ristimagi, "Peatu Ristimäe tee juures ja kontrolli koormat", { car: true }),
+      visit(0, "Vii jahutatud kast Kärdlasse", { car: true }),
+    ], "Saab täna pannile. Mis üle jääb, läheb homme supiks.");
+  add("Mõisapargi pink", 7, 130,
+    "Rein • Suuremõisa pargi pingilt kadus üks kinniti. Töökojas on uus olemas, kui viid vana mõõduks.", [
+      visit(loss, "Too Suuremõisa pingi kinniti mõõt"),
+      task(2, "Leia Pompsude juures õige kinnitus", "wheel"),
+      task(loss, "Kinnita pargipink enne külaliste tulekut", "wheel"),
+    ], "Nüüd võib ka vanem inimene pargiringil rahus puhata.");
+  add("Sõru teine uks", 6, 150,
+    "Leida • Muuseumi tuleb teine fotopartii. Sedakorda paneme sildid valmis enne, kui külalised väravani jõuavad.", [
+      visit(emmaste, "Võta Emmastest näitusevõti"),
+      game(6, "Sea fotonäituse avamine järjekorda", "soru", "box"),
+      visit(6, "Vaata jalgsi külastajate sissepääs üle", { foot: true }),
+    ], "Kõige ilusam on see pilt, kus kai peal ei paista veel ühtegi autot.");
+  add("Kassari vaiksed kaadrid", 3, 130,
+    "Aadu • Vii koolile kaks pilti lahest. Kui kajakas või luik teed annab, siis oled juba liiga lähedal.", [
+      visit(orjaku, "Vaata lahte sadamapoolsest punktist", { foot: true }),
+      visit(kassari, "Pane kaardile teine vaatluskoht", { foot: true }),
+      task(1, "Lisa vaatluskohad näituse kaardile", "sign"),
+    ], "Lahte saab vaadata ka teerajalt. Sellest pildist ongi kasu.");
+  add("Palade kevadlaat", 1, 140,
+    "Mari • Kevadlaadal proovime purgiringi uuesti. Paneme lõpetuseks kirja, kui mitu purki jäi prügisse viimata.", [
+      game(palade, "Sorteeri Palade purgid seisukorra järgi", "mesi", "box"),
+      visit(squareStop, "Vii müügipurgid Keskväljaku letile"),
+      visit(1, "Too kooli näituse jaoks laadapäeva märge"),
+    ], "Õpilased loevad seekord ära purgid, mitte ostetud plastkotid.");
+  add("Pilet üle Väinamere", 7, 150,
+    "Rein • Näituse viimane kast jõuab mandrilt täna. Kõigepealt tuleb teha tavaline kaubaring, muidu jäävad inimesed pakita.", [
+      game(7, "Koosta Heltermaa koorem enne näitusekasti vastuvõttu", "heli", "box"),
+      visit(6, "Vii Sõru post ja tellitud asjad sadamasse", { car: true }),
+      visit(squareStop, "Too näituse viimane kast Kärdlasse", { car: true }),
+    ], "Post sai kohalikele ja näitusekast linna. Keegi ei jäänud viimasele ootele.");
+  add("Lipp enne avamist", 8, 135,
+    "Liis • Kärdla avab õhtul näituse. Panen laua kinni ja viin sinna oma tuulise päeva märkmiku.", [
+      game(8, "Lõpeta Ristna tuulevaatlus õiges järjekorras", "tuul", "flag"),
+      visit(4, "Võta Kõpust Meretähe loo koopia"),
+      visit(squareStop, "Vii mõlemad lood Keskväljakule"),
+    ], "Pool aastat hiljem mäletan täpselt, mida see lipp tookord tegi.");
+  add("Viimane ring enne pidu", 0, 160,
+    "Joonas • Näituseletile on veel iste, purgid ja hinnatahvel puudu. Tühja käru pärast mitut ringi ei tee.", [
+      game(0, "Paki viimaseks laadaringiks õige koorem", "laat", "box"),
+      task(squareStop, "Ühenda näitusel vana latern", "lamp"),
+      visit(1, "Kutsu Mari koos klassiga Keskväljakule"),
+    ], "Nüüd on vaid uks lahti teha ja inimesed sisse lasta.");
+  add("Saar, mis jäi koju", 1, 300,
+    "Mari • Näitus on lahti. Too Sõrust foto, mille Leida kõige lõpuks valis, ja pane see Kärdlas teiste lugude kõrvale.", [
+      game(6, "Sea Sõru viimane fotokast näituse jaoks valmis", "soru", "box"),
+      task(squareStop, "Pane Meretähe foto ja saare kaart kõrvuti", "sign"),
+      visit(squareStop, "Vaata jalgsi valminud väljapanekut", { foot: true }),
+    ], "Suurest kaardist jäi mulle meelde hoopis see, kui paljud inimesed sellel üksteist aitavad.");
+}
+
 // Pick a clear patch of open sea in the binocular camera's field of view.
 // The boat stays put across repeated visits and isn't an enterable vehicle.
 let lostBoatAt, lostBoatModel;
@@ -13509,11 +13806,11 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
-    shade(craft ? "P  telefon    M  kaart    Tab  klahvid    Esc  seaded" : classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    shade(craft ? "P  telefon    M  kaart    Tab  klahvid    Esc  seaded" : classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid    Esc  seaded" : "F1  vaade    P  telefon    M  kaart    Tab  klahvid    Esc  seaded", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
   }
-  // Minimap, bottom left. It turns with the camera.
+  // Keep the minimap facing the movement heading, even when looking around.
   const y = H - mini.h - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
   ctx.save();
   ctx.beginPath();
@@ -13618,7 +13915,7 @@ function sheet(x, y, w, h) {
   box(x, y, w, h, "rgba(12,21,25,.94)", 18);
 }
 function drawKeys(W, H) {
-  const keyList = [["Ä", "Kärdla autopood"], ["F1 / U", "Silme läbi / hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
+  const keyList = [["Ä", "Kärdla autopood"], ["F1", "Esimene / kolmas isik"], ["Parem hiir", "Hoia ja lohista ringivaatamiseks"], ["U", "Hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto, lennuk või paat • sisse ja välja"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Pompsude garaaž / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["Esc", "Paus ja seaded"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
   const row = Math.min(34, (H - 84) / keyList.length);
   const w = 520, h = 62 + keyList.length * row, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
@@ -18818,7 +19115,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   function openOptions() {
     if (panel.open) return;
     began = performance.now();
-    eyeLook.id = null;
+    stopLookDrag();
     keys = {};
     quiet();
     note.textContent = "";
@@ -19047,6 +19344,65 @@ function shopRoom() {
   return room;
 }
 
+// Scenario clues stay visible while the player works. Crate weights, orders and
+// characters' notes are fictional gameplay data, not real operating instructions.
+const islandBenchTasks = {
+  vaemla: {
+    name: "Vaemla  /  Villaladu",
+    hint: "Töökoja sedel: pestud vill läheb kraasimisse, lõng kudujale, pesemata vill pesusse. Sorteeri kõik sildid läbi.",
+    baskets: ["Kraasimisse", "Kudujale", "Pesusse"],
+    cards: [["Pestud valge vill", 0], ["Hall lõng", 1], ["Pesemata valge vill", 2], ["Pestud pruun vill", 0], ["Sinine lõng", 1], ["Pesemata hall vill", 2]],
+  },
+  kala: {
+    name: "Lehtma  /  Külmakastid",
+    hint: "Uudo sedel: kala jääle, puhtad töövahendid riiulile ja katkised asjad parandusse.",
+    baskets: ["Jääle", "Riiulile", "Parandusse"],
+    cards: [["Värske lest", 0], ["Kuiv mõõdulaud", 1], ["Rebenenud kahv", 2], ["Värske ahven", 0], ["Puhas varukinnas", 1], ["Katkise sangaga ämber", 2]],
+  },
+  mesi: {
+    name: "Palade  /  Laadamehe kast",
+    hint: "Ühes kastis on täis müügipurgid, teises tühjad korduskasutuseks. Lahtise kaanega purgid jäävad kontrolli, olgu need täis või tühjad.",
+    baskets: ["Letile", "Korduskasutusse", "Kontrolli"],
+    cards: [["Täis, kaas kinni", 0], ["Tühi, kaas kinni", 1], ["Täis, kaas lahti", 2], ["Tühi, kaas lahti", 2], ["Täis ja suletud kinkepurk", 0], ["Tühi ja suletud väike purk", 1]],
+  },
+  heli: {
+    name: "Heltermaa  /  Viimane kaubaring",
+    hint: "Tellitud on üks varuaku, tööriistad ja Sõru post. Kaalu kõik kokku. Muu jääb kuuri.",
+    limit: 28,
+    crates: [["Suur varuaku", 18], ["Väike varuaku", 11], ["Tööriistad", 10], ["Sõru post", 6], ["Võrgupallid", 4], ["Kassari post", 5]],
+    needs: [[0, 1], [2], [3]],
+  },
+  laat: {
+    name: "Kärdla  /  Laadakäru",
+    hint: "Letile lähevad iste, üks kast purke ja hinnatahvel. Mahuta kõik kärusse.",
+    limit: 24,
+    crates: [["Pikk pink", 14], ["Kokkupandav iste", 7], ["Purgikast", 12], ["Hinnatahvel", 4], ["Kummist matt", 3], ["Põrandalamp", 6]],
+    needs: [[0, 1], [2], [3]],
+  },
+  talv: {
+    name: "Käina  /  Kuuri varud",
+    hint: "Aadule läheb üks pakk kuiva allapanu, üks söödakott ja hobuse tekk. Ära võta märga allapanu.",
+    limit: 30,
+    crates: [["Suur kuiv põhupakk", 18], ["Väike kuiv põhupakk", 10], ["Söödakott", 13], ["Hobuse tekk", 5], ["Märg põhupakk", 8], ["Värviämber", 3]],
+    needs: [[0, 1], [2], [3]],
+  },
+  soru: {
+    name: "Sõru  /  Muuseumipäeva plaan",
+    hint: "Leida märge: kõigepealt võti. Fotokast tuuakse enne siltide seadmist. Värav avatakse alles siis, kui sildid on paigas.",
+    sequence: ["Too võti", "Too fotokast", "Sea sildid", "Ava värav"],
+  },
+  tuul: {
+    name: "Ristna  /  Tuulise õhtu plaan",
+    hint: "Liis jätab enne rannast lahkumist teate Kärdlasse. Enne teadet tuleb lipunäit kirja panna ja laud kuuri tõsta, just selles järjekorras.",
+    sequence: ["Kirjuta lipunäit üles", "Tõsta laud kuuri", "Saada Kärdlasse teade", "Lahku rannast"],
+  },
+  sula: {
+    name: "Kõrgessaare  /  Sula järel",
+    hint: "Aruanne saab valmis pärast kontrollkäiku. Enne kontrollkäiku tuleb hoiatus välja panna. Fotod tee kontrollkäigu ja aruande vahel.",
+    sequence: ["Pane hoiatus välja", "Tee kontrollkäik", "Pildista teelõik", "Saada aruanne"],
+  },
+};
+
 // The dialog owns focus and Escape. All other controls live on this one node.
 // CSS moves the float so closing the dialog also stops the animation.
 function makeBenchTask(step, finish) {
@@ -19089,6 +19445,15 @@ function makeBenchTask(step, finish) {
  .hiiu-bench [data-check]{padding-inline:19px}
  .hiiu-bench .parcel{background:linear-gradient(90deg,#805535 44%,#a97545 44% 56%,#805535 56%);border-color:#d6a46a}
  .hiiu-bench .parcel span{display:inline-block;background:#ffedc9;color:#3e281b;font:bold 1em monospace;padding:4px 5px;border-radius:3px}
+ .hiiu-bench .island-board{display:grid;gap:11px}
+ .hiiu-bench .island-face{background:#0b2534;color:var(--teal);border:1px solid #476b75;border-radius:12px;padding:12px;min-height:44px;font-weight:800}
+ .hiiu-bench .island-face.overload{color:#ffb5a2;border-color:#ef9c88}
+ .hiiu-bench .island-options,.hiiu-bench .island-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+ .hiiu-bench .island-controls:empty{display:none}
+ .hiiu-bench .island-option{flex:1 1 124px;padding:8px}
+ .hiiu-bench .island-option small{display:block;color:inherit;font-weight:400;margin-top:3px}
+ .hiiu-bench .island-controls button{padding-inline:11px}
+ .hiiu-bench .island-controls button:last-child{background:var(--sun);color:var(--ink);border-color:#ffebaf}
  </style><div class="bench-title"></div><div class="bench-hint"></div><div class="bench-area"></div><div class="bench-report" role="status"></div>`;
   const area = root.querySelector(".bench-area"),
     report = root.querySelector(".bench-report");
@@ -19134,7 +19499,107 @@ function makeBenchTask(step, finish) {
     }
     if (!done && key(e.key)) e.preventDefault();
   });
-  if (step.payment) {
+  if (step.islandTask) {
+    const scenario = islandBenchTasks[step.islandTask];
+    if (!scenario) throw new Error("Unknown island task: " + step.islandTask);
+    title(scenario.name, scenario.hint);
+    area.classList.add("island-board");
+    area.dataset.islandTask = step.islandTask;
+    const face = document.createElement("div"),
+      choices = document.createElement("div"),
+      controls = document.createElement("div");
+    face.className = "island-face";
+    choices.className = "island-options";
+    controls.className = "island-controls";
+    area.append(face, choices, controls);
+    const control = (label, run) => button(label, run, controls);
+    const option = (label, run, detail = "") => {
+      const b = button(label, run, choices);
+      b.className = "island-option";
+      if (detail) {
+        const small = document.createElement("small");
+        small.textContent = detail;
+        b.append(small);
+      }
+      return b;
+    };
+    if (scenario.baskets) {
+      // Read one label at a time; a mistaken sort never eats a card.
+      const cards = shuffle(scenario.cards);
+      let sorted = 0;
+      const progress = () => sorted + " / " + cards.length + " sorteeritud";
+      function showCard() {
+        face.textContent = cards[sorted][0];
+        say(progress());
+      }
+      for (const [i, label] of scenario.baskets.entries())
+        option(label, () => {
+          if (cards[sorted][1] !== i)
+            return say("See ei kuulu sinna. Kontrolli silti uuesti. " + progress());
+          if (++sorted === cards.length) solve();
+          else showCard();
+        });
+      showCard();
+    } else if (scenario.limit) {
+      // A load is valid only if it covers the whole manifest without extras or overload.
+      const chosen = new Set();
+      function weight() {
+        return scenario.crates.reduce((mass, [, kg], i) => mass + (chosen.has(i) ? kg : 0), 0);
+      }
+      function manifest() {
+        const kg = weight();
+        face.textContent = kg + " / " + scenario.limit + " kg";
+        face.classList.toggle("overload", kg > scenario.limit);
+        say(kg > scenario.limit ? "Liiga raske. Tõsta midagi maha." : "Valitud kaste: " + chosen.size);
+      }
+      for (const [i, [label, kg]] of shuffle(scenario.crates.map((item, i) => [i, item]))) {
+        const b = option(label, () => {
+          if (chosen.has(i)) chosen.delete(i);
+          else chosen.add(i);
+          b.setAttribute("aria-pressed", String(chosen.has(i)));
+          manifest();
+        }, kg + " kg");
+        b.setAttribute("aria-pressed", "false");
+      }
+      control("Kinnita veos", () => {
+        if (weight() > scenario.limit) return say("Veos on liiga raske. Tõsta midagi maha.");
+        if (chosen.size !== scenario.needs.length || !scenario.needs.every(group => group.some(i => chosen.has(i))))
+          return say("Veos ei vasta nimekirjale. Vaata, mis on puudu või üle.");
+        solve();
+      });
+      manifest();
+    } else {
+      // Build the plan on the board before submitting so it can be revised.
+      const ordered = [];
+      const cards = shuffle(scenario.sequence.map((label, i) => [label, i]));
+      const showPlan = () => {
+        face.textContent = ordered.map(({ label }, i) => (i + 1) + ". " + label).join("  →  ") || "Plaan on veel tühi";
+        say(ordered.length + " / " + cards.length + " kirjas");
+      };
+      for (const [label, i] of cards) {
+        const b = option(label, () => {
+          ordered.push({ label, i, b });
+          b.disabled = true;
+          // Keep the keyboard in the puzzle when the selected ticket becomes disabled.
+          (choices.querySelector("button:not(:disabled)") || controls.lastElementChild).focus({preventScroll:true});
+          showPlan();
+        });
+      }
+      function undo() {
+        const last = ordered.pop();
+        if (last) last.b.disabled = false;
+      }
+      control("Võta viimane tagasi", () => { undo(); showPlan(); });
+      control("Alusta uuesti", () => { while (ordered.length) undo(); showPlan(); });
+      control("Kinnita plaan", () => {
+        if (ordered.length < cards.length) return say("Lisa kõik tegevused.");
+        if (ordered.some(({ i }, position) => i !== position))
+          return say("Järjekord ei klapi. Kontrolli märkmeid ja muuda plaani.");
+        solve();
+      });
+      showPlan();
+    }
+  } else if (step.payment) {
     const price = 45 + pick(50);
     const money = n => "0," + n + " €";
     title("Proovimakse  /  Kohuke", "Kontrolli hinda ja sisesta kassasse " + money(price));
@@ -19360,7 +19825,7 @@ function openBench(step, solved) {
   document.body.append(panel);
   workPanel = panel;
   keys = {};
-  eyeLook.id = null;
+  stopLookDrag();
   quiet();
   panel.showModal();
   task.focus({preventScroll:true});

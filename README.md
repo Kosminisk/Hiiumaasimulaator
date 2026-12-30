@@ -41,7 +41,7 @@ Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada m
 
 | | |
 |---|---|
-| **28 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, kadunud paat ja peotuled Keskväljakul |
+| **67 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
 | **19 küla** | Päris rannajoon ja teed, tuletornid, sadamad ja kaart koos teejuhistega |
 | **Sõidukid** | BMW E36, E46, E60 ja E92, Opel Omega, Volkswagen Passat, rollerid, mootorrattad, ratas ja hobune |
 | **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
@@ -68,7 +68,7 @@ Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada m
 <details>
 <summary><b>Lood ja tööotsad</b></summary>
 
-**28 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
+**67 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Peatükid 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Uutes minimängudes sorteerid kaupa, komplekteerid koorma ja sead tööd järjekorda. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.
 
@@ -79,7 +79,7 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 <details>
 <summary><b>Autod, liikumine ja teed</b></summary>
 
-Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külgedele ning **S** kaamera poole. Sprindiks hoia **Shift** all ja jäta peatumiseks paar meetrit. **F1** vahetab vaadet. Esimeses isikus saad ringi vaadata hiire paremat nuppu all hoides ja lohistades. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
+Jalgsi liigud klaviatuuriga. **A** ja **D** viivad külgedele ning **S** tagasi. Sprindiks hoia **Shift** all ja jäta peatumiseks paar meetrit. **F1** vahetab vaadet. Mõlemas 3D-vaates saad ringi vaadata, kui hoiad hiire paremat nuppu all ja lohistad. Kolmandas isikus saad kaameraga teha täisringi: nurk jääb pärast nupu vabastamist paika ning tegelane või sõiduk ei pööra kaasa. Vaate vahetamine **F1**-ga nullib nurga. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
 
 **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
@@ -120,7 +120,7 @@ Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad p�
 <table>
 <tr>
 <td align="center" width="50%"><a href="https://github.com/nfinity2"><img src="https://github.com/nfinity2.png?size=120" width="80" alt="nfinity2"><br><b>nfinity2</b></a><br>pleo</td>
-<td align="center" width="50%"><a href="https://github.com/Kosminisk"><img src="https://github.com/Kosminisk.png?size=120" width="80" alt="Kosminisk"><br><b>Kosminisk</b></a></td>
+<td align="center" width="50%"><a href="https://github.com/maidla63"><img src="https://github.com/maidla63.png?size=120" width="80" alt="Kosminisk"><br><b>Kosminisk</b></a></td>
 </tr>
 </table>
 

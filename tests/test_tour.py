@@ -26,6 +26,82 @@ def test_tour():
         page.goto(url, timeout=120000)
         ev, press = page.evaluate, page.keyboard.press
         assert ev("!!renderer && !mapOpen"), errors
+        # Use the same pointer capture and canvas listeners as a real mouse.
+        def right_drag(dx, dy):
+            x, y = 110, (435 if dy < 0 else 65)
+            page.mouse.move(x, y)
+            page.mouse.down(button="right")
+            page.mouse.move(x + dx, y + dy, steps=7)
+            page.mouse.up(button="right")
+
+        ev("""() => {
+            window.finishLook = () => { for (let n = 0; n < 60; n++) animatePlayer(1/60); };
+            window.cameraTest = {s: {...s}, yaw, camYaw, velocity};
+            Object.assign(s, {x: 822, y: 246, foot: true, car: false, ride: false, scooter: false});
+            yaw = camYaw = velocity = 0;
+            cameraHeight = null;
+            finishLook();
+        }""")
+        behind = ev("camera.position.toArray()")
+        assert behind[2] > 248
+        right_drag(520, 0)
+        ev("finishLook()")
+        assert ev("orbitLook.azimuth > 3 && camera.position.z < 244 && yaw === 0 && camYaw === 0 && !velocity")
+        front = ev("camera.position.toArray()")
+        page.mouse.move(260, 120)  # Mouse movement after release must not continue the drag.
+        ev("finishLook()")
+        assert max(abs(a - b) for a, b in zip(front, ev("camera.position.toArray()"))) < .001
+        assert ev("""() => {
+            obstacles.push([822, 244.7, .6, .35]);
+            finishLook();
+            const outside = camera.position.z > 245.05 && camera.position.z < 245.6
+                && !blocked(camera.position.x, camera.position.z);
+            obstacles.pop();
+            return outside;
+        }"""), "Orbit camera must clip at the wall on the rotated arm"
+        right_drag(527, 0)
+        ev("finishLook()")
+        assert max(abs(a - b) for a, b in zip(behind, ev("camera.position.toArray()"))) < .03, (
+            "A full turn must return behind the character, without a yaw limit or a release snap"
+        )
+        right_drag(0, 325)
+        ev("finishLook()")
+        assert ev("orbitLook.pitch === .64") and ev("camera.position.y") > behind[1] + 1
+        right_drag(0, -395)
+        ev("finishLook()")
+        assert ev("orbitLook.pitch === -.28 && camera.position.y >= ground(camera.position.x, camera.position.z) + .89")
+        page.mouse.move(110, 150)
+        page.mouse.down(button="right")
+        assert ev("eyeLook.id !== null && canvas.hasPointerCapture(eyeLook.id)")
+        press("m")
+        assert ev("mapOpen && eyeLook.id === null"), "Opening the map must release a held drag"
+        press("m")
+        page.mouse.move(390, 150, steps=4)
+        page.mouse.up(button="right")
+        assert ev("Math.abs(orbitLook.toAzimuth) < .003"), "Closing the map must not revive the old drag"
+        press("m")
+        right_drag(280, 0)
+        assert ev("Math.abs(orbitLook.toAzimuth) < .003"), "Map must not capture a look drag"
+        press("m")
+        press("F1")
+        assert ev("useEyeView() && !orbitLook.pitch && !orbitLook.azimuth")
+        ev("finishLook()")
+        eye = ev("camera.position.toArray()")
+        right_drag(240, -80)
+        # Eye look remains a turn of the lens, not a third-person trip around the player.
+        assert ev("eyeLook.azimuth > 1.4 && eyeLook.pitch > .39 && !orbitLook.azimuth")
+        ev("animatePlayer(1/60)")
+        assert ev("Math.abs(camera.rotation.y) > 1.2 && !yaw")
+        assert max(abs(a - b) for a, b in zip(eye, ev("camera.position.toArray()"))) < .05
+        ev("finishLook()")
+        assert ev("Math.abs(camera.rotation.y) < .001"), "First-person look should smoothly recenter"
+        press("F1")
+        ev("""() => {
+            Object.assign(s, cameraTest.s);
+            ({ yaw, camYaw, velocity } = cameraTest);
+            gait.yaw = null;
+            cameraHeight = null;
+        }""")
         ev("""() => {
             window.advanceTour = (frames, follow = false) => {
                 for (let i = 0; i < frames; i++) {
@@ -83,6 +159,10 @@ def test_tour():
         assert ev("!drive && s.story === 7 && dist(...places[8]) < 9 && !stars")
         assert ev("s.money - storyDrives[6].pay") >= before
 
+        heading = ev("yaw")
+        right_drag(245, 0)
+        ev("finishLook()")
+        assert ev("s.car && orbitLook.azimuth > 1.4") and ev("yaw") == heading
         press("F1")
         ev("animatePlayer(.1)")
         assert ev("useEyeView() && !!cockpit && camera.position.distanceTo(myCar.position) < 2")
@@ -437,7 +517,7 @@ def test_tour():
         }""")
         assert not errors, errors
         browser.close()
-        print("OK: Ristna–Kõpu–Ristna, immediate G+R, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")
+        print("OK: Ristna–Kõpu–Ristna, immediate G+R, 3P orbit, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")
 
 
 if __name__ == "__main__":
