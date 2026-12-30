@@ -48,6 +48,8 @@ function animateHero(dt) {
   const kit = rideKit();
   hero.visible = !s.car || !!kit;
   for (const h of helmets) h.visible = !!kit;
+  if (kit || !hero.visible || intro) crouchAmount = 0;
+  else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
   if (kit) return seatHero(kit);
   hero.rotation.x = heroHead.rotation.x = hero.position.z = 0;
   for (const { f, leg, arm } of hero.userData.limbs) {
@@ -66,6 +68,20 @@ function animateHero(dt) {
     fore.rotation.x = reach * 0.9;
   }
   hero.position.y = Math.abs(sin(strideTime)) * reach * 0.05 - 0.08;
+  if (crouchAmount > .001) {
+    // Fold at the hips and knees, keeping the soles by the walking plane.
+    const bend = crouchAmount, lean = .36*bend, thigh = 1.16*bend, shinAngle = -.84*bend;
+    hero.rotation.x = -lean;
+    heroHead.rotation.x = lean;
+    hero.position.y += .94*(1-cos(lean)) - .42*(2-cos(thigh)-cos(shinAngle));
+    hero.position.z = .94*sin(lean) + .42*(sin(thigh)+sin(shinAngle));
+    for (const {leg,shin,arm,fore} of hero.userData.limbs) {
+      leg.rotation.x = thigh + lean + leg.rotation.x * (1-.36*bend);
+      shin.rotation.x = shinAngle - thigh + shin.rotation.x * (1-.72*bend);
+      arm.rotation.x += .68*bend;
+      fore.rotation.x += .39*bend;
+    }
+  }
 }
 function mountBike() {
   if (s.car || race) return;
@@ -96,7 +112,9 @@ function unpark(car) {
 }
 function nearCar() {
   // After driving to a pickup, G should take the requested car, not re-enter ours.
-  const plate = drive?.steps[drive.step].take;
+  const step = drive?.steps[drive.step], plate = step?.take || step?.plate;
+  if (plate === myCar.userData.look[1] && dist(...s.carAt) < 6)
+    return { car: myCar, x: s.carAt[0], z: s.carAt[1], kind: "own" };
   const pickup = plate && parked.find((car) => car.userData.look[1] === plate);
   if (pickup) {
     const { x, z } = pickup.position;
@@ -116,6 +134,9 @@ function nearCar() {
   for (const t of traffic) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
   return best;
 }
+function ownedAuto(car) {
+  return bmwShop.some(a => car.userData.look[1] === a.plate && s.bmws.includes(a.kind));
+}
 function takeCar(found) {
   const { car, x, z, kind, extra } = found;
   if (kind !== "own") {
@@ -132,8 +153,9 @@ function takeCar(found) {
     myCar = car;
     s.carAt = [x, z, heading];
     s.carLook = car.userData.look;
-    const planned = drive?.steps[drive.step].take === car.userData.look[1];
-    if (!planned && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
+    const step = drive?.steps[drive.step];
+    const planned = (step?.take || step?.plate) === car.userData.look[1];
+    if (!planned && !ownedAuto(car) && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
   }
   s.scooter = false;
   s.car = true;
@@ -144,7 +166,12 @@ function takeCar(found) {
   velocity = 0;
   [s.x, s.y] = s.carAt;
   yaw = camYaw = s.carAt[2];
-  if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  G välju");
+  // G and R can arrive between two simulation ticks. Set the destination now.
+  const pickup = drive?.steps[drive.step];
+  if (pickup?.take === car.userData.look[1]) {
+    if (pickup.say) say(pickup.say);
+    nextStep();
+  } else if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  G välju");
   save();
 }
 const pendingTraffic = new Map();
@@ -153,7 +180,7 @@ function scheduleTraffic(slot) {
 }
 function refillTraffic(slot) {
   pendingTraffic.delete(slot);
-  const spare = parked.filter((c) => !c.userData.police && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
+  const spare = parked.filter((c) => !c.userData.police && !ownedAuto(c) && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
   if (!spare) {
     scheduleTraffic(slot);
     return;
@@ -240,24 +267,7 @@ function updateOfficer() {
 let stars = 0, calm = 0, held = 0, siren, copDue = 0;
 function makeCops() {
   for (let i = 0; i < 2; i++) {
-    const car = e36(0xe9ebec, "PP " + (101 + i));
-    car.userData.police = true;
-    const extra = new T.Group();
-    car.add(extra);
-    for (const f of [-1, 1]) {
-      const stripe = model(extra, cube, 0x1b4f9c, f * 0.875, 0.62, 0, 0.012, 0.15, 1.9);
-      stripe.castShadow = false;
-    }
-    model(extra, cube, 0x15181b, 0, 1.4, 0.15, 1.02, 0.045, 0.2);
-    const lights = [-1, 1].map((f) =>
-      model(extra, cube, new T.MeshBasicMaterial({ color: 0x2255ff }), f * 0.32, 1.45, 0.15, 0.34, 0.085, 0.17),
-    );
-    for (const f of [-1, 1]) {
-      const label = board(0, 0, 0, 1.05, 0.14, lettering("POLITSEI", "#1b4f9c"), 0.1);
-      extra.add(label);
-      label.position.set(f * 0.884, 0.62, 0);
-      label.rotation.y = (f * pi) / 2;
-    }
+    const { car, lights } = makePatrol(i);
     car.visible = false;
     cops.push({ car, lights, on: false, x: 0, z: 0, heading: 0, speed: 0 });
   }
@@ -447,12 +457,13 @@ function startDrive(plan, kind) {
     say("Lõpeta enne võistlus.");
     return;
   }
-  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, step: -1, left: null };
+  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, charge: 0, step: -1, left: null };
   say(plan.offer || plan.title);
   nextStep();
 }
 function nextStep() {
   drive.step++;
+  drive.work = 0;
   rider3.off = true;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
@@ -472,6 +483,10 @@ function nextStep() {
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
     let car = findPlate(step.take);
+    if (car === myCar && !s.car && step.take === surfPlate) {
+      s.carAt = surfAt.slice();
+      placeCar(car, ...s.carAt);
+    }
     if (car && car !== myCar && Math.hypot(car.position.x - step.from[0], car.position.z - step.from[1]) > 60 && dist(car.position.x, car.position.z) > 60) {
       const slot = traffic.findIndex((t) => t.car === car);
       if (slot >= 0) traffic.splice(slot, 1);
@@ -549,6 +564,19 @@ function startStory() {
   startDrive(storyDrives[s.story], "story");
   return true;
 }
+function atWork() {
+  const step = drive?.steps[drive.step];
+  return !!step?.work && dist(...spotOf(step.to)) < 6;
+}
+function onBicycle() {
+  return !s.foot && !s.ride && !s.car && !s.scooter;
+}
+function inMissionVehicle(step) {
+  if (step.foot) return s.foot && !s.car && !s.scooter;
+  if (step.plate) return s.car && myCar.userData.look[1] === step.plate;
+  if (step.cycle) return onBicycle();
+  return !step.car || s.car;
+}
 function updateMissions(dt) {
   if (intro) {
     giver.visible = beam.visible = false;
@@ -564,7 +592,7 @@ function updateMissions(dt) {
   beam.visible = false;
   if (!drive) return;
   const step = drive.steps[drive.step], goal = driveTarget();
-  if (goal && !step.bottles) {
+  if (goal && !step.bottles && !(step.work && atWork())) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }
@@ -596,7 +624,16 @@ function updateMissions(dt) {
     } else done = stars === 0;
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
-  else done = dist(...goal) < (step.stop ? 9 : 11) && (!step.car || s.car) && (!step.stop || Math.abs(velocity) < 3);
+  else if (step.work) {
+    const ready = atWork() && (!step.full || drive.charge >= 100) && inMissionVehicle(step) && !route.length && Math.abs(velocity) < 1;
+    drive.work = ready && keys.e && !phone ? drive.work + dt : 0;
+    if (step.fish && drive.work) yaw = pi/2;
+    done = drive.work >= step.work;
+  } else {
+    const speed = route.length ? routeSpeed() : Math.abs(velocity);
+    done = dist(...goal) < (step.stop ? 9 : 11) && inMissionVehicle(step) &&
+      (!step.stop || speed < 3) && (!step.speed || speed * 3.6 >= step.speed);
+  }
   if (done) {
     if (step.say) say(step.say);
     nextStep();
@@ -606,7 +643,15 @@ function updateMissions(dt) {
 // ---- GPS and phone ----
 let gps = null, waypoint = null, gpsAt = 0, phone = false, banner = null;
 function wayGoal() {
-  if (drive) return driveTarget();
+  if (drive) {
+    const step = drive.steps[drive.step];
+    if (!s.car && (step.car || step.plate)) {
+      const car = step.plate && findPlate(step.plate);
+      if (car && car !== myCar) return [car.position.x, car.position.z];
+      return s.carAt.slice(0, 2);
+    }
+    return driveTarget();
+  }
   return waypoint;
 }
 function updateGps() {
@@ -657,6 +702,10 @@ function phoneKey(k) {
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
   else if (k === "4") sideJob("bottles");
+  else if (k === "5") sideJob("dog");
+  else if (k === "6") sideJob("network");
+  else if (k === "7") sideJob("catch");
+  else if (k === "8") sideJob("backup");
   else return false;
   phone = false;
   return true;
@@ -672,6 +721,7 @@ function driveSave(g) {
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
   return {
     ...scooterSave(g), scooter: false,
+    ...wardrobeSave(g), ...bmwSave(g),
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,

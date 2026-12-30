@@ -38,7 +38,9 @@ function mapMarks(k, turn = 0) {
   if (!classicMode) roadside.map(mark);
   sights.forEach((one, i) => mark(one.at[0], one.at[1], 8, one.tone, one.icon, "#fffaf0"));
   for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
+  for (const end of roadEnds) if (end.closed) mark(end.x,end.z,7,"#c43428","−","#fff");
   for (const r of ramps) mark(r.x, r.z, 5, "#b98545", "");
+  mark(...clothingStop, 8, "#c95287", "8");
   mark(...dealer, 8, "#25c8af", "O");
   mark(...jailhouse, 8, "#4b5960", "V", "#fffaf0");
   const start = !drive && giverSpot();
@@ -70,7 +72,24 @@ function playerArrow(k, angle) {
 function taskLines() {
   // The most urgent goal first: race, mission, then the original quest.
   if (race) return ["Heltermaa sprint", "Värav " + race.next + " / 4", "T   Katkesta"];
-  if (drive) return [drive.title, drive.steps[drive.step].text, route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida ise kohale" : "Hoia politseist eemale"];
+  if (drive) {
+    const step = drive.steps[drive.step];
+    const title = drive.kind === "story" ? (s.story + 1) + "/" + storyDrives.length + "  •  " + drive.title : drive.title;
+    let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
+    if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
+    else if (!inMissionVehicle(step)) {
+      if (step.foot) hint = "G   Astu maha ja jätka jalgsi";
+      else if (step.cycle) hint = s.car ? "G   Välju autost, siis B rattale" : "B   Võta jalgratas";
+      else if (s.car || s.scooter) hint = "G   Välju sõidukist";
+      else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
+      else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
+    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : "Hoia E   •   " + Math.ceil(step.work - drive.work) + " s";
+    if (step.speed && s.foot) hint = "B   Võta ratas, hoia Shift ja W";
+    if (step.fish && drive.work) hint = drive.work > step.work * .7 ? "Näkkab!   •   Hoia E, keri sisse" : "Õng on vees   •   Hoia E";
+    if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
+    const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : "";
+    return [title + status, step.text, hint];
+  }
   if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
   if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   Hoia E, et parandada"];
@@ -97,6 +116,10 @@ function hud() {
     shade(lines[0], 30, 50, 17, ui.gold);
     shade(lines[1], 30, 82, 26, ui.cream);
     shade(lines[2], 30, 111, 17, ui.soft);
+  }
+  if (atWork()) {
+    box(30, 124, 245, 6, ui.dark, 3);
+    if (drive.work) box(30, 124, 245 * drive.work / drive.steps[drive.step].work, 6, ui.gold, 3);
   }
   const left = drive?.left ?? null;
   if (race || left !== null) {
@@ -179,15 +202,16 @@ function hud() {
   if (keysOpen) drawKeys(W, H);
 }
 function prompts(W, H) {
-  if (race || phone || shop.open) return;
+  if (race || phone || shop.open || atWork()) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? ["S", "Tagurda või pööra kõrvale"] : ["W", "Sõida edasi või pööra kõrvale"]);
-  if (dist(...dealer)<=5) rows.push(["O", "Kärdla rolleripood"]);
+  if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
-  if (found) rows.push(["G", found.kind === "own" || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : found.car.userData.kit?.bike ? found.car.userData.kit.name + " · võti on ees" : "Võta " + (found.car.userData.kit?.name.toLowerCase() || "auto") + " (politsei!)"]);
-  if (inShop() && !s.car) rows.push(["E", "Osta poest"]);
+  if (found) rows.push(["G", found.kind === "own" || ownedAuto(found.car) || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : found.car.userData.kit?.bike ? found.car.userData.kit.name + " · võti on ees" : "Võta " + (found.car.userData.kit?.name.toLowerCase() || "auto") + " (politsei!)"]);
+  if (nearWardrobe() && !drive && !stars) rows.push(["E", "Samaaria • Proovi riideid"]);
+  else if (inShop() && !s.car) rows.push(["E", "Osta poest"]);
   else if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
@@ -206,12 +230,13 @@ function sheet(x, y, w, h) {
   box(x, y, w, h, "rgba(12,21,25,.94)", 18);
 }
 function drawKeys(W, H) {
-  const keyList = [["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
-  const w = 480, h = 62 + keyList.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
+  const keyList = [["Ä", "Kärdla autopood"], ["F1 / U", "Silme läbi / hoia kükitamiseks"], ["8", "Samaaria riidepood"], ["O / L", "Rolleripood / oma roller"], ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Istu autosse, välju või astu rattalt maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"], ["Y", "Ilm • vihm, selge, automaatne"], ["Tühik", "Hüppa, autos käsipidur"], ["I / Z", "Võta relv / lase või löö"]];
+  const row = Math.min(34, (H - 84) / keyList.length);
+  const w = 520, h = 62 + keyList.length * row, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
   keyList.forEach(([key, text], i) => {
-    txt(key, x + 130, y + 52 + i * 34, 19, ui.gold, "right", 800);
-    txt(text, x + 156, y + 52 + i * 34, 19, ui.cream, "left", 500);
+    txt(key, x + 130, y + 52 + i * row, 19, ui.gold, "right", 800);
+    txt(text, x + 156, y + 52 + i * row, 19, ui.cream, "left", 500);
   });
 }
 
@@ -221,6 +246,8 @@ function newGame() {
   if (myCar) resetCars();
   selection=0;
   s = state();
+  if (liida) liida.next = liida.speed = liida.chat = 0;
+  if (renderer) wearOutfit();
   restorePrison();
   finder.pick = finder.goal = null;
   roadside.reset();

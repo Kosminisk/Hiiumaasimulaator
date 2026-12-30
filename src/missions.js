@@ -6,6 +6,12 @@
 //   to      drive here (place index or [x, z]); `stop: true` also asks you to stop
 //   take    get into the car with this number plate; `from: [x, z, heading]` is where it waits
 //   car     true: the step only counts while you are in a car
+//   plate   require the vehicle with this plate until the step is complete
+//   cycle, foot   require a bicycle or walking, respectively
+//   speed   pass at or above this speed in km/h
+//   work    seconds to hold E without moving, within six metres of the target
+//   prop    3D marker from cargo.js. dog and fish enable Pitsu and the rod
+//   charge  count bicycle travel. full requires a charged battery to finish work
 //   time    seconds for this step; running out fails the mission
 //   bottles collect this many bottles around `to`
 //   stars   start the step with this many police stars
@@ -80,6 +86,54 @@ const storyDrives = [
 
 // Repeatable side jobs from the phone (P). The code picks places and time.
 const sideDrives = {
+  dog: {
+    title: "Joonase koer Pitsu", note: "Jaluta Pitsuga Kärdlas",
+    build: () => ({
+      pay: 32,
+      steps: [
+        { text: "Võta Pitsu Selveri eest kaasa", to: 0, dog: true, foot: true, work: 1, say: "Joonas • Pitsu tahab iga kord kooli juurest läbi minna." },
+        { text: "Jaluta Pitsuga kooli juurde", to: 1, dog: true, foot: true, say: "Mari • Pitsu, kuhu sa selle palli peitsid?" },
+        { text: "Otsi Pitsuga Keskväljakult palli", to: squareStop, dog: true, foot: true, prop: "ball", work: 2 },
+        { text: "Vii Pitsu Joonase juurde tagasi", to: 0, dog: true, foot: true, work: 1, say: "Joonas • Pall käes ja käpad puhtad. Kuidas sul see õnnestus?" },
+      ],
+    }),
+  },
+  network: {
+    title: "Joonase IT-abi", note: "Selveri kassad on võrgust maas",
+    build: () => ({
+      pay: 58,
+      steps: [
+        { text: "Kontrolli Selveri kassaterminali", to: 0, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
+        { text: "Mõõda signaali Tubalas", to: [720,338], prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
+        { text: "Võta Sassilt võrgukaabel", to: 2, prop: "box", work: 2 },
+        { text: "Ühenda Keskväljaku võrgusõlm", to: squareStop, prop: "terminal", work: 3 },
+        { text: "Tee Selveris proovimakse", to: 0, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
+      ],
+    }),
+  },
+  backup: {
+    title: "Joonase külmaring", note: "Vänta Selveri varuaku täis",
+    build: () => ({
+      pay: 65,
+      steps: [
+        { text: "Ühenda Selveri varuaku dünamoga", to: 0, prop: "battery", work: 2, say: "Joonas • Jäätis juba tilgub! Ainult rattaga vändatud meetritest tuleb voolu." },
+        { text: "Vänta Tubala poole", to: [720,338], cycle: true, charge: true, time: 95 },
+        { text: "Näita dünamot Sassile", to: 2, cycle: true, charge: true, prop: "wheel", work: 2, say: "Sass • Tuli juba vilgub. Mine kooli kaudu tagasi!" },
+        { text: "Vänta kooli eest läbi", to: 1, cycle: true, charge: true, time: 110 },
+        { text: "Vii täis aku Selverisse", to: 0, cycle: true, charge: true, full: true, prop: "battery", work: 2, say: "Joonas • Sügavkülm müriseb! Üks pulgajäätis on sulle ka." },
+      ],
+    }),
+  },
+  catch: {
+    title: "Õhtune kalapüük", note: "Uudo ootab Lehtma rannas",
+    build: () => ({
+      pay: 43,
+      steps: [
+        { text: "Püüa Lehtma kailt ahven", to: fishingBank, fish: true, foot: true, work: 5, say: "Uudo • Hea saak! Joonasel läheb seda kohvikus tarvis." },
+        { text: "Vii kala Joonasele Keskväljakule", to: squareStop, prop: "cafe", work: 2 },
+      ],
+    }),
+  },
   courier: {
     title: "Kuller",
     note: "Vii Selveri kotid kohale",

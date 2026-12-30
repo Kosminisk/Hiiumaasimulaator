@@ -31,6 +31,11 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | File | What it is |
 |---|---|
 | `game.html` | Source: data, rules, quest, input, 2D map |
+| `view.js` | First-person view, mouse look, crouch and cockpit |
+| `square.js`, `wardrobe.js` | Kärdla square, Samaaria fitting room and outfit ownership |
+| `autoshop.js`, `bmw.js` | Dealer, owned cars and BMW bodies. Handling and the Opel and Volkswagen models are in `fleet.js` |
+| `patrol.js`, `liida.js`, `signs.js` | Police models, school patrol and road-end signs |
+| `saarelood.js`, `cargo.js`, `coastlife.js` | Stories 8 onward, 3D objectives, fishing and Pitsu |
 | `scooter.js`, `scooter-model.js` | Kärdla shop, garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and album mode switch |
 | `traffic.js` | Pedestrians and ferries |
@@ -107,7 +112,7 @@ All files are packed into one script, so they share one set of names. Search all
 
 Small steps are easiest to review. One mission, one building or one car per pull request is fine.
 
-- **A story mission:** add an object to the end of `storyDrives` in `missions.js`. The comment at the top of the file lists every step option. Never reorder the list, because saved games store how many are done. The test plays every mission by itself, checks that each target can be reached, and checks the pay.
+- **A story mission:** append to `storyDrives` in `saarelood.js`, after `missions.js` and `vehicle.js` have supplied the first seven. The comment at the top of the file lists every step option. Never reorder the list, because saved games store how many are done. The test plays every mission by itself, checks that each target can be reached, and checks the pay.
 - **A side job:** add an entry to `sideDrives`, then a key for it in `phoneKey` and an icon in `phoneApps` in `phone.js`.
 - **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them.
 - **A road:** add it to the end of `roads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to `dams`. The test checks that new roads are dry and free.
@@ -147,6 +152,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 python -m pip install playwright
 python -m playwright install --with-deps chromium
 python3 tests/test_game.py
+python3 tests/test_tour.py
 ```
 
 The test starts its own web server and plays the quest in 3D and in 2D. It tests `Hiiumaa.html`, so run `python3 tools/pack.py` first. If a browser is already installed, skip the second command and set `CHROMIUM` to its path. After a change to the campaign or minigames, also run `test_puzzles.py`, `test_arcade.py` and `test_campaign.py`. For visual changes, also look at the game in a browser.
