@@ -592,6 +592,7 @@ function driveTarget() {
   // Map position of the current step, or null when there is none.
   if (!drive) return null;
   const step = drive.steps[drive.step];
+  if (step.reportBoat) return giverSpot();
   if (step.take) {
     const car = findPlate(step.take);
     if (!car) return step.from;

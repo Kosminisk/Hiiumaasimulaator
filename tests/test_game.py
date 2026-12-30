@@ -418,6 +418,14 @@ with sync_playwright() as pw:
                             updateMissions(.3);
                             craft=null;
                             if(drive?.steps[drive.step]===step)throw Error('The binocular view did not find the boat');
+                            const report=drive?.steps[drive.step];
+                            if(!report?.reportBoat)throw Error('Missing boat report');
+                            if(s.car)leaveCar();
+                            s.ride=s.scooter=false;s.foot=true;
+                            boardLadder();craft.up=.01;keys={s:true};climbLadder(.02);keys={};
+                            if(craft||dist(tower.x+tower.stand+.1,tower.z)>.001)throw Error('Did not return to the ladder foot');
+                            updateMissions(.02);
+                            if(drive?.steps[drive.step]!==report||s.money!==before)throw Error('Boat report completed at the ladder foot');
                         }else if(step.work){
                             updateMissions(.02)
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
