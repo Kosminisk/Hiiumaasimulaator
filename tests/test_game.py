@@ -400,6 +400,22 @@ with sync_playwright() as pw:
                     if(velocity||steerNow||ride.air||ride.vy||ride.side||ride.spin)throw Error('Inherited motion '+kind)
                     for(let i=0;i<150;i++)driveCar(0,1,.02)
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
+                    if(kind==='moto'){
+                        const saved={x:s.x,y:s.y,tune:s.tune},cash=s.money
+                        ;[s.x,s.y]=carStart;s.tune=0;s.money=100;velocity=0
+                        islandKey('j')
+                        if(s.money!==100)throw Error('Car upgrade charged on a bike')
+                        s.money=cash;s.tune=4
+                        for(const shift of [false,true]){
+                            velocity=0;keys={shift}
+                            for(let i=0;i<180;i++)driveCar(0,1,1/180)
+                            if(velocity*3.6>20)throw Error('Motorcycle launch')
+                            for(let i=0;i<2000;i++)driveCar(0,1,.02)
+                            const limit=shift?125:90
+                            if(Math.abs(velocity*3.6-limit)>1)throw Error('Motorcycle top speed')
+                        }
+                        Object.assign(s,saved)
+                    }
                     velocity=8;keys={' ':true,shift:true}
                     for(let i=0;i<100;i++)driveCar(0,1,.02)
                     if(velocity!==0)throw Error('Throttle overrode handbrake '+kind)

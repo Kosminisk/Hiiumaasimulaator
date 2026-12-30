@@ -1149,6 +1149,7 @@
     function routeSpeed() {
       if (mapOpen) return s.ride ? 150 : 96;
       if (s.foot) return 9;
+      if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
       return clock < boost ? 36 : s.ride ? 30 : 24;
     }
