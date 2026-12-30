@@ -35,6 +35,13 @@ with sync_playwright() as pw:
             window.dispatchEvent(key);
             if (!key.defaultPrevented || !openingSkipped || !openingActive) return false;
             if (openingFrame(performance.now()) || openingActive || snap() !== before) return false;
+            const repeat = new KeyboardEvent("keydown",{key:"w",repeat:true,bubbles:true,cancelable:true});
+            window.dispatchEvent(repeat);
+            if (!repeat.defaultPrevented || keys.w) return false;
+            window.dispatchEvent(new KeyboardEvent("keyup",{key:"w"}));
+            window.dispatchEvent(new KeyboardEvent("keydown",{key:"w"}));
+            if (!keys.w) return false;
+            window.dispatchEvent(new KeyboardEvent("keyup",{key:"w"}));
             return !keys.w;
             function weatherSnapshot() { return [s.islandSeconds,prefs.weather,typeof islandTime === 'function' ? islandTime() : null]; }
         }""")

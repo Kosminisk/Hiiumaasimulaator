@@ -1506,6 +1506,10 @@
       }
     }
     window.onkeydown = (e) => {
+      // Synthetic events directed at window can reach this handler before capture.
+      if (openingActive) return skipOpening(e);
+      if (e.repeat && openingKey === e.key) { e.preventDefault(); return; }
+      if (!e.repeat && openingKey === e.key) openingKey = null;
       if (workPanel) return;
       if (community.panel.open) {
         if (e.key.toLowerCase()==="p" && !e.repeat) community.close();
@@ -1603,7 +1607,10 @@
         else say("Külasta esmalt Käina talli.");
       }
     };
-    window.onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
+    window.onkeyup = (e) => {
+      if (openingKey === e.key) openingKey = null;
+      keys[e.key.toLowerCase()] = false;
+    };
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {
       if (heroControlsLocked() || shopping || bmwOpen || wardrobeOpen || e.button !== 0 || (!renderer && s.jail)) return;
