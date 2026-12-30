@@ -6343,7 +6343,7 @@ function clearPolice() {
 }
 function busted() {
   const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-  const fine = Math.min(s.money, Math.ceil(stars) * 10);
+  const fine = Math.ceil(stars) * 10;
   s.money -= fine;
   clearPolice();
   failDrive("");
@@ -6708,7 +6708,7 @@ function driveSave(g) {
     ...scooterSave(g), scooter: false,
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
-    money: count(g.money, 3, 1e6),
+    money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
     given: count(g.given, 0, 1e6),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),
@@ -8043,7 +8043,7 @@ function hud() {
     shade(race ? t.toFixed(2) : clockText(t), W / 2, 62, 40, !race && t < 15 ? ui.red : ui.cream, "center", 900);
   }
   // Money and police stars, top right.
-  shade(s.money + " €", W - 30, 56, 34, ui.green, "right", 900);
+  shade(s.money + " €", W - 30, 56, 34, s.money < 0 ? ui.red : ui.green, "right", 900);
   if (stars) {
     const fade = calm > 0 && Math.floor(clock * 4) % 2;
     for (let i = 0; i < 3; i++)
@@ -8189,7 +8189,7 @@ function drawIsland() {
   const x = W - PANEL;
   box(x, 0, PANEL, H, ui.solid);
   txt("Hiiumaa", x + 28, 62, 38, ui.cream, "left", 800, "Georgia");
-  txt(s.money + " €", W - 28, 60, 26, ui.green, "right", 800);
+  txt(s.money + " €", W - 28, 60, 26, s.money < 0 ? ui.red : ui.green, "right", 800);
   const lines = taskLines();
   let y = 112;
   if (lines) {

@@ -232,6 +232,14 @@ with sync_playwright() as pw:
                     updatePolice(.02)
                 }
                 if(stars||s.money!==15)throw Error('Escape')
+                // Police charge the full fine even with an empty wallet or debt.
+                for (const [balance,wanted,expected] of [[0,1,-10],[-10,2,-30],[3,3,-27]]) {
+                    s.money=balance;stars=wanted
+                    Object.assign(cops[0],{on:true,x:s.x+5,z:s.y,speed:0})
+                    busted()
+                    if(s.money!==expected||JSON.parse(localStorage.hiiu1).money!==expected)throw Error('Debt')
+                    if(validateAlbum({version:1,game:{...s}}).money!==expected)throw Error('Debt backup')
+                }
                 // Map clicks land where they are drawn at any zoom, and the way is found.
                 Object.assign(view,{zoom:3,x:700,y:300})
                 const {k,cx,cy}=mapFrame(),[u,v]=toLand(cx+(754-700)*k,cy+(258-300)*k)
@@ -403,9 +411,10 @@ with sync_playwright() as pw:
             assert len(result["gems"]) >= 5
         if "disable" not in mode:
             # A borrowed car survives a reload, exists once, and the red one is not lost.
-            page.evaluate("s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
+            page.evaluate("s.money=-10;s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()
         if "disable" not in mode:
+            assert page.evaluate("s.money===-10")
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
             assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 18, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")

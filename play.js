@@ -299,7 +299,7 @@ function clearPolice() {
 }
 function busted() {
   const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-  const fine = Math.min(s.money, Math.ceil(stars) * 10);
+  const fine = Math.ceil(stars) * 10;
   s.money -= fine;
   clearPolice();
   failDrive("");
@@ -664,7 +664,7 @@ function driveSave(g) {
     ...scooterSave(g), scooter: false,
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
-    money: count(g.money, 3, 1e6),
+    money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
     given: count(g.given, 0, 1e6),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),

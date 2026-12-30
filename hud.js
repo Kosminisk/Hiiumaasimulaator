@@ -154,7 +154,7 @@ function hud() {
     shade(race ? t.toFixed(2) : clockText(t), W / 2, 62, 40, !race && t < 15 ? ui.red : ui.cream, "center", 900);
   }
   // Money and police stars, top right.
-  shade(s.money + " €", W - 30, 56, 34, ui.green, "right", 900);
+  shade(s.money + " €", W - 30, 56, 34, s.money < 0 ? ui.red : ui.green, "right", 900);
   if (stars) {
     const fade = calm > 0 && Math.floor(clock * 4) % 2;
     for (let i = 0; i < 3; i++)
@@ -300,7 +300,7 @@ function drawIsland() {
   const x = W - PANEL;
   box(x, 0, PANEL, H, ui.solid);
   txt("Hiiumaa", x + 28, 62, 38, ui.cream, "left", 800, "Georgia");
-  txt(s.money + " €", W - 28, 60, 26, ui.green, "right", 800);
+  txt(s.money + " €", W - 28, 60, 26, s.money < 0 ? ui.red : ui.green, "right", 800);
   const lines = taskLines();
   let y = 112;
   if (lines) {
