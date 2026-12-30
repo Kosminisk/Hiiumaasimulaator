@@ -23,6 +23,7 @@ extern "user32" fn ShowWindow(w.HWND, i32) callconv(api) i32;
 extern "user32" fn DestroyWindow(w.HWND) callconv(api) i32;
 extern "user32" fn PostQuitMessage(i32) callconv(api) void;
 extern "user32" fn GetMessageW(*Message, ?w.HWND, u32, u32) callconv(api) i32;
+extern "user32" fn PostMessageW(?w.HWND, u32, usize, isize) callconv(api) i32;
 extern "user32" fn TranslateMessage(*const Message) callconv(api) i32;
 extern "user32" fn DispatchMessageW(*const Message) callconv(api) isize;
 extern "user32" fn GetClientRect(w.HWND, *Rect) callconv(api) i32;
@@ -75,6 +76,7 @@ fn Handler(comptime id: []const u8, comptime invoke: *const anyopaque) type {
 const EnvironmentReady = Handler("{4e8a3389-c9d8-4bd2-b6b5-124fee6cc14d}", @ptrCast(&environmentReady));
 const ControllerReady = Handler("{6c4819f3-c9b7-4260-8127-c9f5bde7f68c}", @ptrCast(&controllerReady));
 const FullScreen = Handler("{e45d98b1-afef-45be-8baf-6c7728867f73}", @ptrCast(&fullScreen));
+const CloseAsked = Handler("{5c19e9e0-092f-486b-affa-ca8231913039}", @ptrCast(&closeAsked));
 
 var window: w.HWND = undefined;
 var controller: ?*Object = null;
@@ -110,6 +112,7 @@ fn controllerReady(_: *Object, result: i32, made: ?*Object) callconv(api) i32 {
     }
     var token: i64 = 0;
     _ = call(view.?, 52, .{ &FullScreen.object, &token });
+    _ = call(view.?, 59, .{ &CloseAsked.object, &token });
     if (call(view.?, 5, .{address.ptr}) < 0) inBrowser() else _ = call(made.?, 12, .{@as(i32, 0)});
     return 0;
 }
@@ -129,6 +132,11 @@ fn fullScreen(_: *Object, view: *Object, _: ?*anyopaque) callconv(api) i32 {
         _ = SetWindowPlacement(window, &before);
         _ = SetWindowPos(window, null, 0, 0, 0, 0, 0x0227);
     }
+    return 0;
+}
+fn closeAsked(_: *Object, _: *Object, _: ?*anyopaque) callconv(api) i32 {
+    // "Välju" in the main menu. Closing waits until WebView2 has finished this call.
+    _ = PostMessageW(window, 0x0010, 0, 0);
     return 0;
 }
 fn fit() void {
