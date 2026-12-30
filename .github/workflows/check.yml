@@ -1,6 +1,7 @@
 name: Check
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 permissions:
@@ -31,3 +32,71 @@ jobs:
         with:
           name: Hiiumaa-windows
           path: Hiiumaa.exe
+
+  publish:
+    needs: check
+    if: >-
+      github.repository == 'Kosminisk/Hiiumaasimulaator' &&
+      (github.event_name == 'push' ||
+       (github.event.pull_request.base.ref == 'main' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        !github.event.pull_request.draft &&
+        contains(fromJSON('["Kosminisk","nfinity2"]'), github.event.pull_request.user.login)))
+    permissions:
+      contents: write
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/download-artifact@v4
+        with:
+          name: Hiiumaa-windows
+          path: ${{ runner.temp }}/release
+      # Keep game code in the read-only job. Publish only its exact tested tree.
+      - name: Publish tested game and Windows launcher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          release=$GITHUB_SHA
+          if [[ -n "$PR" ]]; then
+            [[ $(git rev-parse HEAD^1) == "$BASE_SHA" && $(git rev-parse HEAD^2) == "$HEAD_SHA" ]]
+            if git diff --quiet "$BASE_SHA" HEAD -- Hiiumaa.html; then
+              echo "No game update."
+              exit 0
+            fi
+            while IFS= read -r -d '' path; do
+              if [[ "$path" == */* || ! "$path" =~ ^([A-Za-z0-9_.-]+\.js|game.html|journal.html|Hiiumaa.html|Hiiumaa.png|README.md|AGENTS.md|pack.py|make_voices.py|test_[a-z_]+\.py)$ ]]; then
+                echo "Manual review required for changes outside game files."
+                exit 0
+              fi
+            done < <(git diff --no-renames --name-only -z "$BASE_SHA" HEAD)
+            current=$(gh pr view "$PR" --json state,isDraft,headRefOid,reviewDecision,baseRefName --jq 'select(.state=="OPEN" and .baseRefName=="main" and .isDraft==false and .reviewDecision!="CHANGES_REQUESTED" and .reviewDecision!="REVIEW_REQUIRED") | .headRefOid')
+            [[ "$current" == "$HEAD_SHA" ]] || exit 0
+            release=$(git commit-tree HEAD^{tree} -p "$BASE_SHA" -p "$HEAD_SHA" -m "Merge tested game update #$PR")
+          fi
+          [[ $(git ls-remote origin refs/heads/main | cut -f1) == "${BASE_SHA:-$GITHUB_SHA}" ]] || exit 0
+          exe="$RUNNER_TEMP/release/Hiiumaa.exe"
+          python3 -I - "$exe" <<'PY'
+          import sys
+          from pathlib import Path
+          binary = Path(sys.argv[1]).read_bytes()
+          if not binary.startswith(b'MZ') or Path('Hiiumaa.html').read_bytes() not in binary:
+              raise SystemExit('Windows artifact does not contain the tested game')
+          PY
+          blob=$(git hash-object -w "$exe")
+          if [[ "$blob" != "$(git rev-parse HEAD:Hiiumaa.exe)" ]]; then
+            git update-index --cacheinfo "100755,$blob,Hiiumaa.exe"
+            release=$(git commit-tree "$(git write-tree)" -p "$release" -m "Update Hiiumaa.exe after game checks")
+          fi
+          [[ "$release" != "$GITHUB_SHA" ]] || exit 0
+          git push origin "$release:refs/heads/main"
