@@ -983,7 +983,7 @@
         );
         s.stage++;
         if (s.stage === 5) s.money += 10;
-        if (s.stage === 5) say("Jäätis päästetud! J • Ava reisipäevik");
+        if (s.stage === 5) say(classicMode || !renderer ? "Jäätis päästetud! J • Ava reisipäevik" : "Jäätis päästetud! P • Vaata tööotsi");
         if (s.stage === 3) s.ride = false;
       } else if (i === 3 && s.car) {
         say("Aadu • Autoga talli ei tule!");
@@ -1411,6 +1411,16 @@
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
+      if (!e.repeat && k === "f9" && renderer && !drive && !race) {
+        classicMode = !classicMode;
+        phone = false;
+        say(classicMode ? "Album • J päevik, V minimängud" : "Vaba saar • N lugu, P telefon");
+        return;
+      }
+      if (!classicMode && renderer && (k === "v" || k === "j")) {
+        if (!e.repeat) islandKey(k);
+        return;
+      }
       if (k === "j" && !e.repeat) { journal(); return; }
       if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
@@ -1441,7 +1451,8 @@
       if (k === "h") bell();
       if (k === "x") route = [];
 
-      if (k === "e" || k === " ") act();
+      if (k === "e" && roadside.near()) return;
+      if (k === "e" || (k === " " && !s.car)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");
         else if (s.foot) mountBike();
@@ -1501,6 +1512,7 @@
     };
     /* SCRIPTS */
     setupWorld();
+    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();}
     if (!renderer) s.car = s.foot = false;
     applyHelmet();
     let last = 0;

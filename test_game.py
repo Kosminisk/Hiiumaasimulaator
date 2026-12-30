@@ -21,8 +21,11 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width": 960, "height": 627})
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(url)
+        page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        if "disable" not in mode:
+            assert page.evaluate("!classicMode && !book.open")
+            page.keyboard.press("F9")
         # Free play must be available on a clean save, before the first quest.
         page.keyboard.press("v")
         assert page.locator("#trips button").count() == 11
@@ -40,6 +43,8 @@ with sync_playwright() as pw:
         page.keyboard.press("Escape")
         assert page.evaluate("!book.open && s.stage===0 && progress().task===0")
         if "disable" not in mode:
+            page.keyboard.press("F9")
+            assert page.evaluate("!classicMode")
             page.wait_for_function("renderer.info.render.frame > 1")
             print("Draw stats", page.evaluate("renderer.info.render"))
             page.keyboard.press("m")
@@ -156,6 +161,24 @@ with sync_playwright() as pw:
                 if(!gps?.path.length)throw Error('GPS')
                 newGame()
                 if(myCar.userData.look[1]!=='036 HIU'||s.story||waypoint)throw Error('New game')
+                if(classicMode)throw Error('Expected open world')
+                s.foot=true
+                const funds=s.money
+                for(let i=0;i<10;i++){
+                    islandKey('v')
+                    const [x,z]=waypoint
+                    go(x,z)
+                    if(!route.length)throw Error('No route to repair '+i)
+                    route=[];s.x=x;s.y=z;keys.e=true
+                    for(let j=0;j<30;j++)roadside.tick(.1)
+                    if(s.repairs!==i+1||s.money!==funds+35*(i+1))throw Error('Repair '+i)
+                    keys={};roadside.tick(9)
+                }
+                s.foot=false;s.car=true
+                for(let i=0;i<5;i++)islandKey('j')
+                if(s.tune!==4||s.money!==funds+230)throw Error('Upgrade limit')
+                newGame()
+                if(s.tune||s.repairs)throw Error('Reset')
                 s=real;s.carLook=null;s.x=754;s.y=270
             }""")
         result = page.evaluate("""() => {

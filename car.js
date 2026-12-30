@@ -382,7 +382,7 @@ const parked = [],
   traffic = [];
 function makeCars() {
   carMaterials();
-  myCar = e36(...(s.carLook || [0x8c0b14, "036 HIU"]));
+  setupVehicles();
   // Estoril blue, Boston green and arctic silver outside the shop and at the harbour.
   for (const [colour, plate, x, z, a] of [
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
@@ -464,12 +464,13 @@ function leaveCar() {
 function driveCar(turn, gas, dt) {
   // Slow build-up, strong brakes, and grass that eats speed.
   const rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
-    limit = (keys.shift ? 50 : 34) * (rough ? 0.42 : 1),
+    limit = ((keys.shift ? 50 : 34) + 2 * (s.tune || 0)) * (rough ? 0.42 : 1),
     aim = gas > 0 ? limit : gas < 0 ? (velocity > 0.5 ? 0 : -8) : 0,
     rate = gas < 0 && velocity > 0.5 ? 2.6 : gas ? (rough && velocity > limit ? 2.4 : 0.55) : 0.4;
   velocity += (aim - velocity) * (1 - Math.exp(-dt * rate));
   if (Math.abs(velocity) < 0.05) velocity = 0;
   steerNow += (turn - steerNow) * Math.min(1, dt * 6);
+  if (keys[" "]) velocity *= Math.exp(-dt * 5);
   const grip = Math.min(1, Math.abs(velocity) / 7) / (1 + Math.abs(velocity) * 0.028);
   yaw += steerNow * Math.sign(velocity) * grip * 1.75 * dt;
 }
@@ -506,6 +507,7 @@ function engineSound() {
 }
 let lastSpot = null;
 function updateCars(dt) {
+  vehicleTick(dt);
   engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;

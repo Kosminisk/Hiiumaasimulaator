@@ -41,6 +41,7 @@ function progress() {
   });
 }
 function mission() {
+  if (renderer && !classicMode) return null;
   const { task } = progress();
   return s.stage === 5 && task < total
     ? logbook[Math.floor(task / perPage)][4][task % perPage]

@@ -479,7 +479,7 @@ function sideJob(kind) {
 }
 function startStory() {
   const spot = giverSpot();
-  if (!spot || drive || race || dist(...spot) > 5) return false;
+  if (!spot || drive || race || dist(...spot) > storyRange()) return false;
   startDrive(storyDrives[s.story], "story");
   return true;
 }
@@ -593,6 +593,8 @@ function driveSave(g) {
   // Open-world part of a restored backup. Older backups do not have these fields.
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
   return {
+    tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
+    islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: count(g.money, 3, 1e6),
     given: count(g.given, 0, 1e6),
     story: count(g.story, 0, storyDrives.length),

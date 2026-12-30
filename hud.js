@@ -86,6 +86,7 @@ function mapMarks(k, turn = 0) {
     });
   places.forEach(([x, z], i) => mark(x, z, 9, pinTone[i], pinSign[i], "#fffaf0"));
   if (!s.car) mark(s.carAt[0], s.carAt[1], 7, "#d8303a");
+  if (!classicMode) roadside.map(mark);
   const start = !drive && giverSpot();
   if (start) mark(start[0], start[1], 10, ui.green, "!");
   const goal = wayGoal();
@@ -118,7 +119,9 @@ function taskLines() {
   if (drive) return [drive.title, drive.steps[drive.step].text, route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida ise kohale" : "Hoia politseist eemale"];
   if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
+  if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   Hoia E, et parandada"];
   if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
+  if (!classicMode && giverSpot()) return ["Järgmine lugu",storyDrives[s.story].title,"P → 1   Märgi algus kaardile"];
   return null;
 }
 function clockText(t) {
@@ -148,7 +151,11 @@ function hud() {
     for (let i = 0; i < 3; i++)
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
-  if (!race) shade("P  telefon    V  tegevused    J  päevik    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+  if (!race) {
+    shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "P  telefon     M  kaart     Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
+    if (!classicMode) roadside.hud(W,H);
+  }
   // Minimap, bottom left. It turns with the camera.
   const y = H - mini.h - 26, k = s.car ? 0.95 : 1.35;
   ctx.save();
@@ -204,8 +211,8 @@ function hud() {
 function prompts(W, H) {
   if (race || phone) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && nearCar(), spot = !drive && giverSpot(), rows = [];
-  if (spot && dist(...spot) < 5) rows.push(["N", storyDrives[s.story].title]);
-  if (found) rows.push(["G", found.kind === "own" ? "Istu BMW rooli" : "Võta auto (politsei!)"]);
+  if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
+  if (found) rows.push(["G", found.kind === "own" || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : "Võta auto (politsei!)"]);
   if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
@@ -228,7 +235,10 @@ function drawPhone(W, H) {
   sheet(x, y, w, h);
   txt("Telefon", x + 24, y + 42, 23, ui.cream, "left", 800);
   txt("P", x + w - 26, y + 42, 18, ui.soft, "right");
-  const more = [
+  const more = !classicMode ? [
+    ["V", "Teeabi", "Märgi suitsuga auto kaardile", true],
+    ["J", "Töökoda", "Mootori täiustus • 30 €", true],
+  ] : [
     ["V", "Tegevused", "11 minimängu", true],
     ["J", "Reisipäevik", mission() ? "Ülesanne " + (progress().task + 1) + " / " + total : "Albumid ja varukoopia", true],
   ];
@@ -255,13 +265,14 @@ function phoneClick(px, py) {
   const key = (drive ? ["1", "v", "j"] : ["1", "2", "3", "4", "v", "j"])[Math.floor((py - y - 64) / 64)];
   if (key === "v" || key === "j") {
     phone = false;
-    if (key === "v") activities();
+    if (!classicMode) islandKey(key);
+    else if (key === "v") activities();
     else journal();
   } else if (key) phoneKey(key);
   return true;
 }
-const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto või ratta peale ja maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", "Reisipäevik / 11 minimängu"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
 function drawKeys(W, H) {
+  const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto või ratta peale ja maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
   const w = 480, h = 62 + keyList.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
   keyList.forEach(([key, text], i) => {
@@ -373,7 +384,9 @@ function newGame() {
       myCar = spare;
     }
   }
+  resetSurfCar();
   s = state();
+  roadside.reset();
   applyHelmet();
   yaw = velocity = boost = 0;
   route = [];

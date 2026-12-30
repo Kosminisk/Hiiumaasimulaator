@@ -16,6 +16,10 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | G | Istu autosse, välju autost või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli või anna joodikule euro |
+| V | Märgi teeabi väljakutse kaardile |
+| J | Täiusta seisva auto mootorit 30 € eest, kuni neli korda |
+| Tühik | Pidurda autoga |
+| F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
 | N | Alusta lugu rohelises ringis |
 | P | Ava telefon ja vali töö klahvidega 1–4 |
 | M | Ava saarekaart. Klõps märgib sihi, rull suumib |
@@ -28,8 +32,13 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 
 ## Mida saarel teha
 
+3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja praamid sõidavad merel. Ilm muutub ning kümne minutiga möödub saarel ööpäev. Öösel tasub vaadata Tahkuna majakat.
+
+- **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja hoia auto kõrval E-d 2,5 sekundit. Juht maksab 35 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
+- **Läänetuule järel.** Viimases loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
+
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
-- **Lood.** Kuus autoga sõidetavat lugu algavad rohelistest ringidest. Iga lugu avab järgmise.
+- **Lood.** Seitse autoga sõidetavat lugu algavad rohelistest ringidest. Iga lugu avab järgmise.
 - **Tööotsad.** Kuller, takso ja taararing telefonist. Neid saab korrata.
 - **Autod.** Sinu punane BMW E36 seisab Selveri parklas. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kinni jäädes astub autost välja politseinik Liida Minja ja sa maksad trahvi.
 - **Raha.** Eurosid saab lugudest, tööotstest ja kristallidest. Vello, Kalju ja Uudo Selveri ees küsivad neid sinult.
@@ -39,9 +48,9 @@ Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Uut m�
 
 Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja teede paigutus ning vahemaad on ligikaudsed. Kaart ei sobi navigeerimiseks.
 
-## Vaba mäng
+## Albumirežiim
 
-Vajuta kohe pärast käivitamist **V** või klõpsa kollasel nupul **Tegevused**. Kõik 11 mängu on kohe saadaval. Vali raskusaste ja mäng. Iga mängu ja raskusastme parim aeg salvestub eraldi. Vaba mäng ei muuda kampaania järge.
+3D-vaates lülita esmalt **F9** abil sisse albumirežiim. Vajuta **V** või klõpsa kollasel nupul **Tegevused**. Kõik 11 mängu on kohe saadaval. Vali raskusaste ja mäng. Iga mängu ja raskusastme parim aeg salvestub eraldi. Vaba mäng ei muuda kampaania järge.
 
 ## Reisipäevik
 

@@ -1053,7 +1053,7 @@ THE SOFTWARE.
         );
         s.stage++;
         if (s.stage === 5) s.money += 10;
-        if (s.stage === 5) say("Jäätis päästetud! J • Ava reisipäevik");
+        if (s.stage === 5) say(classicMode || !renderer ? "Jäätis päästetud! J • Ava reisipäevik" : "Jäätis päästetud! P • Vaata tööotsi");
         if (s.stage === 3) s.ride = false;
       } else if (i === 3 && s.car) {
         say("Aadu • Autoga talli ei tule!");
@@ -1481,6 +1481,16 @@ THE SOFTWARE.
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
+      if (!e.repeat && k === "f9" && renderer && !drive && !race) {
+        classicMode = !classicMode;
+        phone = false;
+        say(classicMode ? "Album • J päevik, V minimängud" : "Vaba saar • N lugu, P telefon");
+        return;
+      }
+      if (!classicMode && renderer && (k === "v" || k === "j")) {
+        if (!e.repeat) islandKey(k);
+        return;
+      }
       if (k === "j" && !e.repeat) { journal(); return; }
       if (k === "v" && !e.repeat) { activities(); return; }
       keys[k] = true;
@@ -1511,7 +1521,8 @@ THE SOFTWARE.
       if (k === "h") bell();
       if (k === "x") route = [];
 
-      if (k === "e" || k === " ") act();
+      if (k === "e" && roadside.near()) return;
+      if (k === "e" || (k === " " && !s.car)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");
         else if (s.foot) mountBike();
@@ -2019,6 +2030,8 @@ function renderWorld(dt) {
   animatePlayer(dt);
   updateCars(dt);
   updatePeople(dt);
+  trafficTick(dt);
+  roadside.tick(dt);
   updateMissions(dt);
   updateGps();
   updateLook();
@@ -2035,6 +2048,7 @@ function renderWorld(dt) {
       Math.hypot(s.x - b.center.x, s.y - b.center.z) <
       (lite ? 120 : 260) + b.radius;
   }
+  atmosphereTick(dt);
   present();
   hud();
 }
@@ -2164,6 +2178,8 @@ function setupWorld() {
     antialias: true,
   });
   canvas.before(surface);
+  const gpuInfo = gl.getExtension("WEBGL_debug_renderer_info");
+  lite = !!gpuInfo && /swiftshader|llvmpipe|software/i.test(gl.getParameter(gpuInfo.UNMASKED_RENDERER_WEBGL));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.95;
   makeSky();
@@ -2197,7 +2213,7 @@ function setupWorld() {
     s.x = 754;
     s.y = 270;
   }
-  resize();
+  quality(lite);
   window.addEventListener("resize", resize);
   toggleMap();
 }
@@ -2530,7 +2546,7 @@ function makeHeights() {
 
 // ---- Sky ----
 function makeSky() {
-  const cube = new T.WebGLCubeRenderTarget(1024, {
+  const cube = new T.WebGLCubeRenderTarget(lite ? 128 : 512, {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
@@ -4698,7 +4714,7 @@ const parked = [],
   traffic = [];
 function makeCars() {
   carMaterials();
-  myCar = e36(...(s.carLook || [0x8c0b14, "036 HIU"]));
+  setupVehicles();
   // Estoril blue, Boston green and arctic silver outside the shop and at the harbour.
   for (const [colour, plate, x, z, a] of [
     [0x123c86, "318 BMW", 764.4, 247.6, pi],
@@ -4780,12 +4796,13 @@ function leaveCar() {
 function driveCar(turn, gas, dt) {
   // Slow build-up, strong brakes, and grass that eats speed.
   const rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
-    limit = (keys.shift ? 50 : 34) * (rough ? 0.42 : 1),
+    limit = ((keys.shift ? 50 : 34) + 2 * (s.tune || 0)) * (rough ? 0.42 : 1),
     aim = gas > 0 ? limit : gas < 0 ? (velocity > 0.5 ? 0 : -8) : 0,
     rate = gas < 0 && velocity > 0.5 ? 2.6 : gas ? (rough && velocity > limit ? 2.4 : 0.55) : 0.4;
   velocity += (aim - velocity) * (1 - Math.exp(-dt * rate));
   if (Math.abs(velocity) < 0.05) velocity = 0;
   steerNow += (turn - steerNow) * Math.min(1, dt * 6);
+  if (keys[" "]) velocity *= Math.exp(-dt * 5);
   const grip = Math.min(1, Math.abs(velocity) / 7) / (1 + Math.abs(velocity) * 0.028);
   yaw += steerNow * Math.sign(velocity) * grip * 1.75 * dt;
 }
@@ -4822,6 +4839,7 @@ function engineSound() {
 }
 let lastSpot = null;
 function updateCars(dt) {
+  vehicleTick(dt);
   engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
@@ -4974,6 +4992,270 @@ const sideDrives = {
     }),
   },
 };
+
+// Cars use metres, +Y up, -Z forward. Bake the trim into one coloured mesh;
+// each wheel is a separate draw so traffic can animate it without rebuilding.
+const islandVehicles = {
+  bodies: new Map(),
+
+  brake: 0,
+  speed: 0,
+};
+
+function bakeCarParts(parts) {
+  const pos = [],
+    colors = [],
+    indices = [];
+  const v = new T.Vector3();
+  for (const piece of parts.children) {
+    piece.updateMatrix();
+    const geometry = piece.geometry;
+    const source = geometry.attributes.position;
+    const offset = pos.length / 3;
+    const col = piece.material.color;
+    for (let i = 0; i < source.count; i++) {
+      v.fromBufferAttribute(source, i).applyMatrix4(piece.matrix);
+      pos.push(v.x, v.y, v.z);
+      colors.push(col.r, col.g, col.b);
+    }
+    for (const i of geometry.index.array) indices.push(offset + i);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function islandCar(color = 0x008e87) {
+  const v = islandVehicles;
+  const car = new T.Group();
+  const cream = 0xfff0ce,
+    black = 0x172534,
+    silver = 0xb4ccd0;
+  if (!v.wheel) {
+    v.paint = new T.MeshLambertMaterial({ vertexColors: true });
+    const rim = new T.Group();
+    const disc = new T.CylinderGeometry(1, 1, 1, 16);
+    for (const [radius, depth, col] of [
+      [0.34, 0.19, black],
+      [0.225, 0.2, silver],
+      [0.16, 0.205, 0x394857],
+      [0.065, 0.235, cream],
+    ]) {
+      model(rim, disc, col, 0, 0, 0, radius, depth, radius).rotation.z = pi / 2;
+    }
+    for (let i = 0; i < 3; i++)
+      model(rim, cube, silver, 0, 0, 0, 0.215, 0.34, 0.036).rotation.x =
+        (i * pi) / 3;
+    v.wheel = bakeCarParts(rim);
+  }
+  if (!v.bodies.has(color)) {
+    const parts = new T.Group();
+    const box = (...args) => model(parts, cube, ...args);
+    box(black, 0, 0.355, 0, 1.61, 0.25, 3.8);
+    box(color, 0, 0.688, 0, 1.67, 0.59, 3.88);
+    box(cream, 0, 0.884, 0, 1.69, 0.048, 3.92);
+    box(black, 0, 0.985, 0.28, 1.59, 0.055, 2.77);
+    // Raked windscreen, broad rear hatch and quarter windows.
+    const windows = cube.clone();
+    const points = windows.attributes.position;
+    for (let i = 0; i < points.count; i++) {
+      if (points.getY(i) > 0) {
+        points.setX(i, points.getX(i) * 0.89);
+        points.setZ(i, points.getZ(i) < 0 ? -0.325 : 0.424);
+      }
+    }
+    model(parts, windows, 0x285365, 0, 1.283, 0.28, 1.55, 0.56, 2.72);
+    box(cream, 0, 1.584, 0.42, 1.465, 0.09, 2.16);
+    box(black, 0, 0.425, 0, 1.73, 0.14, 4);
+    box(silver, 0, 0.463, 0, 1.74, 0.048, 4.01);
+    box(black, 0, 0.687, -1.95, 0.89, 0.282, 0.045);
+    for (let i = -1; i <= 1; i++)
+      box(silver, 0, 0.69 + i * 0.064, -1.98, 0.8, 0.019, 0.016);
+    box(black, 0, 0.725, 1.951, 0.84, 0.105, 0.032);
+    for (const f of [-1, 1]) {
+      box(black, 0.84 * f, 0.46, 0, 0.024, 0.1, 1.72);
+      box(black, 0.85 * f, 0.81, 0.19, 0.02, 0.046, 1.77);
+      for (const z of [0.06, 0.959])
+        box(silver, 0.852 * f, 0.818, z, 0.033, 0.044, 0.19);
+      for (const [z, angle, h] of [
+        [-0.837, 0.698, 0.74],
+        [0.18, 0, 0.56],
+        [1.04, 0, 0.56],
+        [1.522, -0.35, 0.61],
+      ]) {
+        const post = box(black, 0.732 * f, 1.28, z, 0.08, h, 0.091);
+        post.rotation.order = "ZXY";
+        post.rotation.z = f * 0.154;
+        post.rotation.x = angle;
+      }
+      box(black, 0.832 * f, 1.088, -0.823, 0.184, 0.119, 0.201);
+      box(silver, 0.85 * f, 1.095, -0.717, 0.122, 0.079, 0.014);
+      box(black, 0.635 * f, 0.69, -1.942, 0.401, 0.252, 0.058);
+      box(cream, 0.612 * f, 0.696, -1.975, 0.287, 0.166, 0.031);
+      box(0xff9f28, 0.79 * f, 0.696, -1.975, 0.058, 0.165, 0.035);
+      box(black, 0.657 * f, 0.744, 1.955, 0.332, 0.275, 0.045);
+      box(0xa81822, 0.657 * f, 0.777, 1.98, 0.282, 0.156, 0.016);
+      box(cream, 0.664 * f, 0.658, 1.98, 0.236, 0.043, 0.018);
+      box(cream, 0, 0.56, 1.965 * f, 0.49, 0.108, 0.028);
+      box(0x235583, -0.22, 0.56, 1.98 * f, 0.051, 0.108, 0.012);
+      box(black, 0, 1.675, 0.398 + f * 0.714, 1.55, 0.087, 0.089);
+      box(silver, 0.573 * f, 1.646, 0.39, 0.057, 0.086, 1.86);
+    }
+    v.bodies.set(color, bakeCarParts(parts));
+  }
+  const shell = new T.Group();
+  car.add(shell);
+  model(shell, v.bodies.get(color), v.paint, 0, 0, 0);
+  car.userData = { shell, wheels: [], look: [color, surfPlate] };
+  for (const x of [-0.8, 0.8])
+    for (const z of [-1.25, 1.25]) {
+      const pivot = new T.Group();
+      pivot.position.set(x, 0.34, z);
+      car.add(pivot);
+      const wheel = model(pivot, v.wheel, v.paint, 0, 0, 0);
+      car.userData.wheels.push({ wheel, steer: z < 0 ? pivot : null });
+    }
+  return car;
+}
+
+const surfPlate = "001 HII",
+  surfAt = [78, 356, pi / 2];
+storyDrives.push({
+  title: "Läänetuule järel",
+  at: 8,
+  offer: "Liis • Viid mu surfilaua Kõppu remonti? Võta mu auto!",
+  pay: 65,
+  steps: [
+    {
+      text: "Võta Ristnas surfilauaga auto",
+      take: surfPlate,
+      from: surfAt.slice(0, 2),
+      say: "Liis • Ära siis lauda katusele unusta!",
+    },
+    {
+      text: "Peatu Kõpu tuletorni juures",
+      to: 4,
+      car: true,
+      stop: true,
+      time: 100,
+      say: "Majakavaht • Uus uim on küljes. Näita nüüd Liisile!",
+    },
+    {
+      text: "Vii surfilaud Ristnasse",
+      to: 8,
+      car: true,
+      stop: true,
+      time: 90,
+      say: "Liis • Vaata neid laineid! Täpselt õigeks ajaks.",
+    },
+  ],
+});
+
+function setupVehicles() {
+  const v = islandVehicles;
+  v.car = islandCar();
+  const shell = v.car.userData.shell;
+  scene.add(v.car);
+  // A single, broad headlamp beam keeps the light count constant while driving.
+  v.light = new T.SpotLight(0xffedb5, 0, 25, 0.45, 0.65, 1.45);
+  v.light.position.set(0, 0.82, -1.87);
+  v.light.target.position.set(0, 0, -9);
+  shell.add(v.light, v.light.target);
+  v.front = new T.MeshBasicMaterial({ color: 0xfff1b3 });
+  v.tail = new T.MeshBasicMaterial({ color: 0xa81822 });
+  for (const side of [-1, 1]) {
+    model(
+      shell,
+      cube,
+      v.front,
+      0.612 * side,
+      0.696,
+      -1.996,
+      0.279,
+      0.162,
+      0.012,
+    );
+    model(shell, cube, v.tail, 0.657 * side, 0.777, 1.991, 0.275, 0.15, 0.014);
+  }
+  model(shell, cube, v.tail, 0, 1.54, 1.482, 0.455, 0.048, 0.03);
+  const plate = document.createElement("canvas");
+  plate.width = 384;
+  plate.height = 96;
+  const g = plate.getContext("2d");
+  g.fillStyle = "#fffbe7";
+  g.fillRect(0, 0, 384, 96);
+  g.fillStyle = "#12479d";
+  g.fillRect(0, 0, 49, 96);
+  g.fillStyle = "white";
+  g.font = "bold 32px Arial";
+  g.fillText("EST", 3, 74, 43);
+  g.fillStyle = "#10192a";
+  g.font = "bold 80px Arial";
+  g.fillText("001 HII", 64, 76, 309);
+  const texture = new T.CanvasTexture(plate);
+  texture.colorSpace = T.SRGBColorSpace;
+  const plateMaterial = new T.MeshBasicMaterial({ map: texture });
+  for (const f of [-1, 1]) {
+    model(
+      shell,
+      new T.PlaneGeometry(0.535, 0.134),
+      plateMaterial,
+      0,
+      0.57,
+      1.993 * f,
+    ).rotation.y = f < 0 ? pi : 0;
+  }
+  model(
+    shell,
+    cube,
+    navy,
+    0.145,
+    1.073,
+    1.641,
+    0.699,
+    0.026,
+    0.031,
+  ).rotation.z = -0.082;
+  // Local board on the roof rack, cinched down with a pair of straps.
+  model(shell, round, 0xf9802c, 0, 1.802, 0.05, 0.422, 0.096, 1.7);
+  model(shell, round, 0xffe6a3, 0, 1.816, 0.05, 0.098, 0.091, 1.66);
+  for (const z of [-0.316, 1.112])
+    model(shell, cube, navy, 0, 1.805, z, 0.79, 0.175, 0.064);
+
+  v.car.traverse((m) => {
+    if (m.isMesh) m.castShadow = m.receiveShadow = true;
+  });
+  contact(v.car, 2.1, 4.6, 0.8);
+  const ownSurf = s.carLook?.[1] === surfPlate;
+  myCar = ownSurf ? v.car : e36(...(s.carLook || [0x8c0b14, "036 HIU"]));
+  // Restore Joonas's car as well after loading a save with a borrowed car.
+  if (s.carLook && s.carLook[1] !== "036 HIU")
+    parkCar(e36(0x8c0b14, "036 HIU"), ...carStart);
+  if (!ownSurf) parkCar(v.car, ...surfAt);
+}
+
+function resetSurfCar() {
+  const car = islandVehicles.car;
+  if (!car || car === myCar) return;
+  unpark(car);
+  parkCar(car, ...surfAt);
+}
+
+function vehicleTick(dt) {
+  const v = islandVehicles;
+  const driving = myCar === v.car && s.car;
+  const speed = driving ? Math.abs(velocity) : 0;
+  if (v.speed > speed + 0.6) v.brake = 0.32;
+  v.speed = speed;
+  v.brake = Math.max(0, v.brake - dt);
+  const braking = driving && (v.brake > 0 || speed < 0.1);
+  v.tail.color.setHex(braking ? 0xff3932 : driving ? 0xcc1524 : 0x821524);
+  v.front.color.setHex(driving ? 0xfff5cc : 0xc2bea7);
+  v.light.intensity = driving ? 45 + Math.min(150, speed * 5) : 0;
+}
 
 // Open-world play: walking, borrowing cars, police, driving missions and the phone.
 // ---- On foot ----
@@ -5456,7 +5738,7 @@ function sideJob(kind) {
 }
 function startStory() {
   const spot = giverSpot();
-  if (!spot || drive || race || dist(...spot) > 5) return false;
+  if (!spot || drive || race || dist(...spot) > storyRange()) return false;
   startDrive(storyDrives[s.story], "story");
   return true;
 }
@@ -5570,6 +5852,8 @@ function driveSave(g) {
   // Open-world part of a restored backup. Older backups do not have these fields.
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
   return {
+    tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
+    islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: count(g.money, 3, 1e6),
     given: count(g.given, 0, 1e6),
     story: count(g.story, 0, storyDrives.length),
@@ -5580,6 +5864,132 @@ function driveSave(g) {
     carLook: s.carLook,
   };
 }
+
+// Album games remain opt-in for old saves. Normal 3D play never opens a puzzle.
+let classicMode = location.hash === "#classic";
+function storyRange() { return s.story === 0 ? 13 : 5; }
+
+function islandKey(k) {
+  if (race || !renderer) return;
+  phone = false;
+  if (k === "v") {
+    roadside.track();
+    return;
+  }
+  if (!s.car) return say("Istu autosse, et tellida mootori täiustus.");
+  if (Math.abs(velocity) > 1 || route.length) return say("Peatu enne mootori tuunimist.");
+  if (s.money < 30) return say("Mootori täiustus maksab 30 €.");
+  if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
+  s.money -= 30;
+  s.tune = (s.tune || 0) + 1;
+  save();
+  say("Mootori tase " + s.tune + " / 4   −30 €");
+}
+
+// A call takes place even if the player never opens the phone. The marker is
+// independent of the driving story so that passing drivers can help by chance.
+const roadside = (() => {
+  const sites = [
+    [797, 267, "Kärdla"], [621, 170, "Tahkuna"], [311, 366, "Kõpu tee"],
+    [749, 427, "Käina tee"], [889, 510, "Heltermaa tee"], [531, 738, "Sõru tee"],
+    [133, 366, "Ristna"], [645, 265, "Kärdla tee"], [919, 340, "Lennujaama tee"],
+    [520, 552, "Emmaste tee"]
+  ];
+  let wreck, smoke, hazards, point, heading, elapsed = 0, repair = 0, phase = "waiting";
+  function setup() {
+    // Match the nearest curved stretch of asphalt rather than the map polyline.
+    for (const site of sites) {
+      let best = Infinity;
+      for (const road of smoothRoads) for (let i=1;i<road.length;i++) {
+        const [x,z]=road[i-1], dx=road[i][0]-x, dz=road[i][1]-z;
+        const L=Math.hypot(dx,dz);
+        if (!L) continue;
+        const t=Math.max(0,Math.min(1,((site[0]-x)*dx+(site[1]-z)*dz)/(L*L)));
+        for (const side of [-1,1]) {
+          const a=x+t*dx+side*dz/L*4.8, b=z+t*dz-side*dx/L*4.8;
+          const d=Math.hypot(a-site[0],b-site[1]);
+          if (d>=best || !inside(a,b) || blocked(a,b) || sample(shoreGap,a,b)<5) continue;
+          best=d;
+          site.spot=[a,b,Math.atan2(dx,-dz)];
+        }
+      }
+    }
+    wreck=e36(0xd26b21,"911 ABI");
+    hazards=new T.MeshBasicMaterial({color:0xffae21});
+    for(const side of [-1,1])model(wreck,cube,hazards,side*.72,.76,2.24,.22,.11,.08);
+    smoke=Array.from({length:9},()=>model(wreck,round,new T.MeshBasicMaterial({
+      color:0x454749,transparent:true,opacity:.45,depthWrite:false
+    }),0,0,0));
+    reset();
+  }
+  function reset(){
+    if(!wreck)return;
+    const site=sites[(s.repairs||0)%sites.length];
+    const [x,z,a]=site.spot;
+    point=[x,z,site[2]];heading=a;
+    elapsed=repair=0;phase="waiting";
+    placeCar(wreck,x,z,a);
+  }
+  function near(){
+    return !!wreck && !classicMode && !mapOpen && !race && phase==="waiting" && dist(...point)<5;
+  }
+  function tracking(){
+    return !!(point && waypoint && waypoint[0]===point[0] && waypoint[1]===point[1]);
+  }
+  function track(){
+    if (drive) return say("Lõpeta esmalt pooleliolev töö.");
+    if (phase!=="waiting") return say("Eelmine auto on teel. Uus kutse tuleb peagi.");
+    if (mapOpen)toggleMap();
+    setWaypoint(point[0],point[1]);
+    say("Teeabi • "+point[2]+"   R   Sõida kohe");
+  }
+  function tick(dt){
+    elapsed+=dt;
+    const [x,z]=point;
+    const waiting=phase==="waiting";
+    wreck.visible=!classicMode&&dist(x,z)<160;
+    if(!waiting){
+      if(elapsed>8){reset();return}
+      const d=Math.min(24,elapsed*elapsed);
+      const a=x+sin(heading)*d,b=z-cos(heading)*d;
+      if(inside(a,b)&&!blocked(a,b))placeCar(wreck,a,b,heading,dt);
+      turnWheels(wreck,Math.min(2*elapsed,10)*dt,0);
+      if(elapsed>5)wreck.visible=false;
+      return;
+    }
+    hazards.color.setHex(elapsed%1<.48?0xffbd20:0x783904);
+    smoke.forEach((m,i)=>{
+      const t=(elapsed*.45+i/smoke.length)%1;
+      m.visible=true;
+      m.position.set(.35*sin(i)+t*t,1+3*t,-1.35+.3*cos(i));
+      m.material.opacity=(1-t)*.48;
+      m.scale.setScalar(.16+t*.57);
+    });
+    const working=near()&&s.foot&&!s.car&&keys.e&&Math.abs(velocity)<1;
+    repair=working?Math.min(1,repair+dt/2.5):0;
+    if(repair===1){
+      s.money+=35;
+      s.repairs=(s.repairs||0)+1;
+      phase="leaving";elapsed=0;
+      smoke.forEach(m=>m.visible=false);
+      if(tracking())waypoint=gps=null;
+      banner={top:"Auto sõidab jälle",low:"+35 €   •   Teeabi "+s.repairs,until:clock+4};
+      bell();save();
+    }
+  }
+  function hud(W,H){
+    if(phone||keysOpen||phase!=="waiting")return;
+    if(near()){
+      box(W/2-210,H-282,420,50,ui.dark,10);
+      txt(s.car||!s.foot?"G    Tule sõidukist välja":"Hoia E    Paranda mootor   +35 €",W/2,H-250,20,ui.cream,"center");
+      if(repair)box(W/2-204,H-240,408*repair,6,ui.gold,3);
+    }else if(!drive&&!stars){
+      shade("V   Teeabi  •  "+point[2]+"  +35 €",W-30,146,17,ui.gold,"right");
+    }
+  }
+  function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
+  return {setup,reset,tick,track,tracking,near,hud,map};
+})();
 
 // Screen texts, minimap and the island map.
 const ui = { dark: "rgba(10,18,22,.72)", solid: "#111c21", cream: "#f6f1e3", soft: "#a9b8b8", gold: "#f2c14e", green: "#6fdca9", red: "#ef6a4c", line: "#b57bff" };
@@ -5669,6 +6079,7 @@ function mapMarks(k, turn = 0) {
     });
   places.forEach(([x, z], i) => mark(x, z, 9, pinTone[i], pinSign[i], "#fffaf0"));
   if (!s.car) mark(s.carAt[0], s.carAt[1], 7, "#d8303a");
+  if (!classicMode) roadside.map(mark);
   const start = !drive && giverSpot();
   if (start) mark(start[0], start[1], 10, ui.green, "!");
   const goal = wayGoal();
@@ -5701,7 +6112,9 @@ function taskLines() {
   if (drive) return [drive.title, drive.steps[drive.step].text, route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida ise kohale" : "Hoia politseist eemale"];
   if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
+  if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   Hoia E, et parandada"];
   if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
+  if (!classicMode && giverSpot()) return ["Järgmine lugu",storyDrives[s.story].title,"P → 1   Märgi algus kaardile"];
   return null;
 }
 function clockText(t) {
@@ -5731,7 +6144,11 @@ function hud() {
     for (let i = 0; i < 3; i++)
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
-  if (!race) shade("P  telefon    V  tegevused    J  päevik    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+  if (!race) {
+    shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "P  telefon     M  kaart     Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
+    if (!classicMode) roadside.hud(W,H);
+  }
   // Minimap, bottom left. It turns with the camera.
   const y = H - mini.h - 26, k = s.car ? 0.95 : 1.35;
   ctx.save();
@@ -5787,8 +6204,8 @@ function hud() {
 function prompts(W, H) {
   if (race || phone) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && nearCar(), spot = !drive && giverSpot(), rows = [];
-  if (spot && dist(...spot) < 5) rows.push(["N", storyDrives[s.story].title]);
-  if (found) rows.push(["G", found.kind === "own" ? "Istu BMW rooli" : "Võta auto (politsei!)"]);
+  if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
+  if (found) rows.push(["G", found.kind === "own" || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : "Võta auto (politsei!)"]);
   if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
@@ -5811,7 +6228,10 @@ function drawPhone(W, H) {
   sheet(x, y, w, h);
   txt("Telefon", x + 24, y + 42, 23, ui.cream, "left", 800);
   txt("P", x + w - 26, y + 42, 18, ui.soft, "right");
-  const more = [
+  const more = !classicMode ? [
+    ["V", "Teeabi", "Märgi suitsuga auto kaardile", true],
+    ["J", "Töökoda", "Mootori täiustus • 30 €", true],
+  ] : [
     ["V", "Tegevused", "11 minimängu", true],
     ["J", "Reisipäevik", mission() ? "Ülesanne " + (progress().task + 1) + " / " + total : "Albumid ja varukoopia", true],
   ];
@@ -5838,13 +6258,14 @@ function phoneClick(px, py) {
   const key = (drive ? ["1", "v", "j"] : ["1", "2", "3", "4", "v", "j"])[Math.floor((py - y - 64) / 64)];
   if (key === "v" || key === "j") {
     phone = false;
-    if (key === "v") activities();
+    if (!classicMode) islandKey(key);
+    else if (key === "v") activities();
     else journal();
   } else if (key) phoneKey(key);
   return true;
 }
-const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto või ratta peale ja maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", "Reisipäevik / 11 minimängu"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
 function drawKeys(W, H) {
+  const keyList = [["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või täisgaas"], ["G", "Auto või ratta peale ja maha"], ["B", "Ratas, talli järel ka hobune"], ["E", "Räägi või anna raha"], ["N", "Alusta lugu rohelises ringis"], ["P", "Telefon ja tööd"], ["J / V", classicMode ? "Reisipäevik / 11 minimängu" : "Tuuni autot / teeabi GPS"], ["M", "Saarekaart"], ["R / X", "Automaatsõit / peata"], ["C / Q", "Vaade / graafika"], ["H / F", "Kell / täisekraan"], ["K", "Hääled sisse või välja"]];
   const w = 480, h = 62 + keyList.length * 34, x = W / 2 - w / 2, y = H / 2 - h / 2;
   sheet(x, y, w, h);
   keyList.forEach(([key, text], i) => {
@@ -5956,7 +6377,9 @@ function newGame() {
       myCar = spare;
     }
   }
+  resetSurfCar();
   s = state();
+  roadside.reset();
   applyHelmet();
   yaw = velocity = boost = 0;
   route = [];
@@ -7771,6 +8194,7 @@ function progress() {
   });
 }
 function mission() {
+  if (renderer && !classicMode) return null;
   const { task } = progress();
   return s.stage === 5 && task < total
     ? logbook[Math.floor(task / perPage)][4][task % perPage]
@@ -8269,7 +8693,533 @@ function practice(i, seed = Math.floor(Math.random() * 1000000)) {
   });
 }
 
+// Cars and gulls already live in car.js and look.js. Only add pedestrians and ferries.
+let trafficTick = () => {};
+function setupTraffic() {
+  if (!renderer) return;
+  const walkers = [],
+    ferries = [];
+  const coats = [0xdea638, 0x7d3445, 0x26604e, 0x384579, 0xbb5427];
+
+  function walker(x, z, dx, dz) {
+    // Share geometry with the walking player but keep each skeleton independent.
+    // Avoid cloning hero.userData, which contains live references to the joints.
+    const obj = new T.Group(),
+      copies = new Map();
+    function copy(part) {
+      const clone = part.clone(false);
+      copies.set(part, clone);
+      for (const child of part.children) clone.add(copy(child));
+      return clone;
+    }
+    for (const part of hero.children) obj.add(copy(part));
+    const limbs = hero.userData.limbs.map(({ f, leg, arm, shin, fore }) => ({
+      f,
+      leg: copies.get(leg),
+      arm: copies.get(arm),
+      shin: copies.get(shin),
+      fore: copies.get(fore),
+    }));
+    const i = walkers.length;
+    obj.name = "Jalutaja";
+    obj.scale.setScalar(0.91 + 0.04 * (i % 4));
+    obj.traverse((m) => {
+      if (m.isMesh && m.material === mat(0x1d566b))
+        m.material = mat(coats[i % coats.length]);
+    });
+    obj.position.set(x, ground(x, z), z);
+    scene.add(obj);
+    walkers.push({ obj, limbs, x, z, dx, dz, phase: i * 1.3 });
+  }
+
+  // Keep the entire walk beside the asphalt and clear of local characters,
+  // buildings, parked cars, horses and the waterline.
+  for (const [index, [a, b]] of places.entries()) {
+    let count = 0;
+    for (const [x, z, u, v, L] of segments) {
+      const dx = u / L,
+        dz = v / L;
+      for (let k = 8; k < L - 7 && count < 2; k += 5) {
+        const cx = x + k * dx,
+          cz = z + k * dz;
+        if (Math.hypot(a - cx, b - cz) > 15) continue;
+        for (const side of [1, -1]) {
+          const px = cx - dz * side * 5.25,
+            pz = cz + dx * side * 5.25;
+          if (
+            count >= 2 ||
+            walkers.some((w) => Math.hypot(px - w.x, pz - w.z) < 10)
+          )
+            continue;
+          const clear = [-4, -3, -2, -1, 0, 1, 2, 3, 4].every((t) => {
+            const X = px + t * dx,
+              Z = pz + t * dz;
+            return (
+              Math.hypot(X - a, Z - b) < 17 &&
+              inside(X, Z) &&
+              ground(X, Z) >= -0.05 &&
+              offRoad(X, Z) > 4 &&
+              !obstacles.some(
+                ([ox, oz, w, d]) =>
+                  Math.abs(X - ox) < w + 0.75 && Math.abs(Z - oz) < d + 0.75,
+              ) &&
+              !people.some(
+                (p) => Math.hypot(p.x - X, p.z - Z) < (p.look.bottle ? 3 : 1.6),
+              ) &&
+              !(index === 3 && X < a + 1 && Z < b + 3)
+            );
+          });
+          if (clear) {
+            walker(px, pz, dx, dz);
+            count++;
+          }
+        }
+      }
+    }
+  }
+  // Double-ended ferries shuttle beyond Heltermaa and Sõru.
+  function ferry(x, z, dx, dz) {
+    const obj = new T.Group();
+    obj.name = "Parvlaev";
+    scene.add(obj);
+    obj.rotation.y = Math.atan2(dx, dz);
+    model(obj, cube, navy, 0, 0.42, 0, 6, 1.05, 22);
+    model(obj, cube, 0xfff8eb, 0, 1.7, 0, 6.1, 1.8, 20);
+    model(obj, cube, 0x239db7, 0, 1.12, 0, 6.2, 0.42, 20.2);
+    model(obj, cube, 0xfff8eb, 0, 3.2, 0, 5.6, 1.4, 12);
+    model(obj, cube, navy, 0, 3.35, 0, 5.7, 0.63, 12.1);
+    model(obj, cube, 0xffe6c1, 0, 4.15, 0, 4, 0.52, 6);
+    model(obj, trunk, navy, 0, 5.4, 0, 0.1, 2.4, 0.1);
+    for (let f of [-1, 1]) {
+      model(obj, trunk, 0xd94731, 1.86 * f, 4.5, 2, 0.61, 2, 0.61);
+      model(obj, trunk, navy, 1.86 * f, 5.55, 2, 0.62, 0.27, 0.62);
+      model(obj, cube, 0x8cdfeb, f * 3.4, 0.01, 0, 0.95, 0.05, 19);
+      model(obj, cube, 0xfaf3d9, 0, 2.6, f * 9.3, 6, 0.35, 1.5);
+    }
+    for (let side of [-1, 1]) {
+      for (let i = -4; i <= 4; i++) {
+        model(
+          obj,
+          cube,
+          0x183842,
+          side * 3.06,
+          1.93,
+          i * 1.86,
+          0.06,
+          0.52,
+          1.38,
+        );
+        model(
+          obj,
+          cube,
+          0xfff8eb,
+          side * 2.88,
+          3.35,
+          i * 1.22,
+          0.08,
+          0.72,
+          0.12,
+        );
+      }
+    }
+    compact(obj);
+    ferries.push({ obj, x, z, dx, dz });
+  }
+  ferry(1069, 468, 17, 30);
+  ferry(598, 858, 41, -2);
+
+  let time = 0;
+  trafficTick = function (dt) {
+    time += dt;
+    for (const w of walkers) {
+      const { obj, x, z, dx, dz } = w;
+      obj.visible = dist(x, z) < (lite ? 30 : 55);
+      if (!obj.visible) continue;
+      const offset = 3.8 * sin(w.phase),
+        direction = cos(w.phase);
+      const px = x + dx * offset,
+        pz = z + dz * offset;
+      const close = dist(px, pz) < (s.car ? 3.7 : 1.3);
+      if (!close) w.phase += dt * 0.42;
+      const reach = close ? 0 : 0.39 * Math.abs(direction);
+      const stride = offset * 4.8;
+      for (const { f, leg, arm, shin, fore } of w.limbs) {
+        const swing = sin(stride) * f * reach;
+        leg.rotation.x = swing;
+        shin.rotation.x = -Math.max(0, cos(stride) * f) * reach * 1.25;
+        arm.rotation.x = -swing * 0.82;
+        fore.rotation.x = 0.22;
+      }
+      obj.position.set(
+        px,
+        ground(px, pz) + Math.abs(sin(stride)) * reach * 0.05,
+        pz,
+      );
+      const target = close
+        ? Math.atan2(px - s.x, pz - s.y)
+        : Math.atan2(-dx * direction, -dz * direction);
+      const delta = target - obj.rotation.y;
+      obj.rotation.y +=
+        Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
+    }
+    for (const { obj, x, z, dx, dz } of ferries) {
+      const wave = sin(time * 0.084);
+      obj.position.set(
+        x + dx * wave,
+        SEA + 0.05 + sin(time * 1.4) * 0.06,
+        z + dz * wave,
+      );
+      obj.rotation.z = 0.014 * sin(time * 1.1);
+      obj.visible = dist(obj.position.x, obj.position.z) < (lite ? 135 : 240);
+    }
+  };
+  trafficTick(0);
+}
+
+// One long island summer day takes ten minutes of riding. Only elapsed time is
+// stored; the forecast, stars and tides of light regenerate from it on reload.
+const { setupAtmosphere, atmosphereTick, islandTime } = (() => {
+  const smooth = T.MathUtils.smoothstep;
+  const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / 25) % 24;
+  let seed = 8917;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let weather = "Selge",
+    update;
+  function islandTime() {
+    const min = Math.floor(hour() * 60);
+    return (
+      [Math.floor(min / 60), min % 60]
+        .map((n) => String(n).padStart(2, "0"))
+        .join(":") +
+      " · " +
+      weather
+    );
+  }
+
+  // Keep the cloud cubemap made by look.js. Sample it in linear space
+  // before the existing bloom, filmic tone mapping and color correction.
+  function skyDome() {
+    const uniforms = {
+      clouds: { value: scene.background },
+      lunar: { value: new T.Vector3() },
+      horizon: { value: scene.fog.color },
+      daylight: { value: 1 },
+      overcast: { value: 0 },
+      sunset: { value: 0 },
+      moonPower: { value: 0 },
+    };
+    const sky = new T.Mesh(
+      new T.SphereGeometry(540, 36, 22),
+      new T.ShaderMaterial({
+        uniforms,
+        side: T.BackSide,
+        depthWrite: false,
+        vertexShader: `
+        varying vec3 dir;
+        void main(){
+          dir=position;
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+        fragmentShader: `
+      varying vec3 dir;
+      uniform samplerCube clouds;
+      uniform vec3 lunar,horizon;
+      uniform float daylight,overcast,sunset,moonPower;
+      void main(){
+        vec3 n=normalize(dir);
+        vec3 day=textureCube(clouds,n).rgb;
+        float h=smoothstep(.01,.6,n.y);
+        float light=dot(day,vec3(.2126,.7152,.0722));
+        vec3 night=mix(horizon,vec3(.004,.006,.02),h)*(.87+min(light,1.)*.22);
+        vec3 sky=mix(night,day,daylight);
+        vec3 dusk=mix(horizon,vec3(.058,.034,.15),sqrt(h))*(.6+min(light,1.));
+        sky=mix(sky,dusk,sunset*.94);
+        vec3 grey=mix(horizon,vec3(.085,.12,.19)*(.12+daylight),h)*(.63+min(light,1.)*.7);
+        sky=mix(sky,grey,overcast);
+        float moon=max(0.,dot(n,lunar));
+        sky+=moonPower*vec3(.21,.41,.76)*pow(moon,100.)*.33;
+        float disc=smoothstep(.9992,.99932,moon);
+        float shade=smoothstep(.99916,.99927,dot(n,normalize(lunar+vec3(.03,.012,0.))));
+        sky=mix(sky,vec3(2.5,2.1,1.55),moonPower*disc*(1.-shade));
+        gl_FragColor=vec4(sky,1.);
+      }`,
+      }),
+    );
+    scene.background = null;
+    sky.renderOrder = -10;
+    scene.add(sky);
+    const points = [];
+    for (let i = 0; i < 1650; i++) {
+      const a = random() * Math.PI * 2,
+        y = 0.055 + random() * 0.94,
+        r = Math.sqrt(1 - y * y);
+      points.push(261 * r * Math.cos(a), 261 * y, 261 * r * Math.sin(a));
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    const stars = new T.Points(
+      geo,
+      new T.PointsMaterial({
+        color: 0xd9edff,
+        size: 1.55,
+        sizeAttenuation: false,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        blending: T.AdditiveBlending,
+      }),
+    );
+    sky.add(stars);
+    return { sky, stars, uniforms };
+  }
+
+  function lampTexture() {
+    const sheet = document.createElement("canvas");
+    sheet.width = sheet.height = 128;
+    const ctx = sheet.getContext("2d");
+    const radial = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, color] of [
+      [0, "#fffada"],
+      [0.18, "#ffecacaa"],
+      [0.55, "#ffca663d"],
+      [1, "#ffbd5200"],
+    ])
+      radial.addColorStop(at, color);
+    ctx.fillStyle = radial;
+    ctx.fillRect(0, 0, 128, 128);
+    return new T.CanvasTexture(sheet);
+  }
+
+  function lights() {
+    const additive = {
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    };
+    const halo = lampTexture();
+    // A single unshadowed moving light follows the player across hills,
+    // whether on foot, on a bicycle or driving. No extra light per car.
+    const headlamp = new T.SpotLight(0xffedc4, 0, 22, 0.58, 0.68, 1.65);
+    scene.add(headlamp, headlamp.target);
+    paneMaterial.emissive.set(0xffbd63);
+    paneMaterial.emissiveIntensity = 0;
+    const signs = new Map(),
+      reflections = new Map();
+    scene.traverse((m) => {
+      const mat = m.material;
+      if (!mat?.isMeshStandardMaterial) return;
+      reflections.set(mat, mat.envMapIntensity);
+      if (mat.emissiveMap) signs.set(mat, mat.emissiveIntensity);
+    });
+    const litShop = new T.MeshBasicMaterial({
+      ...additive,
+      map: halo,
+      color: 0xffcb82,
+    });
+    const pools = [];
+    // Use the actual shop doorway and street lamp positions baked by town.js.
+    const matrix = new T.Matrix4();
+    for (const group of clusters) {
+      if (group.material !== lampMaterial || group.geometry !== cube) continue;
+      for (let i = 0; i < group.count; i++) {
+        group.getMatrixAt(i, matrix);
+        const [x, y, z] = matrix.elements.slice(12, 15);
+        if (y < 4.9 && matrix.elements[0] < 3) continue;
+        const pool = model(
+          scene,
+          new T.PlaneGeometry(10, 9),
+          litShop,
+          x,
+          ground(x, z) + 0.15,
+          z + 0.5,
+        );
+        pool.rotation.x = -Math.PI / 2;
+        pools.push(pool);
+      }
+    }
+    const lens = new T.SpriteMaterial({ ...additive, map: halo });
+    const beamMaterial = new T.ShaderMaterial({
+      ...additive,
+      uniforms: { power: { value: 0 } },
+      vertexShader: `varying float strength;void main(){
+        strength=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+      fragmentShader: `varying float strength;uniform float power;
+        void main(){gl_FragColor=vec4(1.,.86,.52,power*strength*strength);}`,
+    });
+    const beamGeo = new T.CylinderGeometry(0.42, 6, 78, 20, 1, true);
+    beamGeo.translate(0, -39, 0);
+    beamGeo.rotateZ(Math.PI / 2);
+    const towers = [4, 5, 8].map((i) => {
+      const [x, z] = places[i];
+      const beacon = new T.Group();
+      beacon.position.set(x, ground(x, z - 10) + 14.2, z - 10);
+      scene.add(beacon);
+      const flash = new T.Sprite(lens);
+      flash.scale.setScalar(9);
+      beacon.add(flash);
+      model(beacon, beamGeo, beamMaterial, 0, 0, 0);
+      return beacon;
+    });
+    let lastLight = -1,
+      lastNight = -1;
+    return (time, night, cover) => {
+      const light = (1 - night * 0.8) * (1 - cover * 0.28);
+      if (Math.abs(light - lastLight) > 0.002) {
+        for (const [mat, intensity] of reflections)
+          mat.envMapIntensity = intensity * light;
+        lastLight = light;
+      }
+      if (Math.abs(night - lastNight) > 0.002) {
+        for (const [mat, intensity] of signs)
+          mat.emissiveIntensity = intensity + night * 0.61;
+        lastNight = night;
+      }
+      paneMaterial.emissiveIntensity = night * 0.68;
+      litShop.opacity = night * 0.27;
+      pools.forEach(
+        (m) =>
+          (m.visible = night > 0.01 && dist(m.position.x, m.position.z) < 77),
+      );
+      const a = s.car ? yaw : camYaw,
+        dx = sin(a),
+        dz = -cos(a),
+        near = s.car ? 2.45 : 0.85,
+        far = s.car ? 9 : 5;
+      const x = s.x + near * dx,
+        z = s.y + near * dz;
+      const tx = s.x + far * dx,
+        tz = s.y + far * dz;
+      headlamp.position.set(x, ground(x, z) + (s.foot ? 1.5 : 1.04), z);
+      headlamp.target.position.set(tx, ground(tx, tz), tz);
+      headlamp.intensity = night * (s.car ? 132 : 49);
+      lens.opacity = night;
+      beamMaterial.uniforms.power.value = night * 0.32;
+      towers.forEach((b, i) => {
+        b.visible = night > 0.01 && dist(b.position.x, b.position.z) < 134;
+        if (b.visible) b.rotation.y = time * (0.7 + i * 0.11);
+      });
+    };
+  }
+
+  // A single draw call for the shower. Wind and the rider's speed affect
+  // relative movement; the drops themselves belong to the world, not the HUD.
+  function shower() {
+    const points = [];
+    for (let i = 0; i < 1700; i++) {
+      const x = random() * 36,
+        z = random() * 36,
+        y = random() * 18;
+      points.push(x, y, z, x + 0.09, y - 0.38, z);
+    }
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    const drops = new T.LineSegments(
+      geo,
+      new T.LineBasicMaterial({
+        color: 0xc2e9fe,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    drops.frustumCulled = false;
+    scene.add(drops);
+    const mod = T.MathUtils.euclideanModulo;
+    return (t, power) => {
+      drops.visible = power > 0.01;
+      if (!drops.visible) return;
+      drops.material.opacity = 0.44 * power;
+      const attr = geo.attributes.position;
+      const count = lite ? 650 : 1700;
+      geo.setDrawRange(0, count * 2);
+      const a = camera.position.x - 18,
+        b = camera.position.z - 18;
+      for (let i = 0; i < count * 2; i += 2) {
+        const x = a + mod(points[i * 3] + t * 3 - a, 36);
+        const floor = camera.position.y - 7;
+        const y = floor + mod(points[i * 3 + 1] - t * 13 - floor, 18);
+        const z = b + mod(points[i * 3 + 2] - b, 36);
+        attr.setXYZ(i, x, y, z);
+        attr.setXYZ(i + 1, x + 0.09, y - 0.38, z);
+      }
+      attr.needsUpdate = true;
+    };
+  }
+
+  function setupAtmosphere() {
+    if (!renderer || update) return;
+    const sun = scene.userData.sun;
+    const { sky, stars, uniforms: u } = skyDome();
+    const lamps = lights(),
+      rain = shower();
+    const nightHorizon = new T.Color(0.021, 0.048, 0.105),
+      dayHorizon = scene.fog.color.clone();
+    const sunset = new T.Color(0.91, 0.235, 0.102),
+      overcast = new T.Color(0.32, 0.4, 0.5);
+    const moonlight = new T.Color(0x87baff),
+      sunlight = sun.color.clone(),
+      gold = new T.Color(0xff9a5c);
+    const brightness = sun.intensity;
+    // Fade look.js's directional golden haze after sunset. Fog color is
+    // already a uniform shared by the terrain, trees, water and buildings.
+    T.ShaderChunk.fog_fragment = T.ShaderChunk.fog_fragment.replace(
+      "vec3(.62,.4,.15)*fogSun",
+      "vec3(.62,.4,.15)*fogSun*smoothstep(.06,.48,fogColor.g)",
+    );
+    update = (dt) => {
+      const t = (s.islandSeconds = (s.islandSeconds || 0) + dt);
+      const h = hour();
+      const daylight = smooth(h, 3.8, 6.8) * (1 - smooth(h, 19.5, 22.5));
+      const dusk = 4 * daylight * (1 - daylight);
+      const front = (1 - Math.cos(t * 0.038)) * 0.5;
+      const cover = smooth(front, 0.35, 0.95);
+      const rainStrength = smooth(front, 0.88, 0.995);
+      const mist = smooth(h, 3.6, 5.7) * (1 - smooth(h, 5.7, 8));
+      weather =
+        rainStrength > 0.12
+          ? "Vihm"
+          : mist > 0.35
+            ? "Udu"
+            : cover > 0.3
+              ? "Pilves"
+              : "Selge";
+      scene.fog.color
+        .lerpColors(nightHorizon, dayHorizon, daylight)
+        .lerp(sunset, dusk)
+        .lerp(
+          overcast,
+          Math.max(cover * (0.09 + 0.91 * daylight), mist * 0.68),
+        );
+      scene.fog.density =
+        (lite ? 0.0062 : 0.0042) + 0.003 * cover + 0.009 * mist;
+      sky.position.copy(camera.position);
+      u.daylight.value = daylight;
+      u.sunset.value = dusk;
+      u.overcast.value = Math.max(cover, mist * 0.54);
+      u.lunar.value
+        .set(0.31 * Math.sin((h * Math.PI) / 12), 0.236, -1)
+        .normalize();
+      u.moonPower.value = (1 - daylight) * (1 - cover);
+      stars.visible = u.moonPower.value > 0.02;
+      stars.material.opacity = 0.58 * u.moonPower.value;
+      sun.color
+        .lerpColors(moonlight, sunlight, daylight)
+        .lerp(gold, dusk * 0.8);
+      sun.intensity =
+        (1.34 + (brightness - 1.34) * daylight) * (1 - cover * 0.78);
+      lamps(t, 1 - daylight, cover);
+      rain(t, rainStrength);
+    };
+    update(0);
+  }
+  function atmosphereTick(dt) {
+    update?.(dt);
+  }
+  return { setupAtmosphere, atmosphereTick, islandTime };
+})();
+
     setupWorld();
+    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();}
     if (!renderer) s.car = s.foot = false;
     applyHelmet();
     let last = 0;
