@@ -19810,6 +19810,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     else prefs[id] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : initial;
   }
   let tab = 0, selected = 0, began = 0, autoLite = false, confirming = false;
+  let afterResume = null;
   function savePrefs() {
     try {
       localStorage.hiiuSettings = JSON.stringify(prefs);
@@ -19956,8 +19957,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     list.scrollTop = 0;
     refresh();
   }
-  function openOptions() {
+  function openOptions(onResume = null) {
     if (panel.open) return;
+    afterResume = onResume;
     began = performance.now();
     releaseMouseLook();
     keys = {};
@@ -19978,6 +19980,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     panel.close();
     canvas.style.visibility = "";
     keys = {};
+    // Restore the opener before another key can arrive; the dialog's close event runs later.
+    const restore = afterResume;
+    afterResume = null;
+    restore?.();
   }
   function optionsKey(e) {
     if (panel.open) {
@@ -21523,7 +21529,12 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     if (what === "play") close();
     else if (what === "settings") {
       labels("AVAMENÜÜ", "Tagasi ");
-      openOptions();
+      openOptions(() => {
+        labels("MÄNG PAUSIL", "Jätka mängu ");
+        startPanel.classList.remove("behind");
+        if (startPanel.open) item("settings").focus();
+      });
+      startPanel.classList.add("behind");
     }
     else if (what === "quit") { save(); window.close(); }
     else if (what === "fresh") {
@@ -21538,12 +21549,6 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     optionsPanel.querySelector(".brand span").textContent = where;
     optionsPanel.querySelector(".resume").firstChild.data = back;
   }
-  optionsPanel.addEventListener("close", () => {
-    labels("MÄNG PAUSIL", "Jätka mängu ");
-    // Show the menu at once. A hidden button cannot take the next key.
-    startPanel.classList.remove("behind");
-    if (startPanel.open) item("settings").focus();
-  });
   startPanel.oncancel = (e) => e.preventDefault();
   addEventListener("keydown", (e) => {
     if (!startPanel.open || optionsPanel.open) return;
@@ -21559,7 +21564,6 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   function menuFrame(ms) {
     if (waiting) open();
     if (!startPanel.open) return false;
-    startPanel.classList.toggle("behind", optionsPanel.open);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
     if (renderer) {

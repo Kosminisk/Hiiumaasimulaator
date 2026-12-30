@@ -59,6 +59,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     else prefs[id] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : initial;
   }
   let tab = 0, selected = 0, began = 0, autoLite = false, confirming = false;
+  let afterResume = null;
   function savePrefs() {
     try {
       localStorage.hiiuSettings = JSON.stringify(prefs);
@@ -205,8 +206,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     list.scrollTop = 0;
     refresh();
   }
-  function openOptions() {
+  function openOptions(onResume = null) {
     if (panel.open) return;
+    afterResume = onResume;
     began = performance.now();
     releaseMouseLook();
     keys = {};
@@ -227,6 +229,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     panel.close();
     canvas.style.visibility = "";
     keys = {};
+    // Restore the opener before another key can arrive; the dialog's close event runs later.
+    const restore = afterResume;
+    afterResume = null;
+    restore?.();
   }
   function optionsKey(e) {
     if (panel.open) {
