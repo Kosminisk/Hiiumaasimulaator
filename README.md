@@ -33,7 +33,11 @@ Kõik pildid on tehtud mängus.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
 
+Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi.
+
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
+
+Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks vali reisipäevikus (**J**) **Laadi varukoopia alla** ja teises mängus **Taasta failist**.
 
 Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada menüüs **Esc → Graafika → Näita introt**. Säästlikus ja 2D-vaates kuvatakse ainult tiitel.
 

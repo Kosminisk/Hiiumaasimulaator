@@ -796,6 +796,9 @@ function quiet() {
   engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
   siren?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
 }
+function savedStory(n) {
+  return Number.isInteger(n) ? Math.min(Math.max(0, n), storyDrives.length) : 0;
+}
 function driveSave(g) {
   // Open-world part of a restored backup. Older backups do not have these fields.
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
@@ -812,7 +815,7 @@ function driveSave(g) {
     jail: count(Math.floor(g.jail), 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
-    story: count(g.story, 0, storyDrives.length),
+    story: savedStory(g.story),
     jobs: count(g.jobs, 0, 1e6),
     car: false,
     foot: false,

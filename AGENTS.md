@@ -26,7 +26,7 @@ Read both sides and keep the intent of both. Never take a whole file from one si
 
 ## Files
 
-Run commands from the repository root. Game sources below are under `src/`, tests under `tests/`, and scripts under `tools/`. Three.js and its licence are in `vendor/`. Player instructions and screenshots live in `docs/`. The pictures in `README.md` are in `docs/pildid/`, taken in the game without the on-screen texts. Keep `launcher.zig` beside `Hiiumaa.html` at the root so Zig can embed the packed game.
+Run commands from the repository root. Game sources below are under `src/`, tests under `tests/`, and scripts under `tools/`. Three.js, `WebView2Loader.dll` (Microsoft.Web.WebView2 1.0.4443.33 from NuGet) and their licences are in `vendor/`. Player instructions and screenshots live in `docs/`. The pictures in `README.md` are in `docs/pildid/`, taken in the game without the on-screen texts. Keep `launcher.zig` beside `Hiiumaa.html` at the root so Zig can embed the packed game.
 
 | File | What it is |
 |---|---|
@@ -181,13 +181,17 @@ The test starts its own web server and plays the quest in 3D and in 2D. It tests
 
 ## Automatic game releases
 
-The publishing jobs use the stable GitHub repository ID so transfers do not disable them. For a tagged release add Estonian notes under `docs/releases/vX.Y.Z.md`, test and build the game, then push the matching version tag when authorized. `release.yml` verifies that the EXE embeds the HTML before attaching both and SHA256SUMS.txt.
+The publishing jobs use the stable GitHub repository ID so transfers do not disable them. For a tagged release add Estonian notes under `docs/releases/vX.Y.Z.md`, test and build the game, then push the matching version tag when authorized. `release.yml` verifies that the EXE embeds the HTML before attaching both, the bundled WebView2 licence, SHA256SUMS.txt and Hiiumaa-vX.Y.Z.zip. The ZIP contains the downloads and their checksums. The separate checksum file also covers the ZIP. Existing releases (including drafts) only receive missing files. Run `python tests/test_release_workflow.py` to test publishing offline with Bash, jq and sha256sum.
 
 The owner enabled automatic publishing in `.github/workflows/check.yml` for `maidla63/Hiiumaasimulaator`. Keep work in draft until ready. After the read-only game tests, the separate publish job can push the tested merge and an EXE-only commit to main for same-repository, non-draft game PRs by Kosminisk, nfinity2 and maidla63. It also checks the EXE on main pushes. Workflow, launcher and other out-of-scope changes need manual review. If the branch or base moves, rerun checks on an up-to-date PR. Do not force-push.
 
 ## Windows EXE
 
+`launcher.rc` embeds the launcher icon from `hiiumaa.ico`; it does not change in-game graphics.
+
 `Hiiumaa.exe` contains a copy of `Hiiumaa.html`, so the committed EXE is out of date after a game change until it is rebuilt. GitHub Actions builds a fresh one for every pull request and for `main`; download it from the run's artifacts.
+
+`launcher-version.rc` supplies the Windows file and product details. Before a new `vX.Y.Z` tag, update both `HIU_VERSION_NUM` (`X,Y,Z,0`) and `HIU_VERSION_TEXT` (`"X.Y.Z"`), rebuild, and verify the version in the EXE's Windows Properties → Details.
 
 Update the committed EXE only when your user asks for a release: branch from the latest `main`, run `sh tools/build.sh` (Zig 0.13.0), and commit only the EXE. Without Zig installed:
 
@@ -195,6 +199,8 @@ Update the committed EXE only when your user asks for a release: branch from the
 python -m pip install ziglang==0.13.0
 ZIG="python -m ziglang" sh tools/build.sh
 ```
+
+After building the versioned EXE, run `ISCC.exe tools\installer.iss` on Windows with Inno Setup 6. The optional per-user installer in `dist/Hiiumaa-Setup.exe` inherits the EXE version. Keep generated installers out of Git. Run `tests\test_installer.ps1` with ISCC on PATH to compile and check the version without installing. On a disposable Windows account, check the Start shortcut, both desktop shortcut choices and that uninstall keeps the shared WebView profile unless deletion is confirmed.
 
 ## Review guidelines
 

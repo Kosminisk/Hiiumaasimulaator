@@ -2,7 +2,7 @@
 
 [Tagasi avalehele](../README.md)
 
-Ava Windows x64 arvutis Hiiumaa.exe või tänapäevases brauseris Hiiumaa.html. Internetti pole vaja. EXE salvestab mängu kasutaja rakenduste andmekausta ja avab selle vaikimisi brauseris. Mänguseis salvestub brauserisse, kui brauser seda lubab. Faili asukoha või brauseri muutmisel võib mäng alata algusest.
+Ava Windows x64 arvutis Hiiumaa.exe või tänapäevases brauseris Hiiumaa.html. Internetti pole vaja. EXE avab mängu oma aknas. Selleks kasutab see WebView2, mis on Windows 11-s ja enamikus Windows 10 arvutites olemas; kui seda pole, avaneb mäng vaikimisi brauseris. Oma aknal on eraldi salvestus: varasema brauserimängu seisu saad üle tuua varukoopiaga. Mänguseis salvestub brauserisse, kui brauser seda lubab. Faili asukoha või brauseri muutmisel võib mäng alata algusest.
 
 Avafilmi järel tuleb avamenüü: **Jätka mängu**, **Uus mäng** ja **Seaded**. Uus mäng küsib enne vana kustutamist kinnitust. Menüü saab välja lülitada seadetest, Graafika → Näita avamenüüd.
 
