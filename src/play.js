@@ -50,6 +50,11 @@ function animateHero(dt) {
   for (const h of helmets) h.visible = !!kit;
   if (kit || !hero.visible || intro) crouchAmount = 0;
   else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
+  if (kit || !hero.visible || !s.foot || crouchAmount >= 0.001) gait.active = false;
+  if (kit || !hero.visible || !s.foot) {
+    gait.yaw = null;
+    gait.turn = 0;
+  }
   if (kit) {
     hero.rotation.y = hero.rotation.z = heroHead.rotation.y = heroHead.rotation.z = 0;
     return seatHero(kit);

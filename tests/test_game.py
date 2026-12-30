@@ -665,6 +665,10 @@ with sync_playwright() as pw:
                 start();walk(1,{s:true});if(s.x>820||velocity<=0||Math.abs(angleGap(camYaw,pi/2))>.6)stop('towards the camera')
                 start();walk(.5,{d:true});if(s.y<246.8)stop('right')
                 start();walk(.5,{a:true});if(s.y>245.2)stop('left')
+                // Sustained sideways input must not steer the camera in a circle.
+                start();[s.x,s.y]=[750,272];yaw=camYaw=0;walk(.1,{})
+                walk(4,{d:true})
+                if(s.x<765||Math.abs(angleGap(camYaw,0))>.12)stop('strafe drift')
                 // A sprint builds up, and stopping takes a few steps.
                 start();walk(.4,{w:true,shift:true});if(velocity>7)stop('sprint starts too fast')
                 walk(1,{w:true,shift:true});if(velocity<8.5)stop('sprint '+velocity)
@@ -686,6 +690,30 @@ with sync_playwright() as pw:
                     })
                     if(steps<3||steps>9)stop('steps '+steps)
                 }
+                // Starting uphill from idle must not drag the planted ankle behind the hip.
+                start();s.x=577;s.y=587;yaw=camYaw=pi/2;gait.phase=0;walk(.7,{})
+                if(ground(595,587)-ground(577,587)<3)stop('missing incline')
+                let contact=0
+                walk(2.4,{w:true,shift:true},()=>{
+                    avatar.updateMatrixWorld(true)
+                    hero.userData.limbs.forEach(({shin},i)=>{
+                        const foot=gait.feet[i],p=shin.localToWorld(new T.Vector3(0,-.42,0))
+                        if(!foot.held)return
+                        contact++
+                        if(Math.hypot(p.x-foot.at[0],p.z-foot.at[1])>.15)stop('uphill slide')
+                    })
+                })
+                if(contact<20||s.x<594)stop('uphill sprint')
+                // Back against Selver: keep the camera outside the wall and the hero in frame.
+                start()
+                ;[s.x,s.y]=[747,251.26];yaw=camYaw=pi
+                walk(.5,{})
+                camera.updateMatrixWorld()
+                if(blocked(camera.position.x,camera.position.z))stop('camera in wall')
+                for(const y of [1,1.75]){
+                    const point=new T.Vector3(s.x,ground(s.x,s.y)+y,s.y).project(camera)
+                    if(Math.abs(point.y)>.9||point.z>1)stop('hero off screen')
+                }
                 // Landing bends the knees and then settles.
                 start();jump();let deepest=0;walk(1.6,{},()=>deepest=Math.min(deepest,gait.sink))
                 if(deepest>-.05||Math.abs(gait.sink)>.02||hop)stop('landing '+deepest)
@@ -693,6 +721,17 @@ with sync_playwright() as pw:
                 yaw=0;walk(.1,{w:true});if(Math.abs(yaw)>.01)stop('outside turn')
                 walk(.6,{});toggleFirstPerson();const before=yaw;walk(.5,{d:true});if(yaw-before<.9||velocity)stop('first person')
                 toggleFirstPerson()
+                start();walk(.6,{s:true});walk(.6,{})
+                toggleFirstPerson();walk(.9,{})
+                const heading=camYaw
+                toggleFirstPerson();walk(.3,{w:true})
+                if(Math.abs(angleGap(yaw,heading))>.12)stop('F1 reversed heading')
+                start();jump();walk(.28,{})
+                s.car=true;s.foot=false;hop=hopSpeed=0
+                walk(.5,{})
+                s.car=false;s.foot=true;s.x+=.9
+                walk(1/60,{})
+                if(gait.speed>.1||gait.wasUp||Math.abs(gait.sink)>.001)stop('false stride after driving')
                 s=real;keys={};until=0;velocity=hop=0
             }""")
             # A borrowed car survives a reload, exists once, and the red one is not lost.

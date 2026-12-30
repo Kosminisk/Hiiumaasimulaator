@@ -3,7 +3,7 @@
 // First person keeps the older steering, where A and D turn the view.
 const gait = {
   yaw: null, view: 0, shown: 0, turn: 0, // steering
-  x: 0, z: 0, speed: 0, push: 0, phase: 0, // measured movement
+  active: false, x: 0, z: 0, speed: 0, push: 0, phase: 0, // measured movement
   sink: 0, sinkSpeed: 0, slope: 0, wasUp: false, // hips
   feet: [-1, 1].map((f) => ({ f, held: false, q: 1, at: [f * 0.1, 0], from: [f * 0.1, 0], y: 0 })), // at: world when held, else sideways and forward
 };
@@ -27,7 +27,9 @@ function walkHero(turn, gas, dt) {
   const rate = (aim > velocity ? (velocity < 4.4 ? 15 : 6.5) : aim ? 13 : 18) * grip;
   velocity += within(aim - velocity, rate * dt);
   gait.turn += (spinRate - gait.turn) * Math.min(1, dt * 9);
-  gait.view += sin(yaw - gait.view) * 1.6 * Math.min(1, velocity / 3) * dt;
+  // Keep the frame of reference fixed while strafing or running toward the
+  // camera. Feeding the new heading straight back into A/D makes a circle.
+  if (!turn && gas >= 0) gait.view += sin(yaw - gait.view) * 1.6 * Math.min(1, velocity / 3) * dt;
   gait.yaw = yaw;
 }
 // What the camera follows, and where the hero's chest points.
@@ -48,9 +50,15 @@ function strideHero(dt) {
   heroShade ??= avatar.children.find((m) => m.geometry?.type === "PlaneGeometry");
   if (heroShade) heroShade.position.y = 0.025 - hop;
   // Legs follow the distance really covered, so they stop at a wall.
-  const moved = Math.hypot(s.x - g.x, s.y - g.z), jumped = moved > Math.max(1.5, dt * 25);
+  const moved = Math.hypot(s.x - g.x, s.y - g.z), jumped = !g.active || moved > Math.max(1.5, dt * 25);
+  if (jumped) {
+    // A seat or teleport changes position without a stride or a landing.
+    g.active = true;
+    g.speed = g.push = g.phase = g.slope = g.sink = g.sinkSpeed = 0;
+    g.wasUp = hop > 0.03;
+  }
   [g.x, g.z] = [s.x, s.y];
-  if (jumped) for (const foot of g.feet) Object.assign(foot, { held: false, q: 1, at: [foot.f * 0.1, 0], from: [foot.f * 0.1, 0] });
+  if (jumped) for (const foot of g.feet) Object.assign(foot, { held: false, q: 1, swing: 1, y: 0, at: [foot.f * 0.1, 0], from: [foot.f * 0.1, 0] });
   if (dt > 0) {
     const before = g.speed, now = jumped ? 0 : moved / dt;
     g.speed += (now - before) * Math.min(1, dt * 14);
@@ -68,6 +76,8 @@ function strideHero(dt) {
   }
 
   const ankles = [];
+  // At rest the supporting foot is under the hip, halfway through its stance.
+  if (!walking && !up) g.phase = duty / 2;
   let low = 0;
   g.feet.forEach((foot, i) => {
     const p = (g.phase + i * 0.5) % 1, other = g.feet[1 - i];
@@ -89,8 +99,10 @@ function strideHero(dt) {
         spot = own(...foot.at);
         if (Math.hypot(spot[0] - foot.f * apart, spot[1]) > 0.74) { release(); plant([foot.f * apart, half * (1 - (2 * p) / duty)]); spot = own(...foot.at); }
       } else {
-        if (foot.held) release();
-        const q = (p - duty) / (1 - duty), e = q * q * (3 - 2 * q);
+        // Ease the other foot out of rest even if its swing is already underway.
+        if (foot.held) { release(); foot.swing = 0; }
+        foot.swing = Math.min(1, (foot.swing ?? 1) + dt * 8);
+        const q = Math.min(foot.swing, (p - duty) / (1 - duty)), e = q * q * (3 - 2 * q);
         spot = [foot.from[0] + (foot.f * apart - foot.from[0]) * e, foot.from[1] + (half - foot.from[1]) * e];
         lift = sin(Math.min(1, q * 1.08) ** 0.75 * pi) * (0.07 + v * 0.034);
       }

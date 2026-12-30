@@ -193,6 +193,22 @@ function player() {
   pedalParts.push(...bike.children);
 }
 let cameraHeight = null;
+// Clip the camera arm at the near face of a wall, even when the player
+// is closer to it than the first regular camera sample.
+function footCameraDistance(distance) {
+  const dx = -sin(camYaw), dz = cos(camYaw);
+  for (const [x, z, w, h] of obstacles) {
+    const a = x - s.x, b = z - s.y;
+    if (Math.abs(a) > w + distance || Math.abs(b) > h + distance) continue;
+    const nearX = dx ? (a - Math.sign(dx) * w) / dx : -Infinity;
+    const nearZ = dz ? (b - Math.sign(dz) * h) / dz : -Infinity;
+    const near = Math.max(nearX, nearZ);
+    if (near < 0 || near > distance) continue;
+    if (Math.abs(a - dx * near) <= w + 1e-8 && Math.abs(b - dz * near) <= h + 1e-8)
+      distance = Math.max(0, near - 0.1);
+  }
+  return distance;
+}
 function animatePlayer(dt) {
   camYaw +=
     Math.atan2(sin(lookYaw() - camYaw), cos(lookYaw() - camYaw)) * (1 - Math.exp(-dt * 6));
@@ -223,18 +239,22 @@ function animatePlayer(dt) {
     return;
   }
   let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
-  for (let d = 0.8; d < distance; d += 0.3)
+  const normalDistance = distance, walking = onOwnFeet();
+  if (walking) distance = footCameraDistance(distance);
+  else for (let d = 0.8; d < distance; d += 0.3)
     if (blocked(s.x - sin(camYaw) * d, s.y + cos(camYaw) * d)) {
       distance = d;
       break;
     }
+  // As the wall closes in, look down toward the hero instead of past them.
+  const close = walking ? 1 - T.MathUtils.smoothstep(distance, 0, Math.min(4.1, normalDistance)) : 0;
   const cx = s.x - sin(camYaw) * distance,
     cz = s.y + cos(camYaw) * distance,
     rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
   // Follow the deck on the way up so leaving the ramp does not jerk the camera.
   const lift = s.car ? ride.air + (ride.ramp || 0) : deck + hop;
-  const height = Math.max(floor + lift + rise, ground(cx, cz) + 0.9);
+  const height = Math.max(floor + lift + rise + close, ground(cx, cz) + 0.9);
   camera.position.set(
     cx,
     cameraHeight === null || Math.abs(height - cameraHeight) > 12
@@ -243,11 +263,12 @@ function animatePlayer(dt) {
     cz,
   );
   cameraHeight = camera.position.y;
-  const ax = s.x + sin(camYaw) * 5,
-    az = s.y - cos(camYaw) * 5;
+  const ahead = 0.3 + 4.7 * (1 - close) ** 4,
+    ax = s.x + sin(camYaw) * ahead,
+    az = s.y - cos(camYaw) * ahead;
   camera.lookAt(
     ax,
-    (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3),
+    (floor + ground(ax, az)) / 2 + lift + (wide ? 1.2 : s.car ? 0.85 : 1.3) - close * 0.35,
     az,
   );
 }

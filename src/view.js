@@ -12,6 +12,8 @@ function useEyeView() {
 function toggleFirstPerson() {
   if (!renderer || mapOpen || intro || shopping || book.open) return;
   firstPerson = !firstPerson;
+  gait.yaw = null;
+  gait.turn = 0;
   eyeLook.id = null;
   eyeLook.azimuth = eyeLook.pitch = 0;
   cameraHeight = null;
