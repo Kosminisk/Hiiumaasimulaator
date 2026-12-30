@@ -77,6 +77,8 @@ Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja 
 
 3D-vaates lülita esmalt **F9** abil sisse albumirežiim. Vajuta **V** või klõpsa kollasel nupul **Tegevused**. Kõik 11 mängu on kohe saadaval. Vali raskusaste ja mäng. Iga mängu ja raskusastme parim aeg salvestub eraldi. Vaba mäng ei muuda kampaania järge.
 
+Madalal laiekraanil kohandub kalapüügi, ratsutamise, purjetamise ja linnuvaatluse mänguväli ekraani kõrgusega, et näeksid korraga nii mängu kui ka juhtnuppe.
+
 ## Reisipäevik
 
 Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** viib järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Teekonna leiad mängu minikaardilt.

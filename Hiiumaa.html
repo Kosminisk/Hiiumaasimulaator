@@ -63,6 +63,16 @@
 #book #trips small{display:block;color:#ffda76;margin-top:7px}
 #book #modes{display:flex;gap:4px}
 #book #modes button{padding:9px}
+@media(max-height:680px) and (orientation:landscape){
+ #book:has(#playfield>canvas) header{padding:4px 12px;letter-spacing:0}
+ #book:has(#playfield>canvas) main{padding:5px 12px 8px}
+ #book:has(#playfield>canvas) .action{padding:6px 12px}
+ #book:has(#playfield>canvas) h1{font-size:clamp(18px,4dvh,26px);margin:0}
+ #book:has(#playfield>canvas) #guide{margin:4px 0 6px;font-size:clamp(12px,3dvh,16px)}
+ #book:has(#playfield>canvas) footer{margin-top:5px;padding-top:5px}
+ /* Reserve space for the instructions and controls around the 19:9 game. */
+ #book #playfield:has(>canvas){max-width:clamp(280px,(95dvh - 163px)*19/9,760px)}
+}
 </style>
 <dialog id="book" aria-label="Hiiumaa reisipäevik"></dialog>
 

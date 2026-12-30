@@ -36,10 +36,20 @@ with sync_playwright() as pw:
                     book.querySelectorAll('#trips button')[i].click()
                     if (!book.querySelector('#playfield').childElementCount ||
                         !book.querySelector('#guide').textContent) throw Error('Game '+i)
+                    if (book.querySelector('#playfield > canvas') &&
+                        book.scrollHeight > book.clientHeight) throw Error('Clipped arcade game '+i)
                     book.querySelector('footer button').click()
                 }
             }
         }""")
+        if "disable" in mode:
+            # The boat and the horse sit near the bottom of a non-scrolling touch canvas.
+            page.set_viewport_size({"width": 667, "height": 375})
+            for i in range(4):
+                page.locator("#trips button").nth(i).click()
+                assert page.evaluate("book.scrollHeight <= book.clientHeight")
+                page.locator("#book footer button").first.click()
+            page.set_viewport_size({"width": 960, "height": 627})
         page.keyboard.press("Escape")
         assert page.evaluate("!book.open && s.stage===0 && progress().task===0")
         if "disable" not in mode:
