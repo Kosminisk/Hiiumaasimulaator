@@ -1303,6 +1303,7 @@ function makeTrees() {
       );
       if (
         near < 19 ||
+        (Math.abs(x - runway[0]) < runway[2] + 10 && Math.abs(z - runway[1]) < runway[3] + 3) ||
         paved(x, z) ||
         clearing(x, z) ||
         obstacles.some(

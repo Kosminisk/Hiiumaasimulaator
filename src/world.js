@@ -286,7 +286,7 @@ function collect() {
 }
 let boost = 0;
 function navigate() {
-  if (race || s.jail) return;
+  if (race || s.jail || craft) return;
   const mark = renderer && wayGoal();
   if (mark) {
     go(...mark);
@@ -315,6 +315,7 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
+  if (mapOpen) quiet();
   grab = null;
   ride.side = ride.spin = steerNow = 0;
   velocity = 0;

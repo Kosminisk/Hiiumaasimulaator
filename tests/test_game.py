@@ -692,6 +692,16 @@ with sync_playwright() as pw:
                 const board=one=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=footing(one.x,one.z,11);press('g');if(craft!==one)stop('board '+one.kind)}
                 const plane=crafts[0]
                 if(crafts.length!==4)stop('count')
+                // This draw used to put a bottle between a Ristna building and the sea.
+                const random=Math.random
+                let seed=3481316843
+                try {
+                    Math.random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)
+                    startDrive(storyDrives[7],'story')
+                } finally { Math.random=random }
+                const placed=bottles.filter(b=>b.visible)
+                if(placed.length!==6||placed.some(b=>!routePart(spotOf(8),[b.position.x,b.position.z],false)))stop('Ristna bottle route')
+                failDrive('')
                 // Holding W alone must take off before the runway ends.
                 board(plane)
                 press('p');press('5')
@@ -745,8 +755,29 @@ with sync_playwright() as pw:
                     for(let i=0;i<900&&errand.fall;i++)updateErrand(1/60)
                     if(errand.step!==step+1||s.money!==before+15)stop('parcel')
                 }
+                const marks=[]
+                craftMarks((x,z,r,tone,sign)=>{if(sign==='★')marks.push([x,z])})
+                if(!marks.some(([x,z])=>x===runway[0]&&z===runway[1]))stop('return marker')
                 sendHome(plane);sim(.1)
                 if(errand)stop('mail end')
+                press('e');stars=2
+                const funds=s.money
+                busted()
+                if(s.jail||craft!==plane||errand?.kind!=='mail'||s.money!==funds-20)stop('mail fine')
+                Object.assign(craft,{x:997,z:179,alt:SEA+26,air:9,speed:30})
+                press('e');press('x')
+                if(errand||drops.some(d=>d.visible)||goalRing.visible)stop('cancel mail')
+                press('g')
+                if(craft!==plane)stop('jump height above sea')
+                press('p');press('5')
+                if(phone||drive?.title!==sideDrives.dog.title)stop('phone job')
+                failDrive('')
+                press('p');press('4')
+                const bottle=bottles.find(b=>b.visible)
+                s.x=craft.x=bottle.position.x;s.y=craft.z=bottle.position.z
+                updateMissions(.016)
+                if(!bottle.visible)stop('bottle from the air')
+                failDrive('')
                 // Jump: the canopy opens by itself and the plane goes home.
                 Object.assign(craft,{x:640,z:430,alt:110,air:9,speed:30});press('g')
                 if(craft?.kind!=='chute'||plane.x!==plane.start[0])stop('jump')
@@ -758,17 +789,53 @@ with sync_playwright() as pw:
                     board(plane);Object.assign(craft,{...place,air:9,speed:30,vy:-20,pitch:-.4});sim(.3,{shift:true})
                     if(craft||s.money!==before-10||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
                 }
+                board(plane)
+                s.money=100;stars=2;busted()
+                if(craft||!s.jail||plane.wall[0]!==plane.start[0]||JSON.parse(localStorage.hiiu1).x!==myCell[0])stop('jail from runway')
+                press('1')
+                if(s.jail||s.money!==80-bail)stop('bail after flight')
                 for(const boat of crafts.slice(1)){
                     board(boat)
                     for(const key of ['w','s','w']){sim(5,{[key]:true,d:true});if(!afloat(craft.x,craft.z))stop('boat on land')}
                     sendHome(boat);press('e')
                     if(errand?.stops.length!==4)stop('nets')
-                    for(const one of errand.stops){[craft.x,craft.z]=one.at;craft.speed=0;sim(2)}
+                    for(const one of errand.stops){
+                        [craft.x,craft.z]=one.at;craft.speed=0;sim(2)
+                        if(message.includes('Vii saak sadamasse')!==(errand.step===4))stop('early return hint')
+                    }
                     const before=s.money
                     sendHome(boat);sim(.1)
                     if(errand||s.money<=before)stop('catch')
+                    press('e');press('x')
+                    if(errand||nets.some(m=>m.visible))stop('cancel nets')
+                    toggleMap();navigate();toggleMap()
+                    if(route.length)stop('boat started a road route')
                     press('g')
                     if(craft||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('step ashore')
+                    if(nearCraft()!==boat)stop('unreachable boat')
+                }
+                board(crafts[1])
+                craft.x=s.x=770.54627;craft.z=s.y=659.41288
+                if(craftRows().some(([k])=>k==='G'))stop('offshore exit prompt')
+                press('g')
+                if(!craft)stop('stranded boat')
+                sendHome(craft);press('g')
+                // A stopped boat in the Sõru ferry lane must stay afloat while the ferry turns back.
+                {
+                    const boat=crafts[3], ship=scene.children.find(o=>o.name==='Parvlaev'&&o.position.z>800)
+                    const [x,z]=ship.position.x>598?[578,859]:[618,857]
+                    const old=[boat.x,boat.z]
+                    boat.x=x;boat.z=z
+                    let nearest=Infinity,retreated=false
+                    for(let n=0;n<800;n++){
+                        trafficTick(.1)
+                        const d=Math.hypot(ship.position.x-x,ship.position.z-z)
+                        if(ferryAt(x,z)||boat.x!==x||boat.z!==z||!afloat(x,z))throw Error('Ferry crossed boat')
+                        nearest=Math.min(nearest,d)
+                        if(nearest<14&&d>20)retreated=true
+                    }
+                    ;[boat.x,boat.z]=old
+                    if(!retreated)throw Error('Ferry did not approach and reverse')
                 }
                 s=real;keys={};until=0;banner=null
             }""")
