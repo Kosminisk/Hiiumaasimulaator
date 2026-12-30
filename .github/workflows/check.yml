@@ -31,7 +31,7 @@ jobs:
             fi
           }
           compile python -m ziglang test discord.zig
-          cp -R src tools vendor launcher.zig launcher*.rc discord.zig discord-settings.js "$scratch/"
+          cp -R src tools vendor launcher.zig launcher*.rc discord.zig discord-settings.js hiiumaa.ico "$scratch/"
           # Compile only, never run it or publish this build. The shipped ID stays blank.
           sed -i 's/^const application_id = "";$/const application_id = "12345678901234567";/' "$scratch/discord.zig"
           grep -q '^const application_id = "12345678901234567";$' "$scratch/discord.zig"

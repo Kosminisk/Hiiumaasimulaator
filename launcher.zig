@@ -126,11 +126,17 @@ fn controllerReady(_: *Object, result: i32, made: ?*Object) callconv(api) i32 {
         installed = call(view.?, 34, .{ &DiscordToggle.object, &token }) >= 0 and
             call(view.?, 7, .{ &DiscordNav.object, &token }) >= 0 and discord.start();
     }
-    const script: [:0]const u16 = if (installed)
-        wide("(() => { const canUseDiscord = true;\n" ++ discord_ui ++ "\n})();")
+    const script_text: []const u8 = if (installed)
+        "(() => { const canUseDiscord = true;\n" ++ discord_ui ++ "\n})();"
     else
-        wide("(() => { const canUseDiscord = false;\n" ++ discord_ui ++ "\n})();");
+        "(() => { const canUseDiscord = false;\n" ++ discord_ui ++ "\n})();";
     launch_view = view;
+    const memory = std.heap.page_allocator;
+    const script = std.unicode.utf8ToUtf16LeAllocZ(memory, script_text) catch {
+        navigateGame();
+        return 0;
+    };
+    defer memory.free(script);
     // Register before navigation so the injected UI never reaches a normal browser.
     if (call(view.?, 27, .{ script.ptr, &DiscordScript.object }) < 0) navigateGame();
     return 0;
