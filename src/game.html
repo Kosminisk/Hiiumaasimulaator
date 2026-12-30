@@ -1183,6 +1183,7 @@
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
+      if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
@@ -1268,6 +1269,11 @@
       const travelled = Math.hypot(x - s.x, y - s.y);
       // A full stop against a pedestrian must not store sprint momentum.
       if (s.foot && !s.car && !s.scooter && !route.length && dt > 0 && travelled < 1e-8) velocity = 0;
+      // Keep height instead of snapping feet down across a steep edge.
+      if (renderer && s.foot && !s.car && !s.scooter && !rampHeight(s.x, s.y)) {
+        const drop = ground(s.x, s.y) - ground(x, y);
+        if (drop > 0.48 || (hop > 0 && hopSpeed < 0 && drop > 0)) hop += drop;
+      }
       s.x = x;
       s.y = y;
       s.distance += travelled;
@@ -1518,6 +1524,7 @@
         if (!e.repeat) toggleFirstPerson();
         return;
       }
+      if (heroControlsLocked()) { e.preventDefault(); return; }
       if (s.jail && jailKey(k, e)) return;
       if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
@@ -1599,7 +1606,7 @@
     window.onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {
-      if (shopping || bmwOpen || wardrobeOpen || e.button !== 0 || (!renderer && s.jail)) return;
+      if (heroControlsLocked() || shopping || bmwOpen || wardrobeOpen || e.button !== 0 || (!renderer && s.jail)) return;
       const r = canvas.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1440) / r.width,
         y = ((e.clientY - r.top) * 940) / r.height;

@@ -220,10 +220,11 @@ function animatePlayer(dt) {
   if (s.car && kit) {
     avatar.position.copy(myCar.position);
     avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
-  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -heroYaw(dt), 0, "YXZ");
+  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -(heroControlsLocked() ? heroFall.turn : heroYaw(dt)), 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
   animateHero(dt);
+  poseHeroFall(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
@@ -407,7 +408,7 @@ function renderWorld(dt) {
   sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
   updateCars(dt);
   animatePlayer(dt);
-  poseHands(dt);
+  if (!heroControlsLocked()) poseHands(dt);
   animateScooters(dt);
   updatePeople(dt);
   trafficTick(dt);

@@ -24,6 +24,8 @@ Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külge
 
 **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
+Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. Kerge müks paneb ainult taaruma. Oota, kuni tegelane ise püsti tõuseb.
+
 Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue katse.
 
 Kärdla lennurajalt saab **G**-ga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga tood merelt välja neli võrku. **M** näitab kaardil sõidukeid ja töö sihtkohti. **G** ilmub paadis siis, kui saad turvaliselt kaldale astuda.

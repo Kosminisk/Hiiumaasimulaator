@@ -16,7 +16,7 @@ function clearSpot(x, z, gap = 5, room = 1) {
 // ---- Jump ----
 let hop = 0, hopSpeed = 0;
 function jump() {
-  if (s.car || s.scooter || hop > 0 || mapOpen || intro) return;
+  if (s.car || s.scooter || hop > 0 || mapOpen || intro || heroControlsLocked()) return;
   hopSpeed = s.foot ? 5 : s.ride ? 5.6 : 4.4;
   hop = 0.001;
   route = [];
@@ -25,6 +25,7 @@ function updateHop(dt) {
   if (hop <= 0) return;
   hopSpeed -= 13 * dt;
   hop = Math.max(0, hop + hopSpeed * dt);
+  if (!hop && hopSpeed < -8.7) startHeroFall(sin(yaw), -cos(yaw), Math.min(7, 2 + Math.abs(velocity) * 0.5), true);
 }
 
 // ---- Selver inside ----

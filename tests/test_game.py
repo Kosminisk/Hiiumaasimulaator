@@ -1103,6 +1103,60 @@ with sync_playwright() as pw:
                 }
                 ;({s,keys,route,velocity,yaw,hop}=saved)
               }""")
+            page.evaluate("""() => {
+                const saved = {s, keys, route, velocity, yaw, camYaw, firstPerson, hop, hopSpeed, heroFall};
+                const x = 822, z = 246, car = traffic[0].car;
+                const start = () => {
+                    s = {...saved.s, foot:true, car:false, scooter:false, ride:false, jail:0, x, y:z};
+                    heroFall = null; route = []; keys = {};
+                    heroRig().move = heroRig().pose = null;
+                    velocity = yaw = camYaw = hop = hopSpeed = 0;
+                    firstPerson = false;
+                };
+                const frame = (count, onFrame = () => {}) => {
+                    for (let n = 0; n < count; n++) {
+                        update(1/60);
+                        updateHop(1/60);
+                        animatePlayer(1/60);
+                        onFrame();
+                    }
+                };
+                const hit = (forward, speed) =>
+                    trafficHitsHero(car, x, z + forward * 2.5, forward > 0 ? 0 : pi, speed / 30, speed);
+                try {
+                    start();
+                    if (!hit(1, 3) || heroFall?.phase !== 'stumble') throw Error('Light bump did not stagger');
+                    frame(25);
+                    if (heroControlsLocked() || heroRig().move?.startsWith('getUp')) throw Error('Stagger turned into fall');
+
+                    for (const [direction, name] of [[1,'getUpFront'], [-1,'getUpBack']]) {
+                        start();
+                        const wall = [x, z - direction * 2.15, 1, .2];
+                        obstacles.push(wall);
+                        try {
+                            if (!hit(direction, 10) || heroFall?.phase !== 'tumble') throw Error('Hard bump did not fall');
+                            const before = yaw;
+                            keys = {d:true, w:true};
+                            frame(58, () => {
+                                if (blocked(s.x, s.y) || yaw !== before) throw Error('Position or controls escaped during fall');
+                            });
+                            if (heroRig().move !== name) throw Error('Wrong get-up clip: ' + heroRig().move);
+                            frame(400);
+                            if (heroControlsLocked()) throw Error('Controls did not return');
+                        } finally { obstacles.pop(); }
+                    }
+                    start(); firstPerson = true;
+                    hop = 3.8;
+                    let landed = false;
+                    frame(85, () => { landed ||= heroFall?.phase === 'tumble'; });
+                    if (!landed || !useEyeView() || camera.position.y <= ground(camera.position.x, camera.position.z))
+                        throw Error('High landing or F1 view failed');
+                } finally {
+                    ({s, keys, route, velocity, yaw, camYaw, firstPerson, hop, hopSpeed, heroFall} = saved);
+                    heroRig().move = heroRig().pose = null;
+                    gait.active = false;
+                }
+            }""")
             # A borrowed car survives a reload, exists once, and the red one is not lost.
             page.evaluate("s.money=-10;s.carLook=[0x20242b,'777 EST'];s.carAt=[773.6,247.8,0];save()")
         page.reload()

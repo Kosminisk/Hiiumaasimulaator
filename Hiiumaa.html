@@ -1375,6 +1375,7 @@ THE SOFTWARE.
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
+      if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
@@ -1460,6 +1461,11 @@ THE SOFTWARE.
       const travelled = Math.hypot(x - s.x, y - s.y);
       // A full stop against a pedestrian must not store sprint momentum.
       if (s.foot && !s.car && !s.scooter && !route.length && dt > 0 && travelled < 1e-8) velocity = 0;
+      // Keep height instead of snapping feet down across a steep edge.
+      if (renderer && s.foot && !s.car && !s.scooter && !rampHeight(s.x, s.y)) {
+        const drop = ground(s.x, s.y) - ground(x, y);
+        if (drop > 0.48 || (hop > 0 && hopSpeed < 0 && drop > 0)) hop += drop;
+      }
       s.x = x;
       s.y = y;
       s.distance += travelled;
@@ -1710,6 +1716,7 @@ THE SOFTWARE.
         if (!e.repeat) toggleFirstPerson();
         return;
       }
+      if (heroControlsLocked()) { e.preventDefault(); return; }
       if (s.jail && jailKey(k, e)) return;
       if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
@@ -1791,7 +1798,7 @@ THE SOFTWARE.
     window.onkeyup = (e) => (keys[e.key.toLowerCase()] = false);
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {
-      if (shopping || bmwOpen || wardrobeOpen || e.button !== 0 || (!renderer && s.jail)) return;
+      if (heroControlsLocked() || shopping || bmwOpen || wardrobeOpen || e.button !== 0 || (!renderer && s.jail)) return;
       const r = canvas.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1440) / r.width,
         y = ((e.clientY - r.top) * 940) / r.height;
@@ -2062,10 +2069,11 @@ function animatePlayer(dt) {
   if (s.car && kit) {
     avatar.position.copy(myCar.position);
     avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
-  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -heroYaw(dt), 0, "YXZ");
+  } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -(heroControlsLocked() ? heroFall.turn : heroYaw(dt)), 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
   animateHero(dt);
+  poseHeroFall(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
@@ -2249,7 +2257,7 @@ function renderWorld(dt) {
   sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
   updateCars(dt);
   animatePlayer(dt);
-  poseHands(dt);
+  if (!heroControlsLocked()) poseHands(dt);
   animateScooters(dt);
   updatePeople(dt);
   trafficTick(dt);
@@ -7574,6 +7582,8 @@ function updateCars(dt) {
     };
     const stop = t.stall > clock || ahead(s.x, s.y) || (!s.car && ahead(s.carAt[0], s.carAt[1]));
     t.speed += ((stop ? 0 : 15) - t.speed) * Math.min(1, dt * (stop ? 4 : 0.7));
+    const heading = Math.atan2(dx * t.way, -dz * t.way);
+    if (t.speed > 0 && trafficHitsHero(t.car, px, pz, heading, t.speed * dt, t.speed)) t.speed = 0;
     t.at += t.speed * t.way * dt;
     if (t.at < 12 || t.at > t.total - 12) {
       t.way *= -1;
@@ -9906,6 +9916,145 @@ function strideHero(dt) {
   });
 }
 
+// The fall is transient: saves still store the last dry position, never a pose.
+let heroFall = null;
+const heroCanFall = () => !!renderer && s.foot && !s.car && !s.scooter && !craft && !s.jail && !intro;
+const heroControlsLocked = () => !!(heroFall?.owner === s && heroCanFall());
+const heroFloor = (x, z) => ground(x, z) + rampHeight(x, z);
+const heroTrafficRoom = (car) => car.userData.kit?.bike ? [0.46, 1.15] : [1.04, (car.userData.kit?.base || 2.7) / 2 + 0.91];
+
+function startHeroFall(dx, dz, strength, hard) {
+  if (!heroCanFall() || heroControlsLocked()) return false;
+  const length = Math.hypot(dx, dz);
+  if (!length) [dx, dz] = [sin(yaw), -cos(yaw)];
+  else [dx, dz] = [dx / length, dz / length];
+  const front = dx * sin(yaw) - dz * cos(yaw) > 0;
+  heroFall = { owner: s, phase: hard ? "tumble" : "stumble", t: 0, dx, dz, speed: strength,
+    front, turn: yaw, speedAtHit: strength };
+  route = [];
+  keys = {};
+  velocity = 0;
+  gait.active = false;
+  if (hard) {
+    hop = 0;
+    hopSpeed = 0;
+  }
+  return true;
+}
+
+function heroFallClear(x, z) {
+  if (!dryGround(x, z) || blocked(x, z)) return false;
+  for (const car of [myCar, ...parked, ...traffic.map(({ car }) => car)]) {
+    if (!car) continue;
+    const dx = x - car.position.x, dz = z - car.position.z;
+    if (Math.abs(dx) > 3.2 || Math.abs(dz) > 3.2) continue;
+    const [w, l] = heroTrafficRoom(car), a = -car.rotation.y;
+    if (Math.abs(dx * cos(a) + dz * sin(a)) < w + 0.21 &&
+        Math.abs(dx * sin(a) - dz * cos(a)) < l + 0.21) return false;
+  }
+  return true;
+}
+
+function heroFallSlide(f, x, z) {
+  const horizontal = f.phase === "stumble" ? 0 : 0.95 * Math.abs(sin(f.pitch || 0));
+  const ux = sin(f.turn), uz = -cos(f.turn);
+  // A lying body takes more room than a standing player. Allow an already
+  // crowded end to move out, but don't slide it farther into an obstacle.
+  for (const n of [0, -horizontal, horizontal]) {
+    const a = x + ux * n, b = z + uz * n;
+    if (!dryGround(a, b) || (!heroFallClear(a, b) && (!n || heroFallClear(s.x + ux * n, s.y + uz * n)))) return false;
+  }
+  return !rampBlocks(s.x, s.y, x, z, 0.25);
+}
+
+function stepHeroFall(dt) {
+  if (!heroControlsLocked()) {
+    heroFall = null;
+    return false;
+  }
+  const f = heroFall;
+  f.t += dt;
+  if (f.phase === "rise") return true;
+  if (f.phase === "stumble" && f.t >= 0.36) {
+    heroFall = null;
+    return true;
+  }
+  if (f.phase === "tumble") {
+    const q = Math.min(1, f.t / 0.62);
+    // Rotate around the hips and finish either face down or on the back.
+    f.pitch = (f.front ? -1 : 1) * pi * (q * (2 - q)) * (f.speedAtHit >= 6 ? 2.5 : 0.5);
+  }
+  const d = f.speed * dt, x = s.x + d * f.dx, z = s.y + d * f.dz;
+  if (d > 0) {
+    if (heroFallSlide(f, x, z)) [s.x, s.y] = [x, z];
+    else if (heroFallSlide(f, x, s.y)) { s.x = x; f.dz = 0; }
+    else if (heroFallSlide(f, s.x, z)) { s.y = z; f.dx = 0; }
+    else f.speed = 0;
+  }
+  f.speed *= Math.exp(-dt * (f.phase === "stumble" ? 9 : 5));
+  if (f.phase === "tumble" && f.t >= 0.62 && f.speed < 0.75) {
+    // Match the first frame's hips to the resting hips if the standing point is clear.
+    f.phase = "rise";
+    const name = f.front ? "getUpFront" : "getUpBack", first = movePose(name, 0);
+    const x = s.x + first[0] * cos(f.turn) - first[2] * sin(f.turn),
+      z = s.y + first[0] * sin(f.turn) + first[2] * cos(f.turn);
+    if (heroFallClear(x, z)) [s.x, s.y] = [x, z];
+    const rig = heroRig();
+    rig.move = rig.pose = null;
+  }
+  return true;
+}
+
+function poseHeroFall(dt) {
+  if (!heroControlsLocked()) return;
+  const f = heroFall;
+  if (f.phase === "rise") {
+    const rig = heroRig();
+    playMove(rig, f.front ? "getUpFront" : "getUpBack", dt);
+    if (moveDone(rig)) {
+      loosenHero();
+      rig.move = rig.pose = null;
+      gait.active = false;
+      heroFall = null;
+    }
+    return;
+  }
+  if (f.phase === "stumble") {
+    const sway = sin(pi * Math.min(1, f.t / 0.36));
+    hero.rotation.x += (f.front ? -0.36 : 0.36) * sway;
+    hero.position.y -= 0.08 * sway;
+    return;
+  }
+  const pitch = f.pitch || 0, gx = sin(f.turn), gz = -cos(f.turn);
+  const reach = 0.94 * Math.abs(sin(pitch)), floor = heroFloor(s.x, s.y);
+  const high = Math.max(floor, heroFloor(s.x + gx * reach, s.y + gz * reach), heroFloor(s.x - gx * reach, s.y - gz * reach));
+  hero.rotation.set(pitch, 0, 0);
+  hero.position.set(0, high - floor + 0.14 + 0.95 * Math.abs(cos(pitch)) - 0.94 * cos(pitch), -0.94 * sin(pitch));
+  // Tuck in the arms instead of swinging the walking pose under the body.
+  for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+    leg.rotation.set(-0.15, 0, f * 0.05);
+    shin.rotation.x = -0.25;
+    arm.rotation.set(-0.36, 0, f * 0.19);
+    fore.rotation.x = -0.74;
+  }
+}
+
+function trafficHitsHero(car, x, z, heading, distance, speed) {
+  if (!heroCanFall() || hop > 0.9 || Math.abs(s.x - x) > 5 || Math.abs(s.y - z) > 5 ||
+      Math.abs(heroFloor(s.x, s.y) - heroFloor(x, z)) > 1.05) return false;
+  const [w, length] = heroTrafficRoom(car), dx = s.x - x, dz = s.y - z;
+  const ux = sin(heading), uz = -cos(heading);
+  const along = dx * ux + dz * uz, side = dx * cos(heading) + dz * sin(heading);
+  const room = heroControlsLocked() && heroFall.phase !== "stumble" ? 1.13 : 0.34;
+  if (along <= 0 || along > length + room + distance || Math.abs(side) >= w + room) return false;
+  const closing = speed - velocity * (sin(yaw) * ux - cos(yaw) * uz);
+  if (!heroControlsLocked() && distance > 0 && closing >= 1.5) {
+    const hit = Math.min(11, closing * 0.82);
+    startHeroFall(ux + cos(heading) * side * 0.32, uz + sin(heading) * side * 0.32, hit, closing >= 6);
+  }
+  return true;
+}
+
 // Open-world play: walking, borrowing cars, police, driving missions and the phone.
 // ---- On foot ----
 let hero, strideTime = 0;
@@ -11003,7 +11152,7 @@ function clearSpot(x, z, gap = 5, room = 1) {
 // ---- Jump ----
 let hop = 0, hopSpeed = 0;
 function jump() {
-  if (s.car || s.scooter || hop > 0 || mapOpen || intro) return;
+  if (s.car || s.scooter || hop > 0 || mapOpen || intro || heroControlsLocked()) return;
   hopSpeed = s.foot ? 5 : s.ride ? 5.6 : 4.4;
   hop = 0.001;
   route = [];
@@ -11012,6 +11161,7 @@ function updateHop(dt) {
   if (hop <= 0) return;
   hopSpeed -= 13 * dt;
   hop = Math.max(0, hop + hopSpeed * dt);
+  if (!hop && hopSpeed < -8.7) startHeroFall(sin(yaw), -cos(yaw), Math.min(7, 2 + Math.abs(velocity) * 0.5), true);
 }
 
 // ---- Selver inside ----

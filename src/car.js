@@ -781,6 +781,8 @@ function updateCars(dt) {
     };
     const stop = t.stall > clock || ahead(s.x, s.y) || (!s.car && ahead(s.carAt[0], s.carAt[1]));
     t.speed += ((stop ? 0 : 15) - t.speed) * Math.min(1, dt * (stop ? 4 : 0.7));
+    const heading = Math.atan2(dx * t.way, -dz * t.way);
+    if (t.speed > 0 && trafficHitsHero(t.car, px, pz, heading, t.speed * dt, t.speed)) t.speed = 0;
     t.at += t.speed * t.way * dt;
     if (t.at < 12 || t.at > t.total - 12) {
       t.way *= -1;
