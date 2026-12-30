@@ -464,6 +464,7 @@ function drawIsland() {
   if (start) icon(start, "#1d9c62", "!", 13);
   for (const cop of cops) if (cop.on) icon([cop.x, cop.z], Math.floor(clock * 5) % 2 ? "#2f6bff" : "#e0323c", "", 8);
   if (!s.car) icon(s.carAt, "#d8303a", "A", 9);
+  craftMarks((x, z, r, tone, sign) => icon([x, z], tone, sign, r));
   const list = atlas(), big = list.filter((p) => p.place !== undefined);
   for (const p of big) {
     icon(p.at, p.tone, p.sign);
@@ -636,6 +637,10 @@ function placeCard(p, x, y, w, H) {
   wrapped(p.note, x, y + 254, w, 16);
   const here = finder.goal === p && (waypoint || drive) && directions();
   y += 292;
+  if (craft && finder.goal === p && waypoint) {
+    mapButton(x, y, w, 42, "Eemalda sihtkoht", () => { waypoint = finder.goal = null; });
+    return;
+  }
   if (!here) {
     mapButton(x, y, w, 42, "Juhised", () => routeTo(p), { tone: sheetTone.blue, color: "#fff" });
     return;
@@ -708,7 +713,7 @@ function overview(x, y, w, H) {
   });
   y += rows.length * 29 + 14;
   box(x, y, w, 1, sheetTone.line);
-  if (H - y > 230) ["Klõps   vali koht või märgi siht", "Rull   suumi, lohista", "R   sõida ise sihini"].forEach((t, i) => txt(t, x, y + 26 + i * 25, 15, sheetTone.soft, "left", 500));
+  if (H - y > 230) ["Klõps   vali koht või märgi siht", "Rull   suumi, lohista", craft ? "M   tagasi juhtima" : "R   sõida ise sihini"].forEach((t, i) => txt(t, x, y + 26 + i * 25, 15, sheetTone.soft, "left", 500));
   mapButton(x, H - 106, w, 38, reset ? "Kindel? Klõpsa veel kord" : "Uus mäng", () => {
     if (reset) {
       reset = false;

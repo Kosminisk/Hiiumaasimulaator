@@ -1990,7 +1990,7 @@ function collect() {
 }
 let boost = 0;
 function navigate() {
-  if (race || s.jail) return;
+  if (race || s.jail || craft) return;
   const mark = renderer && wayGoal();
   if (mark) {
     go(...mark);
@@ -2019,6 +2019,7 @@ function navigate() {
 function toggleMap() {
   if (!renderer || race) return;
   mapOpen = !mapOpen;
+  if (mapOpen) quiet();
   grab = null;
   ride.side = ride.spin = steerNow = 0;
   velocity = 0;
@@ -3895,6 +3896,7 @@ function makeTrees() {
       );
       if (
         near < 19 ||
+        (Math.abs(x - runway[0]) < runway[2] + 10 && Math.abs(z - runway[1]) < runway[3] + 3) ||
         paved(x, z) ||
         clearing(x, z) ||
         obstacles.some(
@@ -8798,7 +8800,13 @@ function busted() {
   route = [];
   showOfficer(patrol);
   say("Kinni peetud! Trahv " + fine + " €  •  Sul on " + s.money + " €");
-  if (level > 1 && !drive) sendToJail(level);
+  if (level > 1 && !drive && !errand) {
+    if (craft) {
+      if (craft.obj) sendHome(craft);
+      landHero(...craft.home);
+    }
+    sendToJail(level);
+  }
   save();
 }
 function updatePolice(dt) {
@@ -8977,7 +8985,8 @@ function nextStep() {
     const [x, z] = spotOf(step.to);
     for (let i = 0, tries = 0; i < step.bottles && tries < 500; tries++) {
       const a = Math.random() * 2 * pi, r = 5 + Math.random() * 32, u = x + cos(a) * r, v = z + sin(a) * r;
-      if (!inside(u, v) || blocked(u, v) || sample(shoreGap, u, v) < 5) continue;
+      // A narrow strip behind a coastal building can be dry but cut off from the path grid.
+      if (!inside(u, v) || blocked(u, v) || sample(shoreGap, u, v) < 5 || !routePart([u, v], [x, z], false)) continue;
       bottles[i].position.set(u, ground(u, v), v);
       bottles[i++].visible = true;
     }
@@ -9086,7 +9095,7 @@ function updateMissions(dt) {
   bottles.forEach((b) => {
     if (!b.visible) return;
     b.rotation.y = clock * 2;
-    if (dist(b.position.x, b.position.z) < 2.4) {
+    if (!craft?.air && craft?.kind !== "chute" && dist(b.position.x, b.position.z) < 2.4) {
       b.visible = false;
       bell();
     }
@@ -9135,6 +9144,8 @@ function wayGoal() {
   return waypoint;
 }
 function updateGps() {
+  // Craft use the heading marker. A road route is only useful after disembarking.
+  if (craft) return;
   if (waypoint && !drive && dist(...waypoint) < 2) waypoint = null;
   const goal = wayGoal();
   if (!goal || route.length) {
@@ -9780,7 +9791,7 @@ function updateGadgets(dt) {
     if (!prop.visible) continue;
     prop.rotation.y = clock * 1.4;
     prop.position.y = ground(x, z) + 1 + sin(clock * 2) * 0.08;
-    if (dist(x, z) < 2.4 && !race) {
+    if (dist(x, z) < 2.4 && !race && !craft?.air && craft?.kind !== "chute") {
       s.arms.push(kind);
       if (kind === "potato") s.ammo += 6;
       banner = { top: name, low: "I võtab välja, Z laseb", until: clock + 5 };
@@ -11136,7 +11147,7 @@ function taskLines() {
     const step = drive.steps[drive.step];
     const title = drive.kind === "story" ? (s.story + 1) + "/" + storyDrives.length + "  •  " + drive.title : drive.title;
     let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
-    if (craft && !inMissionVehicle(step)) hint = "G   Välju kõigepealt";
+    if (craft) hint = craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
     else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
     else if (!inMissionVehicle(step)) {
       if (step.foot) hint = "G   Astu maha ja jätka jalgsi";
@@ -11145,7 +11156,7 @@ function taskLines() {
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
       else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : "Hoia E   •   " + Math.ceil(step.work - drive.work) + " s";
-    if (step.speed && s.foot) hint = "B   Võta ratas, hoia Shift ja W";
+    if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
     if (step.fish && drive.work) hint = drive.work > step.work * .7 ? "Näkkab!   •   Hoia E, keri sisse" : "Õng on vees   •   Hoia E";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
     const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : "";
@@ -11195,7 +11206,7 @@ function hud() {
       shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
-    shade(classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
+    shade(craft ? "P  telefon    M  kaart    Tab  klahvid" : classicMode ? "P  telefon    V  tegevused    J  päevik    Tab  klahvid" : "O  rolleripood    P  telefon    M  kaart    Tab  klahvid", W - 30, stars ? 132 : 90, 16, ui.soft, "right");
     shade(islandTime(), W - 30, stars ? 158 : 116, 17, ui.cream, "right");
     if (!classicMode) roadside.hud(W,H);
   }
@@ -11249,7 +11260,9 @@ function hud() {
   if (clock < until || clock < boost) {
     // Subtitles.
     const words = clock < until ? message : "Kiirendus  " + Math.ceil(boost - clock) + " s";
-    shade(words, W / 2, H - 46, 25, ui.cream, "center", 700);
+    ctx.font = "700 25px Arial";
+    const scale = craft ? Math.min(1, (W - 2 * (mini.x + mini.w + 12)) / ctx.measureText(words).width) : 1;
+    shade(words, W / 2, H - (craft ? 56 : 46), 25 * scale, ui.cream, "center", 700);
   }
   if (banner && clock < banner.until) {
     const t = Math.min(1, (banner.until - clock) * 1.5);
@@ -11799,6 +11812,7 @@ function drawIsland() {
   if (start) icon(start, "#1d9c62", "!", 13);
   for (const cop of cops) if (cop.on) icon([cop.x, cop.z], Math.floor(clock * 5) % 2 ? "#2f6bff" : "#e0323c", "", 8);
   if (!s.car) icon(s.carAt, "#d8303a", "A", 9);
+  craftMarks((x, z, r, tone, sign) => icon([x, z], tone, sign, r));
   const list = atlas(), big = list.filter((p) => p.place !== undefined);
   for (const p of big) {
     icon(p.at, p.tone, p.sign);
@@ -11971,6 +11985,10 @@ function placeCard(p, x, y, w, H) {
   wrapped(p.note, x, y + 254, w, 16);
   const here = finder.goal === p && (waypoint || drive) && directions();
   y += 292;
+  if (craft && finder.goal === p && waypoint) {
+    mapButton(x, y, w, 42, "Eemalda sihtkoht", () => { waypoint = finder.goal = null; });
+    return;
+  }
   if (!here) {
     mapButton(x, y, w, 42, "Juhised", () => routeTo(p), { tone: sheetTone.blue, color: "#fff" });
     return;
@@ -12043,7 +12061,7 @@ function overview(x, y, w, H) {
   });
   y += rows.length * 29 + 14;
   box(x, y, w, 1, sheetTone.line);
-  if (H - y > 230) ["Klõps   vali koht või märgi siht", "Rull   suumi, lohista", "R   sõida ise sihini"].forEach((t, i) => txt(t, x, y + 26 + i * 25, 15, sheetTone.soft, "left", 500));
+  if (H - y > 230) ["Klõps   vali koht või märgi siht", "Rull   suumi, lohista", craft ? "M   tagasi juhtima" : "R   sõida ise sihini"].forEach((t, i) => txt(t, x, y + 26 + i * 25, 15, sheetTone.soft, "left", 500));
   mapButton(x, H - 106, w, 38, reset ? "Kindel? Klõpsa veel kord" : "Uus mäng", () => {
     if (reset) {
       reset = false;
@@ -12333,6 +12351,7 @@ function nearCraft() {
 }
 function boardCraft(one) {
   craft = one;
+  gps = null;
   craft.home = [s.x, s.y];
   if (one.wall) one.wall[0] = -9999;
   route = [];
@@ -12346,6 +12365,7 @@ function boardCraft(one) {
 function landHero(x, z) {
   // Back on foot. Always on dry, open ground.
   craft = null;
+  route = [];
   [s.x, s.y] = [x, z];
   s.foot = true;
   velocity = 0;
@@ -12371,7 +12391,7 @@ function leaveCraft() {
   if (Math.abs(craft.speed) > 3) return say("Enne peatu, siis saad välja.");
   // Its own wall comes back first, so that you step out beside it.
   if (craft.wall) [craft.wall[0], craft.wall[1]] = [craft.x, craft.z];
-  const spot = footing(craft.x, craft.z, craft.kind === "boat" ? 11 : 7);
+  const spot = footing(craft.x, craft.z, craft.reach);
   if (!spot && craft.wall) craft.wall[0] = -9999;
   if (!spot) return say("Siin pole kohta, kuhu astuda. Sõida kaldale lähemale.");
   const one = craft;
@@ -12380,7 +12400,7 @@ function leaveCraft() {
   landHero(...spot);
 }
 function jumpOut() {
-  if (craft.alt - ground(craft.x, craft.z) < 28) return say("Liiga madal hüppeks. Tõuse kõrgemale.");
+  if (craft.alt - Math.max(SEA, ground(craft.x, craft.z)) < 28) return say("Liiga madal hüppeks. Tõuse kõrgemale.");
   const one = craft, { x, z, alt, heading, speed } = one;
   if (errand) endErrand("Töö jäi pooleli");
   sendHome(one);
@@ -12500,12 +12520,12 @@ function sailBoat(turn, dt) {
   else { c.speed *= -0.25; c.slip = 0; }
 }
 let ferryList = null;
+function insideFerry(a, b, t) {
+  return Math.abs(a * cos(t) - b * sin(t)) < 4.6 && Math.abs(a * sin(t) + b * cos(t)) < 13;
+}
 function ferryAt(x, z) {
   ferryList ??= scene.children.filter((o) => o.name === "Parvlaev");
-  return ferryList.some((o) => {
-    const a = x - o.position.x, b = z - o.position.z, t = o.rotation.y;
-    return Math.abs(a * cos(t) - b * sin(t)) < 4.6 && Math.abs(a * sin(t) + b * cos(t)) < 13;
-  });
+  return ferryList.some((o) => insideFerry(x - o.position.x, z - o.position.z, o.rotation.y));
 }
 function glide(turn, dt) {
   const c = craft, floor = Math.max(SEA, ground(c.x, c.z)), over = c.alt - floor;
@@ -12593,7 +12613,7 @@ function updateErrand(dt) {
           errand.earned += pay;
           errand.step++;
           bell();
-          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale, lähene merelt" : ""));
+          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
         } else say("Pakk maandus " + Math.round(miss) + " m kaugusel. Proovi uuesti.");
       }
       f.obj.position.set(f.x, f.y, f.z);
@@ -12602,10 +12622,8 @@ function updateErrand(dt) {
     if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(12, "Õhupost toodud");
     return;
   }
-  let open = 0;
   errand.stops.forEach((one, i) => {
     if (one.hold >= 1.6) return;
-    open++;
     nets[i].position.y = SEA + sin(clock * 1.7 + i) * 0.09;
     nets[i].rotation.z = sin(clock * 1.3 + i * 2) * 0.09;
     if (dist(...one.at) > 6.5 || Math.abs(craft.speed) > 5) return;
@@ -12616,9 +12634,9 @@ function updateErrand(dt) {
     errand.step++;
     nets[i].visible = false;
     bell();
-    say("Võrgus " + fish + " kala" + (open === 1 ? "  •  Vii saak sadamasse" : ""));
+    say("Võrgus " + fish + " kala" + (errand.step === errand.stops.length ? "  •  Vii saak sadamasse" : ""));
   });
-  if (!open && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
+  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
 }
 function finishErrand(pay, top) {
   s.money += pay;
@@ -12748,7 +12766,7 @@ function craftKey(k, e) {
   }
   if (mapOpen) return false;
   if (k === " " || k.startsWith("arrow")) e.preventDefault();
-  if (phone && "1234".includes(k)) return false;
+  if (phone && phoneApps().some(([key]) => key === k)) return false;
   if (["w", "a", "s", "d", "shift", " ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
     keys[k] = true;
     return true;
@@ -12776,12 +12794,18 @@ function craftRows() {
     return rows;
   }
   if (!errand && Math.abs(c.speed) < 4) rows.push(["E", "Otsi võrke merelt"]);
-  if (Math.abs(c.speed) < 3) rows.push(["G", "Astu kaldale"]);
+  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["G", "Astu kaldale"]);
   if (help) rows.push(["W", "Sõida   •   Shift täiskäik   •   S tagasi"]);
   return rows;
 }
 function craftLines() {
-  if (!craft || !errand) return null;
+  if (!craft) return null;
+  if (!errand) {
+    if (drive) return null;
+    if (craft.kind === "chute") return ["Langevari", craft.open ? "Leia maandumiskoht" : "Vabalangemine", craft.open ? "A D   Pööra" : "Tühik   Ava langevari"];
+    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "G   Hüppa vähemalt 28 m kõrguselt"];
+    return [craft.name, waypoint ? "Järgi suunamärki" : craft.kind === "boat" ? "Kalavõrgud" : "Õhupost", "Peatu ja vajuta E, et tööd alustada"];
+  }
   if (errand.kind === "mail") return ["Õhupost  " + Math.min(3, errand.step + 1) + " / 3", errand.step < 3 ? "Vii pakk: " + errand.stops[errand.step].name : "Maandu Kärdla lennurajale", "X   Katkesta"];
   const left = errand.stops.filter((one) => one.hold < 1.6).length;
   return ["Võrgud  •  " + errand.fish + " kala", left ? "Too välja veel " + left + (left > 1 ? " võrku" : " võrk") : "Vii saak sadamasse", "X   Katkesta"];
@@ -12791,7 +12815,10 @@ function craftMarks(mark) {
   if (!craft || !errand) return;
   if (errand.kind === "mail") errand.stops.forEach((one, i) => i >= errand.step && mark(...one.at, i === errand.step ? 10 : 6, ui.gold, i === errand.step ? "★" : ""));
   else for (const one of errand.stops) if (one.hold < 1.6) mark(...one.at, 7, "#e2562a", "");
-  if (errandGoal() === errand.from) mark(...errand.from, 10, ui.gold, "★");
+  if (errand.step === errand.stops.length) {
+    const [x, z] = errandGoal();
+    mark(x, z, 10, ui.gold, "★");
+  }
 }
 function drawCraft(W, H) {
   if (!craft) return;
@@ -15375,7 +15402,7 @@ function setupTraffic() {
       }
     }
     compact(obj);
-    ferries.push({ obj, x, z, dx, dz });
+    ferries.push({ obj, x, z, dx, dz, phase: 0 });
   }
   ferry(1069, 468, 17, 30);
   ferry(598, 858, 41, -2);
@@ -15414,12 +15441,19 @@ function setupTraffic() {
       obj.rotation.y +=
         Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
     }
-    for (const { obj, x, z, dx, dz } of ferries) {
-      const wave = sin(time * 0.084);
+    for (const ship of ferries) {
+      const { obj, x, z, dx, dz, phase } = ship;
+      const next = phase + dt * 0.084, wave = sin(next), t = obj.rotation.y;
+      // Use the same clearance as ferryAt. A double-ended ferry can reverse
+      // early without pushing a stopped boat or waiting for it to leave.
+      const occupied = crafts.some((boat) => boat.kind === "boat" &&
+        insideFerry(boat.x - (x + dx * wave), boat.z - (z + dz * wave), t));
+      ship.phase = occupied ? pi - phase : next;
+      const travel = occupied ? sin(phase) : wave;
       obj.position.set(
-        x + dx * wave,
+        x + dx * travel,
         SEA + 0.05 + sin(time * 1.4) * 0.06,
-        z + dz * wave,
+        z + dz * travel,
       );
       obj.rotation.z = 0.014 * sin(time * 1.1);
       obj.visible = dist(obj.position.x, obj.position.z) < (lite ? 135 : 240);

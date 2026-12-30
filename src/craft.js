@@ -276,6 +276,7 @@ function nearCraft() {
 }
 function boardCraft(one) {
   craft = one;
+  gps = null;
   craft.home = [s.x, s.y];
   if (one.wall) one.wall[0] = -9999;
   route = [];
@@ -289,6 +290,7 @@ function boardCraft(one) {
 function landHero(x, z) {
   // Back on foot. Always on dry, open ground.
   craft = null;
+  route = [];
   [s.x, s.y] = [x, z];
   s.foot = true;
   velocity = 0;
@@ -314,7 +316,7 @@ function leaveCraft() {
   if (Math.abs(craft.speed) > 3) return say("Enne peatu, siis saad välja.");
   // Its own wall comes back first, so that you step out beside it.
   if (craft.wall) [craft.wall[0], craft.wall[1]] = [craft.x, craft.z];
-  const spot = footing(craft.x, craft.z, craft.kind === "boat" ? 11 : 7);
+  const spot = footing(craft.x, craft.z, craft.reach);
   if (!spot && craft.wall) craft.wall[0] = -9999;
   if (!spot) return say("Siin pole kohta, kuhu astuda. Sõida kaldale lähemale.");
   const one = craft;
@@ -323,7 +325,7 @@ function leaveCraft() {
   landHero(...spot);
 }
 function jumpOut() {
-  if (craft.alt - ground(craft.x, craft.z) < 28) return say("Liiga madal hüppeks. Tõuse kõrgemale.");
+  if (craft.alt - Math.max(SEA, ground(craft.x, craft.z)) < 28) return say("Liiga madal hüppeks. Tõuse kõrgemale.");
   const one = craft, { x, z, alt, heading, speed } = one;
   if (errand) endErrand("Töö jäi pooleli");
   sendHome(one);
@@ -443,12 +445,12 @@ function sailBoat(turn, dt) {
   else { c.speed *= -0.25; c.slip = 0; }
 }
 let ferryList = null;
+function insideFerry(a, b, t) {
+  return Math.abs(a * cos(t) - b * sin(t)) < 4.6 && Math.abs(a * sin(t) + b * cos(t)) < 13;
+}
 function ferryAt(x, z) {
   ferryList ??= scene.children.filter((o) => o.name === "Parvlaev");
-  return ferryList.some((o) => {
-    const a = x - o.position.x, b = z - o.position.z, t = o.rotation.y;
-    return Math.abs(a * cos(t) - b * sin(t)) < 4.6 && Math.abs(a * sin(t) + b * cos(t)) < 13;
-  });
+  return ferryList.some((o) => insideFerry(x - o.position.x, z - o.position.z, o.rotation.y));
 }
 function glide(turn, dt) {
   const c = craft, floor = Math.max(SEA, ground(c.x, c.z)), over = c.alt - floor;
@@ -536,7 +538,7 @@ function updateErrand(dt) {
           errand.earned += pay;
           errand.step++;
           bell();
-          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale, lähene merelt" : ""));
+          say((pay > 9 ? "Täpselt rõngasse" : "Pakk on kohal") + ", " + goal.name + "  •  +" + pay + " €" + (errand.step === 3 ? "  •  Tagasi rajale" : ""));
         } else say("Pakk maandus " + Math.round(miss) + " m kaugusel. Proovi uuesti.");
       }
       f.obj.position.set(f.x, f.y, f.z);
@@ -545,10 +547,8 @@ function updateErrand(dt) {
     if (errand.step === 3 && !craft.air && craft.speed < 4 && Math.abs(craft.x - runway[0]) < runway[2] + 6 && Math.abs(craft.z - runway[1]) < 10) finishErrand(12, "Õhupost toodud");
     return;
   }
-  let open = 0;
   errand.stops.forEach((one, i) => {
     if (one.hold >= 1.6) return;
-    open++;
     nets[i].position.y = SEA + sin(clock * 1.7 + i) * 0.09;
     nets[i].rotation.z = sin(clock * 1.3 + i * 2) * 0.09;
     if (dist(...one.at) > 6.5 || Math.abs(craft.speed) > 5) return;
@@ -559,9 +559,9 @@ function updateErrand(dt) {
     errand.step++;
     nets[i].visible = false;
     bell();
-    say("Võrgus " + fish + " kala" + (open === 1 ? "  •  Vii saak sadamasse" : ""));
+    say("Võrgus " + fish + " kala" + (errand.step === errand.stops.length ? "  •  Vii saak sadamasse" : ""));
   });
-  if (!open && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
+  if (errand.step === errand.stops.length && dist(...errand.from) < 12 && Math.abs(craft.speed) < 4) finishErrand(8 + errand.fish, "Saak maale toodud");
 }
 function finishErrand(pay, top) {
   s.money += pay;
@@ -691,7 +691,7 @@ function craftKey(k, e) {
   }
   if (mapOpen) return false;
   if (k === " " || k.startsWith("arrow")) e.preventDefault();
-  if (phone && "1234".includes(k)) return false;
+  if (phone && phoneApps().some(([key]) => key === k)) return false;
   if (["w", "a", "s", "d", "shift", " ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
     keys[k] = true;
     return true;
@@ -719,12 +719,18 @@ function craftRows() {
     return rows;
   }
   if (!errand && Math.abs(c.speed) < 4) rows.push(["E", "Otsi võrke merelt"]);
-  if (Math.abs(c.speed) < 3) rows.push(["G", "Astu kaldale"]);
+  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["G", "Astu kaldale"]);
   if (help) rows.push(["W", "Sõida   •   Shift täiskäik   •   S tagasi"]);
   return rows;
 }
 function craftLines() {
-  if (!craft || !errand) return null;
+  if (!craft) return null;
+  if (!errand) {
+    if (drive) return null;
+    if (craft.kind === "chute") return ["Langevari", craft.open ? "Leia maandumiskoht" : "Vabalangemine", craft.open ? "A D   Pööra" : "Tühik   Ava langevari"];
+    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "G   Hüppa vähemalt 28 m kõrguselt"];
+    return [craft.name, waypoint ? "Järgi suunamärki" : craft.kind === "boat" ? "Kalavõrgud" : "Õhupost", "Peatu ja vajuta E, et tööd alustada"];
+  }
   if (errand.kind === "mail") return ["Õhupost  " + Math.min(3, errand.step + 1) + " / 3", errand.step < 3 ? "Vii pakk: " + errand.stops[errand.step].name : "Maandu Kärdla lennurajale", "X   Katkesta"];
   const left = errand.stops.filter((one) => one.hold < 1.6).length;
   return ["Võrgud  •  " + errand.fish + " kala", left ? "Too välja veel " + left + (left > 1 ? " võrku" : " võrk") : "Vii saak sadamasse", "X   Katkesta"];
@@ -734,7 +740,10 @@ function craftMarks(mark) {
   if (!craft || !errand) return;
   if (errand.kind === "mail") errand.stops.forEach((one, i) => i >= errand.step && mark(...one.at, i === errand.step ? 10 : 6, ui.gold, i === errand.step ? "★" : ""));
   else for (const one of errand.stops) if (one.hold < 1.6) mark(...one.at, 7, "#e2562a", "");
-  if (errandGoal() === errand.from) mark(...errand.from, 10, ui.gold, "★");
+  if (errand.step === errand.stops.length) {
+    const [x, z] = errandGoal();
+    mark(x, z, 10, ui.gold, "★");
+  }
 }
 function drawCraft(W, H) {
   if (!craft) return;
