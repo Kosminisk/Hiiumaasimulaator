@@ -1497,6 +1497,7 @@
       }
     }
     window.onkeydown = (e) => {
+      if (workPanel) return;
       let k = e.key.toLowerCase();
       if (book.open) {
         if (k === "j" && !e.repeat) leaveBook();
@@ -1576,8 +1577,8 @@
       if (k === "h") bell();
       if (k === "x") route = [];
 
-      if (k === "e" && atWork()) return;
-      if (k === "e" && roadside.near()) return;
+      if (k === "e" && atWork()) return startWork();
+      if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
@@ -1649,7 +1650,7 @@
     applyHelmet();
     let last = 0;
     function frame(ms) {
-      if (optionsPanel.open) { requestAnimationFrame(frame); return; }
+      if (optionsPanel.open || workPanel) { requestAnimationFrame(frame); return; }
       clock = Math.max(last, (ms - pausedMillis) / 1000);
       const dt = Math.min(0.1, clock - last);
       last = clock;

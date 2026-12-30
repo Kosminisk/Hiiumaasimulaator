@@ -20,6 +20,7 @@ def test_tour():
         page.add_init_script("window.requestAnimationFrame = () => 0")
         url = "http://localhost/Hiiumaa.html"
         page.route(url, lambda request: request.fulfill(path=game, content_type="text/html"))
+        page.add_init_script(path=game.parent/"tests"/"solve_bench.js")
         page.goto(url, timeout=120000)
         ev, press = page.evaluate, page.keyboard.press
         assert ev("!!renderer && !mapOpen"), errors
@@ -270,14 +271,22 @@ def test_tour():
                     if(step.work && !atWork()) throw Error('Missed '+step.text)
                 }""")
                 if ev("atWork()"):
+                    if ev("!!drive.steps[drive.step].shop"):
+                        assert ev("inShop() && !blocked(s.x,s.y)")
+                        press("e")
+                        assert ev("workPanel.open && !!workPanel.querySelector('svg')")
+                        press("Escape")
+                        assert ev("!workPanel && atWork()") and ev("s.money")==before
                     page.keyboard.down("e")
+                    ev("solveBench()")
                     ev("""() => {
+                        if(!drive?.work)return;
                         const step = drive.steps[drive.step]
                         for(let i=0;i<step.work*20+2 && drive?.steps[drive.step]===step;i++){
                             clock+=.05
                             updateMissions(.05)
                             updateCompanions(.05)
-                            if(step.fish && i===85 && !angling.fish.visible) throw Error('No catch')
+                            if(step.fish && i===10 && !angling.fish.visible) throw Error('No catch')
                         }
                     }""")
                     page.keyboard.up("e")

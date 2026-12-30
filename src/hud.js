@@ -87,16 +87,16 @@ function taskLines() {
       else if (s.car || s.scooter) hint = "G   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
       else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
-    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : "Hoia E   •   " + Math.ceil(step.work - drive.work) + " s";
+    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : "E   Alusta tegevust";
     if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
-    if (step.fish && drive.work) hint = drive.work > step.work * .7 ? "Näkkab!   •   Hoia E, keri sisse" : "Õng on vees   •   Hoia E";
+    if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
     const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : "";
     return [title + status, step.text, hint];
   }
   if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
-  if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   Hoia E, et parandada"];
+  if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   E   Paranda mootor"];
   if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
   if (!classicMode && giverSpot()) return ["Järgmine lugu",storyDrives[s.story].title,"P → 1   Märgi algus kaardile"];
   return null;

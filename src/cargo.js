@@ -138,7 +138,8 @@ const updateStoryProps = (() => {
     return group;
   }
   return function updateStoryProps(){
-    const kind = !intro && drive?.steps[drive.step]?.prop;
+    const step = drive?.steps[drive.step];
+    const kind = !intro && !step?.shop && step?.prop;
     const target = kind && driveTarget();
     if (!target || dist(...target)>110) {
       if(active)active.visible=false;
@@ -152,13 +153,14 @@ const updateStoryProps = (() => {
       if(!obj)return;
       lastX=x;lastZ=z;
       // Try both sides of the goal before the diagonals at the shore.
-      for(const angle of [-pi/2,0,pi,pi/2,pi/4,-pi/4,3*pi/4,-3*pi/4]){
-        const a=x+2*cos(angle),b=z+2*sin(angle);
+      for(const radius of [2,3.5,5]) for(const angle of [-pi/2,0,pi,pi/2,pi/4,-pi/4,3*pi/4,-3*pi/4]){
+        const a=x+radius*cos(angle),b=z+radius*sin(angle);
+        if ((kind==="terminal" || kind==="cafe") && offRoad(a,b)<4.5) continue;
         if(!inside(a,b)||blocked(a,b))continue;
         obj.position.set(a,ground(a,b)+(offRoad(a,b)<3.5 ? .09 : .015),b);
         obj.rotation.y=Math.atan2(s.x-a,s.y-b);
         obj.visible=true;
-        break;
+        return;
       }
     }
   };

@@ -585,7 +585,7 @@ function startStory() {
 }
 function atWork() {
   const step = drive?.steps[drive.step];
-  return !!step?.work && dist(...spotOf(step.to)) < 6;
+  return !!step?.work && (!step.shop || inShop()) && dist(...spotOf(step.to)) < 6;
 }
 function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
@@ -646,10 +646,10 @@ function updateMissions(dt) {
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else if (step.work) {
-    const ready = atWork() && (!step.full || drive.charge >= 100) && inMissionVehicle(step) && !route.length && Math.abs(velocity) < 1;
-    drive.work = ready && keys.e && !phone ? drive.work + dt : 0;
-    if (step.fish && drive.work) yaw = pi/2;
-    done = drive.work >= step.work;
+    if (step.fish && drive.work) {
+      drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+      done = drive.work >= step.work;
+    }
   } else {
     const speed = route.length ? routeSpeed() : Math.abs(velocity);
     done = dist(...goal) < (step.stop ? 9 : 11) && inMissionVehicle(step) &&

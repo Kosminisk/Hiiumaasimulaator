@@ -1,6 +1,6 @@
 # Hiiumaa simulaator 3D
 
-**Arendaja prooviversioon.** Katseta graafikat, ilma, seadeid, lende, paate, uut kõndi, jalakäijate animatsioone ning kokkupõrkeid koos. Ametliku mängu leiad [põhiharust](https://github.com/Kosminisk/Hiiumaasimulaator/tree/main).
+**Arendaja prooviversioon.** Katseta graafikat, ilma, seadeid, lende, paate, uut kõndi, jalakäijate animatsioone ja kokkupõrkeid koos Selveri kassa ning interaktiivsete töödega. Ametliku mängu leiad [põhiharust](https://github.com/Kosminisk/Hiiumaasimulaator/tree/main).
 
 Avasta Hiiumaad ratta, hobuse või autoga. Alusta Kärdla Selveri juurest, päästa poe külmikud ja proovi Heltermaa sprinti. Autoga saad hüpata ka teeäärsetelt rampidelt.
 
@@ -20,9 +20,9 @@ Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mängu
 
 **27 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Varem läbitud lood jäävad alles.
 
-**Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja hoia tegevuse ajal **E** all.
+**Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.
 
-**F1** vahetab vaadet. Esimeses isikus saad ringi vaadata hiire paremat nuppu all hoides ja lohistades. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
+Jalgsi kolmanda isiku vaates liigud kaamera suhtes. **A** ja **D** viivad külgedele ning **S** kaamera poole. **F1** vahetab vaadet. Esimeses isikus saad ringi vaadata hiire paremat nuppu all hoides ja lohistades. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
 
 **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 

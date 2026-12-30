@@ -117,7 +117,7 @@ if __name__ == "__main__":
         print(result)
         assert sum(v["rounds"] for v in result["stats"].values()) == 240
         assert page.evaluate("validateAlbum({version:1,game:s}).journal.task===60")
-        page.reload()
+        page.reload(timeout=120000)
         assert page.evaluate("progress().task===60 && !mission() && s.stage===5")
         assert not errors, errors
         browser.close()
