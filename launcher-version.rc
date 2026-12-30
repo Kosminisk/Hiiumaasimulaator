@@ -1,0 +1,33 @@
+// Keep both forms in sync with the upcoming release tag.
+#define HIU_VERSION_NUM 1,1,0,0
+#define HIU_VERSION_TEXT "1.1.0"
+
+LANGUAGE 0x25, 0x01 // Estonian (Estonia).
+
+1 VERSIONINFO
+FILEVERSION HIU_VERSION_NUM
+PRODUCTVERSION HIU_VERSION_NUM
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0
+FILEOS 0x00040004L
+FILETYPE 1
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "042504B0"
+        BEGIN
+            VALUE "CompanyName", "Hiiumaa simulaatori arendajad"
+            VALUE "FileDescription", "Hiiumaa simulaator 3D"
+            VALUE "FileVersion", HIU_VERSION_TEXT
+            VALUE "InternalName", "Hiiumaa"
+            VALUE "OriginalFilename", "Hiiumaa.exe"
+            VALUE "ProductName", "Hiiumaa simulaator 3D"
+            VALUE "ProductVersion", HIU_VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0425, 1200
+    END
+END
