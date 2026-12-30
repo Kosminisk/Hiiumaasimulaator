@@ -100,7 +100,7 @@ simulation = r"""
 """.replace("STEERING", steering)
 
 if __name__ == "__main__":
-    html = Path(__file__).with_name("Hiiumaa.html").read_text(encoding="utf-8")
+    html = (Path(__file__).resolve().parents[1] / "Hiiumaa.html").read_text(encoding="utf-8")
     marker = "function tick(stamp)"
     assert html.count(marker) == 1
     with sync_playwright() as pw:

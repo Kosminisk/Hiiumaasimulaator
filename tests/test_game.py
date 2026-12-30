@@ -11,7 +11,7 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
-root = os.path.dirname(os.path.abspath(__file__))
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=root))
 threading.Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
