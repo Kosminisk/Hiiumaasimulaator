@@ -400,7 +400,9 @@ function flyPlane(turn, dt) {
   c.air += dt;
   const slow = Math.max(0, c.lift - c.speed);
   c.speed += (12 + c.throttle * (c.top - 12) - c.pitch * 15 - c.speed) * Math.min(1, dt * 0.55);
-  c.pitch += (up * 0.42 - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
+  // With full throttle and no other key it still climbs clear of the ground.
+  const lift = !up && c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : 0;
+  c.pitch += (up * 0.42 + lift - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
   c.roll += (turn * 0.85 - c.roll) * Math.min(1, dt * 2.6);
   c.heading += sin(c.roll) * dt * 1.05;
   c.vy += (sin(c.pitch) * c.speed - slow * 1.5 - (c.throttle < 0.05 ? 1.6 : 0) - c.vy) * Math.min(1, dt * 3);

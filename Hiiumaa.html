@@ -280,7 +280,7 @@ const { worldAt, widen, widePath, mapDistance } = (() => {
     [808, 246, 16], [829, 246, 17], [850, 246, 14], [840, 260, 16], // Airport
     [570, 300, 36], [775, 553, 32], [210, 391, 34], [626, 99, 32], [602, 787, 32], [985, 490, 30], [81, 350, 30], [500, 420, 26],
     [474, 280, 24], [462, 262, 17], [485, 321, 16], [512, 318, 22], [522, 330, 14], [392, 364, 24], [320, 365, 17],
-    [98, 384, 22], [105, 371, 10], [676, 120, 28], [872, 330, 24], [934, 384, 24], [948, 474, 26], [927, 447, 26], [912, 451, 17], [960, 494, 16],
+    [98, 384, 22], [105, 371, 10], [676, 120, 28], [872, 330, 24], [934, 384, 24], [948, 474, 26], [927, 447, 26], [912, 451, 17], [960, 494, 16], [975, 521, 14], // Heltermaa with its shore
     [1034, 530, 24], [842, 526, 24], [858, 532, 14], [826, 630, 24], [850, 628, 16], [790, 645, 30],
     [690, 690, 24], [622, 752, 24], [566, 770, 16], [585, 760, 10], [512, 668, 24], [516, 612, 24], [648, 500, 24], [676, 540, 24],
     [722, 336, 24], [812, 384, 44], [452, 470, 18], [600, 135, 16], [640, 122, 10], [735, 580, 16], [812, 411, 10],
@@ -4202,6 +4202,8 @@ function makeHeights() {
         smooth(0.47, 0.56, fbm(x / 74 + 40, z / 74 + 11, 4)) *
         smooth(6, 20, c) *
         smooth(17, 42, near);
+      // Planes leave the runway to the east, over open ground.
+      if (x > runway[0] && x < runway[0] + 230) forest[n] *= smooth(14, 24, Math.abs(z - runway[1]));
     }
   }
   for (let k = 0; k < safe.length; k++) {
@@ -5389,6 +5391,7 @@ function makeTrees() {
         (Math.abs(x - runway[0]) < runway[2] + 10 && Math.abs(z - runway[1]) < runway[3] + 3) ||
         paved(x, z) ||
         clearing(x, z) ||
+        (x > runway[0] && x < runway[0] + 230 && Math.abs(z - runway[1]) < 13) ||
         obstacles.some(
           ([a, b, w, d]) => Math.abs(a - x) < w + 3 && Math.abs(b - z) < d + 3,
         )
@@ -16443,7 +16446,9 @@ function flyPlane(turn, dt) {
   c.air += dt;
   const slow = Math.max(0, c.lift - c.speed);
   c.speed += (12 + c.throttle * (c.top - 12) - c.pitch * 15 - c.speed) * Math.min(1, dt * 0.55);
-  c.pitch += (up * 0.42 - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
+  // With full throttle and no other key it still climbs clear of the ground.
+  const lift = !up && c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : 0;
+  c.pitch += (up * 0.42 + lift - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
   c.roll += (turn * 0.85 - c.roll) * Math.min(1, dt * 2.6);
   c.heading += sin(c.roll) * dt * 1.05;
   c.vy += (sin(c.pitch) * c.speed - slow * 1.5 - (c.throttle < 0.05 ? 1.6 : 0) - c.vy) * Math.min(1, dt * 3);
@@ -19672,6 +19677,7 @@ function validateAlbum(data) {
   const { stage, power, ride, distance, seen, gems } = g;
   const { task, round, seconds, finished } = p;
   return {
+    map: 2,
     x,
     y,
     stage,
@@ -19998,8 +20004,9 @@ function setupTraffic() {
     compact(obj);
     ferries.push({ obj, x, z, dx, dz, phase: 0 });
   }
-  ferry(places[7][0] + 84, places[7][1] - 22, 17, 30);
-  ferry(places[6][0] - 4, places[6][1] + 71, 41, -2);
+  // In open water: the bay south of Heltermaa and off the shore of Sõru.
+  ferry(places[7][0] + 30, places[7][1] + 170, 2, 30);
+  ferry(places[6][0] + 35, places[6][1] + 140, 41, -2);
 
   let time = 0;
   trafficTick = function (dt) {

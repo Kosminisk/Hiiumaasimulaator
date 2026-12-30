@@ -17,6 +17,8 @@ check = """() => {
     if (!JSON.parse(localStorage.hiiu1backup)) stop('No backup of the old save')
     save(); const again = readLocalState(localStorage.hiiu1)
     if (!near([again.x, again.y], [s.x, s.y]) || !near(again.carAt, s.carAt)) stop('Moved twice')
+    const restored = readLocalState(JSON.stringify(validateAlbum({version: 1, game: {...s, journal: progress()}})))
+    if (!near([restored.x, restored.y], [s.x, s.y]) || !near(restored.carAt, s.carAt)) stop('A restored backup moved again')
     // Kärdla stays where it was and every place keeps its size.
     if (!near(worldAt(754, 258), [754, 258], 0) || !near(worldAt(829, 246), [829, 246], 0)) stop('Kärdla moved')
     for (const [x, z] of [[210, 391], [985, 490], [602, 787], [81, 350]]) {
@@ -30,6 +32,17 @@ check = """() => {
     for (const story of storyDrives) for (const step of story.steps) if (Array.isArray(step.to)) dry(story.title, ...step.to)
     for (const road of roads) for (const [x, z] of road) if (ground(x, z) < SEA + .05) stop('Wet road', x, z)
     if (tokens.length !== 146) stop('Crystals are numbered along the roads', tokens.length)
+    // Ferries stay on the water all the way, and every harbour has its boat.
+    const ships = scene.children.filter(o => o.name === 'Parvlaev')
+    if (ships.length !== 2 || crafts.filter(c => c.kind === 'boat').length !== 3) stop('Missing ship')
+    for (let n = 0; n < 800; n++) {
+        trafficTick(.1)
+        for (const { position: { x, z }, rotation: { y } } of ships)
+            for (const a of [-3, 0, 3]) for (const b of [-11, 0, 11]) {
+                const u = x + a * cos(y) + b * sin(y), v = z - a * sin(y) + b * cos(y)
+                if (inside(u, v) || ground(u, v) > SEA - .3) stop('Ferry on land', u, v)
+            }
+    }
     // The way across the whole island is found quickly.
     ;[s.x, s.y] = [754, 270]
     let slow = 0

@@ -315,7 +315,7 @@ with sync_playwright() as pw:
                 if(ride.stuck||dist(767.5,250.1)<1.5)throw Error('Stuck against parked car')
                 resetCarMotion();velocity=0
                 // At the two forest houses, even a head-on stop must allow steering away.
-                for(const [x,z] of obstacles.filter(o=>o[2]===3.8&&o[3]===3.2&&Math.hypot(o[0]-places[9][0],o[1]-places[9][1])<60).map(o=>[o[0],o[1]+5.5]).filter(p=>inside(...p)&&!blocked(...p)).slice(0,2)){
+                for(const [x,z] of obstacles.filter(o=>o[2]===3.8&&o[3]===3.2&&Math.hypot(o[0]-places[9][0],o[1]-places[9][1])<60).map(o=>[o[0],o[1]-5.5]).filter(p=>inside(...p)&&!blocked(...p)).slice(0,2)){
                     s.x=x;s.y=z;yaw=Math.PI;keys={w:true}
                     for(let n=0;n<360;n++)update(1/180) // Grass gives little grip, so allow two seconds.
                     if(velocity||blocked(s.x,s.y))throw Error('Wall contact '+x)
@@ -1085,7 +1085,7 @@ with sync_playwright() as pw:
                 // A stopped boat in the Sõru ferry lane must stay afloat while the ferry turns back.
                 {
                     const boat=crafts[3], ship=scene.children.find(o=>o.name==='Parvlaev'&&o.position.z>places[6][1])
-                    const [x,z]=ship.position.x>places[6][0]-4?[places[6][0]-24,places[6][1]+72]:[places[6][0]+16,places[6][1]+70]
+                    const [x,z]=ship.position.x>places[6][0]+35?[places[6][0]+15,places[6][1]+141]:[places[6][0]+55,places[6][1]+139]
                     const old=[boat.x,boat.z]
                     boat.x=x;boat.z=z
                     let nearest=Infinity,retreated=false
@@ -1497,7 +1497,7 @@ with sync_playwright() as pw:
         page.evaluate("progress().paint=1; journal()")
         with page.expect_download() as downloaded:
             page.get_by_text("Laadi varukoopia alla", exact=True).click()
-        page.evaluate("sessionStorage.nextSave=JSON.stringify({money:10,story:1})")
+        page.evaluate("sessionStorage.nextSave=JSON.stringify({map:2,money:10,story:1})")
         page.reload(timeout=120000)
         assert page.evaluate("s.money===10 && s.story===1 && progress().task===0")
         page.evaluate("journal()")
