@@ -435,6 +435,7 @@ function makeSights() {
   };
   // Rave: stage, speakers, coloured beams and dancers.
   const rave = group(sights[0]);
+  sightParts.danceDeer = raveDeer(rave);
   model(rave, cube, wood, 0, 0.3, -5, 8, 0.6, 3.4);
   for (const f of [-1, 1]) {
     for (const y of [1.2, 2.5]) {
@@ -591,6 +592,7 @@ let beatAt = 0;
 function updateSights(dt) {
   const beat = clock * 2.1;
   if (dist(...sights[0].at) < 130) {
+    sightParts.danceDeer(beat);
     sightParts.beams.forEach((m, i) => {
       m.rotation.set(-0.7 + sin(beat * 0.9 + i) * 0.5, 0, sin(beat * 0.7 + i * 1.7) * 0.7);
       m.material.opacity = 0.1 + 0.2 * Math.abs(sin(beat * pi + i));

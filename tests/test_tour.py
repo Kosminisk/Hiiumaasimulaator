@@ -308,6 +308,50 @@ def test_tour():
             if(s.money !== 45) throw Error('Mission speeding fine')
             newGame()
         }""")
+        ev("""() => {
+            const deer=scene.getObjectByName("Metsareivi metskits")
+            if(!deer || wildlife.animals.some(a=>a.model===deer))throw Error('Missing stage deer')
+            sightParts.danceDeer(0)
+            const height=deer.position.y
+            sightParts.danceDeer(.5)
+            if(deer.position.y-height<.2)throw Error('No dancing')
+            Object.assign(s,{car:true,foot:false,x:754,y:270})
+            resetCarMotion()
+            yaw=0
+            const braking=wet=>{
+                velocity=18;wetness.value=wet
+                for(let n=0;n<60;n++)driveCar(0,-1,.01)
+                return velocity
+            }
+            if(braking(1)<=braking(0))throw Error('No wet braking difference')
+            let site
+            for(const [x,z,u,v] of segments){
+                s.x=x;s.y=z;yaw=Math.atan2(u,-v)
+                if((site=wildlife.crossing()))break
+            }
+            if(!site)throw Error('No wildlife crossings')
+            wildlife.spawn(site)
+            for(const a of wildlife.animals)a.wait=undefined
+            const hit=(a,speed)=>{
+                Object.assign(a,{wait:0,x:s.x,z:s.y,u:1,v:0,along:0,speed:5,hit:false})
+                velocity=speed;wildlife.tick(.01)
+                if(!a.hit || !a.model.visible)throw Error('Animal collision')
+                const damage=carDamage()
+                wildlife.tick(.01)
+                if(carDamage()!==damage)throw Error('Repeated damage')
+                a.wait=undefined
+                return damage
+            }
+            if(hit(wildlife.animals[1],8)<15 || carDamage()>=100)throw Error('Roe deer damage')
+            if(hit(wildlife.animals[0],26)!==100)throw Error('Moose damage')
+            if(driveSave(s).damage[myCar.userData.look[1]]!==100)throw Error('Damage backup')
+            keys={w:true};route=[[s.x+2,s.y]];update(.05)
+            if(velocity || route.length)throw Error('Broken car drivable')
+        }""")
+        press('9')
+        ev('solveBench()')
+        assert ev('!carDamage() && !workPanel')
+        ev('newGame()')
         assert not errors, errors
         browser.close()
         print("OK: Ristna–Kõpu–Ristna, immediate G+R, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")

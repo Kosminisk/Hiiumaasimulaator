@@ -1118,6 +1118,7 @@ THE SOFTWARE.
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
+      damage: {},
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -1140,6 +1141,7 @@ THE SOFTWARE.
       reset = false;
     try {
       Object.assign(s, JSON.parse(localStorage.hiiu1 || "{}"));
+      s.damage = savedDamage(s.damage);
       // Older saves parked the car facing the sea.
       if (s.carAt[0] === 773.6 && s.carAt[1] === 247.8) s.carAt[2] = Math.PI;
     } catch {}
@@ -1373,6 +1375,7 @@ THE SOFTWARE.
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
+      if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
@@ -1746,6 +1749,7 @@ THE SOFTWARE.
       }
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
       if (phoneKey(k)) return;
+      if (renderer && s.car && k === "9") return repairCar();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
         if (startStory()) openMission(spot, plan);
@@ -2245,6 +2249,7 @@ function renderWorld(dt) {
   animateScooters(dt);
   updatePeople(dt);
   trafficTick(dt);
+  wildlife.tick(dt);
   roadside.tick(dt);
   updateMissions(dt);
   updateLiida(dt);
@@ -7166,7 +7171,7 @@ function resetCars() {
   pendingTraffic.clear();
   traffic.length = 0;
   for (const car of cars) {
-    car.userData.shell.rotation.x = car.userData.shell.rotation.z = 0;
+    settleBody(car);
     turnWheels(car, 0, 0);
   }
   resetCarMotion();
@@ -7253,6 +7258,7 @@ function toggleCar() {
 }
 function leaveCar() {
   if (!s.car) return;
+  settleBody(myCar);
   s.car = false;
   s.foot = true;
   s.carAt = [s.x, s.y, yaw];
@@ -7270,20 +7276,25 @@ function leaveCar() {
   save();
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
   steerNow = ride.stuck = 0;
   lastSpot = null;
-  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
 }
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
   if (ride.air > 0.12) return; // No grip in the air.
   const kit = myCar.userData.kit || { top: 36, pull: 8, base: 2.7 },
     rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
+    // Grip follows the wet surface even after rain stops. The pickup's
+    // all-terrain tyres recover some traction on the loose shoulder.
+    traction = kit.bike ? 1 : (1 - 0.26 * wetness.value) *
+      (rough ? Math.min(0.94, 0.78 + ((kit.grip || 1) - 1) * 0.4) : 1),
     brake = keys[" "],
     tune = kit.bike ? 0 : s.tune || 0,
-    top = (kit.top * (keys.shift ? 1.39 : 1) + 2 * tune) * (rough ? 0.62 * (kit.grip || 1) : 1),
+    condition = 1 - carDamage() * .007,
+    top = condition * (kit.top * (keys.shift ? 1.39 : 1) + 2 * tune) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
     pull = kit.pull * (keys.shift ? 1.3 : 1) + 0.6 * tune;
   // Opposite throttle brakes to a full stop before engaging the other
@@ -7291,7 +7302,7 @@ function driveCar(turn, gas, dt) {
   const changing = velocity * gas < 0;
   if (brake && !changing) gas = 0;
   let force = 0;
-  if (changing) force = gas * 15;
+  if (changing) force = gas * (kit.bike ? 15 : 11.6);
   else if (gas > 0 && !myCar.userData.kit && myCar !== islandVehicles.car) {
     // BMWs lose pulling force at speed. Keep full throttle and upgrades useful.
     const launch = (keys.shift ? 5.4 : 5) + 0.25 * (s.tune || 0);
@@ -7304,15 +7315,19 @@ function driveCar(turn, gas, dt) {
   }
   if (!gas) force -= Math.sign(velocity) * (rough ? 3 : 1.4);
   if (brake) force -= Math.sign(velocity) * 9;
-  force *= rough ? 0.8 : 1;
-  ride.push += (force - ride.push) * Math.min(1, dt * 6);
+  if (kit.bike) force *= rough ? 0.8 : 1;
+  else if (changing || brake) force = Math.sign(force) * Math.min(11.6, Math.abs(force)) * traction;
+  else if (gas) force *= traction * condition;
+  // Damping independent of the number of physics updates in a frame.
+  ride.push += (force - ride.push) * (1 - Math.exp(-dt * 7));
   const next = velocity + force * dt;
   velocity = (changing || brake || !gas) && next * velocity <= 0 ? 0 : next;
   if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
   // The wheels turn less at speed; the tyres can only hold a certain sideways pull.
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
   const wheel = (steerNow * (kit.bike ? 0.42 : 0.6)) / (1 + speed * 0.045),
-    hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
+    // Leaving some grip for steering while braking keeps the car controllable.
+    hold = (kit.bike ? (rough ? 9 : 13) : 13 * traction * (changing ? 0.72 : 1)) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
   // The body has inertia. In a slide it answers more slowly, and gas pushes the tail further out.
@@ -7329,7 +7344,7 @@ function driveCar(turn, gas, dt) {
     against = steerNow * ride.side > 0;
   const grip = kit.bike ? (brake ? 3 : 11) : brake ? 1.2 : loose ? (against ? 4.5 : gas > 0 ? 1.9 : 3.4) : kick ? 2.6 : rough ? 4 : 7.5;
   ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
-  ride.side *= Math.exp(-dt * grip);
+  ride.side *= Math.exp(-dt * grip * traction);
   if (Math.abs(ride.side) < 0.02 && Math.abs(ride.spin) < 0.01) ride.side = 0;
   driftScore(dt);
 }
@@ -7393,7 +7408,7 @@ function carHeight(dt) {
   if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
     ride.ramp = rampHeight(s.x, s.y);
     ride.y = ground(s.x, s.y) + ride.ramp;
-    ride.vy = ride.air = ride.pitch = 0;
+    ride.vy = ride.air = ride.pitch = ride.impact = ride.rebound = 0;
   } else if (dt > 0) {
     const steps = Math.ceil(dt * 120), h = dt / steps;
     const speed = Math.hypot(dx, dz) / dt;
@@ -7402,6 +7417,7 @@ function carHeight(dt) {
       const ramp = rampHeight(x, z), floor = ground(x, z) + ramp;
       const leftRamp = ride.ramp > 0 && ramp === 0;
       ride.ramp = ramp;
+      ride.rebound += h;
       const fly = ride.y + ride.vy * h - 4.905 * h * h;
       // The suspension absorbs small bumps at town speeds. Once airborne,
       // keep momentum until contact, even if the road drops more than 9 m.
@@ -7409,7 +7425,10 @@ function carHeight(dt) {
         ride.vy -= 9.81 * h;
         ride.y = fly;
       } else {
-        if (ride.air > 0.35) ride.push = -14;
+        if (ride.air > 0 && ride.vy < -1.5 && !myCar.userData.kit?.bike) {
+          ride.impact = Math.min(0.13, (-ride.vy - 1.5) * 0.022);
+          ride.rebound = 0;
+        }
         ride.vy = Math.max(-12, Math.min(12, (floor - ride.y) / h));
         ride.y = floor;
       }
@@ -7452,6 +7471,24 @@ function engineSound() {
     engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}
 }
+function settleBody(car) {
+  const shell = car.userData.shell;
+  shell.rotation.x = shell.rotation.z = 0;
+  if (!car.userData.kit?.bike) shell.position.y = 0;
+}
+function suspendBody(shell, dt) {
+  // Signed lateral acceleration also rolls the body correctly in reverse.
+  // Route following supplies no tyre forces. Let the body settle on autopilot.
+  const loaded = !route.length && ride.air < 0.1;
+  const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
+  const pitch = loaded ? ride.push * 0.0038 : 0;
+  shell.rotation.z += (lateral * 0.0055 - shell.rotation.z) * (1 - Math.exp(-dt * 7));
+  shell.rotation.x += (pitch - shell.rotation.x) * (1 - Math.exp(-dt * 9));
+  // Damped impulse on the sprung mass only. Wheel contact and the ramp
+  // trajectory stay independent of frame rate and suspension travel.
+  const t = ride.rebound;
+  shell.position.y = t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0;
+}
 let lastSpot = null;
 function updateCars(dt) {
   for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
@@ -7462,12 +7499,9 @@ function updateCars(dt) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
     placeCar(myCar, s.x, s.y, yaw, dt);
     turnWheels(myCar, moved, steerNow * 0.5);
-    // Body roll in corners.
-    const shell = myCar.userData.shell,
-      lean = steerNow * Math.min(1, Math.abs(velocity) / 22) * 0.06 - ride.side * 0.008;
-    shell.rotation.z += (lean - shell.rotation.z) * Math.min(1, dt * 5);
-    shell.rotation.x += (ride.push * 0.0032 - shell.rotation.x) * Math.min(1, dt * 5);
+    const shell = myCar.userData.shell;
     const lift = carHeight(dt);
+    if (!myCar.userData.kit?.bike) suspendBody(shell, dt);
     myCar.position.y += lift;
     const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : rampPitch(s.x, s.y, yaw);
     ride.pitch += (slope - ride.pitch) * Math.min(1, dt * 7);
@@ -10057,14 +10091,21 @@ function carBumps() {
   for (const car of [...traffic.map((t) => t.car), ...cops.filter((c) => c.on).map((c) => c.car)]) {
     const dx = s.x - car.position.x, dz = s.y - car.position.z, d = Math.hypot(dx, dz);
     if (d > 2.7 || !d) continue;
-    const hit = Math.abs(velocity);
     const x = s.x + (dx / d) * (2.75 - d), z = s.y + (dz / d) * (2.75 - d);
     if (inside(x, z) && !blocked(x, z)) {
       s.x = x;
       s.y = z;
     }
-    velocity *= hit > 6 ? -0.2 : 0.4;
-    if (clock - bumpAt > 3 && hit > 9) {
+    // Resolve only the closing velocity along the contact normal. Glancing
+    // impacts preserve forward motion, and separating cars do not bounce twice.
+    const forward = (dx*sin(yaw)-dz*cos(yaw))/d, lateral = (dx*cos(yaw)+dz*sin(yaw))/d;
+    const closing = -(velocity*forward + ride.side*lateral);
+    if (closing<=0) continue;
+    const impulse = closing*(closing>6 ? 1.16 : 1);
+    velocity += impulse*forward;
+    ride.side += impulse*lateral;
+    ride.push = -Math.min(16,closing);
+    if (clock - bumpAt > 3 && closing > 9) {
       bumpAt = clock;
       bell();
       if (car.userData.police) crime(1, "Politseiauto on mõlkis!");
@@ -10587,6 +10628,7 @@ function driveSave(g) {
   return {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
+    damage: savedDamage(g.damage),
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
@@ -11347,6 +11389,7 @@ function makeSights() {
   };
   // Rave: stage, speakers, coloured beams and dancers.
   const rave = group(sights[0]);
+  sightParts.danceDeer = raveDeer(rave);
   model(rave, cube, wood, 0, 0.3, -5, 8, 0.6, 3.4);
   for (const f of [-1, 1]) {
     for (const y of [1.2, 2.5]) {
@@ -11503,6 +11546,7 @@ let beatAt = 0;
 function updateSights(dt) {
   const beat = clock * 2.1;
   if (dist(...sights[0].at) < 130) {
+    sightParts.danceDeer(beat);
     sightParts.beams.forEach((m, i) => {
       m.rotation.set(-0.7 + sin(beat * 0.9 + i) * 0.5, 0, sin(beat * 0.7 + i * 1.7) * 0.7);
       m.material.opacity = 0.1 + 0.2 * Math.abs(sin(beat * pi + i));
@@ -12697,6 +12741,7 @@ function hud() {
     shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
+  wildlife.hud(W,H);
   drawCraft(W, H);
   if (!s.jail) prompts(W, H);
   drawJail(W, H);
@@ -16838,6 +16883,53 @@ function setupTraffic() {
       }
     }
   }
+  // Test the whole sidestep before committing to it. Stay on the verge,
+  // even when a wall leaves more room on the side facing the road.
+  function freeStep(walker, x, z) {
+    return inside(x,z) && ground(x,z) >= -.05 && offRoad(x,z) > 3.85 &&
+      !obstacles.some(([a,b,w,d]) => Math.abs(x-a)<w+.38 && Math.abs(z-b)<d+.38) &&
+      !people.some(p => Math.hypot(x-p.x,z-p.z)<1) &&
+      !walkers.some(w => w.obj.visible && Math.hypot(x-w.obj.position.x,z-w.obj.position.z)<.75 &&
+        w !== walker);
+  }
+  function avoid(w, x, z, dt) {
+    const driving = s.car || s.scooter, speed = Math.abs(velocity);
+    const fx = sin(yaw)*Math.sign(velocity), fz = -cos(yaw)*Math.sign(velocity);
+    const ahead = (x-s.x)*fx+(z-s.y)*fz, side = (z-s.y)*fx-(x-s.x)*fz;
+    const clearance = s.car ? 2.45 : 1.75;
+    const coming = driving && speed > .6 && ahead > 0 &&
+      ahead < speed*1.35+(s.car?2.7:1.5) && Math.abs(side)<clearance;
+    if (coming && !w.dodge) {
+      // Prefer the nearest safe edge. For a head-on encounter try both sides.
+      let best = Math.abs(side);
+      for (const sign of [1,-1]) {
+        for (let n=1;n<=12;n++) {
+          const d = n*.2, a = -fz*sign, b = fx*sign;
+          if (!freeStep(w,x+a*d,z+b*d)) break;
+          const gap = Math.abs(side+sign*d);
+          if (gap>best && (side*sign>=0 || Math.abs(side)<.35)) {
+            w.dodge = { a,b,d,at:0 };
+            best = gap;
+          }
+          if (gap>=clearance) break;
+        }
+      }
+    }
+    const step = w.dodge;
+    if (!step) return null;
+    const close = driving && (dist(x,z)<4 || dist(x+step.a*step.at,z+step.b*step.at)<3);
+    step.hold = coming || close ? .55 : Math.max(0,step.hold-dt);
+    const target = step.hold ? step.d : 0;
+    const delta = Math.min(3.35*dt, Math.max(-1.55*dt,target-step.at));
+    const next = step.at+delta, a = x+step.a*next, b = z+step.b*next;
+    const returning = delta<0 && !driving && dist(a,b)<.85;
+    const moved = !returning && freeStep(w,a,b) ? delta : 0;
+    step.at += moved;
+    if (!step.hold && step.at<=0) w.dodge=null;
+    return { x:x+step.a*step.at, z:z+step.b*step.at, speed:dt ? Math.abs(moved)/dt : 0,
+      facing:moved ? Math.atan2(-step.a*moved,-step.b*moved) : Math.atan2(a-s.x,b-s.y) };
+  }
+
   // Double-ended ferries shuttle beyond Heltermaa and Sõru.
   function ferry(x, z, dx, dz) {
     const obj = new T.Group();
@@ -16895,15 +16987,16 @@ function setupTraffic() {
     for (const w of walkers) {
       const { obj, x, z, dx, dz } = w;
       obj.visible = dist(x, z) < (lite ? 30 : 55);
-      if (!obj.visible) continue;
+      if (!obj.visible) { w.dodge = null; continue; }
       const offset = 3.8 * sin(w.phase),
         direction = cos(w.phase);
-      const px = x + dx * offset,
-        pz = z + dz * offset;
+      const homeX = x + dx * offset, homeZ = z + dz * offset;
+      const dodge = avoid(w,homeX,homeZ,dt);
+      const px = dodge?.x ?? homeX, pz = dodge?.z ?? homeZ;
       const close = dist(px, pz) < (s.car ? 3.7 : 1.3);
-      if (!close) w.phase += dt * 0.42;
+      if (!close && !dodge) w.phase += dt * 0.42;
       // Recorded steps follow the distance walked. Slowing down blends into standing.
-      const pace = close ? 0 : 3.8 * 0.42 * Math.abs(direction);
+      const pace = dodge ? dodge.speed : close ? 0 : 3.8 * 0.42 * Math.abs(direction);
       w.gone = (w.gone || 0) + (pace * dt) / w.scale;
       w.stand = (w.stand ?? 1) + ((pace > 0.35 ? 0 : 1) - (w.stand ?? 1)) * Math.min(1, dt * 5);
       const step = movePose("walk", w.gone / moves.walk.speed), rest = movePose("wait", time + w.phase);
@@ -16913,7 +17006,7 @@ function setupTraffic() {
         ground(px, pz),
         pz,
       );
-      const target = close
+      const target = dodge ? dodge.facing : close
         ? Math.atan2(px - s.x, pz - s.y)
         : Math.atan2(-dx * direction, -dz * direction);
       const delta = target - obj.rotation.y;
@@ -18110,9 +18203,273 @@ function startWork() {
   });
 }
 
+// Cache the merged anatomy and clone just the articulated scene graph per animal.
+const wildModels = new Map();
+function makeWildAnimal(moose) {
+  const size = moose ? 1 : .44;
+  if (!wildModels.has(moose)) {
+    const base = new T.Group();
+    const fur = moose ? 0x50382d : 0xad5d2f, dark = moose ? 0x342622 : 0x754127;
+    const light = moose ? 0x947c62 : 0xe9c796, ivory = 0xe6d4af, black = 0x211c1a;
+    const oval = new T.SphereGeometry(1, 12, 9);
+    const taper = new T.CylinderGeometry(.12, 1, 1, 7);
+    function joint(parent, name, x, y, z) {
+      const g = new T.Group();
+      parent.add(g);
+      g.name = name;
+      g.position.set(x, y, z);
+      return g;
+    }
+    const ball = (g, color, ...args) => model(g, oval, color, ...args);
+    function tine(g, a, b, radius) {
+      const branch = rod(g, ivory, a, b, radius);
+      branch.geometry = taper;
+    }
+    const body = joint(base, "body", 0, 0, 0);
+    ball(body, fur, 0, 1.32, -.1, .34, .43, 1.01);
+    ball(body, fur, 0, 1.38, -.7, .35, .39, .42);
+    ball(body, fur, 0, 1.39, .53, .36, .46, .45);
+    if (moose) {
+      ball(body, dark, 0, 1.66, .35, .29, .29, .64).rotation.x = -.19;
+      ball(body, dark, 0, 1.47, -.99, .079, .16, .12);
+    } else {
+      ball(body, light, 0, 1.09, -.12, .29, .23, .73);
+      ball(body, ivory, 0, 1.34, -.99, .26, .28, .16);
+      ball(body, dark, 0, 1.56, -1.02, .074, .1, .07);
+    }
+    const skullY = moose ? 1.77 : 2.11, skullZ = moose ? 1.2 : 1.04;
+    ball(body, moose ? dark : fur, 0, moose ? 1.6 : 1.77, .87, .245, .29, .58).rotation.x = moose ? -.32 : -1;
+    if (moose) ball(body, dark, 0, 1.29, 1.08, .069, .25, .099).rotation.x = .33;
+    else ball(body, light, 0, 1.8, 1.03, .15, .29, .09).rotation.x = .48;
+    compact(body);
+    const head = joint(body, "head", 0, skullY, skullZ);
+    ball(head, fur, 0, 0, 0, .195, .23, .276);
+    const noseZ = moose ? .52 : .386;
+    ball(head, moose ? dark : fur, 0, -.089, .23, .155, .159, noseZ * .62).rotation.x = .39;
+    ball(head, light, 0, -.226, noseZ * .77, .129, .066, noseZ * .43);
+    ball(head, moose ? 0x705344 : black, 0, -.165, noseZ, moose ? .18 : .103, moose ? .146 : .077, moose ? .135 : .065);
+    for (const f of [-1, 1]) {
+      ball(head, black, f * .159, .05, .134, .036, .038, .034);
+      ball(head, ivory, f * .184, .064, .147, .009, .009, .009);
+      if (moose) ball(head, black, f * .121, -.16, noseZ + .086, .036, .023, .019);
+      const ear = ball(head, fur, f * .237, .208, -.09, .09, .206, .065);
+      ear.rotation.z = -f * .75;
+      ball(head, light, f * .25, .23, -.05, .06, .146, .036).rotation.z = ear.rotation.z;
+      const root = [f * .108, .153, .034];
+      if (moose) {
+        rod(head, ivory, root, [f * .486, .31, .073], .042);
+        // Flattened palms and spreading fingers distinguish a bull moose.
+        const palm = ball(head, ivory, f * .529, .396, .031, .153, .056, .367);
+        palm.rotation.z = f * .96;
+        for (let j = -2; j <= 2; j++)
+          tine(head, [f * .52, .389, .03 + j * .129],
+            [f * (.706 - .01 * j * j), .71 - .046 * j * j, .017 + j * .206], .041);
+        tine(head, [f * .32, .24, .061], [f * .391, .38, .36], .035);
+      } else {
+        const fork = [f * .186, .457, -.047];
+        rod(head, ivory, root, fork, .03);
+        tine(head, fork, [f * .194, .716, .015], .032);
+        tine(head, fork, [f * .254, .613, -.164], .026);
+        tine(head, [f * .158, .339, -.02], [f * .177, .49, .111], .025);
+      }
+    }
+    compact(head);
+    for (let i = 0; i < 4; i++) {
+      const leg = joint(base, "leg" + i, i % 2 ? .208 : -.208, 1.31, i < 2 ? .61 : -.693);
+      ball(leg, fur, 0, -.12, 0, .155, .372, i < 2 ? .173 : .221);
+      rod(leg, fur, [0, -.19, 0], [0, -.63, 0], .081);
+      ball(leg, light, 0, -.621, 0, .082, .113, .09);
+      compact(leg);
+      const shin = joint(leg, "shin" + i, 0, -.63, 0);
+      rod(shin, light, [0, 0, 0], [0, -.59, 0], .052);
+      ball(shin, black, 0, -.623, .027, .075, .071, .115);
+      compact(shin);
+    }
+    base.scale.setScalar(size);
+    contact(base, 1.67, 3.24, .58);
+    wildModels.set(moose, base);
+  }
+  const animal = wildModels.get(moose).clone();
+  const body = animal.getObjectByName("body"), head = animal.getObjectByName("head");
+  const legs = Array.from({ length: 4 }, (_, i) => [animal.getObjectByName("leg" + i), animal.getObjectByName("shin" + i)]);
+  let phase = 0, lastDistance = 0;
+  animal.userData.stride = (distance, speed, time) => {
+    const pace = Math.min(1, Math.abs(speed) / size / 2);
+    const run = T.MathUtils.clamp((Math.abs(speed) - 2) / 4, 0, 1);
+    phase += (distance - lastDistance) * 2 * pi / (size * (1.86 + run * 1.7));
+    lastDistance = distance;
+    const bounce = pace * (.035 + run * .095) * sin(phase * 2);
+    body.position.y = bounce + .01 * sin(time * 2);
+    head.rotation.y = .32 * (1 - pace) * sin(time * .81);
+    head.rotation.x = .085 * pace * sin(phase * 2 + .6) + .048 * sin(time * 1.58);
+    legs.forEach(([leg, shin], i) => {
+      // Diagonal pairs trot together. Solve two equal segments to plant the
+      // supporting hooves while the opposite legs fold under the chest.
+      const t = phase + (i === 1 || i === 2 ? pi : 0);
+      const reach = sin(t) * (.287 + .24 * run) * pace;
+      const drop = 1.205 + bounce - Math.max(0, cos(t)) * pace * (.19 + run * .195);
+      const bend = Math.acos(Math.min(1, Math.hypot(reach, drop) / 1.26)) * (i < 2 ? 1 : -1);
+      leg.position.y = 1.29 + bounce;
+      leg.rotation.x = -Math.atan2(reach, drop) - bend;
+      shin.rotation.x = 2 * bend;
+    });
+  };
+  animal.userData.stride(0, 0, 0);
+  return animal;
+}
+
+// A separate performer, outside the road encounter pool.
+function raveDeer(stage) {
+  const deer = makeWildAnimal(false), head = deer.getObjectByName("head");
+  deer.name = "Metsareivi metskits";
+  deer.scale.setScalar(.54);
+  stage.add(deer);
+  const cyan = new T.MeshBasicMaterial({color:0x42ffef});
+  const pink = new T.MeshBasicMaterial({color:0xff57ce});
+  for (const f of [-1,1]) {
+    model(head,round,0x151723,f*.218,.027,-.03,.095,.15,.13);
+    model(head,round,cyan,f*.295,.027,-.03,.027,.1,.09);
+    model(head,round,pink,f*.123,.061,.224,.132,.066,.059);
+  }
+  model(head,cube,pink,0,.061,.224,.2,.04,.034);
+  const dance = beat => {
+    const phase=beat*pi, lift=Math.max(0,sin(phase));
+    deer.position.set(2.40+.31*sin(phase*.5),.61+.23*lift,-4.26);
+    deer.rotation.set(-.12*lift,-.4+.42*sin(phase*.5),.055*sin(phase));
+    deer.userData.stride(beat*.41,1.3,clock);
+    head.rotation.x=.22*sin(phase*2);
+    head.rotation.y=.35*cos(phase);
+    cyan.color.setHex(sin(phase)>0 ? 0x42ffef : 0xffc040);
+  };
+  dance(0);
+  return dance;
+}
+
+// Pick a stretch of country road with dry, unobstructed verges on both sides.
+const wildlife = (() => {
+  const animals = [], smoke = [];
+  let delay = 3, warning = 0;
+  function setup() {
+    for (const moose of [true,false,false]) {
+      const model = makeWildAnimal(moose);
+      scene.add(model);
+      model.visible = false;
+      animals.push({ model, moose });
+    }
+    for (let i=0;i<6;i++) {
+      const puff = model(scene,round,new T.MeshBasicMaterial({color:0xb8bec1,transparent:true,depthWrite:false}),0,0,0);
+      puff.visible=false;
+      smoke.push(puff);
+    }
+  }
+  function crossing() {
+    const sites=[];
+    for (const [x,z,u,v,len] of segments) {
+      if (len<12) continue;
+      for(let n=6;n<len;n+=18) {
+        const a=x+u*n/len, b=z+v*n/len, d=dist(a,b);
+        if(d<34 || d>105 || Math.hypot(a-754,b-255)<65) continue;
+        const ahead=((a-s.x)*sin(yaw)-(b-s.y)*cos(yaw))/d;
+        if(ahead<.53 || places.some(([p,q])=>Math.hypot(p-a,q-b)<24)) continue;
+        sites.push([a,b,-v/len,u/len]);
+      }
+    }
+    while(sites.length) {
+      const [x,z,u,v]=sites.splice(Math.floor(Math.random()*sites.length),1)[0];
+      let clear=true;
+      for(let n=-13;n<=13;n++) {
+        const a=x+u*n,b=z+v*n;
+        if(!dryGround(a,b)||blocked(a,b)||rampHeight(a,b)>0){clear=false;break}
+      }
+      if(clear)return [x,z,u,v];
+    }
+  }
+  function spawn(site) {
+    const [x,z,u,v]=site, sign=Math.random()<.5?-1:1;
+    const group=Math.random()<.4 ? [animals[0]] : animals.slice(1,Math.random()<.4 ? 3 : 2);
+    const pace=group[0].moose?4.7:6.2;
+    for(const [i,a] of group.entries()){
+      Object.assign(a,{x,z,u:u*sign,v:v*sign,along:-12,wait:i*.82,speed:pace,hit:false});
+      a.model.rotation.y=Math.atan2(a.u,a.v);
+    }
+  }
+  function tick(dt) {
+    const driving=s.car && !myCar.userData.kit?.bike;
+    const damage=driving?carDamage():0;
+    smoke.forEach((p,i)=>{
+      p.visible=damage>=50;
+      if(!p.visible)return;
+      const t=(clock*.72+i/smoke.length)%1;
+      p.position.set(s.x+sin(yaw)*1.45+t*.4,myCar.position.y+1+1.8*t,s.y-cos(yaw)*1.45+.12*cos(i));
+      p.scale.setScalar(.07+t*.35);
+      p.material.opacity=(1-t)*damage*.004;
+    });
+    if(!intro && !craft && !mapOpen && Math.abs(velocity)>4 && (delay-=dt)<=0){
+      const site=crossing();
+      if(site){spawn(site);delay=16+Math.random()*27}
+      else delay=1.5;
+    }
+    for(const a of animals){
+      if(a.wait===undefined || (a.wait-=dt)>0)continue;
+      a.along+=a.speed*dt;
+      const m=a.model, x=a.x+a.u*a.along,z=a.z+a.v*a.along;
+      if(a.along>13||dist(x,z)>170){m.visible=false;a.wait=undefined;continue}
+      m.visible=true;
+      m.position.set(x,ground(x,z),z);
+      m.userData.stride(12+a.along,a.speed,clock);
+      if(!driving || a.hit || ride.air>.95 || route.length || intro)continue;
+      const dx=x-s.x,dz=z-s.y, front=dx*sin(yaw)-dz*cos(yaw), side=dx*cos(yaw)+dz*sin(yaw);
+      const speed=Math.hypot(velocity,ride.side);
+      if(front>0 && front<50 && Math.abs(side)<10 && speed>5)warning=clock+.5;
+      if(speed<1 || Math.abs(front)>2.55 || Math.abs(side)>(a.moose?1.65:1.28))continue;
+      a.hit=true;
+      a.speed=9;
+      const loss=Math.min(100,Math.round((a.moose?30:15)+speed*speed*(a.moose ? .24 : .15)));
+      damageCar(loss,a.moose?"Põder teel":"Metskits teel");
+      velocity*=.24;
+      ride.side*=.3;
+      ride.push=-14;
+      warning=0;
+    }
+  }
+  function hud(W,H){
+    if(!s.car)return;
+    const damage=carDamage();
+    if(clock<warning)shade("⚠  Metsloom teel! Pidurda!",W/2,H*.22,24,ui.gold,"center");
+    if(!damage)return;
+    const label=damage===100?"Mootor seiskus":"Auto seisukord "+(100-damage)+"%";
+    shade(label+"   •   9  Teeabi",W-30,H-103,18,damage>=70?ui.red:ui.gold,"right");
+  }
+  return {setup,tick,hud,animals,spawn,crossing};
+})();
+function savedDamage(data) {
+  return Object.fromEntries(Object.entries(data||{}).filter(([plate,v])=>plate.length<=24 && Number.isInteger(v) && v>0 && v<=100).slice(-80));
+}
+function carDamage(){
+  return s.damage?.[myCar.userData.look?.[1]] || 0;
+}
+function damageCar(amount,reason) {
+  const total=Math.min(100,carDamage()+amount);
+  (s.damage??={})[myCar.userData.look[1]]=total;
+  if(total===100){route=[];velocity=ride.side=ride.spin=0}
+  banner={top:reason,low:"Kahju "+total+"%   •   Peatu ja vajuta 9",until:clock+4,bad:true};
+  bell();
+  save();
+}
+function repairCar(){
+  if(!carDamage())return say("Auto on korras.");
+  if(route.length || Math.hypot(velocity,ride.side)>1 || ride.air>.1)return say("Peatu enne teeabi kutsumist.");
+  const plate=myCar.userData.look[1];
+  openBench({service:true,prop:"wheel",text:"Teeabi • "+plate},()=>{
+    delete s.damage[plate];
+    banner={top:"Auto korras",low:"Võid edasi sõita",until:clock+3};
+    bell();save();
+  });
+}
+
     Object.assign(s, bmwSave(s));
     setupWorld();
-    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
+    if(renderer){wildlife.setup();setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
     if (!renderer) s.scooter = s.car = s.foot = false;
     setupOptions();
     restorePrison();

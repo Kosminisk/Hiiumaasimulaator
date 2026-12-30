@@ -89,6 +89,53 @@ function setupTraffic() {
       }
     }
   }
+  // Test the whole sidestep before committing to it. Stay on the verge,
+  // even when a wall leaves more room on the side facing the road.
+  function freeStep(walker, x, z) {
+    return inside(x,z) && ground(x,z) >= -.05 && offRoad(x,z) > 3.85 &&
+      !obstacles.some(([a,b,w,d]) => Math.abs(x-a)<w+.38 && Math.abs(z-b)<d+.38) &&
+      !people.some(p => Math.hypot(x-p.x,z-p.z)<1) &&
+      !walkers.some(w => w.obj.visible && Math.hypot(x-w.obj.position.x,z-w.obj.position.z)<.75 &&
+        w !== walker);
+  }
+  function avoid(w, x, z, dt) {
+    const driving = s.car || s.scooter, speed = Math.abs(velocity);
+    const fx = sin(yaw)*Math.sign(velocity), fz = -cos(yaw)*Math.sign(velocity);
+    const ahead = (x-s.x)*fx+(z-s.y)*fz, side = (z-s.y)*fx-(x-s.x)*fz;
+    const clearance = s.car ? 2.45 : 1.75;
+    const coming = driving && speed > .6 && ahead > 0 &&
+      ahead < speed*1.35+(s.car?2.7:1.5) && Math.abs(side)<clearance;
+    if (coming && !w.dodge) {
+      // Prefer the nearest safe edge. For a head-on encounter try both sides.
+      let best = Math.abs(side);
+      for (const sign of [1,-1]) {
+        for (let n=1;n<=12;n++) {
+          const d = n*.2, a = -fz*sign, b = fx*sign;
+          if (!freeStep(w,x+a*d,z+b*d)) break;
+          const gap = Math.abs(side+sign*d);
+          if (gap>best && (side*sign>=0 || Math.abs(side)<.35)) {
+            w.dodge = { a,b,d,at:0 };
+            best = gap;
+          }
+          if (gap>=clearance) break;
+        }
+      }
+    }
+    const step = w.dodge;
+    if (!step) return null;
+    const close = driving && (dist(x,z)<4 || dist(x+step.a*step.at,z+step.b*step.at)<3);
+    step.hold = coming || close ? .55 : Math.max(0,step.hold-dt);
+    const target = step.hold ? step.d : 0;
+    const delta = Math.min(3.35*dt, Math.max(-1.55*dt,target-step.at));
+    const next = step.at+delta, a = x+step.a*next, b = z+step.b*next;
+    const returning = delta<0 && !driving && dist(a,b)<.85;
+    const moved = !returning && freeStep(w,a,b) ? delta : 0;
+    step.at += moved;
+    if (!step.hold && step.at<=0) w.dodge=null;
+    return { x:x+step.a*step.at, z:z+step.b*step.at, speed:dt ? Math.abs(moved)/dt : 0,
+      facing:moved ? Math.atan2(-step.a*moved,-step.b*moved) : Math.atan2(a-s.x,b-s.y) };
+  }
+
   // Double-ended ferries shuttle beyond Heltermaa and Sõru.
   function ferry(x, z, dx, dz) {
     const obj = new T.Group();
@@ -146,15 +193,16 @@ function setupTraffic() {
     for (const w of walkers) {
       const { obj, x, z, dx, dz } = w;
       obj.visible = dist(x, z) < (lite ? 30 : 55);
-      if (!obj.visible) continue;
+      if (!obj.visible) { w.dodge = null; continue; }
       const offset = 3.8 * sin(w.phase),
         direction = cos(w.phase);
-      const px = x + dx * offset,
-        pz = z + dz * offset;
+      const homeX = x + dx * offset, homeZ = z + dz * offset;
+      const dodge = avoid(w,homeX,homeZ,dt);
+      const px = dodge?.x ?? homeX, pz = dodge?.z ?? homeZ;
       const close = dist(px, pz) < (s.car ? 3.7 : 1.3);
-      if (!close) w.phase += dt * 0.42;
+      if (!close && !dodge) w.phase += dt * 0.42;
       // Recorded steps follow the distance walked. Slowing down blends into standing.
-      const pace = close ? 0 : 3.8 * 0.42 * Math.abs(direction);
+      const pace = dodge ? dodge.speed : close ? 0 : 3.8 * 0.42 * Math.abs(direction);
       w.gone = (w.gone || 0) + (pace * dt) / w.scale;
       w.stand = (w.stand ?? 1) + ((pace > 0.35 ? 0 : 1) - (w.stand ?? 1)) * Math.min(1, dt * 5);
       const step = movePose("walk", w.gone / moves.walk.speed), rest = movePose("wait", time + w.phase);
@@ -164,7 +212,7 @@ function setupTraffic() {
         ground(px, pz),
         pz,
       );
-      const target = close
+      const target = dodge ? dodge.facing : close
         ? Math.atan2(px - s.x, pz - s.y)
         : Math.atan2(-dx * direction, -dz * direction);
       const delta = target - obj.rotation.y;

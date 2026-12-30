@@ -185,6 +185,7 @@ function hud() {
     shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
     shade("km/h", W - 82, H - 36, 19, ui.soft);
   }
+  wildlife.hud(W,H);
   drawCraft(W, H);
   if (!s.jail) prompts(W, H);
   drawJail(W, H);

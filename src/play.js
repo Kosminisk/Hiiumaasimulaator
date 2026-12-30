@@ -215,14 +215,21 @@ function carBumps() {
   for (const car of [...traffic.map((t) => t.car), ...cops.filter((c) => c.on).map((c) => c.car)]) {
     const dx = s.x - car.position.x, dz = s.y - car.position.z, d = Math.hypot(dx, dz);
     if (d > 2.7 || !d) continue;
-    const hit = Math.abs(velocity);
     const x = s.x + (dx / d) * (2.75 - d), z = s.y + (dz / d) * (2.75 - d);
     if (inside(x, z) && !blocked(x, z)) {
       s.x = x;
       s.y = z;
     }
-    velocity *= hit > 6 ? -0.2 : 0.4;
-    if (clock - bumpAt > 3 && hit > 9) {
+    // Resolve only the closing velocity along the contact normal. Glancing
+    // impacts preserve forward motion, and separating cars do not bounce twice.
+    const forward = (dx*sin(yaw)-dz*cos(yaw))/d, lateral = (dx*cos(yaw)+dz*sin(yaw))/d;
+    const closing = -(velocity*forward + ride.side*lateral);
+    if (closing<=0) continue;
+    const impulse = closing*(closing>6 ? 1.16 : 1);
+    velocity += impulse*forward;
+    ride.side += impulse*lateral;
+    ride.push = -Math.min(16,closing);
+    if (clock - bumpAt > 3 && closing > 9) {
       bumpAt = clock;
       bell();
       if (car.userData.police) crime(1, "Politseiauto on mõlkis!");
@@ -745,6 +752,7 @@ function driveSave(g) {
   return {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
+    damage: savedDamage(g.damage),
     tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,

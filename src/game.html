@@ -926,6 +926,7 @@
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
+      damage: {},
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -948,6 +949,7 @@
       reset = false;
     try {
       Object.assign(s, JSON.parse(localStorage.hiiu1 || "{}"));
+      s.damage = savedDamage(s.damage);
       // Older saves parked the car facing the sea.
       if (s.carAt[0] === 773.6 && s.carAt[1] === 247.8) s.carAt[2] = Math.PI;
     } catch {}
@@ -1181,6 +1183,7 @@
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
+      if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
       let u =
         +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
@@ -1554,6 +1557,7 @@
       }
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
       if (phoneKey(k)) return;
+      if (renderer && s.car && k === "9") return repairCar();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
         if (startStory()) openMission(spot, plan);
@@ -1643,7 +1647,7 @@
     /* SCRIPTS */
     Object.assign(s, bmwSave(s));
     setupWorld();
-    if(renderer){setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
+    if(renderer){wildlife.setup();setupTraffic();setupAtmosphere();roadside.setup();setupScooters();wearOutfit();}
     if (!renderer) s.scooter = s.car = s.foot = false;
     setupOptions();
     restorePrison();

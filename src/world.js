@@ -411,6 +411,7 @@ function renderWorld(dt) {
   animateScooters(dt);
   updatePeople(dt);
   trafficTick(dt);
+  wildlife.tick(dt);
   roadside.tick(dt);
   updateMissions(dt);
   updateLiida(dt);

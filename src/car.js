@@ -410,7 +410,7 @@ function resetCars() {
   pendingTraffic.clear();
   traffic.length = 0;
   for (const car of cars) {
-    car.userData.shell.rotation.x = car.userData.shell.rotation.z = 0;
+    settleBody(car);
     turnWheels(car, 0, 0);
   }
   resetCarMotion();
@@ -497,6 +497,7 @@ function toggleCar() {
 }
 function leaveCar() {
   if (!s.car) return;
+  settleBody(myCar);
   s.car = false;
   s.foot = true;
   s.carAt = [s.x, s.y, yaw];
@@ -514,20 +515,25 @@ function leaveCar() {
   save();
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
   steerNow = ride.stuck = 0;
   lastSpot = null;
-  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
 }
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
   if (ride.air > 0.12) return; // No grip in the air.
   const kit = myCar.userData.kit || { top: 36, pull: 8, base: 2.7 },
     rough = offRoad(s.x, s.y) > 4.5 && !paved(s.x, s.y),
+    // Grip follows the wet surface even after rain stops. The pickup's
+    // all-terrain tyres recover some traction on the loose shoulder.
+    traction = kit.bike ? 1 : (1 - 0.26 * wetness.value) *
+      (rough ? Math.min(0.94, 0.78 + ((kit.grip || 1) - 1) * 0.4) : 1),
     brake = keys[" "],
     tune = kit.bike ? 0 : s.tune || 0,
-    top = (kit.top * (keys.shift ? 1.39 : 1) + 2 * tune) * (rough ? 0.62 * (kit.grip || 1) : 1),
+    condition = 1 - carDamage() * .007,
+    top = condition * (kit.top * (keys.shift ? 1.39 : 1) + 2 * tune) * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
     pull = kit.pull * (keys.shift ? 1.3 : 1) + 0.6 * tune;
   // Opposite throttle brakes to a full stop before engaging the other
@@ -535,7 +541,7 @@ function driveCar(turn, gas, dt) {
   const changing = velocity * gas < 0;
   if (brake && !changing) gas = 0;
   let force = 0;
-  if (changing) force = gas * 15;
+  if (changing) force = gas * (kit.bike ? 15 : 11.6);
   else if (gas > 0 && !myCar.userData.kit && myCar !== islandVehicles.car) {
     // BMWs lose pulling force at speed. Keep full throttle and upgrades useful.
     const launch = (keys.shift ? 5.4 : 5) + 0.25 * (s.tune || 0);
@@ -548,15 +554,19 @@ function driveCar(turn, gas, dt) {
   }
   if (!gas) force -= Math.sign(velocity) * (rough ? 3 : 1.4);
   if (brake) force -= Math.sign(velocity) * 9;
-  force *= rough ? 0.8 : 1;
-  ride.push += (force - ride.push) * Math.min(1, dt * 6);
+  if (kit.bike) force *= rough ? 0.8 : 1;
+  else if (changing || brake) force = Math.sign(force) * Math.min(11.6, Math.abs(force)) * traction;
+  else if (gas) force *= traction * condition;
+  // Damping independent of the number of physics updates in a frame.
+  ride.push += (force - ride.push) * (1 - Math.exp(-dt * 7));
   const next = velocity + force * dt;
   velocity = (changing || brake || !gas) && next * velocity <= 0 ? 0 : next;
   if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
   // The wheels turn less at speed; the tyres can only hold a certain sideways pull.
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
   const wheel = (steerNow * (kit.bike ? 0.42 : 0.6)) / (1 + speed * 0.045),
-    hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
+    // Leaving some grip for steering while braking keeps the car controllable.
+    hold = (kit.bike ? (rough ? 9 : 13) : 13 * traction * (changing ? 0.72 : 1)) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
   // The body has inertia. In a slide it answers more slowly, and gas pushes the tail further out.
@@ -573,7 +583,7 @@ function driveCar(turn, gas, dt) {
     against = steerNow * ride.side > 0;
   const grip = kit.bike ? (brake ? 3 : 11) : brake ? 1.2 : loose ? (against ? 4.5 : gas > 0 ? 1.9 : 3.4) : kick ? 2.6 : rough ? 4 : 7.5;
   ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
-  ride.side *= Math.exp(-dt * grip);
+  ride.side *= Math.exp(-dt * grip * traction);
   if (Math.abs(ride.side) < 0.02 && Math.abs(ride.spin) < 0.01) ride.side = 0;
   driftScore(dt);
 }
@@ -637,7 +647,7 @@ function carHeight(dt) {
   if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
     ride.ramp = rampHeight(s.x, s.y);
     ride.y = ground(s.x, s.y) + ride.ramp;
-    ride.vy = ride.air = ride.pitch = 0;
+    ride.vy = ride.air = ride.pitch = ride.impact = ride.rebound = 0;
   } else if (dt > 0) {
     const steps = Math.ceil(dt * 120), h = dt / steps;
     const speed = Math.hypot(dx, dz) / dt;
@@ -646,6 +656,7 @@ function carHeight(dt) {
       const ramp = rampHeight(x, z), floor = ground(x, z) + ramp;
       const leftRamp = ride.ramp > 0 && ramp === 0;
       ride.ramp = ramp;
+      ride.rebound += h;
       const fly = ride.y + ride.vy * h - 4.905 * h * h;
       // The suspension absorbs small bumps at town speeds. Once airborne,
       // keep momentum until contact, even if the road drops more than 9 m.
@@ -653,7 +664,10 @@ function carHeight(dt) {
         ride.vy -= 9.81 * h;
         ride.y = fly;
       } else {
-        if (ride.air > 0.35) ride.push = -14;
+        if (ride.air > 0 && ride.vy < -1.5 && !myCar.userData.kit?.bike) {
+          ride.impact = Math.min(0.13, (-ride.vy - 1.5) * 0.022);
+          ride.rebound = 0;
+        }
         ride.vy = Math.max(-12, Math.min(12, (floor - ride.y) / h));
         ride.y = floor;
       }
@@ -696,6 +710,24 @@ function engineSound() {
     engine.gain.gain.setTargetAtTime(0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
   } catch {}
 }
+function settleBody(car) {
+  const shell = car.userData.shell;
+  shell.rotation.x = shell.rotation.z = 0;
+  if (!car.userData.kit?.bike) shell.position.y = 0;
+}
+function suspendBody(shell, dt) {
+  // Signed lateral acceleration also rolls the body correctly in reverse.
+  // Route following supplies no tyre forces. Let the body settle on autopilot.
+  const loaded = !route.length && ride.air < 0.1;
+  const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
+  const pitch = loaded ? ride.push * 0.0038 : 0;
+  shell.rotation.z += (lateral * 0.0055 - shell.rotation.z) * (1 - Math.exp(-dt * 7));
+  shell.rotation.x += (pitch - shell.rotation.x) * (1 - Math.exp(-dt * 9));
+  // Damped impulse on the sprung mass only. Wheel contact and the ramp
+  // trajectory stay independent of frame rate and suspension travel.
+  const t = ride.rebound;
+  shell.position.y = t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0;
+}
 let lastSpot = null;
 function updateCars(dt) {
   for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
@@ -706,12 +738,9 @@ function updateCars(dt) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
     placeCar(myCar, s.x, s.y, yaw, dt);
     turnWheels(myCar, moved, steerNow * 0.5);
-    // Body roll in corners.
-    const shell = myCar.userData.shell,
-      lean = steerNow * Math.min(1, Math.abs(velocity) / 22) * 0.06 - ride.side * 0.008;
-    shell.rotation.z += (lean - shell.rotation.z) * Math.min(1, dt * 5);
-    shell.rotation.x += (ride.push * 0.0032 - shell.rotation.x) * Math.min(1, dt * 5);
+    const shell = myCar.userData.shell;
     const lift = carHeight(dt);
+    if (!myCar.userData.kit?.bike) suspendBody(shell, dt);
     myCar.position.y += lift;
     const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : rampPitch(s.x, s.y, yaw);
     ride.pitch += (slope - ride.pitch) * Math.min(1, dt * 7);
