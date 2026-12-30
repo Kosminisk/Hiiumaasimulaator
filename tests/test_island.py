@@ -32,6 +32,13 @@ check = """() => {
     for (const story of storyDrives) for (const step of story.steps) if (Array.isArray(step.to)) dry(story.title, ...step.to)
     for (const road of roads) for (const [x, z] of road) if (ground(x, z) < SEA + .05) stop('Wet road', x, z)
     if (tokens.length !== 146) stop('Crystals are numbered along the roads', tokens.length)
+    // Forest tracks are dry, free and firmer than grass. The spit can be reached.
+    for (const line of tracks) line.forEach(([x, z], i) => {
+        if (!dryGround(x, z) || blocked(x, z)) stop('Blocked track', x, z)
+        if (i > 3 && i < line.length - 3 && offRoad(x, z) > 8 && getSurfaceAt(x, z, {}).name !== 'gravel') stop('Track surface', x, z)
+    })
+    if (stopSpots.length !== busStops.length || postSpots.length !== signposts.length || !queueYard) stop('Missing road sign or ferry queue')
+    for (const i of gravelRoads) if (getSurfaceAt(...roads[i][Math.floor(roads[i].length / 2)], {}).name !== 'gravel') stop('Gravel road', i)
     // Ferries stay on the water all the way, and every harbour has its boat.
     const ships = scene.children.filter(o => o.name === 'Parvlaev')
     if (ships.length !== 2 || crafts.filter(c => c.kind === 'boat').length !== 3) stop('Missing ship')

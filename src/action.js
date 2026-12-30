@@ -6,7 +6,7 @@ function clearSpot(x, z, gap = 5, room = 1) {
   for (let r = 0; r < 60; r += 1)
     for (let a = 0; a < 6.28; a += r ? 0.7 / Math.sqrt(r) : 7) {
       const u = x + cos(a) * r, v = z + sin(a) * r;
-      if (!inside(u, v) || offRoad(u, v) < gap || sample(shoreGap, u, v) < 6) continue;
+      if (!inside(u, v) || offRoad(u, v) < gap || onTrack(u, v) < 3 || sample(shoreGap, u, v) < 6) continue;
       if (paved(u, v) || obstacles.some(([p, q, w, d]) => Math.abs(p - u) < w + room && Math.abs(q - v) < d + room)) continue;
       return [u, v];
     }

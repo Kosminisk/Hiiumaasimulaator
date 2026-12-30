@@ -56,8 +56,9 @@ function gearSpeeds(q) {
 function getSurfaceAt(x, z, out = surfaceHere) {
   // Blends over a metre or two, so grip never jumps at the edge of the road.
   const off = offRoad(x, z), hard = off >= 4.5 && paved(x, z);
-  const gravel = hard ? 0 : smooth(3.8, 6, off), grass = hard ? 0 : smooth(6.6, 8.6, off),
-    sand = gravel * (1 - smooth(7, 11, sample(shoreGap, x, z)));
+  // Gravel roads and forest tracks are loose, but firmer than grass.
+  const gravel = hard ? 0 : smooth(3.8, 6, sample(asphaltGap, x, z)), grass = hard ? 0 : smooth(6.6, 8.6, off) * smooth(1.8, 3.4, onTrack(x, z)),
+    sand = gravel * (1 - smooth(7, 11, sample(shoreGap, x, z))) * smooth(1.8, 3.4, onTrack(x, z));
   out.grip = out.slow = 0;
   let most = -1;
   for (const name in surfaceTypes) {

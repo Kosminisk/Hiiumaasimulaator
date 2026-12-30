@@ -119,6 +119,9 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja praamid sõidavad merel. Ilm muutub ning kümne minutiga möödub saarel ööpäev. Öösel tasub vaadata Tahkuna majakat.
 
 - **Suurem saar.** Saar on 2,5 korda laiem ja pikem kui varem. Linnad ja sadamad on sama suured, aga nende vahel on pikem sõit. Vana salvestus kolib uuele saarele ise, ainult sprindi rekord algab otsast.
+- **Kruus ja metsarajad.** Sarve, Jausa ja Harju teed on kruusased ning läbi metsa viivad rajad, mis on kaardil katkendjoonega. Lahtisel pinnal libiseb auto rohkem kui asfaldil. Üle põldude võib samuti sõita.
+- **Sääretirp.** Kassarist lõunasse viib rada kitsale kruusaneemele.
+- **Viidad ja bussipeatused.** Ristmike siltidel on kaugus kilomeetrites. Heltermaal ootab praamijärjekorra väljak.
 - **Saarekaart.** Otsi küla, poodi või vaatamisväärsust. Kohakaart näitab pilti, kaugust ja kirjeldust. Nupp Juhised joonistab teekonna ning ütleb pöörded, kilomeetrid ja aja autoga, rattaga ja jalgsi. Pikema teekonna kõiki pöördeid näed vasakul juhiseid kerides. Alumisest nurgast saab satelliidivaate.
 - **Külad ja teed.** Kaardil on 19 küla oma päris kohas, Suuremõisa loss, Pühalepa kirik, Reigi puidust Eiffeli torn, Kärdla lennujaam ja Orjaku sadam. Kassarisse viib tee üle tammi.
 - **Vangla.** Kui politsei tabab sind kahe või kolme tähega, lähed Kärdla vanglasse. Pooleli ülesande ajal piirdub politsei trahviga. Oota aeg ära, maksa 1-ga 250 € kautsjonit või hoia E-d ja saagi trellid läbi. Põgenejat otsib politsei kahe tähega. Kui avad salvestuse vanglas, jätkub järelejäänud aeg. 2D-kaardil saad oodata või kautsjoni maksta.
