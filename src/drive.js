@@ -18,7 +18,7 @@ const carSpecs = {
   ponyche: { power: 239, mass: 1500, front: 0.47, drive: "r", gears: 6, first: 66, top: 280, stop: 35, hold: 12.6, redline: 7300, soft: 0.75 },
 };
 // Multipliers for parts from the workshop. 1 is the factory car.
-const tuning = { power: 1, mass: 1, grip: 1, brake: 1 };
+const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1 };
 const motor = { gear: 0, rev: 0, pedal: 0, change: 0, car: null };
 // The latest state of the driven car for sounds and dials. speed is km/h, gear -1 is reverse, slipAngle is in radians.
 const telemetry = { speed: 0, rpm: 0, maxRpm: 0, gear: 1, throttle: 0, brake: 0, handbrake: false, surface: "asphalt", slipAngle: 0 };
@@ -110,7 +110,7 @@ const tyre = (slip) => Math.sin(1.4 * Math.atan(13 * slip));
 function driveFourWheels(q, turn, gas, dt) {
   if (velocity * gas >= 0 && outOfFuel()) gas = 0; // The brakes still work with an empty tank.
   const kit = myCar.userData.kit, base = kit?.base || 2.7, handbrake = !!keys[" "], ground = getSurfaceAt(s.x, s.y);
-  tuning.power = 1 + 0.08 * (s.tune || 0);
+  fitParts();
   // All-terrain tyres bite better on loose ground.
   const grip = ground.grip * (1 + ((kit?.grip || 1) - 1) * ground.loose);
   // Distances from the centre of mass to the front and rear axle.

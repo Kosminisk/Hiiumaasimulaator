@@ -92,10 +92,11 @@ function blenderCar(colour, plate, kind) {
   modelledBody(shell, kind, paint);
   plateMesh(shell, plate, ...plates[0], pi);
   plateMesh(shell, plate, ...plates[1], 0);
-  const wheels = blenderWheels(car, at, paint);
+  const wheels = blenderWheels(car, at, paint), rim = steeringWheel(shell, room), mount = rim.parent;
+  const seat = { x: mount.position.x, y: room.roof - 0.89, z: front - 0.1, wheel: [mount.position.y, mount.position.z], rim: 0.175, tilt: mount.rotation.x };
   contact(car, W * 2.5, L * 2.2, 0.85);
   const outlet = at.pipe && new T.Vector3(...at.pipe);
-  car.userData = { wheels, shell, outlet, size: at, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
+  car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;
