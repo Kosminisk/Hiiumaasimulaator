@@ -196,6 +196,7 @@ function mapKey(e) {
   if (mapBusy()) return false;
   const k = e.key;
   if (!finder.open) {
+    if (k === "1") { realIsland.enter(); return true; }
     if (k !== "/") return false;
     e.preventDefault();
     finder.open = true;
@@ -219,7 +220,7 @@ function mapPress(px, py) {
       act();
       return true;
     }
-  return px < PANEL;
+  return realIsland.active || px < PANEL;
 }
 function mapTap(px, py) {
   const { k } = mapFrame(), [x, z] = mapDestination(px, py);
@@ -444,6 +445,7 @@ function drawIsland() {
   updateGps();
   mapButtons = [];
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  if (realIsland.active) return realIsland.draw(W,H);
   box(0, 0, W, H, satellite ? "#153444" : "rgb(" + sheetTone.deep + ")");
   ctx.save();
   ctx.translate(cx, cy);
@@ -617,6 +619,7 @@ function mapControls(W, H, k) {
   }]);
   // Layer switch shows a piece of the other layer.
   const lx = PANEL + 22, ly = H - 104;
+  mapButton(lx+96,ly+8,177,42,"Hiiumaa  1:1    [1]",realIsland.enter,{tone:"#124c55",color:"#fff"});
   raised(lx, ly, 82, 82, 12);
   ctx.save();
   ctx.beginPath();
@@ -639,6 +642,11 @@ function mapControls(W, H, k) {
   halo(String(step).replace(".", ",") + " km", W - 24, H - 40, 14, sheetTone.ink, "right");
   for (const [tone, h] of [["#fff", 6], [sheetTone.ink, 3]]) box(W - 24 - w, H - 32 + (6 - h) / 2, w, h, tone);
 }
+function mapLabelSize(text, width, size, weight) {
+  ctx.font = weight + " " + size + "px " + uiFont;
+  const measured = ctx.measureText(text).width;
+  return measured > width ? Math.floor(size * width / measured) : size;
+}
 function mapPanel(H) {
   const pad = 22, w = PANEL - pad * 2;
   raised(0, -20, PANEL, H + 40, 0);
@@ -651,7 +659,8 @@ function mapPanel(H) {
   ctx.stroke();
   line([[pad + 24, 48], [pad + 30, 54]], sheetTone.soft, 2.6);
   const caret = finder.open && Math.floor(performance.now() / 500) % 2 ? "|" : "";
-  txt(finder.text || finder.open ? finder.text + caret : "Otsi Hiiumaalt", pad + 44, 51, 18, finder.text ? sheetTone.ink : sheetTone.soft, "left", 500);
+  const query = finder.text || finder.open ? finder.text + caret : "Otsi Hiiumaalt";
+  txt(query, pad + 44, 51, mapLabelSize(finder.text + "|", w - 80, 18, 500), finder.text ? sheetTone.ink : sheetTone.soft, "left", 500);
   mapButtons.push([pad - 6, 20, w + 12, 50, () => Object.assign(finder, { open: true, first: 0 })]);
   if (finder.open || finder.text || finder.pick || finder.kind) {
     txt("×", pad + w - 12, 54, 28, sheetTone.soft, "center", 500);
@@ -678,7 +687,7 @@ function placeList(x, y, w, H) {
     const t = y + i * 62;
     dot(x + 18, t + 26, 16, p.tone);
     if (p.sign) txt(p.sign, x + 18, t + 32, 16, "#fff", "center", 800);
-    txt(p.name, x + 48, t + 22, 17, sheetTone.ink, "left", 700);
+    txt(p.name, x + 48, t + 22, mapLabelSize(p.name, w - 48, 17, 700), sheetTone.ink, "left", 700);
     txt(p.kind + "  ·  " + km(dist(...p.at)), x + 48, t + 42, 14, sheetTone.soft, "left", 500);
     box(x + 48, t + 57, w - 48, 1, sheetTone.line);
     mapButtons.push([x - 8, t, w + 16, 60, () => pickPlace(p)]);
@@ -691,7 +700,7 @@ function placeCard(p, x, y, w, H) {
   ctx.clip();
   ctx.drawImage(placePicture(p), x, y, w, 168);
   ctx.restore();
-  txt(p.name, x, y + 204, 25, sheetTone.ink, "left", 800);
+  txt(p.name, x, y + 204, mapLabelSize(p.name, w, 25, 800), sheetTone.ink, "left", 800);
   txt(p.kind + "  ·  linnulennult " + km(dist(...p.at)), x, y + 228, 15, sheetTone.soft, "left", 500);
   wrapped(p.note, x, y + 254, w, 16);
   const here = finder.goal === p && (waypoint || drive) && directions();

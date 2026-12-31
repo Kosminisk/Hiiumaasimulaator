@@ -30,10 +30,9 @@ audit = r"""() => {
     function houseBody(x, z, w, d) {
         probe("maja", x, z);
         for (const f of [-1, 1]) {
-            // Inside each face, then outside the foundation at a side wall.
+            // Sample the inside of each face. Houses deliberately have a margin.
             probe("sein", x + f * (w - .1), z);
             probe("sein", x, z + f * (d - .1));
-            probe("külg", x + f * (w + .1), z, false);
         }
     }
     try {

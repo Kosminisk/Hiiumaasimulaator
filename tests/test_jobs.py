@@ -43,6 +43,26 @@ check = """() => {
     places.forEach(([x, z, name], i) => { if (i) reach(name, [x, z]) })
     for (const route of trialRoutes) route.way.forEach((at, i) => { if (blocked(...at)) stop('Checkpoint', route.name, i); reach(route.name + ' ' + i, at) })
 
+    // Finish the bottle run with an empty wallet, then cancel every side job.
+    s.money = 0
+    sit(places[0]); leaveCar()
+    const jobsBefore = s.jobs
+    sideJob('bottles')
+    const reward = drive.pay, batch = bottles.filter(b => b.visible)
+    if (batch.length !== 8) stop('Bottle count', batch.length)
+    for (const b of batch) {
+        s.x = b.position.x; s.y = b.position.z; updateMissions(.02)
+    }
+    if (drive?.step !== 1 || s.money) stop('Bottle collection')
+    ;[s.x, s.y] = places[0]; updateMissions(.02)
+    if (drive || s.money !== reward || s.jobs !== jobsBefore + 1) stop('Bottle return')
+    for (const kind of Object.keys(sideDrives)) {
+        sideJob(kind)
+        if (!drive) stop('Start', kind)
+        phone = true; phoneKey('1')
+        if (drive || bottles.some(b => b.visible) || s.money !== reward || s.jobs !== jobsBefore + 1) stop('Cancel', kind)
+    }
+
     // Taxi: E at the stand, pay with tip, the next fare on E, cancel from the phone.
     const taxiSpot = jobSpots[0].at, fares = []
     for (const shocks of [0, 3]) {
@@ -200,8 +220,14 @@ check = """() => {
     const copy = validateAlbum({version: 1, game: {...s, journal: progress()}})
     if (JSON.stringify([copy.trials, copy.jumps]) !== JSON.stringify([s.trials, s.jumps])) stop('Backup')
     if (Object.keys(savedTrials({kopu: {time: -1, medal: 1}, x: {time: 1, medal: 1}})).length || Object.keys(savedJumps({0: 'a', 99: 5})).length) stop('Junk')
+    // A passenger cannot be delivered on foot. Reloading must not award a fare.
+    sit(taxiSpot); sideJob('taxi'); arrive()
+    const destination = driveTarget()
+    leaveCar()
+    ;[s.x, s.y] = destination; updateMissions(.02)
+    if (s.car || drive?.step !== 1) stop('Taxi without car')
     save()
-    return {times, lengths, ramps: ramps.length, saved: JSON.stringify([s.trials, s.jumps])}
+    return {money: s.money, jobs: s.jobs, times, lengths, ramps: ramps.length, saved: JSON.stringify([s.trials, s.jumps])}
 }"""
 
 with sync_playwright() as p:
@@ -218,6 +244,7 @@ with sync_playwright() as p:
             result = page.evaluate(check)
             page.reload(timeout=200000)
             again, kept = page.evaluate("JSON.stringify([s.trials, s.jumps])"), result.pop("saved")
+            assert page.evaluate("[s.money, s.jobs]") == [result["money"], result["jobs"]]
             assert again == kept, ("Reload lost the records", kept, again)
             print(result)
         else:
