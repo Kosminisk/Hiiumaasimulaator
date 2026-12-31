@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+from time import perf_counter
 
 from playwright.sync_api import sync_playwright
 
@@ -305,6 +306,7 @@ traverse_island = """() => {
 }"""
 
 
+started = perf_counter()
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 360})
@@ -314,12 +316,16 @@ with sync_playwright() as p:
     page.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
     page.wait_for_function("typeof myCar !== 'undefined' && !!myCar && !!roadGap", timeout=120000)
     page.wait_for_timeout(1000)
+    print(f"driving first startup: {perf_counter() - started:.1f} s", flush=True)
+    started = perf_counter()
     page.evaluate(tree_contacts)
     page.evaluate(rider_rules)
     result = page.evaluate(measure)
+    print(f"driving physics checks: {perf_counter() - started:.1f} s", flush=True)
 
     # The physics page disables both update() and renderWorld(). Use a clean page.
     page.close()
+    started = perf_counter()
     traversal = browser.new_page(viewport={"width": 640, "height": 360})
     traversal_errors = []
     traversal.on("pageerror", lambda e: traversal_errors.append(str(e)))
@@ -328,7 +334,10 @@ with sync_playwright() as p:
     traversal.route(url, lambda route: route.fulfill(path=root / "Hiiumaa.html", content_type="text/html"))
     traversal.goto(url, timeout=120000)
     traversal.wait_for_function("!!renderer && !!myCar && !!roadGap", timeout=120000)
+    print(f"driving traversal startup: {perf_counter() - started:.1f} s", flush=True)
+    started = perf_counter()
     assert traversal.evaluate(traverse_island)
+    print(f"driving seven-lap traversal: {perf_counter() - started:.1f} s", flush=True)
     print("island traversal: seven laps, stable scene and GPU resource counts", flush=True)
     assert not traversal_errors, traversal_errors
     browser.close()
