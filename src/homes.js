@@ -297,7 +297,9 @@ function makeLot(one) {
     for (const y of [0.35, 0.65, 0.95]) fixed(cube, 0x8d7a62, x, y, z, 0.05, 0.12, 2.4, one.turn);
     fixed(cube, 0x6f5d49, ...((p) => [p[0], 0.55, p[1]])(one.at(side * lotHalf, v)), 0.11, 1.15, 0.11, one.turn);
   }
-  obstacles.push(planBox(one, side * lotHalf, (front - back) / 2 + 0.2, 0.1, (front + back) / 2 - 0.4));
+  const half = Math.ceil((front - 1 + back) / 2.4) * 1.2, boards = planBox(one, side * lotHalf, half - back, 0.1, half);
+  obstacles.push(boards);
+  solidFence(...boards);
   for (let u = -lotHalf + 1; u < lotHalf - 1; u += 1.15) {
     const [x, z] = one.at(u, -back), a = noise(x * 2, z * 2);
     if (Math.abs(u) > 1.4) yardTrees.push({ x, z, type: 3, h: 0.95 + a * 0.5, turn: a * 40 });
@@ -366,6 +368,7 @@ function makeYards() {
       for (const y of [0.35, 0.65, 0.95]) block(0x8d7a62, one.x + u, y, one.z + v, a * 2 + 0.05, 0.11, b * 2 + 0.05);
       for (const k of [-1, 1]) block(0x6f5d49, one.x + u + (a > b ? k * a : 0), 0.55, one.z + v + (a > b ? 0 : k * b), 0.11, 1.1, 0.11);
       (one.fence ??= []).push([x, z, p + 0.08, q + 0.08]);
+      solidFence(x, z, p, q);
     }
     plan = null;
   }

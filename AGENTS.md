@@ -60,7 +60,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama (small for light, sharp `skyPhoto` for the eye) and scanned coastal rocks with two levels of detail |
 | `soil.js` | CC0 photographs of the ground, the asphalt and pine bark, unpacked by `photoTexture` in `look.js` and blended in `makeTerrain` and `makeAsphalt` |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
-| `tree-contact.js` | Trunks, stone walls (`stoneCells`) and boulders: `trunkHit` stops cars and motorcycles, `passTrunks` leads walkers and riders around. The automatic ride ignores them |
+| `tree-contact.js` | Trunks, stone walls (`stoneCells`) and boulders: `trunkHit` stops cars and motorcycles, `passTrunks` leads walkers and riders around. `solidStone` and `solidFence` add more: use them with `obstacles` for anything thinner than a car. The automatic ride ignores them |
 | `byways.js` | Gravel roads (`gravelRoads`), forest `tracks`, `fields`, bus stops, signposts, the ferry queue and Sääretirp. All boards share one picture |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
 | `car.js` | Source: `driveCar` for two-wheelers, traffic, engine sound |
