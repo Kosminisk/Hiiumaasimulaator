@@ -91,6 +91,12 @@ tree_contacts = """() => {
         check(!trunkHit(481.7, 487, 481.7, 473, 0, .9, 2), 'clear road-edge pass blocked');
         check(trunkHit(481, 487, 481, 473, 0, .9, 2), 'edge of car missed trunk');
         check(trunkHit(480, 473, 480, 487, 0, .9, 2), 'reverse approach skipped trunk');
+        const overlap = trunkHit(480, 482.1, 480, 477, 0, .9, 2);
+        check(overlap && overlap.t === 0 && overlap.approach === 0, 'shallow overlap drove through trunk');
+        check(!trunkHit(480, 482.1, 480, 486, 0, .9, 2), 'shallow overlap trapped reverse');
+        const flank = trunkHit(481, 480, 478, 480, 0, .9, 2);
+        check(flank && flank.sideways && flank.t === 0 && flank.approach === 0, 'flank overlap drove through trunk');
+        check(!trunkHit(481, 480, 484, 480, 0, .9, 2), 'flank overlap trapped escape');
         plant(482.4, 480);
         check(!trunkHit(480, 482.24, 480, 486, 0, .9, 2), 'paired trunks trap reversing car');
         check(!trunkHit(480, 482.24, 479, 486, .18, .9, 2), 'paired trunks trap angled escape');
