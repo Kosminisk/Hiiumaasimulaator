@@ -196,6 +196,7 @@ function mapKey(e) {
   if (mapBusy()) return false;
   const k = e.key;
   if (!finder.open) {
+    if (k === "1") { realIsland.enter(); return true; }
     if (k !== "/") return false;
     e.preventDefault();
     finder.open = true;
@@ -219,7 +220,7 @@ function mapPress(px, py) {
       act();
       return true;
     }
-  return px < PANEL;
+  return realIsland.active || px < PANEL;
 }
 function mapTap(px, py) {
   const { k } = mapFrame(), [x, z] = mapDestination(px, py);
@@ -444,6 +445,7 @@ function drawIsland() {
   updateGps();
   mapButtons = [];
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+  if (realIsland.active) return realIsland.draw(W,H);
   box(0, 0, W, H, satellite ? "#153444" : "rgb(" + sheetTone.deep + ")");
   ctx.save();
   ctx.translate(cx, cy);
@@ -617,6 +619,7 @@ function mapControls(W, H, k) {
   }]);
   // Layer switch shows a piece of the other layer.
   const lx = PANEL + 22, ly = H - 104;
+  mapButton(lx+96,ly+8,177,42,"Hiiumaa  1:1    [1]",realIsland.enter,{tone:"#124c55",color:"#fff"});
   raised(lx, ly, 82, 82, 12);
   ctx.save();
   ctx.beginPath();
