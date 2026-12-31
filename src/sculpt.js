@@ -4,6 +4,8 @@
 const rgb = (hex) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255].map((v) => v ** 2.2);
 const sculptures = new Map();
 let fleshMaterial;
+// A colour with a fourth number is cloth: it gets folds, 1 for a jacket and less for thinner fabric.
+const woven = (hex, folds = 0.7) => [...rgb(hex), folds];
 function sculpt(key, cell, parts) {
   if (sculptures.has(key)) return sculptures.get(key);
   const P = parts().map(([tone, a, b, ra, rb, melt = 0.03, fz = 1, fx = 1]) => ({
@@ -44,7 +46,7 @@ function sculpt(key, cell, parts) {
     for (let k = c * B; k < Math.min(n[2], c * B + B); k++) for (let j = b * B; j < Math.min(n[1], b * B + B); j++) for (let i = a * B; i < Math.min(n[0], a * B + B); i++)
       f[i + j * sy + k * sz] = skip ? d : field(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell, list);
   }
-  const pos = [], nor = [], col = [], index = [];
+  const pos = [], nor = [], col = [], folds = [], index = [];
   const corners = [0, sx, sy, sx + sy, sz, sx + sz, sy + sz, sx + sy + sz];
   const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
@@ -69,16 +71,17 @@ function sculpt(key, cell, parts) {
     nor.push(g[0] / L, g[1] / L, g[2] / L);
     // The nearest part gives the colour, with a narrow blend at the seams.
     let least = 9, sum = 0;
-    const c = [0, 0, 0], ds = list.map((p) => one(p, X, Y, Z));
+    const c = [0, 0, 0, 0], ds = list.map((p) => one(p, X, Y, Z));
     for (const d of ds) least = Math.min(least, d);
     ds.forEach((d, at) => {
-      const w = Math.exp((least - d) * 260);
+      const w = Math.exp((least - d) * 700);
       if (w < 0.02) return;
       const t = list[at].tone(X, Y, Z);
-      for (let h = 0; h < 3; h++) c[h] += t[h] * w;
+      for (let h = 0; h < 4; h++) c[h] += (t[h] || 0) * w;
       sum += w;
     });
     col.push(c[0] / sum, c[1] / sum, c[2] / sum);
+    folds.push(c[3] / sum);
   }
   const faces = [[sx, sy, sz], [sy, sz, sx], [sz, sx, sy]];
   for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
@@ -93,12 +96,50 @@ function sculpt(key, cell, parts) {
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
   geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  geo.setAttribute("folds", new T.Float32BufferAttribute(folds, 1));
   geo.setIndex(index);
   sculptures.set(key, geo);
   return geo;
 }
+// Creases gather at the elbows, knees, armpits and waist. They are only light, the body keeps its shape.
+function foldCloth(sh) {
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", "#include <common>\nattribute float folds; varying float vFolds; varying vec3 vBody;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFolds=folds; vBody=position;");
+  sh.fragmentShader = sh.fragmentShader
+    .replace("#include <common>", `#include <common>
+      varying float vFolds; varying vec3 vBody;
+      float lump(vec3 p){
+        vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+        vec4 h=fract(sin(vec4(0.,1.,57.,58.)+dot(i,vec3(1.,57.,113.)))*43758.5453),k=fract(sin(vec4(0.,1.,57.,58.)+113.+dot(i,vec3(1.,57.,113.)))*43758.5453);
+        vec4 m=mix(h,k,f.z); vec2 n=mix(m.xz,m.yw,f.x); return mix(n.x,n.y,f.y);
+      }
+      float crease=0.,seam=0.;`)
+    .replace("#include <color_fragment>", `#include <color_fragment>
+      float near=1.-smoothstep(9.,22.,length(vViewPosition));
+      if(vFolds>.3 && near>0.){
+        vec3 b=vBody; bool torso=b.y>.7;
+        float bend=torso ? max(1.-smoothstep(.0,.13,abs(b.y-1.09)),smoothstep(.1,.17,abs(b.x))*(1.-smoothstep(.0,.16,abs(b.y-1.3))))
+          : max(smoothstep(-.12,.0,b.y),max(1.-smoothstep(.0,.09,abs(b.y+.27)),1.-smoothstep(.0,.08,abs(b.y+.4))));
+        b.y+=abs(b.x)*(torso?.55:.9)+b.z*.35;
+        float a=lump(b*vec3(6.,21.,6.)+lump(b*8.)*1.3),c=lump(b*vec3(11.,38.,11.)+7.);
+        crease=(pow(1.-abs(a*2.-1.),2.5)+.35*pow(1.-abs(c*2.-1.),2.))*(.22+.78*bend)*smoothstep(.3,.7,vFolds)*near;
+        // The zip of a jacket.
+        if(torso && vFolds>.9 && vBody.z>0. && vBody.y<1.44) seam=(1.-smoothstep(.004,.007,abs(vBody.x)))*near;
+        diffuseColor.rgb*=(1.-.34*(1.-crease)*bend*near)*(1.+.1*crease)*(1.-.6*seam)*(.94+.12*lump(vBody*vec3(420.,420.,420.)));
+      }`)
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      if(crease>0.){
+        vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition),r1=cross(py,normal),r2=cross(normal,px);
+        float d=dot(px,r1),height=crease*.0075*vFolds;
+        normal=normalize(abs(d)*normal-sign(d)*(dFdx(height)*r1+dFdy(height)*r2));
+      }`);
+}
 function flesh(parent, geo) {
-  fleshMaterial ??= new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, envMapIntensity: 0.8 });
+  if (!fleshMaterial) {
+    fleshMaterial = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, envMapIntensity: 0.8 });
+    fleshMaterial.onBeforeCompile = foldCloth;
+  }
   const m = new T.Mesh(geo, fleshMaterial);
   m.castShadow = m.receiveShadow = true;
   parent.add(m);
@@ -110,13 +151,13 @@ function flesh(parent, geo) {
 //   top: "jacket" long sleeves, "tee" short sleeves, "tank" bare arms, "print" patterned short sleeves
 //   shorts: true, glasses: true, long: true for long hair, slim: true for a narrower build
 function cloth(look) {
-  const base = rgb(look.coat), skinTone = rgb(look.tone ?? 0xc98f6b);
-  const petals = [[0.95, 0.75, 0.42], [0.85, 0.22, 0.2], [0.92, 0.9, 0.8]];
+  const base = woven(look.coat, look.top === undefined || look.top === "jacket" ? 1 : 0.7), skinTone = rgb(look.tone ?? 0xc98f6b);
+  const petals = [[0.95, 0.75, 0.42, 0.7], [0.85, 0.22, 0.2, 0.7], [0.92, 0.9, 0.8, 0.7]];
   const fabric = look.top !== "print" ? () => base : (x, y, z) => {
     // Flowers scattered over the shirt.
     const u = Math.atan2(x, z) * 1.9, v = y * 9.5, i = Math.floor(u), j = Math.floor(v), h = Math.abs(sin(i * 12.9 + j * 78.2) * 43758.5) % 1;
     const r = Math.hypot(u - i - 0.5, v - j - 0.5), a = Math.atan2(v - j - 0.5, u - i - 0.5);
-    return h > 0.35 && r < 0.3 + 0.13 * cos(a * 5 + h * 6) ? (r < 0.11 ? [0.9, 0.6, 0.1] : petals[Math.floor(h * 29) % 3]) : base;
+    return h > 0.35 && r < 0.3 + 0.13 * cos(a * 5 + h * 6) ? (r < 0.11 ? [0.9, 0.6, 0.1, 0.7] : petals[Math.floor(h * 29) % 3]) : base;
   };
   return { fabric, skinTone };
 }
@@ -128,8 +169,7 @@ function bodyGeo(part, look) {
     arm: [coat, tone, top], fore: [top === "jacket" && coat, tone], head: [tone, hair, beard, long],
   }[part]].join();
   const { fabric, skinTone } = cloth(look), S = slim ? 0.88 : 1;
-  const jean = rgb(trousers), shade = jean.map((v) => v * 0.7);
-  const leg = (x, y) => (sin(y * 90 + x * 60) > 0.86 ? shade : jean);
+  const jean = woven(trousers), leg = () => jean;
   if (part === "torso")
     return sculpt(key, 0.0185, () => {
       const chest = (x, y, z) => {
@@ -143,6 +183,8 @@ function bodyGeo(part, look) {
         [chest, [-0.13 * S, 1.405, -0.01], [0.13 * S, 1.405, -0.01], 0.072, 0.072, 0.07],
         [chest, [0, 1.2, 0.005], [0, 1.08, 0.005], 0.15 * S, 0.142 * S, 0.06, 0.78],
         [chest, [-0.05, 1.0, 0], [0.05, 1.0, 0], 0.125, 0.125, 0.05, 0.86],
+        // The hem hangs loose over the belt.
+        [chest, [-0.052, 0.985, 0], [0.052, 0.985, 0], 0.137, 0.137, 0.012, 0.9],
         [chest, [-0.17 * S, 1.41, -0.01], [-0.19 * S, 1.39, -0.01], 0.07, 0.066, 0.03],
         [chest, [0.17 * S, 1.41, -0.01], [0.19 * S, 1.39, -0.01], 0.07, 0.066, 0.03],
         [tone, [0, 1.42, -0.012], [0, 1.57, 0.008], 0.066, 0.054, 0.035],
