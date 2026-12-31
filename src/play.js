@@ -209,15 +209,10 @@ function findPlate(plate) {
   return [myCar, ...parked, ...traffic.map((t) => t.car)].find((c) => c.userData.look[1] === plate);
 }
 // Half-extents from the body models, excluding wheel-turn and visual effects.
-const bmwFootprints = {
-  e36: [.90, 2.23], e46: [.93, 2.20], e60: [.97, 2.37],
-  e92: [.94, 2.27], z3: [.94, 2.07],
-};
 function vehicleFootprint(car, x = car.position.x, z = car.position.z, heading = -car.rotation.y) {
-  const kit = car.userData.kit, kind = car.userData.look?.[2];
+  const kit = car.userData.kit, size = car.userData.size || kit;
   const [width, length] = kit?.bike ? [.39, kit.base / 2 + kit.wheel + .08] :
-    kit?.W && kit?.L ? [kit.W + .045, kit.L + .045] :
-    bmwFootprints[kind] || bmwFootprints.e36;
+    size?.W ? [size.W + .045, size.L + .045] : [.9, 2.23];
   const c = cos(heading), s = sin(heading);
   return { x, z, width, length, side: [c, s], forward: [s, -c] };
 }
@@ -563,7 +558,7 @@ function nextStep() {
       else unpark(car);
       parkCar(car, ...step.from.slice(0, 2), step.from[2] ?? pi);
     }
-    if (!car) parkCar(e36(0x0b4a45, step.take), ...step.from.slice(0, 2), step.from[2] ?? pi);
+    if (!car) parkCar(blenderCar(0x0b4a45, step.take, "e36"), ...step.from.slice(0, 2), step.from[2] ?? pi);
   }
   if (step.bottles) {
     const [x, z] = spotOf(step.to);

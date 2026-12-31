@@ -1,12 +1,13 @@
 // Persistent IDs are the model codes. A bought car keeps its plate when
 // collected again, including after borrowing a different vehicle in town.
 const bmwShop = [
-  { kind: "e36", name: "BMW E36", plate: "336 HII", colour: 0xb72025, price: economy.cars.e36.price, paint: "Kirsipunane" },
-  { kind: "e46", name: "BMW E46", plate: "346 HII", colour: 0x145bb9, price: economy.cars.e46.price, paint: "Koobaltsinine" },
-  { kind: "e92", name: "BMW E92", plate: "392 HII", colour: 0xd9e3eb, price: economy.cars.e92.price, paint: "Jäävalge" },
-  { kind: "e60", name: "BMW E60", plate: "560 HII", colour: 0x343b53, price: economy.cars.e60.price, paint: "Grafiithall" },
-  { kind: "omega", name: "Opel Omega", plate: "200 OPL", colour: 0x125441, price: economy.cars.omega.price, paint: "Metsaroheline" },
-  { kind: "passat", name: "VW Passat 1.9 TDI", plate: "190 VW", colour: 0x85898d, price: economy.cars.passat.price, paint: "Metallikhall" },
+  { kind: "e36", name: "WMB E36", plate: "336 HII", colour: 0xb72025, price: economy.cars.e36.price, paint: "Kirsipunane" },
+  { kind: "e46", name: "WMB E46", plate: "346 HII", colour: 0x145bb9, price: economy.cars.e46.price, paint: "Koobaltsinine" },
+  { kind: "e92", name: "WMB E92", plate: "392 HII", colour: 0xd9e3eb, price: economy.cars.e92.price, paint: "Jäävalge" },
+  { kind: "e60", name: "WMB E60", plate: "560 HII", colour: 0x343b53, price: economy.cars.e60.price, paint: "Grafiithall" },
+  { kind: "omega", name: "Obel Omega", plate: "200 OPL", colour: 0x125441, price: economy.cars.omega.price, paint: "Metsaroheline" },
+  { kind: "passat", name: "Wolksvagen Passat", plate: "190 VW", colour: 0x85898d, price: economy.cars.passat.price, paint: "Metallikhall" },
+  { kind: "ponyche", name: "Ponyche 911", plate: "911 HII", colour: 0xe8b21a, price: economy.cars.ponyche.price, paint: "Kiirkollane" },
 ];
 let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };
@@ -242,22 +243,22 @@ function drawBMW() {
   txt("MU GARAAŽ", x, y + 27, 20, sky);
   txt(s.money + " €", x + 406, y + 28, 28, white, "right");
   bmwShop.forEach(({ name, plate, kind, colour, price, paint }, i) => {
-    const b = y + 55 + i * 71,
+    const b = y + 50 + i * 65,
       sel = at === i;
-    box(x, b, 406, 64, sel ? white : "#1b3148", 13);
-    dot(x + 32, b + 32, 15, "#869fb5");
-    dot(x + 32, b + 32, 13, "#" + colour.toString(16).padStart(6, "0"));
-    txt(name, x + 62, b + 28, 21, sel ? dark : white);
-    txt(paint, x + 62, b + 50, 16, sel ? "#435972" : muted);
+    box(x, b, 406, 59, sel ? white : "#1b3148", 13);
+    dot(x + 32, b + 30, 15, "#869fb5");
+    dot(x + 32, b + 30, 13, "#" + colour.toString(16).padStart(6, "0"));
+    txt(name, x + 62, b + 26, 21, sel ? dark : white);
+    txt(paint, x + 62, b + 47, 16, sel ? "#435972" : muted);
     txt(
       myCar.userData.look[1] === plate ? "Valitud" : s.bmws.includes(kind) ? "Oma" : price + " €",
       x + 383,
-      b + 40,
+      b + 37,
       19,
       sel ? dark : sky,
       "right",
     );
-    button(x, b, 406, 64, i);
+    button(x, b, 406, 59, i);
   });
   txt("Tippkiirus", x, y + 516, 21, muted);
   txt(carSpec().top + " km/h", x + 406, y + 516, 23, white, "right");
