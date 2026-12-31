@@ -93,6 +93,23 @@ function canvasTexture(w, h, paint) {
   return tex;
 }
 
+// A repeating photograph. It is even grey until the browser has unpacked it.
+function photoTexture(source) {
+  const tex = canvasTexture(1024, 1024, (g, w, h) => {
+    g.fillStyle = "#808080";
+    g.fillRect(0, 0, w, h);
+    const img = new Image();
+    img.onload = () => {
+      g.drawImage(img, 0, 0, w, h);
+      tex.needsUpdate = true;
+    };
+    img.src = source;
+  });
+  tex.colorSpace = T.NoColorSpace;
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  return tex;
+}
+
 // Bake periodic height slopes once, so mipmaps filter fine relief in the distance.
 // One sample gives brightness, roughness and both components of the surface slope.
 function reliefTexture(size, pattern, strength) {
@@ -485,8 +502,9 @@ function makeTerrain() {
       stone = smooth(0.61, 0.82, grain);
     return [grain + stone * 0.12, grain + stone * 0.38, 0.98 - stone * 0.3];
   }, 0.85);
-  const material = new T.MeshStandardMaterial();
+  const material = new T.MeshStandardMaterial(), turfMap = { value: photoTexture(turfPhoto) }, sandMap = { value: photoTexture(sandPhoto) };
   material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { turfMap, sandMap });
     sh.uniforms.tintMap = { value: tintMap };
     sh.uniforms.grainMap = { value: grainMap };
     sh.uniforms.soilMap = { value: soilMap };
@@ -500,7 +518,7 @@ function makeTerrain() {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform sampler2D tintMap,grainMap,soilMap;uniform float wetness;varying vec3 vLand;",
+        "#include <common>\nuniform sampler2D tintMap,grainMap,soilMap,turfMap,sandMap;uniform float wetness;varying vec3 vLand;",
       )
       .replace(
         "#include <map_fragment>",
@@ -509,7 +527,12 @@ function makeTerrain() {
         vec4 soil=texture2D(soilMap,vLand.xz*.83);
         float tide=1.-smoothstep(-.55,-.23,vLand.y+.15*(g1-.5));
         float damp=max(tide,wetness*(1.-.6*land.a)*(1.-.48*smoothstep(.28,.72,g1)));
-        diffuseColor.rgb=land.rgb*land.rgb*(.35+g1*.75+soil.r*.55)*(.55+g2*.9);
+        // Two sizes and angles of the same photograph in patches, so that no pattern repeats.
+        vec2 turned=mat2(.8,.6,-.6,.8)*vLand.xz;
+        vec3 turf=mix(texture2D(turfMap,vLand.xz*.41).rgb,texture2D(turfMap,turned*.27).rgb,smoothstep(.42,.58,g2));
+        vec3 bare=mix(texture2D(sandMap,vLand.xz*.45).rgb,texture2D(sandMap,turned*.31).rgb,smoothstep(.42,.58,g2));
+        vec3 photo=2.*mix(bare,turf,smoothstep(.05,.4,land.a+(g1-.5)*.3));
+        diffuseColor.rgb=land.rgb*land.rgb*photo*photo*(.76+g1*.34)*(.55+g2*.9);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.56,.58),damp);`,
       )
       .replace(
@@ -1754,7 +1777,7 @@ function updateTrees() {
 }
 
 // ---- Grass and flowers wrap around the camera, so the count never grows ----
-let grassMesh, flowerMesh;
+let grassMesh, lawnMesh, flowerMesh;
 function makeMeadow() {
   const pos = [],
     tip = [];
@@ -1796,15 +1819,12 @@ function makeMeadow() {
   geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute("normal", new T.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 1 ? 1 : 0)), 3));
   geo.setAttribute("tip", new T.Float32BufferAttribute(tip, 2));
-  grassMesh = build(
-    geo,
-    27000,
-    84,
+  const blades = (span, key) =>
     plantMaterial(
       { color: 0xffffff },
       {
         head: "attribute vec3 spot;attribute vec2 tip;varying vec3 vBlade;",
-        vertex: `${wrap(84)}
+        vertex: `${wrap(span)}
         float tall=(.3+spot.z*.55)*(.55+.9*fract(sin(floor(base.x*.16)*12.9+floor(base.y*.16)*78.2)*43758.5)*.6)*grow;
         float turn=spot.z*40.;mat2 rot=mat2(cos(turn),-sin(turn),sin(turn),cos(turn));
         transformed.xz=rot*transformed.xz*(.8+tall);transformed.y*=tall;
@@ -1816,9 +1836,9 @@ function makeMeadow() {
         normal: "objectNormal=normalize(vec3(sin(spot.z*40.)*.35,1.,cos(spot.z*40.)*.35));",
         glow: 1.1,
       },
-      "grass",
-    ),
-  );
+      key,
+    );
+  grassMesh = build(geo, 27000, 84, blades(84, "grass"));
   const tintBlade = (m, code) => {
     const patch = m.onBeforeCompile;
     m.onBeforeCompile = (sh) => {
@@ -1829,6 +1849,17 @@ function makeMeadow() {
     };
   };
   tintBlade(grassMesh.material, "diffuseColor.rgb*=vBlade;");
+  // Four times as dense around the player, thinner further away, where the photograph of the ground is enough.
+  grassMesh.userData.count = geo.instanceCount = 17000;
+  const close = new T.InstancedBufferGeometry();
+  Object.assign(close.attributes, geo.attributes);
+  close.instanceCount = 12000;
+  lawnMesh = new T.Mesh(close, blades(30, "lawn"));
+  tintBlade(lawnMesh.material, "diffuseColor.rgb*=vBlade;");
+  lawnMesh.frustumCulled = false;
+  lawnMesh.receiveShadow = true;
+  lawnMesh.userData.count = 12000;
+  scene.add(lawnMesh);
   // Flower pictures: cow parsley, red clover, lupin and buttercup.
   const flowers = canvasTexture(1024, 256, (g) => {
     const stem = (x, h, bend = 0) => {
@@ -2077,7 +2108,7 @@ function makePost() {
           if(bloom && sunSpot.z>0.){vec2 d=(sunSpot.xy-vUv)/20.;vec2 p=vUv;vec3 ray=vec3(0.);
             for(int i=0;i<20;i++){p+=d;ray+=texture2D(glow,p).rgb*(1.-float(i)/20.);}
             c+=ray*vec3(1.,.8,.5)*.03*sunSpot.z;}}
-        vec2 q=vUv-.5;c*=1.-dot(q,q)*.62;
+        vec2 q=vUv-.5;c*=1.-dot(q,q)*.34;
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         vec3 k=gl_FragColor.rgb;float l=dot(k,vec3(.21,.72,.07));
