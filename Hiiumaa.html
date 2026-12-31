@@ -11525,7 +11525,8 @@ function heroOutOfCar(dt) {
   // Called after the walking pose: the seat fades out of it.
   boarding.out = Math.max(0, boarding.out - dt);
   const seat = myCar.userData.seat;
-  if (!seat || dist(...s.carAt) > 5) return (boarding.out = 0);
+  // The first-person camera sits in this head, so there the body stands up at once.
+  if (!seat || useEyeView() || dist(...s.carAt) > 5) return (boarding.out = 0);
   keepPose();
   sitPose(seat);
   avatar.updateMatrixWorld(true);
