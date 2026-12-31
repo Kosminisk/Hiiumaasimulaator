@@ -193,19 +193,20 @@ function setupTraffic() {
     const driving = s.car || s.scooter, speed = Math.abs(velocity);
     const fx = sin(yaw)*Math.sign(velocity), fz = -cos(yaw)*Math.sign(velocity);
     const ahead = (x-s.x)*fx+(z-s.y)*fz, side = (z-s.y)*fx-(x-s.x)*fz;
-    const clearance = s.car ? 2.45 : 1.75;
+    // From 50 km/h people run, earlier and farther than they step aside for a slow car.
+    const fast = speed > 14, clearance = (s.car ? 2.45 : 1.75) + (fast ? 1.5 : 0);
     const coming = driving && speed > .6 && ahead > 0 &&
-      ahead < speed*1.35+(s.car?2.7:1.5) && Math.abs(side)<clearance;
+      ahead < speed*(fast?1.8:1.35)+(s.car?2.7:1.5) && Math.abs(side)<clearance;
     if (coming && !w.dodge) {
       // Prefer the nearest safe edge. For a head-on encounter try both sides.
       let best = Math.abs(side);
       for (const sign of [1,-1]) {
-        for (let n=1;n<=12;n++) {
+        for (let n=1;n<=(fast?20:12);n++) {
           const d = n*.2, a = -fz*sign, b = fx*sign;
           if (!freeStep(w,x+a*d,z+b*d)) break;
           const gap = Math.abs(side+sign*d);
           if (gap>best && (side*sign>=0 || Math.abs(side)<.35)) {
-            w.dodge = { a,b,d,at:0 };
+            w.dodge = { a,b,d,at:0,run:fast };
             best = gap;
           }
           if (gap>=clearance) break;
@@ -217,7 +218,7 @@ function setupTraffic() {
     const close = driving && (dist(x,z)<4 || dist(x+step.a*step.at,z+step.b*step.at)<3);
     step.hold = coming || close ? .55 : Math.max(0,step.hold-dt);
     const target = step.hold ? step.d : 0;
-    const delta = Math.min(3.35*dt, Math.max(-1.55*dt,target-step.at));
+    const delta = Math.min((step.run?4.6:3.35)*dt, Math.max(-1.55*dt,target-step.at));
     const next = step.at+delta, a = x+step.a*next, b = z+step.b*next;
     const returning = delta<0 && !driving && dist(a,b)<.85;
     const moved = !returning && freeStep(w,a,b) ? delta : 0;
@@ -299,7 +300,10 @@ function setupTraffic() {
       const pace = dodge ? dodge.speed : close ? 0 : 3.8 * 0.42 * Math.abs(direction);
       w.gone = (w.gone || 0) + (pace * dt) / w.scale;
       w.stand = (w.stand ?? 1) + ((pace > 0.35 ? 0 : 1) - (w.stand ?? 1)) * Math.min(1, dt * 5);
-      const step = movePose("walk", w.gone / moves.walk.speed), rest = movePose("wait", time + w.phase);
+      w.hurry = (w.hurry || 0) + ((dodge && w.dodge?.run && pace > 2 ? 1 : 0) - (w.hurry || 0)) * Math.min(1, dt * 9);
+      let step = movePose("walk", w.gone / moves.walk.speed);
+      if (w.hurry > 0.01) step = blendPose(step, movePose("run", w.gone / moves.run.speed), w.hurry);
+      const rest = movePose("wait", time + w.phase);
       setPose(w, blendPose(step, rest, w.stand));
       // One greeting per meeting: a wave, and a line unless somebody else is talking.
       const near = dist(px, pz), meets = s.foot && !s.car && !s.ride && !craft && !race && !intro && !stars;
@@ -331,7 +335,7 @@ function setupTraffic() {
       obj.rotation.y +=
         Math.atan2(sin(delta), cos(delta)) * Math.min(1, dt * 9);
       // A smile for someone passing on foot, a fright from a car.
-      if (s.car ? close : dist(px, pz) < 4) feel(w, s.car ? "shock" : "glad");
+      if (s.car ? close || w.dodge?.run : dist(px, pz) < 4) feel(w, s.car ? "shock" : "glad");
       liveFace(w, dist(px, pz), dt);
     }
     for (const ship of ferries) {
