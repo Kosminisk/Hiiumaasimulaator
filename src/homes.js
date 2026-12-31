@@ -16,7 +16,7 @@ function quarterPlan(x, z, quarter, more) {
 const quarterTo = (x, z, p, q) => (Math.abs(q - z) >= Math.abs(p - x) ? (q > z ? 0 : 2) : p > x ? 1 : 3);
 // A box given in the directions of the house, as middle and half size in the world.
 const planBox = (one, u, v, w, d) => [...one.at(u, v), ...(one.odd ? [d, w] : [w, d])];
-const homesteads = [], driveLines = [], yardTrees = [];
+const homesteads = [], yardLanes = [], yardTrees = [];
 let questSpots;
 const openLand = (x, z, room) => inside(x, z) && sample(shoreGap, x, z) > 4 && onTrack(x, z) > 3 &&
   !obstacles.some(([p, q, w, d]) => Math.abs(p - x) < w + room && Math.abs(q - z) < d + room);
@@ -29,7 +29,7 @@ function pave(x, z, a, b) {
     }
 }
 function driveway(one, u, from, to, half) {
-  driveLines.push([one.at(u, from), one.at(u, to), half]);
+  yardLanes.push([one.at(u, from), one.at(u, to), half]);
   pave(...planBox(one, u, (from + to) / 2, half + 0.1, Math.abs(to - from) / 2));
 }
 
@@ -271,7 +271,7 @@ function makeLot(one) {
   if (Math.abs(bay) < lotHalf - 1) driveway(one, bay, start, front - 0.9, 1.4);
   if (kind !== "shed") {
     const path = d / 2 + 2.9, [from, to] = [one.at(0, path), one.at(gate, path)];
-    driveLines.push([from, to, 0.6]);
+    yardLanes.push([from, to, 0.6]);
   }
   buildHome(kind, one);
   // Stone wall by the road and on one side, boards on the other, bushes at the back.

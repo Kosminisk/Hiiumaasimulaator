@@ -898,7 +898,7 @@ function makeRoads() {
   const gravel = looseMaterial(false);
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
   drawTracks();
-  for (const line of driveLines) ribbon(line.slice(0, 2), line[2], 0.1, gravel);
+  for (const line of yardLanes) ribbon(line.slice(0, 2), line[2], 0.1, gravel);
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
