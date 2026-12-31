@@ -8939,7 +8939,7 @@ function driveTraffic(dt) {
     const meet = (a, b, speed, person) => {
       // u ahead of this car, v to the right of the middle of the road.
       const u = (a - x) * dx + (b - z) * dz, v = -(a - x) * dz + (b - z) * dx;
-      if (v < 0.2 && v > -3.4 && u > -8 && u < 65) free = false; // Something is on the other lane.
+      if (v < 0.2 && v > -3.4 && u > -8 && u < 130) free = false; // Something is on the other lane. Passing takes about five seconds.
       if (u <= 0 || u > room + 7 || Math.abs(v - t.side) > (person ? 1.7 : 2.1)) return;
       const most = u < room ? Math.max(0, Math.min(speed, (u - 7.6) * 1.3)) : Math.max(speed, 5);
       if (most < want) [want, slow] = [most, person ? "person" : "car"];
@@ -8949,7 +8949,12 @@ function driveTraffic(dt) {
     if (!s.car) meet(s.carAt[0], s.carAt[1], 0);
     const blockedByPlayer = slow;
     // Two drivers who wait for each other at a junction: after a while one of them goes.
-    if (!(t.goes > clock)) for (const o of traffic) if (o !== t && o.car.visible) meet(o.car.position.x, o.car.position.z, o.road === t.road && o.way === t.way ? o.speed : 0);
+    for (const o of traffic) {
+      if (o === t || !o.car.visible) continue;
+      // By heading, not by road: the main road runs to the harbour and back along itself.
+      const follow = sin(o.turn || 0) * dx - cos(o.turn || 0) * dz > 0.5;
+      if (follow || !(t.goes > clock)) meet(o.car.position.x, o.car.position.z, follow ? o.speed : 0);
+    }
     t.waits = slow && t.speed < 0.6 ? (t.waits || 0) + dt : 0;
     if (!blockedByPlayer && t.waits > 3 + traffic.indexOf(t) * 0.7) t.goes = clock + 3;
     if (blockedByPlayer && t.waits > 1.6) honk(dist(px, pz));
@@ -8969,7 +8974,8 @@ function driveTraffic(dt) {
     const goal = yieldNow ? 3.2 : t.pass ? -lane : lane;
     t.side += Math.max(-2.4 * dt, Math.min(2.4 * dt, goal - t.side)) * (yieldNow ? 1 : Math.min(1, 0.25 + t.speed / 6));
     // Pull out slowly even when the nose is close to the car in front.
-    if (t.pass && slow === "car") want = Math.max(want, t.side > -0.6 ? 2.5 : cruise);
+    if (t.pass && slow === "car" && t.side < 0.2) want = Math.max(want, t.side > -0.6 ? 2.5 : cruise);
+    else if (t.pass && slow === "car") want = Math.max(want, 1);
     if (t.stall > clock) want = 0;
     t.speed += (want - t.speed) * Math.min(1, dt * (want < t.speed ? 6 : 0.7));
     const straight = Math.atan2(dx, -dz) - (goal - t.side) * -0.07 * Math.min(1, t.speed / 5);

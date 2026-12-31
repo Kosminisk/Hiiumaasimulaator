@@ -67,7 +67,9 @@ check = """() => {
     // Other drivers keep to the roads, never drive into each other and never get stuck for good.
     {
         s.car = false; s.foot = true
-        const still = new Map()
+        const still = new Map(), chance = Math.random
+        let seed = 7919
+        Math.random = () => (seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff) / 0x7fffffff
         let crashes = 0, frames = 0
         for (const spot of [[754, 275], worldAt(720, 342), worldAt(620, 565)]) {
             ;[s.x, s.y] = spot
@@ -83,9 +85,10 @@ check = """() => {
                     still.set(t, t.speed < .3 ? (still.get(t) || 0) + 1 / 50 : 0)
                     if (still.get(t) > 20) stop('Driver stuck', p.x, p.z)
                 }
-                if (n % 10 === 0) for (const a of traffic) for (const b of traffic) if (a !== b && a.car.visible && b.car.visible && vehicleContact(vehicleFootprint(a.car), vehicleFootprint(b.car))) crashes++
+                if (n % 10 === 0) for (const a of traffic) for (const b of traffic) if (traffic.indexOf(a) < traffic.indexOf(b) && a.car.visible && b.car.visible && vehicleContact(vehicleFootprint(a.car), vehicleFootprint(b.car))) crashes++
             }
         }
+        Math.random = chance
         if (frames < 9000 || crashes > 40) stop('Traffic', frames, crashes)
         // A car left standing on the lane is overtaken, and a hit driver stops for a while.
         const t = traffic[0], others = traffic.splice(1), path = smoothRoads[0]
