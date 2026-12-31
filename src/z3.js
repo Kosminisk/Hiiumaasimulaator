@@ -54,23 +54,14 @@ function makeZ3() {
   shell.add(driver);
   driver.position.set(-0.342, -0.536, 0.548);
   driver.rotation.y = pi;
-  flesh(driver, bodyGeo("torso", look));
-  const head = flesh(driver, bodyGeo("head", look));
-  head.position.set(0, 1.66, 0.018);
-  const details = new T.Group();
-  head.add(details);
-  headExtras(details, look);
-  model(details, cube, P.white, 0, 0.079, 0.104, 0.052, 0.029, 0.008);
-  compact(details);
-  const arms = new T.Group();
-  driver.add(arms);
-  for (const f of [-1, 1]) {
-    const elbow = [0.207 * f, 1.245, 0.164],
-      hand = [0.145 * f, 1.439, 0.403];
-    bone(arms, look.coat, [0.184 * f, 1.411, 0.012], elbow, 0.067);
-    bone(arms, 0xc98f6b, elbow, hand, 0.041);
-    model(arms, round, 0xc98f6b, ...hand, 0.044, 0.047, 0.043);
-    bone(arms, look.legs, [0.101 * f, 1.052, 0], [0.124 * f, 1.106, 0.379], 0.094);
+  const joonas = makeFigure(look), arms = new T.Group();
+  driver.add(joonas.frame, arms);
+  model(joonas.head, cube, P.white, 0, 0.075, 0.115, 0.052, 0.029, 0.008);
+  for (const { leg, shin, arm, fore } of joonas.limbs) {
+    leg.rotation.x = -1.45;
+    shin.rotation.x = 0.5;
+    arm.rotation.x = -0.75;
+    fore.rotation.x = -1.1;
   }
   bone(arms, P.trim, [-0.184, 1.45, 0.055], [0.105, 1.042, 0.149], 0.016);
   model(arms, cube, P.white, 0.107, 1.353, 0.14, 0.087, 0.043, 0.01);

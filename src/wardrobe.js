@@ -50,49 +50,17 @@ const samaaria = [
   },
 ];
 let wardrobeOpen = false;
-const fitting = { index: 0, room: null, angle: 0, note: "", hit: [], fabric: new Map() };
+const fitting = { index: 0, room: null, angle: 0, note: "", hit: [] };
+const fittingLooks = samaaria.map(({ look, stripe }, i) => ({ ...heroLook, ...look, stripe, band: { 1: 1, 3: 2, 4: 3, 5: 4, 7: 5 }[i] }));
 function wardrobeSave(g) {
   const outfits = samaaria
     .map((_, i) => i)
     .filter((i) => i === 0 || (Array.isArray(g.outfits) && g.outfits.includes(i)));
   return { outfits, outfit: outfits.includes(g.outfit) ? g.outfit : 0 };
 }
-// Only modify a private copy of patterned fabric. Bystanders may share the
-// source geometry from sculpt.js with the player and with the preview model.
-function fittingGeometry(part, index) {
-  const { look, stripe } = samaaria[index];
-  const base = bodyGeo(part, { ...heroLook, ...look });
-  if (!stripe || part !== "torso") return base;
-  if (fitting.fabric.has(index)) return fitting.fabric.get(index);
-  const cloth = base.clone(),
-    { position, color } = cloth.attributes,
-    tint = new T.Color(stripe);
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i),
-      y = position.getY(i);
-    if (y < 1.035 || y > 1.41) continue;
-    let edge;
-    if (index === 1) edge = Math.abs(((y * 13) % 1) - 0.5) / 13 - 0.014;
-    else if (index === 3) edge = Math.abs(y - 1.355) - 0.018;
-    else if (index === 4) edge = Math.min(Math.abs(y - 1.135) - 0.02, Math.abs(y - 1.353) - 0.026);
-    else if (index === 5) edge = Math.abs(y - 1.24 - x * 0.58) - 0.05;
-    else edge = Math.abs(y - 1.28 - Math.sin(x * 21) * 0.042) - 0.025;
-    // Blend across one surface cell to soften the edges on the curved mesh.
-    const blend = T.MathUtils.clamp(0.5 - edge / 0.021, 0, 1);
-    const mix = (a, b) => a + (b - a) * blend;
-    color.setXYZ(i, mix(color.getX(i), tint.r), mix(color.getY(i), tint.g), mix(color.getZ(i), tint.b));
-  }
-  fitting.fabric.set(index, cloth);
-  return cloth;
-}
-function dressFigure(figure, index) {
-  figure.traverse((m) => {
-    if (m.isMesh && m.userData.part && m.userData.part !== "head") m.geometry = fittingGeometry(m.userData.part, index);
-  });
-}
 function wearOutfit() {
   Object.assign(s, wardrobeSave(s));
-  if (hero) dressFigure(hero, s.outfit);
+  if (hero) wearLook(heroRig(), fittingLooks[s.outfit]);
 }
 function nearWardrobe() {
   return !!(
@@ -124,7 +92,7 @@ function openWardrobe() {
 function tryOutfit(i) {
   fitting.index = (i + samaaria.length) % samaaria.length;
   fitting.note = "";
-  dressFigure(fitting.room.figure, fitting.index);
+  wearLook(fitting.room.figure, fittingLooks[fitting.index]);
 }
 function shopAction(key) {
   const i = fitting.index,
@@ -190,9 +158,13 @@ function makeFittingRoom() {
   lens.position.set(0, 1.54, 5);
   lens.lookAt(0, 0.92, 0);
   const stand = new T.Group(),
-    figure = new T.Group();
+    figure = makeFigure(heroLook);
   stage.add(stand);
-  stand.add(figure);
+  stand.add(figure.frame);
+  figure.limbs.forEach(({ f, arm, fore }) => {
+    arm.rotation.z = f * 0.12;
+    fore.rotation.x = -0.19;
+  });
   model(stand, new T.CylinderGeometry(0.695, 0.71, 0.12, 60), 0xb48551, 0, -0.076, 0);
   model(stand, new T.CylinderGeometry(0.696, 0.696, 0.027, 60), 0xf3e7d6, 0, -0.014, 0);
   model(stand, new T.CylinderGeometry(0.31, 0.31, 0.003, 36), 0x97795a, 0, 0.001, 0, 1.05, 1, 0.65);
@@ -200,21 +172,6 @@ function makeFittingRoom() {
   for (let i = -26; i <= 26; i++) model(stand, cube, i % 2 ? 0xaacbbe : 0x99bfb5, i * 0.17, 1, -1.2, 0.162, 5, 0.05);
   model(stand, cube, 0x337468, 0, -0.03, -1.12, 9, 0.15, 0.13);
   model(stand, cube, 0xd1b391, 0, -0.172, 0, 14, 0.06, 8);
-  const part = (name, x, y, z) => {
-    const m = flesh(figure, fittingGeometry(name, 0));
-    m.position.set(x, y, z);
-    m.userData.part = name;
-    return m;
-  };
-  part("torso", 0, 0, 0);
-  const head = part("head", 0, 1.66, 0.015);
-  headExtras(head, heroLook);
-  for (const f of [-1, 1]) {
-    part("thigh", f * 0.093, 0.94, 0);
-    part("shin", f * 0.093, 0.52, 0);
-    part("arm", f * 0.212, 1.4, 0).rotation.z = f * 0.12;
-    part("fore", f * 0.245, 1.122, 0).rotation.x = -0.19;
-  }
   return { stage, lens, stand, figure };
 }
 
@@ -234,7 +191,7 @@ function drawWardrobe() {
   lens.bottom = -lens.top;
   lens.updateProjectionMatrix();
   stand.position.x = ((split - w) * worldPerUnit) / 2;
-  figure.rotation.y = fitting.angle + 0.09 * sin(clock * 0.9);
+  figure.frame.rotation.y = fitting.angle + 0.09 * sin(clock * 0.9);
   renderer.setRenderTarget(null);
   renderer.render(stage, lens);
   ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);

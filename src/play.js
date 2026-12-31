@@ -1,30 +1,22 @@
 // Open-world play: walking, borrowing cars, police, driving missions and the phone.
 // ---- On foot ----
 let hero, strideTime = 0;
-const heroLook = { coat: 0x17617a, legs: 0x3a5479, hair: 0x33241a, tone: 0xc08a63, beard: 0x33241a, shoes: 0xe6e2d8, top: "print", glasses: true };
+const heroLook = { face: "m1", cut: "neat", coat: 0x17617a, legs: 0x3a5479, hair: 0x33241a, tone: 0xc08a63, beard: 0x33241a, shoes: 0xe6e2d8, top: "print", glasses: true };
 let heroHead;
 function makeHero() {
   hero = new T.Group();
   avatar.add(hero);
-  // Figures face +z, the player walks towards -z.
-  const add = (parent, part) => {
-    const m = flesh(parent, bodyGeo(part, heroLook));
-    m.rotation.y = pi;
-    m.userData.part = part;
-    return m;
-  };
-  add(hero, "torso");
   const head = (heroHead = new T.Group()), extras = new T.Group();
   hero.add(head);
   head.position.set(0, 1.66, -0.015);
   head.add(extras);
+  // Figures face +z, the player walks towards -z.
   extras.rotation.y = pi;
   headExtras(extras, heroLook);
   compact(extras);
   const helmet = model(head, round, 0xffbf17, 0, 0.075, 0.012, 0.118, 0.092, 0.138);
   helmet.visible = false;
   helmets.push(helmet);
-  add(head, "head");
   const limbs = [];
   for (const f of [-1, 1]) {
     const leg = new T.Group(), shin = new T.Group(), arm = new T.Group(), fore = new T.Group();
@@ -33,16 +25,13 @@ function makeHero() {
     arm.position.set(f * 0.212, 1.4, 0);
     arm.rotation.z = f * 0.08;
     fore.position.y = -0.28;
-    add(leg, "thigh");
-    add(shin, "shin");
-    add(arm, "arm");
-    add(fore, "fore");
     leg.add(shin);
     arm.add(fore);
     hero.add(leg, arm);
     limbs.push({ f, leg, shin, arm, fore });
   }
   hero.userData.limbs = limbs;
+  wearLook(heroRig(), heroLook);
 }
 function animateHero(dt) {
   const kit = rideKit();

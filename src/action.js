@@ -219,6 +219,12 @@ const actionTrace = {
   ray: new T.Ray(), local: new T.Ray(), inverse: new T.Matrix4(),
   box: new T.Box3(), point: new T.Vector3(), padding: new T.Vector3(),
 };
+// Space that each part of a body takes around its joint: lowest and highest corner.
+const bodyBoxes = {
+  frame: [[-0.2, 0.86, -0.13], [0.2, 1.5, 0.14]], head: [[-0.09, -0.14, -0.12], [0.09, 0.16, 0.13]],
+  leg: [[-0.09, -0.42, -0.1], [0.09, 0.06, 0.1]], shin: [[-0.06, -0.52, -0.1], [0.06, 0, 0.2]],
+  arm: [[-0.06, -0.28, -0.07], [0.06, 0.06, 0.07]], fore: [[-0.05, -0.42, -0.06], [0.05, 0, 0.08]],
+};
 function traceAction(start, end, radius, toy) {
   const { ray, local, inverse, box, point, padding } = actionTrace;
   const length = start.distanceTo(end);
@@ -248,15 +254,17 @@ function traceAction(start, end, radius, toy) {
     const g = p.g;
     if (Math.hypot(g.position.x - start.x, g.position.z - start.z) > length + radius + g.scale.length()) continue;
     g.updateWorldMatrix(true, true);
-    g.traverseVisible((part) => {
-      if (!part.isMesh || part.material !== fleshMaterial) return;
-      const geo = part.geometry;
-      if (!geo.boundingBox) geo.computeBoundingBox();
-      padding.setFromMatrixScale(part.matrixWorld);
+    const hit = (joint, [low, high]) => {
+      padding.setFromMatrixScale(joint.matrixWorld);
       padding.set(radius / padding.x, radius / padding.y, radius / padding.z);
-      box.copy(geo.boundingBox).expandByVector(padding);
-      test("person", p, part.matrixWorld);
-    });
+      box.min.set(...low);
+      box.max.set(...high);
+      box.expandByVector(padding);
+      test("person", p, joint.matrixWorld);
+    };
+    hit(p.frame, bodyBoxes.frame);
+    hit(p.head, bodyBoxes.head);
+    for (const limb of p.limbs) for (const name of ["leg", "shin", "arm", "fore"]) hit(limb[name], bodyBoxes[name]);
   }
   if (toy) {
     function carHit(one, kind) {
@@ -664,7 +672,7 @@ const giverLooks = {
   Vello: { coat: 0x4d4a35, legs: 0x3a3630, hair: 0x7c7263, beard: 0x8d8475, cap: 0x3b2f2b, worn: true },
   Volli: { coat: 0xd8d3c6, cap: 0x2a2d30, beard: 0x5d432e, top: "tank", glasses: true, legs: 0x35507a },
   Sass: { coat: 0x7a2f4f, hair: 0x6b3a22, beard: 0x6b3a22, top: "print", legs: 0x2b3340 },
-  Rein: { coat: 0x24455c, cap: 0x1c2b3a, beard: 0x6e5b47 },
+  Rein: { coat: 0x24455c, cap: 0x1c2b3a, beard: 0x6e5b47, top: "overalls", legs: 0x4a6a92 },
   Leida: { coat: 0x2d5f73, cap: 0x20303c, hair: 0xb7b0a4 },
   Liis: { coat: 0xe07a3a, hair: 0xd0a85c, tone: 0xb97f58, long: true, slim: true, top: "tank", shorts: true, legs: 0x4f76a8, glasses: true },
   Mari: { coat: 0x785385, hair: 0x8a5f33, legs: 0x4a4038, long: true, slim: true, badge: true },
