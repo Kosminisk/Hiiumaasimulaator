@@ -8301,15 +8301,20 @@ function plot(x, z, w, d, gap) {
   return null;
 }
 function hall(x, z, w, d, h, wall, look, roof, roofLook, floors = 1, frame = 0xf1eee4) {
-  // A larger house with rows of windows.
+  // A larger house with rows of windows on every side.
   house(x, z, w, d, h, wall, look, roof, roofLook);
-  const count = Math.floor(w / 2.3);
-  for (let f = 0; f < floors; f++)
-    for (let i = 0; i < count; i++) {
-      const u = x + (i - (count - 1) / 2) * 2.25;
-      if (!f && Math.abs(u - x) < 1.2) continue;
-      windowAt(u, 1.75 + f * 2.75, z + d / 2 + 0.02, 1, 1.5, frame);
-    }
+  for (let side = 0; side < 4; side++) {
+    const [wide, deep] = side % 2 ? [d, w] : [w, d], count = Math.floor(wide / 2.3);
+    plan = quarterPlan(x, z, side);
+    for (let f = 0; f < floors; f++)
+      for (let i = 0; i < count; i++) {
+        const u = x + (i - (count - 1) / 2) * 2.25;
+        // The door is here.
+        if (!side && !f && Math.abs(u - x) < 1.2) continue;
+        windowAt(u, 1.75 + f * 2.75, z + deep / 2 + 0.02, 1, 1.5, frame);
+      }
+  }
+  plan = null;
   doorAt(x, z + d / 2 + 0.03, 1.4, 2.3, 0x4a3322);
   obstacles.push([x, z, w / 2 + 0.5, d / 2 + 0.5]);
 }
@@ -8356,11 +8361,13 @@ function makeVillages() {
     const [x, z] = put(loss, 13, 6);
     hall(x, z, 13, 8, 5.7, 0xead9ae, "plaster", 0x8a3b2a, "tiles", 2);
     for (const f of [-1, 1]) hall(x + f * 9.4, z + 1, 5.6, 6.4, 3.2, 0xead9ae, "plaster", 0x8a3b2a, "tiles");
-    fixed(gable, 0xead9ae, x, 5.9, z + 3.3, 5, 1.7, 2, 0, surfaces.plaster);
+    // The gable over the door faces the visitor.
+    fixed(gable, 0xead9ae, x, 5.9, z + 3.1, 3.2, 1.7, 5, pi / 2, surfaces.plaster);
+    fixed(gable, 0x8a3b2a, x, 6.02, z + 3, 3.2, 1.82, 5.6, pi / 2, surfaces.tiles);
   }
   for (const [one, straw] of [[puhalepa, 0], [kabel, 1]]) {
     const [x, z] = put(one, 7, 4);
-    hall(x, z, straw ? 8 : 11, 6, 3.7, 0xf0ede4, "plaster", straw ? 0xffffff : 0x6b3a2c, straw ? "straw" : "tiles");
+    hall(x, z, straw ? 8 : 11, 6, 3.7, 0xf0ede4, "plaster", straw ? 0xa89a82 : 0x6b3a2c, straw ? "thatch" : "tiles");
     const tall = straw ? 2.4 : 8, wide = straw ? 0.9 : 3.4, u = straw ? x : x - 6.4;
     fixed(cube, 0xf0ede4, u, tall / 2 + (straw ? 5 : 0), z, wide, tall, wide, 0, surfaces.plaster);
     fixed(cone, 0x3b3f42, u, tall + (straw ? 5.7 : 2), z, wide * 0.72, straw ? 1.4 : 4, wide * 0.72);
