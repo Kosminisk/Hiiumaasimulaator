@@ -148,6 +148,10 @@ tree_contacts = """() => {
         keys = {s:true};
         for (let n=0; n<48; n++) frame(1/60);
         check(s.y > stop+1.5, 'cannot reverse from tree contact');
+        keys = {};
+        velocity = 20;
+        for (let n=0; n<60 && velocity; n++) frame(1/60);
+        check(carDamage()>damage && s.y>z, 'fresh contact after backing off was not detected');
 
         // A building stops the nose, also at speed, and lets the car reverse out. Parked cars keep their own room.
         treeCells.clear();
@@ -168,10 +172,6 @@ tree_contacts = """() => {
             house.car = true;
             check(!wallContact(x, z+2.5, 0, 1.04, 2.26), 'parked car counted twice');
         } finally { obstacles.splice(obstacles.indexOf(house), 1); }
-        keys = {};
-        velocity = 20;
-        for (let n=0; n<60 && velocity; n++) frame(1/60);
-        check(carDamage()>damage && s.y>z, 'fresh contact after backing off was not detected');
         // GPS keeps moving on the existing route; it never consults trunk contacts.
         begin(0);
         route = [[x, z-4]];
