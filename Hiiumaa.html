@@ -4649,11 +4649,13 @@ function makeTerrain() {
       }
       const dry = smooth(0.38, 0.62, fbm(x / 34 + 90, z / 34, 4));
       let col = mix3([0.2, 0.26, 0.075], [0.4, 0.34, 0.13], dry);
-      col = mix3(col, [0.105, 0.105, 0.045], forest[n] * 0.86);
+      // Needles with patches of moss.
+      const moss = smooth(0.42, 0.6, fbm(x / 7 + 30, z / 7, 3));
+      col = mix3(col, mix3([0.115, 0.1, 0.05], [0.082, 0.112, 0.034], moss), forest[n] * 0.9);
       col = mix3([0.56, 0.47, 0.32], col, smooth(3, 9, c + dry * 3));
       col = mix3([0.27, 0.24, 0.18], col, smooth(3.6, 5.2, r + dry * 0.8));
       let grass =
-        smooth(5, 10, c) * smooth(3.9, 5.2, r) * (1 - forest[n] * 0.55);
+        smooth(5, 10, c) * smooth(3.9, 5.2, r) * (1 - forest[n] * 0.74);
       if (paved(x, z)) {
         grass = 0;
         col = [0.23, 0.22, 0.2];
@@ -5797,8 +5799,47 @@ function makeUnderPlants() {
     },
     "under",
   );
-  for (const parts of [fern, berry]) {
-    const obj = new T.InstancedMesh(join(parts), material, 420);
+  // What lies on the ground: cushions of moss, fallen branches and old stumps.
+  const lump = (g, tone, spread = 0.25) => {
+    g = g.toNonIndexed();
+    const c = [];
+    for (let i = 0; i < g.attributes.position.count; i++) c.push(...tone.map((v) => v * (1 - spread + rand() * 2 * spread)));
+    g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+    return g;
+  };
+  const stick = (r, long, x, z, turn, tone) => {
+    const g = new T.CylinderGeometry(r * 0.4, r, long, 3, 4, true), p = g.attributes.position, bend = 0.5 + rand();
+    // A crooked branch, flat on the ground.
+    for (let i = 0; i < p.count; i++) {
+      const f = p.getY(i) / long + 0.5;
+      p.setZ(i, p.getZ(i) + (sin(f * 5 * bend) * 0.07 + f * f * 0.12) * long);
+    }
+    return lump(g.rotateZ(1.571).rotateY(turn).translate(x, r * 0.7 + 0.02, z), tone);
+  };
+  const cushion = (r, x, z) => {
+    const g = new T.SphereGeometry(r, 9, 2, 0, 6.284, 0, 1.6), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getZ(i), p.getX(i)), wave = 1 + 0.16 * sin(a * 3 + r * 40) + 0.09 * sin(a * 5 + x * 9);
+      p.setXYZ(i, p.getX(i) * wave + x, p.getY(i) * 0.26 * wave, p.getZ(i) * wave * 0.9 + z);
+    }
+    g.computeVertexNormals();
+    return lump(g, [0.06, 0.088, 0.024], 0.4);
+  };
+  const grey = [0.13, 0.105, 0.08], brown = [0.09, 0.055, 0.032];
+  const moss = [cushion(0.36, 0, 0), cushion(0.24, 0.3, 0.14), cushion(0.2, -0.16, 0.3), cushion(0.12, 0.05, -0.42)];
+  const branches = [stick(0.024, 1.25, 0, 0, 0.3, grey), stick(0.013, 0.6, 0.3, 0.12, 1, grey), stick(0.012, 0.5, -0.2, -0.16, -0.5, brown), stick(0.01, 0.4, 0.1, 0.42, 2.1, brown), stick(0.009, 0.34, -0.45, 0.3, 0.9, brown)];
+  const stump = [
+    lump(new T.CylinderGeometry(0.13, 0.2, 0.34, 10, 1, true).translate(0, 0.13, 0), brown, 0.45),
+    lump(new T.CircleGeometry(0.13, 10).rotateX(-1.571).translate(0, 0.3, 0), [0.26, 0.19, 0.11], 0.2),
+    cushion(0.17, 0.18, 0.1),
+  ];
+  const ground = plantMaterial(
+    { vertexColors: true, roughness: 1 },
+    { vertex: `transformed*=1.-smoothstep(${glsl(UNDER - 6)},${glsl(UNDER - 1)},distance(instanceMatrix[3].xz,viewer.xz));` },
+    "litter",
+  );
+  for (const parts of [fern, berry, moss, branches, stump]) {
+    const obj = new T.InstancedMesh(join(parts), underPlants.length < 2 ? material : ground, 420);
     obj.count = 0;
     obj.frustumCulled = false;
     obj.receiveShadow = true;
@@ -5807,12 +5848,12 @@ function makeUnderPlants() {
   }
 }
 function placeUnderPlants(near) {
-  const count = [0, 0];
+  const count = [0, 0, 0, 0, 0];
   for (const t of near)
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 8; k++) {
       // The tree's own turn decides everything, so plants stay where they were.
-      const f = (t.turn * (3.7 + k * 2.3)) % 1, a = f * 6.283, r = 0.8 + ((t.turn * (7.1 + k)) % 1) * 1.8;
-      const x = t.x + cos(a) * r, z = t.z + sin(a) * r, kind = f > 0.62 ? 0 : 1;
+      const f = (t.turn * (3.7 + k * 2.3)) % 1, a = f * 6.283, r = 0.8 + ((t.turn * (7.1 + k)) % 1) * (k < 4 ? 1.8 : 2.6);
+      const x = t.x + cos(a) * r, z = t.z + sin(a) * r, kind = k < 4 ? (f > 0.62 ? 0 : 1) : f < 0.55 ? 2 : f < 0.93 ? 3 : 4;
       if (sample(forest, x, z) < 0.28 || count[kind] >= 420) continue;
       tmp.position.set(x, ground(x, z) - 0.02, z);
       tmp.rotation.set(0, a * 3, 0);
