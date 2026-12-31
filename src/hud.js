@@ -144,6 +144,121 @@ function taskLines() {
 function clockText(t) {
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 }
+// ---- Dashboard: rev counter, gear, speed, fuel and condition, bottom right. ----
+const revDial = { r: 92, from: Math.PI * 0.75, sweep: Math.PI * 1.5, art: document.createElement("canvas"), max: -1 };
+const dashFont = { gear: "900 40px " + uiFont, speed: "900 60px " + uiFont, unit: "700 15px " + uiFont, row: "700 13px " + uiFont };
+function dialFace(max, redline) {
+  // Everything that stands still is painted once per kind of engine. max 0 is a plain scale without numbers.
+  const g = revDial.art.getContext("2d"), { r, from, sweep } = revDial;
+  revDial.max = max;
+  revDial.art.width = revDial.art.height = 520;
+  g.setTransform(2.4, 0, 0, 2.4, 260, 260);
+  const arc = (a, b, radius, width, color) => {
+    g.beginPath();
+    g.arc(0, 0, radius, from + sweep * a, from + sweep * b);
+    g.lineWidth = width;
+    g.strokeStyle = color;
+    g.stroke();
+  };
+  g.beginPath();
+  g.arc(0, 0, r + 12, 0, 7);
+  g.fillStyle = ui.dark;
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = "rgba(255,249,237,.55)";
+  g.stroke();
+  arc(0, 1, r - 4, 8, "rgba(255,255,255,.14)");
+  if (max) arc(redline / max, 1, r + 4, 6, ui.red);
+  const ticks = max ? max / 500 : 10;
+  g.font = dashFont.row;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  for (let i = 0; i <= ticks; i++) {
+    const a = from + (sweep * i) / ticks, big = i % 2 === 0, red = max && i * 500 >= redline;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * (r - 9), Math.sin(a) * (r - 9));
+    g.lineTo(Math.cos(a) * (r - (big ? 17 : 13)), Math.sin(a) * (r - (big ? 17 : 13)));
+    g.lineWidth = big ? 2.5 : 1.5;
+    g.strokeStyle = red ? ui.red : ui.soft;
+    g.stroke();
+    g.fillStyle = red ? ui.red : ui.cream;
+    if (max && big) g.fillText(i / 2, Math.cos(a) * (r - 26), Math.sin(a) * (r - 26));
+  }
+}
+function dashShown() {
+  return (s.car || ridingScooter()) && !craft && !s.jail && phoneSlide < 0.02;
+}
+function dashBar(label, y, share, low) {
+  ctx.textAlign = "left";
+  ctx.fillStyle = low ? ui.red : ui.soft;
+  ctx.fillText(label, -234, y + 4);
+  box(-154, y - 3, 108, 7, "rgba(255,255,255,.16)", 3);
+  if (share > 0.01) box(-154, y - 3, 108 * share, 7, low ? ui.red : ui.cream, 3);
+}
+function drawDash(W, H) {
+  if (!dashShown()) return;
+  const scooter = ridingScooter(), spec = !scooter && carSpec(), speed = route.length ? routeSpeed() : Math.abs(velocity);
+  // share: how far round the rev counter is. gear: "" for a scooter, which has no gears.
+  let max = 0, share, gear;
+  if (spec) {
+    max = Math.ceil((spec.redline + 600) / 1000) * 1000;
+    share = motorRevs() / max;
+    gear = telemetry.gear;
+    if (route.length) for (gear = 1; gear < spec.gears && gearSpeeds(spec)[gear - 1] <= speed * 1.4; ) gear++;
+    if (outOfFuel() || (speed < 0.5 && (route.length || !telemetry.throttle))) gear = "N";
+  } else {
+    share = twoWheelRev(scooter, speed);
+    gear = scooter ? "" : speed < 0.5 ? "N" : Math.floor(speed / 10) + 1;
+  }
+  if (!route.length && velocity < (spec ? -0.1 : -0.08)) gear = "R";
+  if (revDial.max !== max) dialFace(max, spec ? spec.redline : 0);
+  share = Math.max(0, Math.min(1, share));
+  const { r, from, sweep } = revDial, angle = from + sweep * share, hot = spec && share * max >= spec.redline * 0.95;
+  ctx.save();
+  // A tall phone screen shrinks everything, so the dashboard is drawn larger there.
+  ctx.translate(W, H);
+  ctx.scale(H > W ? 1.7 : 1, H > W ? 1.7 : 1);
+  ctx.translate(-130, -178);
+  ctx.drawImage(revDial.art, -260 / 2.4, -260 / 2.4, 520 / 2.4, 520 / 2.4);
+  ctx.beginPath();
+  ctx.arc(0, 0, r - 4, from, angle);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = hot ? ui.red : ui.peach;
+  ctx.stroke();
+  const c = Math.cos(angle), n = Math.sin(angle);
+  ctx.beginPath();
+  ctx.moveTo(c * (r - 18), n * (r - 18));
+  ctx.lineTo(c * (r + 8), n * (r + 8));
+  ctx.lineWidth = 4;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = ui.cream;
+  ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.font = dashFont.gear;
+  ctx.fillStyle = gear === "R" ? ui.red : ui.gold;
+  ctx.fillText(gear, 0, -20);
+  ctx.font = dashFont.speed;
+  ctx.fillStyle = ui.cream;
+  ctx.fillText(Math.round(speed * 3.6), 0, 37);
+  ctx.font = dashFont.unit;
+  ctx.fillStyle = ui.soft;
+  ctx.fillText("km/h", 0, 60);
+  ctx.translate(130, 178);
+  // Fuel and condition. A shop scooter has neither, a parked two-wheeler only takes damage.
+  const damage = scooter ? 0 : carDamage();
+  if (spec || damage) {
+    box(-244, -66, 208, spec ? 52 : 28, ui.dark, 8);
+    ctx.font = dashFont.row;
+    if (spec) {
+      const fuel = fuelLeft() / carClass().tank;
+      dashBar("Kütus", -28, fuel, fuel <= 0.12);
+    }
+    dashBar(damage ? "Auto " + (100 - damage) + "%" : "Auto korras", -52, 1 - damage / 100, damage >= 70);
+    if (damage) keycap("9", -280, -48, 15);
+  }
+  if (scooter) shade(scooter.name, -130, -296, 18, ui.gold, "center");
+  ctx.restore();
+}
 const mini = { x: 26, w: 282, h: 176 };
 function hud() {
   const W = hudWidth, H = hudHeight;
@@ -251,13 +366,7 @@ function hud() {
     shade(String(Math.round(ride.points)), W / 2, 118, 46, ui.gold, "center", 900);
     shade("Triiv  ×" + ride.times, W / 2, 146, 19, ui.cream, "center");
   }
-  if (s.car || ridingScooter()) {
-    if (ridingScooter()) shade(ridingScooter().name, W-30, H-100, 19, ui.gold, "right");
-    if (!route.length && velocity < -0.08) shade("R", W - 202, H - 37, 34, ui.gold, "right");
-    shade(Math.round((route.length ? routeSpeed() : Math.abs(velocity)) * 3.6), W - 92, H - 34, 58, ui.cream, "right", 900);
-    shade("km/h", W - 82, H - 36, 19, ui.soft);
-  }
-  drawFuel(W, H);
+  drawDash(W, H);
   wildlife.hud(W,H);
   drawCraft(W, H);
   if (!s.jail) prompts(W, H);
@@ -267,8 +376,10 @@ function hud() {
     // Subtitles.
     const words = clock < until ? message : "Kiirendus  " + Math.ceil(boost - clock) + " s";
     ctx.font = "700 25px " + uiFont;
-    const scale = craft ? Math.min(1, (W - 2 * (mini.x + mini.w + 12)) / ctx.measureText(words).width) : 1;
-    shade(words, W / 2, H - (craft ? 56 : 46), 25 * scale, ui.cream, "center", 700);
+    // Beside the dashboard the line has less room. On a tall screen it goes above it instead.
+    const dash = dashShown(), side = craft ? mini.x + mini.w + 12 : dash && H <= W ? 330 : 0;
+    const scale = side ? Math.min(1, Math.max(0.6, (W - 2 * side) / ctx.measureText(words).width)) : 1;
+    shade(words, W / 2, H - (craft ? 56 : dash ? (H > W ? 540 : 60) : 46), 25 * scale, ui.cream, "center", 700);
   }
   if (banner && clock < banner.until) {
     const t = Math.min(1, (banner.until - clock) * 1.5);

@@ -255,14 +255,6 @@ function aidClick(px, py) {
   else if (row >= 0) aidKey(String(row + 1));
   return true;
 }
-function drawFuel(W, H) {
-  if (!s.car || !carSpec()) return;
-  const share = fuelLeft() / carClass().tank, low = share <= 0.12;
-  box(W - 210, H - 20, 180, 7, "rgba(13,28,41,.75)", 3);
-  if (share > 0.01) box(W - 210, H - 20, 180 * share, 7, low ? ui.red : ui.cream, 3);
-  shade("Kütus", W - 220, H - 12, 15, low ? ui.red : ui.soft, "right");
-}
-
 // ---- Crashes ----
 let crashAt = -9;
 function crashCar(speed) {
