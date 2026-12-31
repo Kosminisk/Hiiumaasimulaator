@@ -101,6 +101,8 @@ Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib va
 
 3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
 
+Teised juhid pööravad ristmikel, annavad teed ja keeravad tee lõpus kolme võttega ümber. Kui võtad neilt auto, tuleb juht välja, vehib rusikaga ja helistab politseisse.
+
 Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. Kerge müks paneb ainult taaruma. Oota, kuni tegelane ise püsti tõuseb.
 
 **Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Seal on mootor, rehvid, pidurid, kergendus, vedrustus, madaldus, veljed, toonklaasid, tagatiib ja värv. Mootori tasemed maksavad 300, 900, 2400 ja 6000 € ning kehtivad kõigile autodele. Muud osad jäävad autole, millele need ostsid.
