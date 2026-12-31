@@ -110,7 +110,7 @@ with sync_playwright() as pw:
         assert opening.evaluate("!startPanel.open && s.story === 0 && s.stage === 0")
         assert not opening_errors, opening_errors
         opening.close()
-        page = browser.new_page(viewport={"width": 960, "height": 627})
+        page = browser.new_context(viewport={"width": 960, "height": 627}).new_page()
         # These scenarios test gameplay, not the startup film.
         page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false, menu:false})")
         errors = []
@@ -165,6 +165,12 @@ with sync_playwright() as pw:
         page.keyboard.press(".")
         bind("car.accelerate").click()
         page.keyboard.press("/")
+        bind("car.accelerate").click()
+        page.keyboard.press("a")
+        assert "juba kasutusel: Pööra vasakule" in page.locator("#options .note").inner_text()
+        page.keyboard.press("Shift")
+        assert "Shift ei tee autos midagi" in page.locator("#options .note").inner_text()
+        page.keyboard.press("Escape")
         bind("car.handbrake").click()
         page.keyboard.press("u")
         assert page.evaluate("""() => {
@@ -177,6 +183,8 @@ with sync_playwright() as pw:
             if (!labels.includes(". A S D") || !labels.includes("/ A S D") || !labels.includes("U")) return false;
             return saved.bindings.walk.forward === "." && saved.bindings.car.accelerate === "/" && saved.bindings.car.handbrake === "u" &&
                 loadBindings({walk:{forward:".",back:"."}}).walk.forward === "w" &&
+                loadBindings({car:{accelerate:"shift",reverse:"."}}).car.accelerate === "w" &&
+                loadBindings({car:{accelerate:"shift",reverse:"."}}).car.reverse === "." &&
                 loadBindings().car.handbrake === " ";
         }""")
         if "disable" not in mode:
@@ -214,6 +222,27 @@ with sync_playwright() as pw:
             assert page.evaluate("prefs.viewDistance===1000 && camera.far===1000")
         page.keyboard.press("Escape")
         if "disable" not in mode:
+            # Isolate real key presses from the later first-encounter tests.
+            controls = page.context.new_page()
+            controls.add_init_script("""window.requestAnimationFrame = () => 0;
+                localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings), opening:false, menu:false})""")
+            controls.goto(url, timeout=120000)
+            controls.reload(timeout=120000)
+            assert controls.evaluate("prefs.fov===100 && prefs.invertY && prefs.viewDistance===1000")
+            controls.evaluate("s.foot = true")
+            controls.keyboard.down(".")
+            assert controls.evaluate("keys.w && movementLabel('walk')==='. A S D'")
+            controls.keyboard.up(".")
+            controls.evaluate("s.foot = false; s.car = true")
+            controls.keyboard.down("Shift")
+            assert controls.evaluate("!keys.w && !keys.shift && drivingLabel('accelerate')==='/'")
+            controls.keyboard.up("Shift")
+            controls.keyboard.down("/")
+            assert controls.evaluate("keys.w")
+            controls.keyboard.up("/")
+            assert controls.evaluate("!keys.w")
+            controls.close()
+            page.bring_to_front()
             assert page.evaluate("""() => {
                 const previous = {...s}, oldMap = mapOpen, oldRace = race;
                 const key = (type,key,code,repeat=false) => window.dispatchEvent(new KeyboardEvent(type,{key,code,repeat}));

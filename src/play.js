@@ -196,7 +196,7 @@ function takeCar(found) {
   if (pickup?.take === car.userData.look[1]) {
     if (pickup.say) say(pickup.say);
     nextStep();
-  } else if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  G välju");
+  } else if (kind === "own" || car.userData.kit?.bike) say(drivingLabel("accelerate") + " gaas  •  " + drivingLabel("reverse") + " pidur ja tagasikäik  •  G välju");
   save();
 }
 const pendingTraffic = new Map();
