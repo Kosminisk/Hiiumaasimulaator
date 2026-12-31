@@ -195,7 +195,28 @@ function buildCockpit() {
   steering.position.set(0, -.379, -.408);
   steering.rotation.x = -.35;
   panel.add(needle, steering);
-  return { panel, steering, needle };
+  const sleeves = [-1, 1].map((f) => {
+    // A forearm from the lap to the rim. Its far end follows the wheel.
+    const arm = new T.Group(), cloth = new T.MeshStandardMaterial({ roughness: .9 });
+    model(arm, new T.CylinderGeometry(.034, .05, .3, 14).rotateX(pi/2), cloth, 0, 0, -.2);
+    model(arm, round, heroLook.tone, 0, 0, -.375, .04, .036, .052);
+    model(arm, new T.CylinderGeometry(.027, .032, .06, 12).rotateX(pi/2), heroLook.tone, 0, 0, -.335);
+    panel.add(arm);
+    return { f, arm, cloth };
+  });
+  return { panel, steering, needle, sleeves };
+}
+function holdWheel({ steering, sleeves }) {
+  const { coat, top } = samaaria[s.outfit || 0].look, turn = Math.max(-1.1, Math.min(1.1, steering.rotation.z));
+  for (const { f, arm, cloth } of sleeves) {
+    cloth.color.setHex(top === "jacket" ? coat : heroLook.tone);
+    const a = (f > 0 ? .7 : pi - .7) + turn, up = .185 * sin(a);
+    const dx = .185 * cos(a) - f * .27, dy = steering.position.y + up * .94 + .56, dz = steering.position.z + .03 - up * .34 + .06;
+    const long = Math.hypot(dx, dy, dz);
+    arm.scale.set(1, 1, long / .375);
+    arm.position.set(f * .27, -.56, -.06);
+    arm.rotation.set(Math.asin(dy / long), Math.atan2(-dx, -dz), 0, "YXZ");
+  }
 }
 
 function positionEyes(dt) {
@@ -210,7 +231,8 @@ function positionEyes(dt) {
     cockpit ??= buildCockpit();
     cockpit.panel.position.copy(camera.position);
     cockpit.panel.rotation.set(myCar.rotation.x, -heading, myCar.rotation.z, "YXZ");
-    cockpit.steering.rotation.z = -steerNow * 1.4;
+    cockpit.steering.rotation.z = wheelTurn();
+    holdWheel(cockpit);
     cockpit.needle.rotation.z = 2.1 - Math.min(1, Math.abs(velocity)/52) * 4.2;
   } else {
     heroHead.getWorldPosition(camera.position);
@@ -240,13 +262,15 @@ function presentView() {
   if (!useEyeView()) return present();
   const car = s.car && !myCar.userData.kit?.bike;
   const hidden = car ? myCar : heroHead;
-  const previous = hidden.visible;
+  const previous = hidden.visible, body = avatar.visible;
   hidden.visible = false;
+  if (car) avatar.visible = false;
   if (car && cockpit) cockpit.panel.visible = true;
   try {
     present();
   } finally {
     hidden.visible = previous;
+    avatar.visible = body;
     if (cockpit) cockpit.panel.visible = false;
   }
 }

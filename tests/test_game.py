@@ -634,6 +634,36 @@ with sync_playwright() as pw:
                     if(parked.some(c=>c.userData.driver?.visible)||traffic.some(t=>!t.car.userData.driver?.visible))throw Error('Driver in wrong car')
                 }
                 if(classicMode)throw Error('Expected open world')
+                {
+                    // Every car kind has a seat: the head stays under the roof and the hands reach the rim.
+                    const own=myCar,look=s.carLook,at=s.carAt
+                    for(const kind of Object.keys(carBodies)){
+                        if(!carBodies[kind].at||['z3','superb','vito'].includes(kind))continue
+                        myCar=blenderCar(0,'ISTE',kind);[s.x,s.y]=at;s.car=true;s.foot=false;steerNow=.3
+                        placeCar(myCar,...at,.016)
+                        for(let i=0;i<9;i++)animatePlayer(.05)
+                        const v=new T.Vector3(),seat=myCar.userData.seat;heroHead.getWorldPosition(v)
+                        const gap=myCar.userData.size.roof-(v.y-myCar.position.y)
+                        if(!avatar.visible||gap<.12||gap>.5)throw Error('Head in '+kind+' '+gap)
+                        for(const {f,fore} of hero.userData.limbs){
+                            const a=(f>0?.25:pi-.25)+wheelTurn(),up=seat.rim*sin(a),hand=new T.Vector3(0,-.3,0)
+                            myCar.worldToLocal(fore.localToWorld(hand))
+                            const off=Math.hypot(hand.x-seat.x-seat.rim*cos(a),hand.y-seat.wheel[0]-up*cos(seat.tilt),hand.z-seat.wheel[1]-up*sin(seat.tilt))
+                            if(off>.06)throw Error('Hand off the wheel in '+kind+' '+off)
+                        }
+                        scene.remove(myCar)
+                    }
+                    myCar=own;s.carLook=look;s.carAt=at;steerNow=0
+                    // Getting in is shown, but never makes the player wait. Getting out ends standing.
+                    s.car=false;s.foot=true;[s.x,s.y]=[at[0]+3,at[1]]
+                    takeCar({car:myCar,x:at[0],z:at[1],kind:'own'})
+                    if(!s.car||!boarding.path)throw Error('Getting in')
+                    velocity=3;animatePlayer(.016)
+                    if(boarding.path)throw Error('Driving off waits for the door')
+                    velocity=0;leaveCar()
+                    for(let i=0;i<40;i++)animatePlayer(.02)
+                    if(boarding.out||!s.foot||Math.abs(hero.position.x)>.01||hero.position.y>.1)throw Error('Getting out')
+                }
                 s.foot=true
                 const funds=s.money
                 const helped=funds+10*economy.jobs.roadside

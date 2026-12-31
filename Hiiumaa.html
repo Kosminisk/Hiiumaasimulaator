@@ -2608,8 +2608,9 @@ function animatePlayer(dt) {
   const deck = rampDeckLift(dt);
   avatar.position.set(s.x, floor + deck + 0.08 + hop, s.y);
   const kit = rideKit();
-  avatar.visible = !s.car || !!kit;
-  if (s.car && kit) {
+  const inCar = !!(s.car && (kit || carSeat()));
+  avatar.visible = !s.car || inCar;
+  if (inCar) {
     avatar.position.copy(myCar.position);
     avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
   } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -(heroControlsLocked() ? heroFall.turn : heroYaw(dt)), 0, "YXZ");
@@ -3237,7 +3238,28 @@ function buildCockpit() {
   steering.position.set(0, -.379, -.408);
   steering.rotation.x = -.35;
   panel.add(needle, steering);
-  return { panel, steering, needle };
+  const sleeves = [-1, 1].map((f) => {
+    // A forearm from the lap to the rim. Its far end follows the wheel.
+    const arm = new T.Group(), cloth = new T.MeshStandardMaterial({ roughness: .9 });
+    model(arm, new T.CylinderGeometry(.034, .05, .3, 14).rotateX(pi/2), cloth, 0, 0, -.2);
+    model(arm, round, heroLook.tone, 0, 0, -.375, .04, .036, .052);
+    model(arm, new T.CylinderGeometry(.027, .032, .06, 12).rotateX(pi/2), heroLook.tone, 0, 0, -.335);
+    panel.add(arm);
+    return { f, arm, cloth };
+  });
+  return { panel, steering, needle, sleeves };
+}
+function holdWheel({ steering, sleeves }) {
+  const { coat, top } = samaaria[s.outfit || 0].look, turn = Math.max(-1.1, Math.min(1.1, steering.rotation.z));
+  for (const { f, arm, cloth } of sleeves) {
+    cloth.color.setHex(top === "jacket" ? coat : heroLook.tone);
+    const a = (f > 0 ? .7 : pi - .7) + turn, up = .185 * sin(a);
+    const dx = .185 * cos(a) - f * .27, dy = steering.position.y + up * .94 + .56, dz = steering.position.z + .03 - up * .34 + .06;
+    const long = Math.hypot(dx, dy, dz);
+    arm.scale.set(1, 1, long / .375);
+    arm.position.set(f * .27, -.56, -.06);
+    arm.rotation.set(Math.asin(dy / long), Math.atan2(-dx, -dz), 0, "YXZ");
+  }
 }
 
 function positionEyes(dt) {
@@ -3252,7 +3274,8 @@ function positionEyes(dt) {
     cockpit ??= buildCockpit();
     cockpit.panel.position.copy(camera.position);
     cockpit.panel.rotation.set(myCar.rotation.x, -heading, myCar.rotation.z, "YXZ");
-    cockpit.steering.rotation.z = -steerNow * 1.4;
+    cockpit.steering.rotation.z = wheelTurn();
+    holdWheel(cockpit);
     cockpit.needle.rotation.z = 2.1 - Math.min(1, Math.abs(velocity)/52) * 4.2;
   } else {
     heroHead.getWorldPosition(camera.position);
@@ -3282,13 +3305,15 @@ function presentView() {
   if (!useEyeView()) return present();
   const car = s.car && !myCar.userData.kit?.bike;
   const hidden = car ? myCar : heroHead;
-  const previous = hidden.visible;
+  const previous = hidden.visible, body = avatar.visible;
   hidden.visible = false;
+  if (car) avatar.visible = false;
   if (car && cockpit) cockpit.panel.visible = true;
   try {
     present();
   } finally {
     hidden.visible = previous;
+    avatar.visible = body;
     if (cockpit) cockpit.panel.visible = false;
   }
 }
@@ -8397,6 +8422,7 @@ function leaveCar() {
   s.carAt = [s.x, s.y, yaw];
   velocity = 0;
   route = [];
+  getOut();
   for (const side of [-1.9, 1.9, 3]) {
     const x = s.x + cos(yaw) * side,
       z = s.y + sin(yaw) * side;
@@ -9263,10 +9289,11 @@ function blenderCar(colour, plate, kind) {
   modelledBody(shell, kind, paint);
   plateMesh(shell, plate, ...plates[0], pi);
   plateMesh(shell, plate, ...plates[1], 0);
-  const wheels = blenderWheels(car, at, paint);
+  const wheels = blenderWheels(car, at, paint), rim = steeringWheel(shell, room), mount = rim.parent;
+  const seat = { x: mount.position.x, y: room.roof - 0.89, z: front - 0.1, wheel: [mount.position.y, mount.position.z], rim: 0.175, tilt: mount.rotation.x };
   contact(car, W * 2.5, L * 2.2, 0.85);
   const outlet = at.pipe && new T.Vector3(...at.pipe);
-  car.userData = { wheels, shell, outlet, size: at, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
+  car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;
@@ -9427,11 +9454,6 @@ function carInterior(shell, c) {
   model(shell, rounded(0.32, 0.09, 0.16, 0.035), plastic, -c.w * 0.5, c.belt + 0.1, c.dash + 0.1);
   model(shell, rounded(0.2, 0.07, 0.03, 0.015), carParts.dark, 0, c.belt + 0.09, c.dash + 0.2);
   c.wheelZ = Math.min(c.dash + 0.36, c.front - 0.32);
-  const wheel = model(shell, new T.TorusGeometry(0.175, 0.016, 8, 26), carParts.dark, -c.w * 0.5, at + 0.045, c.wheelZ);
-  wheel.rotation.x = -0.45;
-  model(wheel, cube, plastic, 0, 0, 0, 0.35, 0.032, 0.025);
-  model(wheel, cube, plastic, 0, -0.09, 0, 0.04, 0.17, 0.025);
-  model(wheel, round, carParts.dark, 0, 0, 0, 0.078, 0.052, 0.035);
   bone(shell, plastic, [-c.w * 0.5, at + 0.045, c.wheelZ], [-c.w * 0.5, c.belt + 0.055, c.dash + 0.12], 0.03);
   for (const z of c.rear ? [c.front, c.rear] : [c.front])
     for (const f of [-1, 1]) {
@@ -9442,6 +9464,20 @@ function carInterior(shell, c) {
       for (const e of [-0.05, 0.05]) bone(shell, carParts.chrome, [f * c.w * 0.5 + e, at + 0.2, z + 0.1], [f * c.w * 0.5 + e, at + 0.27, z + 0.11], 0.006);
     }
   if (c.roof - c.belt < 0.75) model(shell, rounded(0.2, 0.05, 0.025, 0.02), plastic, 0, c.roof - 0.1, c.dash + 0.52);
+}
+function steeringWheel(shell, c) {
+  // Apart from the merged interior, because it turns.
+  const mount = new T.Group(), rim = new T.Group(), { plastic } = cabinTone;
+  shell.add(mount);
+  mount.add(rim);
+  mount.position.set(-c.w * 0.5, c.belt + Math.max(0, (c.roof - c.belt - 0.4) * 0.5) + 0.045, c.wheelZ);
+  mount.rotation.x = -0.45;
+  model(rim, new T.TorusGeometry(0.175, 0.016, 8, 26), plastic, 0, 0, 0);
+  model(rim, cube, plastic, 0, 0, 0, 0.35, 0.032, 0.025);
+  model(rim, cube, plastic, 0, -0.09, 0, 0.04, 0.17, 0.025);
+  model(rim, round, plastic, 0, 0, 0, 0.078, 0.052, 0.035);
+  compact(rim);
+  return rim;
 }
 function carDriver(shell, c, look = 0) {
   // Head, shoulders and arms on the wheel. Hidden while the car is parked.
@@ -9472,7 +9508,16 @@ function showDrivers() {
   for (const t of traffic) show(t.car, true);
   for (const cop of cops) show(cop.car, cop.on);
   if (myCar) show(myCar, s.car);
+  // In the player's own car the figure of the player sits at the wheel instead of the plain driver.
+  for (const car of showDrivers.swapped) car.userData.driver.children[0].visible = true;
+  showDrivers.swapped.length = 0;
+  if (myCar && carSeat() && myCar.userData.driver) {
+    myCar.userData.driver.children[0].visible = false;
+    showDrivers.swapped.push(myCar);
+    myCar.userData.rim.rotation.z = wheelTurn();
+  }
 }
+showDrivers.swapped = [];
 function wheelArch(shell, x, R, z, arch) {
   // Dark liner, so the wheel sits in a real hollow.
   const g = new T.CylinderGeometry(arch, arch, 0.3, 20, 1, true, 0, pi);
@@ -11383,6 +11428,115 @@ function trafficHitsHero(car, x, z, heading, distance, speed) {
   return true;
 }
 
+// The player inside a car: sitting pose, hands on the wheel, getting in and out.
+// The game state changes at once. Only the picture catches up, so W or a new step never waits for it.
+const boarding = { t: 0, time: 0, path: null, out: 0 }, sitTime = 0.5;
+const carSeat = () => (s.car && !craft && myCar.userData.seat) || null;
+const wheelTurn = () => -steerNow * 1.4;
+const heroParts = () => (hero.userData.parts ??= [hero, heroHead, ...hero.userData.limbs.flatMap((l) => [l.leg, l.shin, l.arm, l.fore])]);
+const seatSpot = new T.Vector3(), seatScale = new T.Vector3(), seatTurn = new T.Quaternion(), seatFrame = new T.Matrix4();
+
+function sitPose(seat) {
+  // Hips on the seat, back against it, feet at the pedals and hands on the turning rim.
+  const lean = -0.3, c = cos(lean), n = sin(lean), turn = wheelTurn(), tilt = seat.tilt;
+  hero.rotation.set(-lean, 0, 0);
+  hero.position.set(seat.x, seat.y - 0.94 * c, seat.z + 0.94 * n);
+  heroHead.rotation.set(lean * 0.85, turn * 0.22, 0);
+  const own = (x, y, z) => {
+    const u = y - hero.position.y, v = z - hero.position.z;
+    return [x - seat.x, u * c - v * n, u * n + v * c];
+  };
+  for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+    const a = (f > 0 ? 0.25 : pi - 0.25) + turn, up = seat.rim * sin(a);
+    leg.rotation.set(0, 0, 0);
+    arm.rotation.set(0, 0, 0);
+    reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, own(seat.x + f * 0.12, seat.y - 0.26, seat.z - 0.66));
+    reachFor([f * 0.212, 1.4, 0], [arm, fore], 0.28, 0.3, 1, own(seat.x + seat.rim * cos(a), seat.wheel[0] + up * cos(tilt), seat.wheel[1] + up * sin(tilt)));
+  }
+}
+function keepPose() {
+  for (const part of heroParts()) {
+    (part.userData.from ??= new T.Vector3()).copy(part.position);
+    (part.userData.turn ??= new T.Quaternion()).copy(part.quaternion);
+  }
+}
+function mixPose(k) {
+  // From the kept pose (0) to the one the figure has now (1).
+  k = k * k * (3 - 2 * k);
+  for (const part of heroParts()) {
+    part.position.lerpVectors(part.userData.from, part.position, k);
+    part.quaternion.slerpQuaternions(part.userData.turn, part.quaternion, k);
+  }
+}
+function getIn(x, z) {
+  // Called once the player belongs to the car. x and z are where the player stood.
+  const seat = carSeat();
+  boarding.path = null;
+  boarding.out = 0;
+  if (!seat || Math.hypot(x - s.x, z - s.y) > 7) return;
+  const dx = x - s.x, dz = z - s.y, side = dx * cos(yaw) + dz * sin(yaw), back = -(dx * sin(yaw) - dz * cos(yaw));
+  const { W, L } = myCar.userData.size, path = [[side, back]];
+  // From the far side the way goes round the bonnet.
+  if (side > -W) {
+    if (side > 0 && back > -L) path.push([Math.max(side, W + 0.45), -L - 0.5]);
+    path.push([-W - 0.45, back > L ? L + 0.5 : -L - 0.5]);
+  }
+  path.push([-W - 0.42, seat.z - 0.2]);
+  let long = 0;
+  for (let i = 1; i < path.length; i++) long += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+  Object.assign(boarding, { path, long, t: 0, time: Math.min(1.1, long / 4.5) });
+}
+function getOut() {
+  boarding.path = null;
+  boarding.out = myCar.userData.seat ? sitTime : 0;
+}
+function heroInCar(seat, dt) {
+  // The avatar stands in the frame of the car here.
+  const b = boarding;
+  if (b.path && ((b.t += dt) >= b.time + sitTime || Math.abs(velocity) > 1)) b.path = null;
+  hero.position.set(0, 0, 0);
+  if (!b.path) return sitPose(seat);
+  for (const part of heroParts()) part.rotation.set(0, 0, 0);
+  let left = Math.min(1, b.time ? b.t / b.time : 1) * b.long, i = 1, step = 0;
+  for (; i < b.path.length; i++) {
+    step = Math.hypot(b.path[i][0] - b.path[i - 1][0], b.path[i][1] - b.path[i - 1][1]);
+    if (left <= step || i === b.path.length - 1) break;
+    left -= step;
+  }
+  const [ax, az] = b.path[i - 1], [bx, bz] = b.path[i], k = step ? Math.min(1, left / step) : 1;
+  hero.position.set(ax + (bx - ax) * k, 0, az + (bz - az) * k);
+  if (b.t < b.time) {
+    hero.rotation.y = Math.atan2(ax - bx, az - bz);
+    strideTime += dt * 8.5;
+    for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+      const swing = sin(strideTime + (f > 0 ? pi : 0));
+      leg.rotation.x = swing * 0.6;
+      shin.rotation.x = -Math.max(0, cos(strideTime + (f > 0 ? pi : 0))) * 0.8;
+      arm.rotation.x = -swing * 0.5;
+      fore.rotation.x = 0.5;
+    }
+    return;
+  }
+  keepPose();
+  sitPose(seat);
+  mixPose((b.t - b.time) / sitTime);
+}
+function heroOutOfCar(dt) {
+  // Called after the walking pose: the seat fades out of it.
+  boarding.out = Math.max(0, boarding.out - dt);
+  const seat = myCar.userData.seat;
+  if (!seat || dist(...s.carAt) > 5) return (boarding.out = 0);
+  keepPose();
+  sitPose(seat);
+  avatar.updateMatrixWorld(true);
+  myCar.updateMatrixWorld(true);
+  seatFrame.copy(avatar.matrixWorld).invert().multiply(myCar.matrixWorld);
+  hero.position.applyMatrix4(seatFrame);
+  seatFrame.decompose(seatSpot, seatTurn, seatScale);
+  hero.quaternion.premultiply(seatTurn);
+  mixPose(boarding.out / sitTime);
+}
+
 // Open-world play: walking, borrowing cars, police, driving missions and the phone.
 // ---- On foot ----
 let hero, strideTime = 0;
@@ -11431,7 +11585,8 @@ function makeHero() {
 }
 function animateHero(dt) {
   const kit = rideKit();
-  hero.visible = !s.car || !!kit;
+  const seat = carSeat();
+  hero.visible = !s.car || !!kit || !!seat;
   for (const h of helmets) h.visible = !!kit;
   if (kit || !hero.visible || intro) crouchAmount = 0;
   else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
@@ -11446,13 +11601,18 @@ function animateHero(dt) {
   }
   hero.rotation.set(0, 0, 0);
   heroHead.rotation.set(0, 0, 0);
-  hero.position.z = 0;
+  if (seat) return heroInCar(seat, dt);
+  hero.position.x = hero.position.z = 0;
   for (const { f, leg, arm } of hero.userData.limbs) {
     leg.rotation.z = 0;
     arm.rotation.z = f * 0.08;
   }
   if (!hero.visible) return;
-  if (s.foot && !craft && crouchAmount < 0.001) return strideHero(dt);
+  if (s.foot && !craft && crouchAmount < 0.001) {
+    strideHero(dt);
+    if (boarding.out) heroOutOfCar(dt);
+    return;
+  }
   const moving = route.length ? 9 : Math.abs(velocity);
   strideTime += dt * (moving ? 3.4 + moving * 0.95 : 0);
   const reach = Math.min(1, moving / 6) * 0.8;
@@ -11553,6 +11713,7 @@ function takeCar(found) {
     const planned = (step?.take || step?.plate) === car.userData.look[1];
     if (!planned && !ownedAuto(car) && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
   }
+  const stood = s.foot && [s.x, s.y];
   s.scooter = false;
   s.car = true;
   resetCarMotion();
@@ -11562,6 +11723,7 @@ function takeCar(found) {
   velocity = 0;
   [s.x, s.y] = s.carAt;
   yaw = camYaw = s.carAt[2];
+  if (stood) getIn(...stood);
   // G and R can arrive between two simulation ticks. Set the destination now.
   const pickup = drive?.steps[drive.step];
   if (pickup?.take === car.userData.look[1]) {
