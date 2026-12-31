@@ -111,7 +111,7 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 - **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 45 €, rõnga äär 28 € ja tagasi rajale jõudmine 40 €.
 - **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **G**. Siis ulatud ka paati tagasi.
 - **Kaart ja politsei.** Lennukis ja paadis näitab suunamärk sihtkohta. Automaatne teekond töötab taas pärast väljumist. Õhuposti ja võrkude ajal saad kinnipidamisel trahvi ning töö jätkub.
-- **Politsei.** Patrull ei lenda ega uju. Kui püsid õhus või merel umbes veerand minutit, kaob jälitus.
+- **Politsei.** Patrull ei lenda ega uju. Kui püsid õhus või merel umbes veerand minutit, kaob jälitus. Maal kaob jälitus, kui ükski patrull sind ei näe: mine maja taha või sõida üle 85 m kaugusele ja püsi peidus 9–15 sekundit.
 
 ## Mida saarel teha
 
