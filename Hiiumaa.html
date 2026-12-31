@@ -4014,10 +4014,10 @@ function wearLook(rig, look) {
   rig.mime = rig.skins[1].levels[0].object.morphTargetInfluences;
   return rig;
 }
-// A dressed figure that stands straight and faces +z.
-function makeFigure(look) {
+// A dressed figure that stands straight and faces +z, or -z with away.
+function makeFigure(look, away = false) {
   const frame = new T.Group(), head = new T.Group(), reach = isWoman(look) ? 0.182 : 0.212;
-  head.position.set(0, 1.66, 0.015);
+  head.position.set(0, 1.66, away ? -0.015 : 0.015);
   frame.add(head);
   const limbs = [-1, 1].map((f) => {
     const leg = new T.Group(), shin = new T.Group(), arm = new T.Group(), fore = new T.Group();
@@ -4030,8 +4030,11 @@ function makeFigure(look) {
     frame.add(leg, arm);
     return { f, leg, shin, arm, fore };
   });
-  headExtras(head, look);
-  return wearLook({ frame, head, limbs }, look);
+  const extras = new T.Group();
+  extras.rotation.y = away ? pi : 0;
+  head.add(extras);
+  headExtras(extras, look);
+  return wearLook({ frame, head, limbs, away }, look);
 }
 // Copies of a figure keep the skin of the original. This gives them their own joints.
 function rebindFigures(map) {
@@ -10187,8 +10190,8 @@ function carMaterials() {
     chrome: make(0xd8dadc, 0.16, 1),
     alloy: make(0xb9bdc1, 0.3, 0.85),
     tyre: make(0x17171a, 0.92),
-    amber: make(0xd9780f, 0.2, 0, { emissive: 0x6b2c00, emissiveIntensity: 0.5 }),
-    red: make(0x8d0c10, 0.2, 0, { emissive: 0xa00808, emissiveIntensity: 0.55 }),
+    amber: carGloss(make(0xd9780f, 0.12, 0, { emissive: 0x6b2c00, emissiveIntensity: 0.15 }), "lamp"),
+    red: carGloss(make(0x8d0c10, 0.12, 0, { emissive: 0xa00808, emissiveIntensity: 0.15 }), "lamp"),
     lamp: make(0xf5f3ea, 0.1, 0.1, { emissive: 0xfff0cf, emissiveIntensity: 1.5 }),
     white: make(0xeceae2, 0.4),
     blue: make(0x2a6fb5, 0.4),
@@ -11364,13 +11367,13 @@ function makeZ3() {
     shell = new T.Group();
   car.add(shell);
   detailMaterials();
-  const paint = new T.MeshPhysicalMaterial({
+  const paint = carGloss(new T.MeshPhysicalMaterial({
     color: colour,
     roughness: 0.27,
     metalness: 0.3,
     clearcoat: 1,
     clearcoatRoughness: 0.06,
-  });
+  }), "paint");
   const saddle = new T.MeshStandardMaterial({ color: 0xb26b40, roughness: 0.72 });
   const piece = (g, m, ...p) => model(shell, g, m, ...p);
   const pad = (m, x, y, z, w, h, d, r) => piece(rounded(w, h, d, r), m, x, y, z);
@@ -11640,7 +11643,7 @@ function blenderCar(colour, plate, kind) {
   const car = new T.Group(), shell = new T.Group();
   car.add(shell);
   scene.add(car);
-  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.36, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1 });
+  const paint = carGloss(new T.MeshPhysicalMaterial({ color: colour, roughness: 0.34, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 }), "paint");
   const front = dash + 0.72, blind = kind === "van" || kind === "vito", rear = blind ? null : Math.min(front + 0.8, glass[3] - 0.24);
   const room = { belt: at.belt - 0.03, roof: roof - 0.035, dash, front, rear, back: blind ? 0.1 : Math.min(rear + 0.55, glass[2] - 0.2), w: W * 0.75 };
   carInterior(shell, room);
@@ -11656,7 +11659,7 @@ function blenderCar(colour, plate, kind) {
   const seat = { x: mount.position.x, y: room.roof - 0.89, z: front - 0.1, wheel: [mount.position.y, mount.position.z], rim: 0.175, tilt: mount.rotation.x };
   contact(car, W * 2.5, L * 2.2, 0.85);
   const outlet = at.pipe && new T.Vector3(...at.pipe);
-  car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
+  car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, seat, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;
@@ -11786,10 +11789,38 @@ function seatHero(kit) {
 
 // Shared car details: bodies from Blender, interior, driver and wheel arches. blenderCar in fleet.js puts them together.
 let clearGlass, cabinTone;
+// Shiny parts of a car reflect a line of forest and the ground, not only the sky. The mirror image follows from the light of the sky, so nights stay dark.
+// kind: "paint" with fine metal flakes, "glass" that keeps its reflections however clear it is, "lamp" with ribs moulded into the glass and a bulb behind it: lamps.js sets how bright it burns on the left and right.
+function carGloss(material, kind) {
+  const horizon = `
+        vec3 mirror=inverseTransformDirection(reflect(-geometryViewDir,FACE),viewMatrix);
+        float az=atan(mirror.z,mirror.x),wood=.085+.035*sin(az*3.+1.)+.018*sin(az*17.)+.012*sin(az*41.+2.);
+        float trees=(1.-smoothstep(wood-.03,wood+.03,mirror.y))*smoothstep(-.09,-.02,mirror.y);
+        RADIANCE*=1.-.84*trees;`;
+  const metal = "vec3 grit=floor(vCar*900.);normal=normalize(normal+.1*(1.-smoothstep(2.,7.,vViewPosition.z))*(fract(sin(vec3(dot(grit,vec3(12.9,78.2,37.7)),dot(grit,vec3(39.3,11.1,83.2)),dot(grit,vec3(73.1,52.2,9.1))))*43758.5)-.5));";
+  // Ribs lie across the lamp and small prisms sit between them.
+  const ribs = "float rib=abs(fract(vCar.y*38.)-.5)*2.,prism=abs(fract((abs(vCar.x)>abs(vCar.z)*.1?vCar.x+vCar.z:vCar.z)*46.)-.5)*2.;float cut=mix(.75,.42+.5*rib*prism+.5*smoothstep(.75,1.,rib*prism),1.-smoothstep(4.,16.,vViewPosition.z));diffuseColor.rgb*=cut;totalEmissiveRadiance*=cut;" +
+    "vec2 off=vec2(abs(vCar.x),vCar.y)-bulb.xy;if(vCar.y<bulb.z)totalEmissiveRadiance+=shine*(vCar.x<0.?lit.x:lit.y)*(.35+.65*cut)*(.4+1.6*exp(-dot(off,off)*170.));";
+  // bulb: distance from the middle of the car, height, and the roof: a load on top never lights up.
+  const lamp = kind === "lamp" ? { lit: { value: new T.Vector2() }, shine: { value: new T.Color() }, bulb: { value: new T.Vector3() } } : null;
+  material.userData.lamp = lamp;
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, lamp);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar=position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCar;" + (lamp ? "uniform vec2 lit;uniform vec3 shine,bulb;" : ""))
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (kind === "paint" ? metal : ""))
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (kind === "lamp" ? ribs : ""))
+      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n" + (kind === "paint" ? horizon.replace("FACE", "geometryClearcoatNormal").replace("RADIANCE", "clearcoatRadiance") : horizon.replace("FACE", "geometryNormal").replace("RADIANCE", "radiance")))
+      .replace("#include <opaque_fragment>", kind === "glass" ? "diffuseColor.a=min(1.,diffuseColor.a+dot(totalSpecular,vec3(.6)));\n#include <opaque_fragment>" : "#include <opaque_fragment>");
+  };
+  material.customProgramCacheKey = () => "carGloss" + kind;
+  return material;
+}
 function detailMaterials() {
   // Tinted but see-through, so that seats and driver show behind the reflections.
-  clearGlass ??= new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.5, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide });
-  cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
+  clearGlass ??= carGloss(new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide }), "glass");
+  cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), bulb: new T.MeshStandardMaterial({ color: 0xdfe3e4, roughness: 0.12, metalness: 0.6 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
 }
 const bodyShapes = new Map();
 function modelledBody(shell, kind, paint) {
@@ -11806,7 +11837,7 @@ function modelledBody(shell, kind, paint) {
     bodyShapes.set(kind, parts);
   }
   detailMaterials();
-  const looks = { ...carParts, paint, steel: carParts.chrome, glass: clearGlass, lens: cabinTone.lens };
+  const looks = { ...carParts, paint, steel: carParts.chrome, glass: clearGlass, lens: cabinTone.lens, lamp: cabinTone.bulb };
   for (const [name, geo] of Object.entries(bodyShapes.get(kind))) {
     const m = model(shell, geo, looks[name], 0, 0, 0);
     m.castShadow = name !== "glass" && name !== "lens";
@@ -11915,26 +11946,21 @@ function steeringWheel(shell, c) {
   compact(rim);
   return rim;
 }
-function carDriver(shell, c, look = 0) {
-  // Head, shoulders and arms on the wheel. Hidden while the car is parked.
-  const coat = [0x33506b, 0x6b3a32, 0x4a5a3c, 0x2b2f36][look % 4], hair = [0x3a2a1e, 0x8a6a3f, 0x1d1a18, 0x9a9590][(look * 3) % 4], tan = 0xd09a78;
-  const g = new T.Group(), lift = Math.max(0, (c.roof - c.belt - 0.4) * 0.5);
+const driverLooks = [
+  { coat: 0x33506b, legs: 0x2b3340, hair: 0x3a2a1e, top: "shirt" },
+  { coat: 0x6b3a32, legs: 0x35507a, hair: 0x4e3020, long: true, slim: true, top: "jacket" },
+  { coat: 0x4a5a3c, legs: 0x3a3630, hair: 0x9a9590, top: "jacket" },
+  { coat: 0x2b2f36, legs: 0x2b3340, hair: 0x1d1a18, beard: 0x1d1a18, top: "tee" },
+  { coat: 0xb9b2a2, legs: 0x4f76a8, hair: 0x2a1c14, long: true, slim: true, top: "tee" },
+];
+function carDriver(shell, seat, look = 0) {
+  // Sits and holds the wheel like the player. Hidden while the car is parked.
+  const g = new T.Group(), rig = makeFigure(driverLooks[look % driverLooks.length], true);
   shell.add(g);
-  g.position.set(-c.w * 0.5, c.belt + lift, c.front - 0.05);
-  const far = c.wheelZ + 0.02 - g.position.z, torso = Math.max(0.16, lift);
-  flesh(g, sculpt("driver" + coat + hair + far.toFixed(2) + ":" + torso.toFixed(2), 0.017, () => [
-    [coat, [-0.16, 0.04, 0], [0.16, 0.04, 0], 0.075, 0.075, 0.05],
-    [coat, [0, 0, 0], [0, -torso, -0.01], 0.15, 0.16, 0.05, 0.8, 1.15],
-    [tan, [0, 0.09, 0], [0, 0.16, -0.01], 0.048, 0.048, 0.03],
-    [tan, [0, 0.21, -0.015], [0, 0.25, -0.01], 0.07, 0.078, 0.03, 1.15],
-    [hair, [0, 0.285, 0.012], [0, 0.235, 0.05], 0.079, 0.072, 0.01, 1.1],
-    [tan, [0, 0.215, -0.09], [0, 0.2, -0.1], 0.014, 0.016, 0.02],
-    ...[-1, 1].flatMap((f) => [
-      [coat, [f * 0.19, 0.02, 0], [f * 0.22, -0.13, far * 0.5], 0.055, 0.045, 0.04],
-      [coat, [f * 0.22, -0.13, far * 0.5], [f * 0.15, 0.03, far * 0.95], 0.043, 0.034, 0.03],
-      [tan, [f * 0.15, 0.03, far * 0.95], [f * 0.145, 0.06, far], 0.032, 0.03, 0.02],
-    ]),
-  ]));
+  g.add(rig.frame);
+  sitPose(rig, seat);
+  // Too small to see through the glass from further away.
+  for (const skin of rig.skins) skin.addLevel(new T.Object3D(), 55);
   g.visible = false;
   return g;
 }
@@ -11965,78 +11991,57 @@ function wheelArch(shell, x, R, z, arch) {
   m.rotation.set(0, 0, pi / 2);
 }
 
-// Working brake, reverse and indicator lights for every car, whatever its model.
-// The lamps are found from the red and amber glass of the finished body.
+// Working head, tail, brake, reverse and indicator lights for every car, whatever its model.
+// The glass of the finished body burns from inside (carGloss "lamp" in bodywork.js), so nothing hangs in front of it.
+let nightNow = 0; // 0 by day, 1 at night: set by atmosphere.js.
 const { lampTick, setLamps } = (() => {
-  let paints, plane;
-  function setup() {
-    const map = canvasTexture(64, 64, (g) => {
-      const glow = g.createRadialGradient(32, 32, 1, 32, 32, 32);
-      glow.addColorStop(0, "rgba(255,255,255,1)");
-      glow.addColorStop(0.28, "rgba(255,255,255,.75)");
-      glow.addColorStop(1, "rgba(255,255,255,0)");
-      g.fillStyle = glow;
-      g.fillRect(0, 0, 64, 64);
-    });
-    const make = (r, g, b) => new T.MeshBasicMaterial({ map, color: new T.Color(r, g, b), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
-    paints = { brake: make(3, 0.12, 0.08), back: make(1.7, 1.7, 1.55), turn: make(2.6, 0.95, 0.05) };
-    plane = new T.PlaneGeometry(1, 1);
-  }
   const middle = new T.Vector3();
-  function lampsOf(car, material, front) {
-    // The middle of the glass on the left and on the right, a little in front of it.
-    const spots = [-1, 1].map(() => ({ x: 0, y: 0, z: 0, n: 0 })), turn = car.matrixWorld.clone().invert(), ends = car.userData.size?.axles || [-1.2, 1.2];
-    car.traverse((m) => {
-      if (!m.isMesh || m.material !== material) return;
-      const at = m.geometry.attributes.position, here = turn.clone().multiply(m.matrixWorld);
-      for (let i = 0; i < at.count; i++) {
-        middle.fromBufferAttribute(at, i).applyMatrix4(here);
-        if (Math.abs(middle.x) < 0.3 || (front ? middle.z > ends[0] : middle.z < ends[1])) continue;
-        const one = spots[+(middle.x > 0)];
-        one.x += middle.x;
-        one.y += middle.y;
-        one.n++;
-        one.z += middle.z;
-      }
-    });
-    return spots.map(({ x, y, z, n }) => (n ? [x / n, y / n, z / n + (front ? -0.1 : 0.1)] : null));
-  }
   function build(car) {
-    if (!paints) setup();
-    car.updateMatrixWorld(true);
-    const set = { brake: [], back: [], left: [], right: [] }, shell = car.userData.shell;
-    const red = lampsOf(car, carParts.red, false), amber = lampsOf(car, carParts.amber, false), nose = lampsOf(car, carParts.amber, true), head = lampsOf(car, cabinTone.lens, true);
-    const add = (list, paint, [x, y, z], w, h) => {
-      const m = model(shell, plane, paints[paint], x, y, z, w, h);
-      m.visible = m.castShadow = false;
-      m.renderOrder = 3;
-      list.push(m);
-    };
-    for (const i of [0, 1]) {
-      if (!red[i]) continue;
-      const side = [set.left, set.right][i], f = i ? 1 : -1, [x, y, z] = red[i];
-      add(set.brake, "brake", red[i], 0.5, 0.36);
-      add(set.back, "back", [x - f * 0.13, y - 0.03, z + 0.01], 0.24, 0.2);
-      add(side, "turn", amber[i] || [x + f * 0.09, y + 0.03, z + 0.012], 0.34, 0.26);
-      add(side, "turn", nose[i] || head[i], 0.32, 0.26);
+    // Own copies of the lamp glass, because cars of one kind share the rest.
+    const set = {}, roof = (car.userData.size?.roof ?? 1.5) + 0.02;
+    for (const [name, base, shine] of [
+      ["red", carParts.red, [1, 0.008, 0.004]],
+      ["amber", carParts.amber, [1, 0.3, 0.012]],
+      ["white", carParts.white, [1, 0.96, 0.86]],
+      ["head", cabinTone.bulb, [1, 0.93, 0.78]],
+      ["lens", cabinTone.lens, [1, 0.93, 0.78]],
+    ]) {
+      const glass = carGloss(base.clone(), "lamp"), { lamp } = glass.userData, sum = [0, 0, 0];
+      lamp.shine.value.setRGB(...shine);
+      for (const m of car.userData.shell.children) {
+        if (m.material !== base) continue;
+        m.material = glass;
+        const at = m.geometry.attributes.position;
+        for (let i = 0; i < at.count; i++) {
+          middle.fromBufferAttribute(at, i);
+          // Side repeaters and the light in the rear window don't count.
+          if (Math.abs(middle.x) < 0.3 || Math.abs(middle.z) < 1.4 || middle.y > roof) continue;
+          sum[0] += Math.abs(middle.x);
+          sum[1] += middle.y;
+          sum[2]++;
+        }
+      }
+      lamp.bulb.value.set(sum[0] / (sum[2] || 1), sum[1] / (sum[2] || 1), roof);
+      set[name] = lamp.lit.value;
     }
     return set;
   }
-  function setLamps(car, brake, back, left, right) {
+  function setLamps(car, brake, back, left, right, running = true) {
     if (car.userData.kit?.bike || !car.userData.shell) return;
-    const set = (car.userData.lamps ??= build(car));
-    for (const m of set.brake) m.visible = brake;
-    for (const m of set.back) m.visible = back;
-    for (const m of set.left) m.visible = left;
-    for (const m of set.right) m.visible = right;
+    const set = (car.userData.lamps ??= build(car)), dark = nightNow;
+    set.red.setScalar(brake ? 3.2 : running ? 0.9 * dark : 0);
+    set.white.setScalar(back ? 3 : 0);
+    set.amber.set(left ? 4 : 0, right ? 4 : 0);
+    set.head.setScalar(running ? 1 + 13 * dark : 0);
+    set.lens.copy(set.head);
   }
   let last = null;
   function lampTick() {
-    if (last && last !== myCar) setLamps(last, false, false, false, false);
+    if (last && last !== myCar) setLamps(last, false, false, false, false, false);
     last = myCar;
     const on = clock % 0.8 < 0.45;
     if (!s.car) {
-      setLamps(myCar, false, false, false, false);
+      setLamps(myCar, false, false, false, false, false);
       vehicleSounds.indicator(false, Infinity, true);
     } else {
       const go = +!!(keys.w || keys.arrowup), stop = +!!(keys.s || keys.arrowdown), speed = Math.abs(velocity);
@@ -12053,6 +12058,7 @@ const { lampTick, setLamps } = (() => {
       t.lampSpeed = t.speed;
       setLamps(t.car, slower, false, stuck, stuck);
     }
+    for (const cop of cops) if (cop.on) setLamps(cop.car, false, false, false, false);
   }
   return { lampTick, setLamps };
 })();
@@ -14252,22 +14258,22 @@ const wheelTurn = () => -steerNow * 1.4;
 const heroParts = () => (hero.userData.parts ??= [hero, heroHead, ...hero.userData.limbs.flatMap((l) => [l.leg, l.shin, l.arm, l.fore])]);
 const seatSpot = new T.Vector3(), seatScale = new T.Vector3(), seatTurn = new T.Quaternion(), seatFrame = new T.Matrix4();
 
-function sitPose(seat) {
+function sitPose({ frame, head, limbs }, seat, turn = 0, drop = 0) {
   // Hips on the seat, back against it, feet at the pedals and hands on the turning rim.
-  const lean = -0.3, c = cos(lean), n = sin(lean), turn = wheelTurn(), tilt = seat.tilt;
-  hero.rotation.set(-lean, 0, 0);
-  hero.position.set(seat.x, seat.y - (myCar.userData.drop || 0) - 0.94 * c, seat.z + 0.94 * n);
-  heroHead.rotation.set(lean * 0.85, turn * 0.22, 0);
+  const lean = -0.3, c = cos(lean), n = sin(lean), tilt = seat.tilt;
+  frame.rotation.set(-lean, 0, 0);
+  frame.position.set(seat.x, seat.y - drop - 0.94 * c, seat.z + 0.94 * n);
+  head.rotation.set(lean * 0.85, turn * 0.22, 0);
   const own = (x, y, z) => {
-    const u = y - hero.position.y, v = z - hero.position.z;
+    const u = y - frame.position.y, v = z - frame.position.z;
     return [x - seat.x, u * c - v * n, u * n + v * c];
   };
-  for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+  for (const { f, leg, shin, arm, fore } of limbs) {
     const a = (f > 0 ? 0.25 : pi - 0.25) + turn, up = seat.rim * sin(a);
     leg.rotation.set(0, 0, 0);
     arm.rotation.set(0, 0, 0);
     reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, own(seat.x + f * 0.12, seat.y - 0.26, seat.z - 0.66));
-    reachFor([f * 0.212, 1.4, 0], [arm, fore], 0.28, 0.3, 1, own(seat.x + seat.rim * cos(a), seat.wheel[0] + up * cos(tilt), seat.wheel[1] + up * sin(tilt)));
+    reachFor([arm.position.x, 1.4, 0], [arm, fore], 0.28, 0.3, 1, own(seat.x + seat.rim * cos(a), seat.wheel[0] + up * cos(tilt), seat.wheel[1] + up * sin(tilt)));
   }
 }
 function keepPose() {
@@ -14311,7 +14317,7 @@ function heroInCar(seat, dt) {
   const b = boarding;
   if (b.path && ((b.t += dt) >= b.time + sitTime || Math.abs(velocity) > 1)) b.path = null;
   hero.position.set(0, 0, 0);
-  if (!b.path) return sitPose(seat);
+  if (!b.path) return sitPose(heroRig(), seat, wheelTurn(), myCar.userData.drop || 0);
   for (const part of heroParts()) part.rotation.set(0, 0, 0);
   let left = Math.min(1, b.time ? b.t / b.time : 1) * b.long, i = 1, step = 0;
   for (; i < b.path.length; i++) {
@@ -14334,7 +14340,7 @@ function heroInCar(seat, dt) {
     return;
   }
   keepPose();
-  sitPose(seat);
+  sitPose(heroRig(), seat, wheelTurn(), myCar.userData.drop || 0);
   mixPose((b.t - b.time) / sitTime);
 }
 function heroOutOfCar(dt) {
@@ -14344,7 +14350,7 @@ function heroOutOfCar(dt) {
   // The first-person camera sits in this head, so there the body stands up at once.
   if (!seat || useEyeView() || dist(...s.carAt) > 5) return (boarding.out = 0);
   keepPose();
-  sitPose(seat);
+  sitPose(heroRig(), seat, wheelTurn(), myCar.userData.drop || 0);
   avatar.updateMatrixWorld(true);
   myCar.updateMatrixWorld(true);
   seatFrame.copy(avatar.matrixWorld).invert().multiply(myCar.matrixWorld);
@@ -27352,7 +27358,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const halo = lampTexture();
     // A single unshadowed moving light follows the player across hills,
     // whether on foot, on a bicycle or driving. No extra light per car.
-    const headlamp = new T.SpotLight(0xffedc4, 0, 22, 0.58, 0.68, 1.65);
+    const headlamp = new T.SpotLight(0xffedc4, 0, 70, 0.36, 1, 0.8);
     scene.add(headlamp, headlamp.target);
     paneMaterial.emissive.set(0xffbd63);
     paneMaterial.emissiveIntensity = 0;
@@ -27417,6 +27423,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     let lastLight = -1,
       lastNight = -1;
     return (time, night, cover) => {
+      nightNow = night;
       const light = (1 - night * 0.8) * (1 - cover * 0.28);
       if (Math.abs(light - lastLight) > 0.002) {
         for (const [mat, intensity] of reflections)
@@ -27437,8 +27444,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       const a = s.car ? yaw : camYaw,
         dx = sin(a),
         dz = -cos(a),
-        near = s.car ? 2.45 : 0.85,
-        far = s.car ? 9 : 5;
+        near = s.car ? 1.9 : 0.85,
+        far = s.car ? 24 : 5;
       const x = s.x + near * dx,
         z = s.y + near * dz;
       const tx = s.x + far * dx,
@@ -27446,7 +27453,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       headlamp.position.set(x, ground(x, z) + (s.foot ? 1.5 : 1.04), z);
       headlamp.target.position.set(tx, ground(tx, tz), tz);
       // Only vehicles carry a lamp.
-      headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 132 : 49);
+      headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 210 : 49);
       lens.opacity = night;
       beamMaterial.uniforms.power.value = night * 0.32;
       towers.forEach((b, i) => {

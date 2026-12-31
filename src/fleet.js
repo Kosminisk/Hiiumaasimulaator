@@ -80,7 +80,7 @@ function blenderCar(colour, plate, kind) {
   const car = new T.Group(), shell = new T.Group();
   car.add(shell);
   scene.add(car);
-  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.36, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1 });
+  const paint = carGloss(new T.MeshPhysicalMaterial({ color: colour, roughness: 0.34, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 }), "paint");
   const front = dash + 0.72, blind = kind === "van" || kind === "vito", rear = blind ? null : Math.min(front + 0.8, glass[3] - 0.24);
   const room = { belt: at.belt - 0.03, roof: roof - 0.035, dash, front, rear, back: blind ? 0.1 : Math.min(rear + 0.55, glass[2] - 0.2), w: W * 0.75 };
   carInterior(shell, room);
@@ -96,7 +96,7 @@ function blenderCar(colour, plate, kind) {
   const seat = { x: mount.position.x, y: room.roof - 0.89, z: front - 0.1, wheel: [mount.position.y, mount.position.z], rim: 0.175, tilt: mount.rotation.x };
   contact(car, W * 2.5, L * 2.2, 0.85);
   const outlet = at.pipe && new T.Vector3(...at.pipe);
-  car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
+  car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, seat, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;

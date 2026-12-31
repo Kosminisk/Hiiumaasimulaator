@@ -1,9 +1,37 @@
 // Shared car details: bodies from Blender, interior, driver and wheel arches. blenderCar in fleet.js puts them together.
 let clearGlass, cabinTone;
+// Shiny parts of a car reflect a line of forest and the ground, not only the sky. The mirror image follows from the light of the sky, so nights stay dark.
+// kind: "paint" with fine metal flakes, "glass" that keeps its reflections however clear it is, "lamp" with ribs moulded into the glass and a bulb behind it: lamps.js sets how bright it burns on the left and right.
+function carGloss(material, kind) {
+  const horizon = `
+        vec3 mirror=inverseTransformDirection(reflect(-geometryViewDir,FACE),viewMatrix);
+        float az=atan(mirror.z,mirror.x),wood=.085+.035*sin(az*3.+1.)+.018*sin(az*17.)+.012*sin(az*41.+2.);
+        float trees=(1.-smoothstep(wood-.03,wood+.03,mirror.y))*smoothstep(-.09,-.02,mirror.y);
+        RADIANCE*=1.-.84*trees;`;
+  const metal = "vec3 grit=floor(vCar*900.);normal=normalize(normal+.1*(1.-smoothstep(2.,7.,vViewPosition.z))*(fract(sin(vec3(dot(grit,vec3(12.9,78.2,37.7)),dot(grit,vec3(39.3,11.1,83.2)),dot(grit,vec3(73.1,52.2,9.1))))*43758.5)-.5));";
+  // Ribs lie across the lamp and small prisms sit between them.
+  const ribs = "float rib=abs(fract(vCar.y*38.)-.5)*2.,prism=abs(fract((abs(vCar.x)>abs(vCar.z)*.1?vCar.x+vCar.z:vCar.z)*46.)-.5)*2.;float cut=mix(.75,.42+.5*rib*prism+.5*smoothstep(.75,1.,rib*prism),1.-smoothstep(4.,16.,vViewPosition.z));diffuseColor.rgb*=cut;totalEmissiveRadiance*=cut;" +
+    "vec2 off=vec2(abs(vCar.x),vCar.y)-bulb.xy;if(vCar.y<bulb.z)totalEmissiveRadiance+=shine*(vCar.x<0.?lit.x:lit.y)*(.35+.65*cut)*(.4+1.6*exp(-dot(off,off)*170.));";
+  // bulb: distance from the middle of the car, height, and the roof: a load on top never lights up.
+  const lamp = kind === "lamp" ? { lit: { value: new T.Vector2() }, shine: { value: new T.Color() }, bulb: { value: new T.Vector3() } } : null;
+  material.userData.lamp = lamp;
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, lamp);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar=position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCar;" + (lamp ? "uniform vec2 lit;uniform vec3 shine,bulb;" : ""))
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (kind === "paint" ? metal : ""))
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (kind === "lamp" ? ribs : ""))
+      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n" + (kind === "paint" ? horizon.replace("FACE", "geometryClearcoatNormal").replace("RADIANCE", "clearcoatRadiance") : horizon.replace("FACE", "geometryNormal").replace("RADIANCE", "radiance")))
+      .replace("#include <opaque_fragment>", kind === "glass" ? "diffuseColor.a=min(1.,diffuseColor.a+dot(totalSpecular,vec3(.6)));\n#include <opaque_fragment>" : "#include <opaque_fragment>");
+  };
+  material.customProgramCacheKey = () => "carGloss" + kind;
+  return material;
+}
 function detailMaterials() {
   // Tinted but see-through, so that seats and driver show behind the reflections.
-  clearGlass ??= new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.5, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide });
-  cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
+  clearGlass ??= carGloss(new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide }), "glass");
+  cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), bulb: new T.MeshStandardMaterial({ color: 0xdfe3e4, roughness: 0.12, metalness: 0.6 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
 }
 const bodyShapes = new Map();
 function modelledBody(shell, kind, paint) {
@@ -20,7 +48,7 @@ function modelledBody(shell, kind, paint) {
     bodyShapes.set(kind, parts);
   }
   detailMaterials();
-  const looks = { ...carParts, paint, steel: carParts.chrome, glass: clearGlass, lens: cabinTone.lens };
+  const looks = { ...carParts, paint, steel: carParts.chrome, glass: clearGlass, lens: cabinTone.lens, lamp: cabinTone.bulb };
   for (const [name, geo] of Object.entries(bodyShapes.get(kind))) {
     const m = model(shell, geo, looks[name], 0, 0, 0);
     m.castShadow = name !== "glass" && name !== "lens";
@@ -129,26 +157,21 @@ function steeringWheel(shell, c) {
   compact(rim);
   return rim;
 }
-function carDriver(shell, c, look = 0) {
-  // Head, shoulders and arms on the wheel. Hidden while the car is parked.
-  const coat = [0x33506b, 0x6b3a32, 0x4a5a3c, 0x2b2f36][look % 4], hair = [0x3a2a1e, 0x8a6a3f, 0x1d1a18, 0x9a9590][(look * 3) % 4], tan = 0xd09a78;
-  const g = new T.Group(), lift = Math.max(0, (c.roof - c.belt - 0.4) * 0.5);
+const driverLooks = [
+  { coat: 0x33506b, legs: 0x2b3340, hair: 0x3a2a1e, top: "shirt" },
+  { coat: 0x6b3a32, legs: 0x35507a, hair: 0x4e3020, long: true, slim: true, top: "jacket" },
+  { coat: 0x4a5a3c, legs: 0x3a3630, hair: 0x9a9590, top: "jacket" },
+  { coat: 0x2b2f36, legs: 0x2b3340, hair: 0x1d1a18, beard: 0x1d1a18, top: "tee" },
+  { coat: 0xb9b2a2, legs: 0x4f76a8, hair: 0x2a1c14, long: true, slim: true, top: "tee" },
+];
+function carDriver(shell, seat, look = 0) {
+  // Sits and holds the wheel like the player. Hidden while the car is parked.
+  const g = new T.Group(), rig = makeFigure(driverLooks[look % driverLooks.length], true);
   shell.add(g);
-  g.position.set(-c.w * 0.5, c.belt + lift, c.front - 0.05);
-  const far = c.wheelZ + 0.02 - g.position.z, torso = Math.max(0.16, lift);
-  flesh(g, sculpt("driver" + coat + hair + far.toFixed(2) + ":" + torso.toFixed(2), 0.017, () => [
-    [coat, [-0.16, 0.04, 0], [0.16, 0.04, 0], 0.075, 0.075, 0.05],
-    [coat, [0, 0, 0], [0, -torso, -0.01], 0.15, 0.16, 0.05, 0.8, 1.15],
-    [tan, [0, 0.09, 0], [0, 0.16, -0.01], 0.048, 0.048, 0.03],
-    [tan, [0, 0.21, -0.015], [0, 0.25, -0.01], 0.07, 0.078, 0.03, 1.15],
-    [hair, [0, 0.285, 0.012], [0, 0.235, 0.05], 0.079, 0.072, 0.01, 1.1],
-    [tan, [0, 0.215, -0.09], [0, 0.2, -0.1], 0.014, 0.016, 0.02],
-    ...[-1, 1].flatMap((f) => [
-      [coat, [f * 0.19, 0.02, 0], [f * 0.22, -0.13, far * 0.5], 0.055, 0.045, 0.04],
-      [coat, [f * 0.22, -0.13, far * 0.5], [f * 0.15, 0.03, far * 0.95], 0.043, 0.034, 0.03],
-      [tan, [f * 0.15, 0.03, far * 0.95], [f * 0.145, 0.06, far], 0.032, 0.03, 0.02],
-    ]),
-  ]));
+  g.add(rig.frame);
+  sitPose(rig, seat);
+  // Too small to see through the glass from further away.
+  for (const skin of rig.skins) skin.addLevel(new T.Object3D(), 55);
   g.visible = false;
   return g;
 }

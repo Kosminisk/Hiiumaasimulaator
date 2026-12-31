@@ -13,7 +13,8 @@ with sync_playwright() as pw:
         const audioCtx = new AudioContext(), effects = audioCtx.createGain(), probe = audioCtx.createAnalyser();
         effects.connect(probe).connect(audioCtx.destination);
         const audioGroups={effects}, startAudio=()=>true;
-        const s={car:true,x:1,y:1}, myCar={userData:{shell:{},lamps:{brake:[],back:[],left:[{}],right:[{}]}}}, motor={car:myCar}, ride={air:0}, route=[];
+        const lit=()=>({x:0,y:0,set(x,y){this.x=x;this.y=y;return this;},setScalar(v){return this.set(v,v);},copy(o){return this.set(o.x,o.y);}}), cops=[];
+        const s={car:true,x:1,y:1}, myCar={userData:{shell:{},lamps:{red:lit(),white:lit(),amber:lit(),head:lit(),lens:lit()}}}, motor={car:myCar}, ride={air:0}, route=[];
         const keys={}, traffic=[], T={Vector3:class {}}, outOfFuel=()=>emptyTank;
         let emptyTank=false, clock=0, steerNow=0;
         const telemetry={speed:120,gear:3,brake:0,handbrake:true,slipAngle:.32};
@@ -46,9 +47,9 @@ with sync_playwright() as pw:
           vehicleSounds.quiet(); await after(120);
           const quiet=rms();
           s.car=true; velocity=2; steerNow=-.65; clock=.3; lampTick(.2);
-          const steeringBlink=myCar.userData.lamps.left[0].visible;
+          const steeringBlink=myCar.userData.lamps.amber.x > 0;
           emptyTank=true; lampTick(.01);
-          const visualBlink=myCar.userData.lamps.left[0].visible;
+          const visualBlink=myCar.userData.lamps.amber.x > 0;
           let indicator=0; for(let i=0;i<4;i++){await after(12); indicator=Math.max(indicator,rms());}
           vehicleSounds.quiet();
           return {driving,muted,paused,totaled,roadsideHelp,impact,quiet,indicator,visualBlink,steeringBlink,state:audioCtx.state};

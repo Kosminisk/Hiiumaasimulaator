@@ -133,7 +133,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const halo = lampTexture();
     // A single unshadowed moving light follows the player across hills,
     // whether on foot, on a bicycle or driving. No extra light per car.
-    const headlamp = new T.SpotLight(0xffedc4, 0, 22, 0.58, 0.68, 1.65);
+    const headlamp = new T.SpotLight(0xffedc4, 0, 70, 0.36, 1, 0.8);
     scene.add(headlamp, headlamp.target);
     paneMaterial.emissive.set(0xffbd63);
     paneMaterial.emissiveIntensity = 0;
@@ -198,6 +198,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     let lastLight = -1,
       lastNight = -1;
     return (time, night, cover) => {
+      nightNow = night;
       const light = (1 - night * 0.8) * (1 - cover * 0.28);
       if (Math.abs(light - lastLight) > 0.002) {
         for (const [mat, intensity] of reflections)
@@ -218,8 +219,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       const a = s.car ? yaw : camYaw,
         dx = sin(a),
         dz = -cos(a),
-        near = s.car ? 2.45 : 0.85,
-        far = s.car ? 9 : 5;
+        near = s.car ? 1.9 : 0.85,
+        far = s.car ? 24 : 5;
       const x = s.x + near * dx,
         z = s.y + near * dz;
       const tx = s.x + far * dx,
@@ -227,7 +228,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       headlamp.position.set(x, ground(x, z) + (s.foot ? 1.5 : 1.04), z);
       headlamp.target.position.set(tx, ground(tx, tz), tz);
       // Only vehicles carry a lamp.
-      headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 132 : 49);
+      headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 210 : 49);
       lens.opacity = night;
       beamMaterial.uniforms.power.value = night * 0.32;
       towers.forEach((b, i) => {

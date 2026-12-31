@@ -183,10 +183,10 @@ function wearLook(rig, look) {
   rig.mime = rig.skins[1].levels[0].object.morphTargetInfluences;
   return rig;
 }
-// A dressed figure that stands straight and faces +z.
-function makeFigure(look) {
+// A dressed figure that stands straight and faces +z, or -z with away.
+function makeFigure(look, away = false) {
   const frame = new T.Group(), head = new T.Group(), reach = isWoman(look) ? 0.182 : 0.212;
-  head.position.set(0, 1.66, 0.015);
+  head.position.set(0, 1.66, away ? -0.015 : 0.015);
   frame.add(head);
   const limbs = [-1, 1].map((f) => {
     const leg = new T.Group(), shin = new T.Group(), arm = new T.Group(), fore = new T.Group();
@@ -199,8 +199,11 @@ function makeFigure(look) {
     frame.add(leg, arm);
     return { f, leg, shin, arm, fore };
   });
-  headExtras(head, look);
-  return wearLook({ frame, head, limbs }, look);
+  const extras = new T.Group();
+  extras.rotation.y = away ? pi : 0;
+  head.add(extras);
+  headExtras(extras, look);
+  return wearLook({ frame, head, limbs, away }, look);
 }
 // Copies of a figure keep the skin of the original. This gives them their own joints.
 function rebindFigures(map) {
