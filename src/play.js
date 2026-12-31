@@ -174,6 +174,7 @@ function takeCar(found) {
     const step = drive?.steps[drive.step];
     const planned = (step?.take || step?.plate) === car.userData.look[1];
     if (!planned && !ownedAuto(car) && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
+    if (kind === "traffic") robDriver(car, !planned);
   }
   const stood = s.foot && [s.x, s.y];
   s.scooter = false;
