@@ -294,7 +294,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
                 (!modern ? localStorage.hiiu1backup === raw && !Object.keys(s.builds).length :
                     s.fuel[plate] === 28 && s.builds[plate]?.tyres === 2 &&
                     s.builds[plate]?.low === 1 && s.builds[plate]?.rims === 2 &&
-                    Object.keys(s.builds[plate]).length === 3 && s.builds["036 HII"]?.low === 2)""",
+                    Object.keys(s.builds[plate]).length === 3 && s.builds["036 HIU"]?.low === 2)""",
                 {"kind": kind, "plate": plate, "tune": tune, "parked": modern_parked,
                  "modern": modern, "raw": raw}), (modern, kind, plate)
             if not (modern and kind == "ponyche"):
