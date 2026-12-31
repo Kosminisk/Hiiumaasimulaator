@@ -265,7 +265,7 @@ function drawDash(W, H) {
 const mini = { x: 26, w: 282, h: 176 };
 function hud() {
   const W = hudWidth, H = hudHeight;
-  ctx.setTransform(2880 / W, 0, 0, 1880 / H, 0, 0);
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   ctx.clearRect(0, 0, W, H);
   if (intro) {
     drawIntro(W, H);
