@@ -78,6 +78,8 @@ function driverHit(car, closing) {
 }
 function driveTraffic(dt) {
   if (!roadLengths) measureRoads();
+  // Measured from the centreline, so it also holds around a bend.
+  const midRoad = s.car && offRoad(s.x, s.y) < 1.3 && (route.length || Math.abs(velocity) > 4);
   for (const t of traffic) {
     t.road ??= 0;
     t.side ??= lane;
@@ -139,12 +141,11 @@ function driveTraffic(dt) {
     if (s.car && route.length && dist(px, pz) < 10) {
       const across = (s.y - z) * dx - (s.x - x) * dz;
       // Near the centreline, or once pulled over, keep our side instead of cutting across the player.
-      if (!t.yieldSide || t.waits > .5) t.yieldSide = Math.abs(across) < .25 || (Math.abs(across) < 1.3 && Math.abs(t.side) > 2 && !(t.waits > .5)) ? (t.side < 0 ? -3 : 3) : across > 0 ? -3 : 3;
+      if (!t.yieldSide || t.waits > .5) t.yieldSide = Math.abs(across) < .25 || (midRoad && !(t.waits > .5)) ? (t.side < 0 ? -3 : 3) : across > 0 ? -3 : 3;
       t.pass = 0;
     } else t.yieldSide = null;
     // Further away, pull over to the verge in good time.
-    const pu = (s.x - x) * dx + (s.y - z) * dz, pv = -(s.x - x) * dz + (s.y - z) * dx;
-    const early = s.car && pu > -50 && pu < 75 && Math.abs(pv) < 1.3 && (route.length || Math.abs(velocity) > 4);
+    const early = midRoad && dist(px, pz) < 75;
     if (early) t.pass = 0;
     let goal = t.yieldSide ?? (early ? 3.2 : t.pass ? -lane : lane);
     if (t.yieldSide && traffic.some((o) => {
