@@ -38,7 +38,7 @@ sys.exit("Unexpected gh command")
 """
 
 
-def release_command(workflow):
+def release_command(workflow, *markers):
     command = []
     lines = workflow.read_text(encoding="utf-8").splitlines()
     for i, line in enumerate(lines):
@@ -50,7 +50,7 @@ def release_command(workflow):
                     break
                 block.append(part)
             code = textwrap.dedent("\n".join(block))
-            if "gh release create" in code and "--notes-file" in code:
+            if all(marker in code for marker in markers):
                 command.append(code)
     if len(command) != 1:
         raise ValueError(f"Expected exactly one publishing block in {workflow}")
@@ -59,6 +59,80 @@ def release_command(workflow):
 
 def lookup(release):
     return json.dumps({"data": {"repository": {"release": release}}})
+
+
+class GamePublishTest(unittest.TestCase):
+    def run_game_publish(self, *, exe_before_merge=False, exe_after_merge=False, wrong_head=False):
+        # Exercise the actual publish script against a disposable, local-only origin.
+        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/check.yml"
+        command = release_command(workflow, "git push origin")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            env = {
+                "PATH": os.environ["PATH"], "SystemRoot": os.environ.get("SystemRoot", ""),
+                "PYTHON": Path(sys.executable).as_posix(), "RUNNER_TEMP": root.as_posix(),
+                "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_ALLOW_PROTOCOL": "file", "PR": "89",
+            }
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, env=env, text=True).strip()
+
+            git("init", "-q", "-b", "main")
+            git("init", "-q", "--bare", "origin.git")
+            git("remote", "add", "origin", "./origin.git")
+            git("config", "user.name", "Test")
+            git("config", "user.email", "test@example.org")
+            git("config", "core.autocrlf", "false")
+            (root / "Hiiumaa.html").write_bytes(b"old")
+            (root / "Hiiumaa.exe").write_bytes(b"MZold")
+            git("add", "Hiiumaa.html", "Hiiumaa.exe")
+            git("commit", "-qm", "base")
+            base = git("rev-parse", "HEAD")
+            git("checkout", "-qb", "feature")
+            (root / "Hiiumaa.html").write_bytes(b"new")
+            git("commit", "-qam", "game")
+            head = git("rev-parse", "HEAD")
+            git("checkout", "-q", "main")
+            if exe_before_merge or exe_after_merge:
+                (root / "Hiiumaa.exe").write_bytes(b"MZrebuilt-old")
+                git("commit", "-qam", "EXE only")
+            main = git("rev-parse", "HEAD")
+            git("push", "-q", "origin", "main")
+            git("checkout", "-q", "--detach", main if exe_before_merge else base)
+            git("merge", "-q", "--no-ff", "-m", "tested merge", head)
+            env.update(BASE_SHA=base, HEAD_SHA=base if wrong_head else head,
+                       GITHUB_SHA=git("rev-parse", "HEAD"))
+            (root / "release").mkdir()
+            (root / "release/Hiiumaa.exe").write_bytes(b"MZnew")
+            setup = """
+            python3() { "$PYTHON" "$@"; }
+            gh() { [[ "$1 $2" == "pr view" ]] || return 1; echo "$HEAD_SHA"; }
+            """
+            result = subprocess.run(["bash", "-c", setup + command], cwd=root, env=env,
+                                    capture_output=True, text=True, timeout=30)
+            published = git("--git-dir=origin.git", "rev-parse", "main")
+            if exe_before_merge or exe_after_merge or wrong_head:
+                self.assertEqual(published, main)
+            else:
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(git("show", "-s", "--format=%P", published + "^"), f"{base} {head}")
+                self.assertEqual(git("show", published + ":Hiiumaa.html"), "new")
+                self.assertEqual(git("show", published + ":Hiiumaa.exe"), "MZnew")
+            return result
+
+    def test_exact_base_publishes_tested_game(self):
+        self.run_game_publish()
+
+    def test_exe_update_skips_publish(self):
+        for before in (True, False):
+            with self.subTest(before_merge=before):
+                result = self.run_game_publish(exe_before_merge=before, exe_after_merge=not before)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Skipping publish", result.stdout)
+
+    def test_unexpected_pr_head_fails_closed(self):
+        self.assertNotEqual(self.run_game_publish(wrong_head=True).returncode, 0)
 
 
 class ReleaseWorkflowTest(unittest.TestCase):
@@ -105,7 +179,7 @@ class ReleaseWorkflowTest(unittest.TestCase):
                 "MOCK_RELEASE_STATUS": str(release_status),
             }
             result = subprocess.run(
-                ["bash", "-c", setup + release_command(WORKFLOW)], cwd=root, env=env,
+                ["bash", "-c", setup + release_command(WORKFLOW, "gh release create", "--notes-file")], cwd=root, env=env,
                 capture_output=True, text=True, timeout=15, check=False,
             )
             log = root / "gh.jsonl"

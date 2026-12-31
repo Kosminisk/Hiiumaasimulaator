@@ -94,7 +94,13 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           release=$GITHUB_SHA
           if [[ -n "$PR" ]]; then
-            [[ $(git rev-parse HEAD^1) == "$BASE_SHA" && $(git rev-parse HEAD^2) == "$HEAD_SHA" ]]
+            tested_base=$(git rev-parse --verify HEAD^1)
+            tested_head=$(git rev-parse --verify HEAD^2)
+            [[ "$tested_head" == "$HEAD_SHA" ]]
+            if [[ "$tested_base" != "$BASE_SHA" ]]; then
+              echo "Skipping publish: tested base $tested_base differs from event base $BASE_SHA. Run checks again."
+              exit 0
+            fi
             if git diff --quiet "$BASE_SHA" HEAD -- Hiiumaa.html; then
               echo "No game update."
               exit 0
@@ -109,7 +115,12 @@ jobs:
             [[ "$current" == "$HEAD_SHA" ]] || exit 0
             release=$(git commit-tree HEAD^{tree} -p "$BASE_SHA" -p "$HEAD_SHA" -m "Merge tested game update #$PR")
           fi
-          [[ $(git ls-remote origin refs/heads/main | cut -f1) == "${BASE_SHA:-$GITHUB_SHA}" ]] || exit 0
+          expected=${BASE_SHA:-$GITHUB_SHA}
+          current_main=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ "$current_main" != "$expected" ]]; then
+            echo "Skipping publish: main moved from $expected to $current_main. Run checks again."
+            exit 0
+          fi
           exe="$RUNNER_TEMP/release/Hiiumaa.exe"
           python3 -I - "$exe" <<'PY'
           import sys
