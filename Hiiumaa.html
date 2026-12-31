@@ -5506,6 +5506,8 @@ function plantMaterial(options, body, key) {
           float back=max(0.,dot(-geometryViewDir,directLight.direction));
           float scatter=.12*max(-facing,0.)+.24*back*back*back*(1.-.5*abs(facing));
           reflectedLight.directDiffuse+=diffuseColor.rgb*directLight.color*vec3(.92,1.,.52)*scatter*${glsl(body.glow ?? 0.9)};
+          // The soft normals would turn whole branches white against the sun.
+          reflectedLight.directSpecular*=.1;
         #endif`,
       );
   };
