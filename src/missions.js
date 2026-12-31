@@ -10,6 +10,7 @@
 //   cycle, foot   require a bicycle or walking, respectively
 //   speed   pass at or above this speed in km/h
 //   work    interactive task at the target, duration scales the catch animation
+//   load    the hero carries the object to the car after the work
 //   prop    3D marker from cargo.js. dog and fish enable Pitsu and the rod
 //   charge  count bicycle travel. full requires a charged battery to finish work
 //   time    seconds for this step; running out fails the mission
