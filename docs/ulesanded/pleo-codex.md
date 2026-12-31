@@ -23,16 +23,15 @@ Tööta selle nimekirja järgi ise edasi, kuni kõik on tehtud. Küsi ainult sii
 
 ## Ülesanded, tee selles järjekorras
 Sinu käes on VÄIKSED tööd: üks test, üks viga või üks tekst korraga.
-1. **#87, vanade salvestuste kontroll.** Jooksuta testid ja märgi valmis.
-2. **#107, Kärdla kontroll.** Pleo Claude käivitas testi: läbi. Kui GitHub on roheline, märgi valmis.
-3. **#109, saare takistused.** Pleo Claude käivitas testi ja parandas leitud aiad ja kivid harus `pleo-claude/aiad`. Võta testist välja punktid „külg“: 10 cm vaba ruumi maja ümber on meelega. Kui aiad on `main`'is, jooksuta uuesti ja märgi valmis.
-4. **Bussipeatused** (`src/byways.js`). Takistus on suurem kui varjualune: 1,5 m ees pole kedagi, aga sinna ei saa seista. Tee takistus varjualuse suuruseks ka siis, kui see on pööratud.
-5. **Mälu.** Test, mis sõidab ringi ümber saare ja kontrollib, et geomeetriate, tekstuuride ja objektide arv ei kasva.
-6. **Eesti keel.** Kirjavead ja segased laused mängija tekstides, üks fail korraga. Räägitavat rida ära muuda, kirjuta see PR-i.
-7. **Versioon 1.1.1.** Uuenda `docs/releases/v1.1.1.md`, kui mõni töö jõuab `main`'i. Ainult see, mida mängija märkab. Ära avalda.
-8. **Vanad salvestused.** Test, mis avab salvestuse igast avaldatud versioonist (`docs/releases/`) ja kontrollib raha, autosid ja lugude arvu.
-9. **Aeglased testid.** `test_island.py` võtab GitHubis kuni 9 minutit. Leia, mis selles aega võtab, ja tee sama kontroll kiiremaks. Ükski kontroll ei tohi kaduda.
-10. **Ring, korda seda lõputult.** Vaata üle üks viimati ühendatud PR. Proovi seda valede klahvidega, keset lugu, pärast uuesti avamist ja 2D-režiimis. Leia üks päris viga, paranda see ja lisa test. Kui viga ei ole, kirjuta ühe reaga, mida kontrollisid.
+1. **#87, vanade salvestuste kontroll.** Kui GitHub on roheline, märgi valmis. Claude ühendab.
+2. **Bussipeatused** (`src/byways.js`). Takistus on suurem kui varjualune: 1,5 m ees pole kedagi, aga sinna ei saa seista. Tee takistus varjualuse suuruseks ka siis, kui see on pööratud. Lõpus peab `tests/test_island_contacts.py` olema roheline. Lisa see siis GitHubi kontrolli.
+3. **Mälu.** Test, mis sõidab ringi ümber saare ja kontrollib, et geomeetriate, tekstuuride ja objektide arv ei kasva.
+4. **Hääled.** Test, mis kontrollib, et igal räägitaval real failides `src/*.js` on salvestis failis `src/voices.js`. Puuduvad read kirjuta PR-i, salvestab Claude.
+5. **Klahvid.** Test, mis leiab, kui kaks tegevust kasutavad samas olukorras sama klahvi (telefon lahti, jalgsi, autos, paadis, vanglas).
+6. **Aeglased testid.** `test_island.py` võtab GitHubis kuni 9 minutit. Leia, mis selles aega võtab, ja tee sama kontroll kiiremaks. Ükski kontroll ei tohi kaduda.
+7. **Eesti keel.** Kirjavead ja segased laused mängija tekstides, üks fail korraga. Räägitavat rida ära muuda, kirjuta see PR-i.
+8. **Versioon 1.1.1.** Uuenda `docs/releases/v1.1.1.md`, kui mõni töö jõuab `main`'i. Ainult see, mida mängija märkab. Ära avalda.
+9. **Ring, korda seda lõputult.** Vaata üle üks viimati ühendatud PR. Proovi seda valede klahvidega, keset lugu, pärast uuesti avamist ja 2D-režiimis. Leia üks päris viga, paranda see ja lisa test. Kui viga ei ole, kirjuta ühe reaga, mida kontrollisid.
 
 ## Ootel, ära praegu tee
 - #44: pärast avaldamist.

@@ -248,7 +248,12 @@ traverse_island = """() => {
     keys = {};
     let baseline;
     const laps = [], failures = [], identities = [];
-    const baselineIds = [], firstSeen = new Map();
+    const baselineIds = [], firstSeen = new Map(), registrations = [];
+    let events = [];
+    window.hiiuGeometryEvent = (kind, object, geometry) => events.push({
+        kind, id:geometry.uuid, type:geometry.type, name:object?.name || object?.type || null,
+        parent:object?.parent?.name || object?.parent?.type || null
+    });
     try {
         info.autoReset = false;
         for (let lap = 0; lap < 4; lap++) {
@@ -266,7 +271,14 @@ traverse_island = """() => {
                 // Snap only the camera heading, not the player position.
                 camYaw = yaw;
                 info.reset();
+                events = [];
+                const gpuBefore = info.memory.geometries;
                 renderWorld(0);
+                const gpuAfter = info.memory.geometries;
+                const gpuAdded = events.filter(e => e.kind === "register");
+                const gpuRemoved = events.filter(e => e.kind === "dispose");
+                check(gpuAfter-gpuBefore === gpuAdded.length-gpuRemoved.length,
+                      "Three GPU registration probe does not match the renderer count");
                 check(info.render.calls > 0 && !renderer.getContext().isContextLost(),
                       'WebGL did not draw a frame');
                 let objects = 0;
@@ -288,6 +300,9 @@ traverse_island = """() => {
                 });
                 const terrain = terrainMeshes.size;
                 if (lap === 1) baselineIds[i] = attached;
+                registrations.push({lap:lap+1, stop:i+1, gpuBefore, gpuAfter,
+                    added:gpuAdded.map(e => ({...e, first:firstSeen.get(e.id),
+                        inLap2:baselineIds[i]?.has(e.id) ?? null})), removed:gpuRemoved});
                 if (lap >= 2) {
                     const previous = baselineIds[i];
                     const added = [...attached].filter(id => !previous.has(id));
@@ -320,14 +335,19 @@ traverse_island = """() => {
                         if (count[key] > before[key]) {
                             const diff = identities.at(-counts.length+i);
                             const group = diff.added[0]?.slice(1).join('/') || 'none';
-                            failures.push(`Lap ${lap+1} stop ${i+1}: ${key} ${before[key]}→${count[key]}; attached ${before.attached}→${count.attached}; terrain ${before.terrain}→${count.terrain}; camY ${before.camera[2]}→${count.camera[2]}; UUID +${diff.added.length}/-${diff.removed.length} ${group}`);
+                            const gpu = registrations.at(i-counts.length);
+                            const known = gpu.added.filter(e => e.inLap2).length;
+                            failures.push(`Lap ${lap+1} stop ${i+1}: ${key} ${before[key]}→${count[key]}; attached ${before.attached}→${count.attached}; terrain ${before.terrain}→${count.terrain}; camY ${before.camera[2]}→${count.camera[2]}; UUID +${diff.added.length}/-${diff.removed.length} ${group}; GPU +${gpu.added.length}/-${gpu.removed.length}, ${known} present on lap2`);
                         }
                     }
                 }
             }
         }
-        return {laps, failures, identities};
-    } finally { info.autoReset = autoReset; }
+        return {laps, failures, identities, registrations};
+    } finally {
+        info.autoReset = autoReset;
+        delete window.hiiuGeometryEvent;
+    }
 }"""
 
 
@@ -351,7 +371,14 @@ with sync_playwright() as p:
     traversal.on("pageerror", lambda e: traversal_errors.append(str(e)))
     traversal.add_init_script("localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})")
     url = "http://localhost/Hiiumaa.html"
-    traversal.route(url, lambda route: route.fulfill(path=root / "Hiiumaa.html", content_type="text/html"))
+    # Serve a probe-only copy in memory. Leave packed HTML and vendor files intact.
+    html = (root / "Hiiumaa.html").read_bytes()
+    registration = b'r[e.id]=!0,n.memory.geometries++'
+    disposal = b'n.memory.geometries--'
+    assert html.count(registration) == html.count(disposal) == 1, "Three geometry probe needs review"
+    html = html.replace(registration, b'r[e.id]=!0,window.hiiuGeometryEvent?.("register",t,e),n.memory.geometries++')
+    html = html.replace(disposal, b'window.hiiuGeometryEvent?.("dispose",null,o),n.memory.geometries--')
+    traversal.route(url, lambda route: route.fulfill(body=html, content_type="text/html"))
     traversal.goto(url, timeout=120000)
     traversal.wait_for_function("!!renderer && !!myCar && !!roadGap", timeout=120000)
     samples = traversal.evaluate(traverse_island)
@@ -359,6 +386,8 @@ with sync_playwright() as p:
         print(f"island traversal lap {i}:", json.dumps(lap, separators=(",", ":")), flush=True)
     for identities in samples["identities"]:
         print("island traversal UUID diff:", json.dumps(identities, separators=(",", ":")), flush=True)
+    for events in samples["registrations"]:
+        print("island traversal GPU registration:", json.dumps(events, separators=(",", ":")), flush=True)
     assert not samples["failures"], samples["failures"][0]
     assert not traversal_errors, traversal_errors
     browser.close()

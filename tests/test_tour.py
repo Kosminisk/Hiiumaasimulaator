@@ -580,6 +580,7 @@ def test_tour():
                             updateMissions(.05)
                             updateCompanions(.05)
                             if(step.fish && i===10 && !angling.fish.visible) throw Error('No catch')
+                            if(step.fish && dist(angling.bobber.position.x,angling.bobber.position.z)>12) throw Error('Float far away')
                         }
                     }""")
             assert ev("!drive") and ev("s.money") == before + pay, job

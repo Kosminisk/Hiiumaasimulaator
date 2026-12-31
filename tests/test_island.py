@@ -54,6 +54,11 @@ check = """() => {
     }
     for (const [x, z, name] of places) dry(name, x, z)
     for (const [name, x, z] of villages) dry(name, x, z)
+    // On a steeper plot one end of a building hangs in the air.
+    for (const [x, z, w, d] of obstacles) if (w > 2 && d > 2) {
+        const h = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => ground(x + a * w, z + b * d)))
+        if (Math.max(...h) - Math.min(...h) > 1.1) stop('Building on a slope', x, z, Math.max(...h) - Math.min(...h))
+    }
     for (const one of [...landmarks, ...sights, ...stations]) dry(one.name, ...one.at)
     for (const story of storyDrives) for (const step of story.steps) if (Array.isArray(step.to)) dry(story.title, ...step.to)
     for (const road of roads) for (const [x, z] of road) if (ground(x, z) < SEA + .05) stop('Wet road', x, z)
