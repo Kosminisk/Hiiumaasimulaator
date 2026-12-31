@@ -204,12 +204,12 @@ function drawDash(W, H) {
   let max = 0, share, gear;
   if (spec) {
     max = Math.ceil((spec.redline + 600) / 1000) * 1000;
-    share = motorRevs() / max;
+    share = roadRevs(scooter, spec, speed) / max;
     gear = telemetry.gear;
     if (route.length) for (gear = 1; gear < spec.gears && gearSpeeds(spec)[gear - 1] <= speed * 1.4; ) gear++;
     if (outOfFuel() || (speed < 0.5 && (route.length || !telemetry.throttle))) gear = "N";
   } else {
-    share = twoWheelRev(scooter, speed);
+    share = roadRevs(scooter, spec, speed);
     gear = scooter ? "" : speed < 0.5 ? "N" : Math.floor(speed / 10) + 1;
   }
   if (!route.length && velocity < (spec ? -0.1 : -0.08)) gear = "R";

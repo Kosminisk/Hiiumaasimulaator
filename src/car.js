@@ -430,7 +430,7 @@ function carHeight(dt) {
 }
 // Two combustion pulses per revolution. The first oscillator supplies the
 // exhaust thump, the second the sharp injector clatter, the third the crank.
-function dieselSound() {
+function dieselSound(rpm) {
   const now = audioCtx.currentTime;
   if (!engine.diesel) {
     const real = new Float32Array(33), imag = new Float32Array(33);
@@ -445,7 +445,6 @@ function dieselSound() {
     engine.diesel = true;
   }
   const load = dieselThrottle() && !motor.change ? 0.9 : 0;
-  const rpm = motorRevs();
   const firing = rpm / 30;
   for (const [i, ratio] of [1, 2, 0.5].entries())
     engine.notes[i][0].frequency.setTargetAtTime(firing * ratio, now, 0.075);
@@ -456,9 +455,21 @@ function twoWheelRev(scooter, speed = Math.abs(velocity)) {
   // 0 to 1. Motorcycles climb and drop through simple gears, scooters just wind up.
   return scooter ? Math.min(1, speed / scooter.speed) : 0.28 + ((speed / 10) % 1) * 0.72;
 }
+function roadEngineCutoff() {
+  return s.car && !craft && (outOfFuel() || carDamage() >= 100);
+}
+function roadRevs(scooter, spec, speed = route.length ? routeSpeed() : Math.abs(velocity)) {
+  if (roadEngineCutoff()) return 0;
+  if (!spec) return twoWheelRev(scooter, speed);
+  if (route.length) return motorRevs();
+  // Before the new car gets its first physics tick, the old car still owns motor and telemetry.
+  if (motor.car !== myCar) return 820;
+  if (telemetry.maxRpm === spec.redline && Number.isFinite(telemetry.rpm) && telemetry.rpm > 0) return telemetry.rpm;
+  return motorRevs();
+}
 function engineSound() {
   const scooter = ridingScooter();
-  if (!s.car && !scooter && !craft?.tone) {
+  if ((!s.car && !scooter && !craft?.tone) || roadEngineCutoff()) {
     engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
     return;
   }
@@ -479,14 +490,16 @@ function engineSound() {
       filter.connect(gain).connect(audioGroups.engine);
       engine = { gain, filter, notes };
     }
-    if (s.car && !craft && myCar.userData.kit?.diesel) return dieselSound();
+    const spec = !craft && !scooter && carSpec();
+    const rpm = craft ? 0 : roadRevs(scooter, spec);
+    if (spec && myCar.userData.kit?.diesel) return dieselSound(rpm);
     if (engine.diesel) {
       for (const [o] of engine.notes) o.type = "sawtooth";
       engine.filter.frequency.cancelScheduledValues(audioCtx.currentTime);
       engine.diesel = false;
     }
     // The note climbs with the revs and drops on each gear change. Motorcycles have five simple gears.
-    const rev = craft ? 0.15 + craft.throttle * 0.85 : scooter || myCar.userData.kit?.bike ? twoWheelRev(scooter) : motorRevs() / 6600;
+    const rev = craft ? 0.15 + craft.throttle * 0.85 : spec ? rpm / 6600 : rpm;
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
