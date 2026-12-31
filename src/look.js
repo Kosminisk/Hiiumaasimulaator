@@ -1406,9 +1406,9 @@ function stem(path, sides, turns, up = 9) {
     g.setAttribute(name, new T.Float32BufferAttribute(list, size));
   return g;
 }
-function bough(y, a, long, wide, droop, lift, dark) {
+function bough(y, a, long, wide, droop, lift, dark, parts = 2) {
   // A spruce branch: it sinks under its weight, turns up at the tip and hangs down at the sides.
-  const g = new T.PlaneGeometry(1, 1, lite ? 1 : 2, 2).toNonIndexed(), c = [], out = [cos(a), sin(a)];
+  const g = new T.PlaneGeometry(1, 1, lite ? 1 : 2, parts).toNonIndexed(), c = [], out = [cos(a), sin(a)];
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
     const side = p.getX(i), f = p.getY(i) + 0.5, w = side * wide, d = f * long;
@@ -1565,18 +1565,22 @@ function makeUnderPlants() {
     // Fern frond, stem at the bottom.
     g.save();
     g.translate(256, 508);
-    for (let k = 0; k < 44; k++) {
-      const y = -30 - k * 10.6, w = 205 * sin(Math.min(1, (k + 5) / 17) * 1.57) * (1 - k / 46) + 5;
-      for (const side of [-1, 1])
-        for (let i = 0; i < w / 5; i++) {
-          const f = (i * 5) / w, x = side * i * 5, v = y - f * w * 0.32, L = (1 - f) * 11 + 4;
-          g.strokeStyle = `hsl(${84 + rand() * 16},${38 + rand() * 10}%,${19 + rand() * 13}%)`;
-          g.lineWidth = 4.4;
-          g.beginPath();
-          g.moveTo(x, v - L);
-          g.lineTo(x, v + L);
-          g.stroke();
-        }
+    // Leaflets with gaps between them: long in the middle, short at the foot and the tip.
+    for (let k = 0; k < 25; k++) {
+      const f = k / 25, y = -40 - k * 17.4, long = 215 * Math.min(1, 0.45 + f * 2.4) * (1 - f) ** 0.8 + 8, thick = 8.5 - f * 4;
+      for (const side of [-1, 1]) {
+        g.fillStyle = `hsl(${84 + rand() * 16},${38 + rand() * 10}%,${20 + rand() * 11}%)`;
+        g.beginPath();
+        g.moveTo(0, y + thick);
+        const n = Math.max(3, Math.round(long / 13));
+        // Toothed on both edges, bent towards the tip.
+        for (const edge of [1, -1])
+          for (let i = 0; i <= n; i++) {
+            const u = edge > 0 ? i / n : 1 - i / n, half = thick * (1 - u * 0.8);
+            for (const tooth of edge > 0 ? [1.25, 0.55] : [0.55, 1.25]) g.lineTo(side * long * Math.min(1, u + 0.4 / n), y - long * 0.3 * u * u + edge * half * tooth);
+          }
+        g.fill();
+      }
     }
     g.strokeStyle = "hsl(70,30%,24%)";
     g.lineWidth = 5;
@@ -1616,8 +1620,8 @@ function makeUnderPlants() {
     g.restore();
   });
   const fern = [], berry = [];
-  for (let i = 0; i < 9; i++) {
-    const g = bough(0, i * 0.698 + rand() * 0.4, 0.62 + rand() * 0.3, 0.34, -0.95, -0.72, 1), uv = g.attributes.uv;
+  for (let i = 0; i < 11; i++) {
+    const g = bough(0, i * 0.571 + rand() * 0.4, 0.6 + rand() * 0.35, 0.3, -1.05 - rand() * 0.5, -0.95 - rand() * 0.4, 1, 5), uv = g.attributes.uv;
     for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) - 0.5);
     fern.push(g);
   }
