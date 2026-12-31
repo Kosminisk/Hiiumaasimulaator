@@ -988,12 +988,13 @@ with sync_playwright() as pw:
                 }
                 s.foot=true
                 const funds=s.money
-                let verge
+                let verge, cycleStop
                 const helped=funds+10*economy.jobs.roadside
                 for(let i=0;i<10;i++){
                     islandKey('v')
                     const [x,z]=waypoint
                     go(x,z)
+                    if(i===2)cycleStop=[x,z]
                     if(i===3)verge=[x,z]
                     if(!route.length)throw Error('No route to repair '+i)
                     route=[];s.x=x;s.y=z;keys.e=true;roadside.fix();solveBench()
@@ -1001,6 +1002,10 @@ with sync_playwright() as pw:
                     if(s.repairs!==i+1||s.money!==funds+economy.jobs.roadside*(i+1))throw Error('Repair '+i)
                     keys={};roadside.tick(9)
                 }
+                ;[s.x,s.y]=cycleStop
+                if(!roadside.nearCyclist())throw Error('Missing cyclist')
+                roadside.pumpTyre()
+                if(roadside.nearCyclist()||workPanel||s.money!==helped||banner.top!=='Rehv täis')throw Error('Tyre repair')
                 ;[s.x,s.y]=verge
                 roadside.tick(.02)
                 if(!roadside.nearStray())throw Error('Missing sheep')

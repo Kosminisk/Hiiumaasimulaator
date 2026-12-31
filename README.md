@@ -118,6 +118,8 @@ Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. K
 
 **Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
 
+**Rattur Kõpu teel.** Kui näed tee ääres tühja rehviga jalgratturit, mine jalgsi tema juurde ja vajuta **E**, et rehv täis pumbata.
+
 **Kadunud lammas.** Kui näed tee ääres punase kaelarihmaga lammast, mine jalgsi tema juurde ja vajuta **E**, et karjasele helistada.
 
 **Kütus ja teeabi.** Igal autol on oma paak ja seisukord. Mõlemat näitab koos pöörete, käigu ja kiirusega näidik all paremal. Tangi neljas Hiiu Kütuse tanklas: sõida tankuri kõrvale ja vajuta **9**. Sama klahv toob mujal kanistri, puksiiri või remondi. Kui raha otsas, aidatakse sind ikka.

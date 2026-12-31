@@ -2239,6 +2239,7 @@ function makeKardla() {
 
       if (k === "e" && atPrisonGate()) return;
       if (k === "e" && atWork()) return startWork();
+      if (k === "e" && roadside.nearCyclist()) return roadside.pumpTyre();
       if (k === "e" && roadside.nearStray()) return roadside.reportStray();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
@@ -16583,7 +16584,7 @@ const roadside = (() => {
     if(found){
       cooldown-=dt;
       if(d>150 && cooldown<=0){
-        pasture=(pasture+3)%sites.length;
+        do { pasture=(pasture+3)%sites.length; } while(pasture===2);
         found=called=false;
         stray.visible=false;
         return;
@@ -16598,6 +16599,33 @@ const roadside = (() => {
       called=true;
       say("Lammas tee ääres! Mine jalgsi lähemale ja vaata kaelarihma.");
     }
+  }
+  // One puncture on the Kõpu road. Wait until the player leaves before removing the rider.
+  let cyclist, flatBike, tyreFull=false;
+  function makeCyclist(){
+    const [x,z,a]=sites[2].spot, seedBefore=lookSeed;
+    cyclist=person(x,z,{coat:0xe98b23,hair:0x432516,legs:0x283145,cap:0x214382});
+    lookSeed=seedBefore;
+    flatBike=bike.clone();
+    flatBike.visible=true;
+    flatBike.position.set(.65,0,0);
+    flatBike.children[0].scale.y=.72;
+    flatBike.children[0].position.y=.34;
+    cyclist.g.add(flatBike);
+    cyclist.g.rotation.y=a;
+    cyclist.still=true;
+  }
+  function nearCyclist(){
+    return cyclist && !cyclist.off && !tyreFull && !classicMode && !drive && !stars && !race &&
+      !craft && !phone && !mapOpen && !s.jail && !intro && dist(cyclist.g.position.x,cyclist.g.position.z)<3;
+  }
+  function pumpTyre(){
+    if(!nearCyclist() || !s.foot || s.car || s.scooter)return;
+    tyreFull=true;
+    flatBike.children[0].scale.y=1;
+    flatBike.children[0].position.y=.46;
+    say("Rattur • Aitäh, nüüd jõuan enne pimedat Kõppu!");
+    banner={top:"Rehv täis",low:"Aitasid ratturit Kõpu teel",until:clock+4};
   }
   let wreck, smoke, hazards, point, heading, elapsed = 0, phase = "waiting";
   function setup() {
@@ -16619,6 +16647,7 @@ const roadside = (() => {
       }
     }
     makeStray();
+    makeCyclist();
     wreck=blenderCar(0xd26b21,"911 ABI","e36");
     hazards=new T.MeshBasicMaterial({color:0xffae21});
     for(const side of [-1,1])model(wreck,cube,hazards,side*.72,.76,2.24,.22,.11,.08);
@@ -16632,6 +16661,7 @@ const roadside = (() => {
     const site=sites[(s.repairs||0)%sites.length];
     const [x,z,a]=site.spot;
     point=[x,z,site[2]];heading=a;
+    cyclist.off=classicMode || site===sites[2] || tyreFull;
     elapsed=0;phase="waiting";
     placeCar(wreck,x,z,a);
   }
@@ -16650,6 +16680,7 @@ const roadside = (() => {
   }
   function tick(dt){
     strayTick(dt);
+    if(tyreFull && dist(cyclist.x,cyclist.z)>100)cyclist.off=true;
     elapsed+=dt;
     const [x,z]=point;
     const waiting=phase==="waiting";
@@ -16689,6 +16720,10 @@ const roadside = (() => {
     });
   }
   function hud(W,H){
+    if(nearCyclist()){
+      const out=s.car||!s.foot||s.scooter;
+      return promptRow(out?"G":"E",out?"Astu ratta juurde":"Pumpa rehv täis",W/2-140,H-282,280);
+    }
     if(nearStray())return promptRow("E","Helista karjasele",W/2-140,H-282,280);
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
@@ -16699,7 +16734,7 @@ const roadside = (() => {
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
-  return {setup,reset,tick,track,tracking,near,fix,hud,map,nearStray,reportStray};
+  return {setup,reset,tick,track,tracking,near,fix,hud,map,nearStray,reportStray,nearCyclist,pumpTyre};
 })();
 
 // Scooter coordinates are in metres, with the front along -Z. Keep the two
