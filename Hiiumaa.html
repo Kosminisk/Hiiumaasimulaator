@@ -1972,21 +1972,27 @@ function widerSave(game) {
         return;
       }
       let k = e.key.toLowerCase();
+      if (e.altKey || e.metaKey || (e.ctrlKey && k !== "control")) return;
+      if (k === "f8") {
+        e.preventDefault();
+        if (!e.repeat && e.isTrusted) { startFullscreenTried = true; fullscreen(); }
+        return;
+      }
       if (book.open) {
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
       if (optionsKey(e) || mapKey(e)) return;
-      if (renderer && craftKey(k, e)) return;
+      if (renderer && craftKey(k === "f" ? "g" : k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
-      if (renderer && k === "f1") {
+      if (renderer && !mapOpen && (k === "v" || k === "f1")) {
         e.preventDefault();
         if (!e.repeat) toggleFirstPerson();
         return;
       }
       if (heroControlsLocked()) { e.preventDefault(); return; }
       if (s.jail && jailKey(k, e)) return;
-      if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
+      if (renderer && mapOpen && !["m","escape","r","x"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
         e.preventDefault();
         if (!e.repeat) scooterKey(k);
@@ -1995,15 +2001,22 @@ function widerSave(game) {
       if (!e.repeat && k === "f9" && renderer && !drive && !race) {
         classicMode = !classicMode;
         phone = false;
-        say(classicMode ? "Album • J päevik, V minimängud" : "Vaba saar • N lugu, P telefon");
+        say(classicMode ? "Album • J päevik, F6 minimängud" : "Vaba saar • N lugu, P telefon");
         return;
       }
-      if (!classicMode && renderer && (k === "v" || k === "j")) {
+      if (k === "f6") {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (!classicMode && renderer) islandKey("v");
+          else activities();
+        }
+        return;
+      }
+      if (!classicMode && renderer && k === "j") {
         if (!e.repeat) islandKey(k);
         return;
       }
       if (k === "j" && !e.repeat) { journal(); return; }
-      if (k === "v" && !e.repeat) { activities(); return; }
       const raw = k;
       k = boundGameKey(controlProfile(), raw);
       if (k === null) { e.preventDefault(); return; }
@@ -2050,8 +2063,7 @@ function widerSave(game) {
       }
       if (k === "c") wide = !wide;
       if (k === "r") navigate();
-      if (k === "f") fullscreen();
-      if (k === "g") s.scooter ? scooterKey("l") : toggleCar();
+      if (k === "f" || k === "g") s.scooter ? scooterKey("l") : toggleCar();
       if (k === "h") bell();
       if (k === "x") route = [];
 
@@ -2060,7 +2072,7 @@ function widerSave(game) {
       if (k === "e" && shopUse()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
-        if (s.car) say("Väljumiseks vajuta G.");
+        if (s.car) say("Väljumiseks vajuta F.");
         else if (s.foot || s.scooter) mountBike();
         else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");
@@ -2072,6 +2084,9 @@ function widerSave(game) {
       if (mouseLookKey(e)) return;
       gameKey(e);
       syncMouseLook();
+      if (!prefs.menu && !openingActive && !openingKey && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+          ["w", "a", "s", "d", "f", "g", "e", " ", "enter", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(e.key.toLowerCase()))
+        tryStartFullscreen(e);
     };
     window.onkeyup = (e) => {
       if (openingKey === e.key) openingKey = null;
@@ -2134,6 +2149,12 @@ function widerSave(game) {
       if (hit) go(hit[0], hit[1]);
       else go(MAP.x + x * WORLD_SCALE, MAP.z + (y - 45) * WORLD_SCALE);
     };
+    // A click is a trusted activation for both mouse and touch. Run after normal
+    // pointer handling; do not steal the gesture from pointer lock.
+    canvas.addEventListener("click", e => {
+      if (!prefs.menu && !openingActive && !menuOpen() && !optionsPanel.open && !isMouseLookLocked())
+        tryStartFullscreen(e);
+    });
     // Every price, wage and fine in one place, plus fuel, petrol stations, repairs and towing.
 const economy = {
   story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
@@ -2794,9 +2815,19 @@ function toggleMap() {
   phone = keysOpen = false;
   renderer.domElement.style.display = mapOpen ? "none" : "block";
 }
+let startFullscreenTried = false;
 function fullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(() => {});
+  try {
+    const result = document.fullscreenElement ? document.exitFullscreen?.() :
+      document.documentElement.requestFullscreen?.();
+    result?.catch(() => {});
+  } catch {}
+}
+function tryStartFullscreen(event) {
+  if (startFullscreenTried || !event.isTrusted || window.chrome?.webview ||
+      (navigator.userActivation && !navigator.userActivation.isActive)) return;
+  startFullscreenTried = true;
+  if (!document.fullscreenElement) fullscreen();
 }
 function hudClick(x, y, mouse = true) {
   // Captured events may carry a stale cursor position over a menu or another action.
@@ -7644,7 +7675,7 @@ const landmarks = [
   { name: "Vaemla villavabrik", at: [858, 532], kind: "Vaatamisväärsus", icon: "⚙", note: "Vana vabrik, kus kedratakse lõnga" },
   { name: "Ristimägi", at: [664, 272], kind: "Vaatamisväärsus", icon: "✝", note: "Esmakordne tulija jätab siia risti" },
   { name: "Hiiumaa Eiffeli torn", at: [522, 330], kind: "Vaatamisväärsus", icon: "A", note: "Käsitsi ehitatud puidust torn Reigis" },
-  { name: "Kärdla lennujaam", at: [840, 256], kind: "Transport", icon: "✈", note: "Lennuk ootab rajal. Astu ligi ja vajuta G" },
+  { name: "Kärdla lennujaam", at: [840, 256], kind: "Transport", icon: "✈", note: "Lennuk ootab rajal. Astu ligi ja vajuta F" },
   { name: "Orjaku sadam", at: [792, 654], kind: "Transport", icon: "⚓", note: "Jahid ja mootorpaat, millega saab merele" },
   { name: "Viskoosa", at: [462, 262], kind: "Vaatamisväärsus", icon: "⌂", note: "Vana kivist tehasehoone Kõrgessaares" },
   { name: "Sääretirp", at: [808, 687], kind: "Vaatamisväärsus", icon: "≈", note: "Kitsas kruusane neem Kassari lõunatipus" },
@@ -11792,7 +11823,7 @@ function takeCar(found) {
   if (pickup?.take === car.userData.look[1]) {
     if (pickup.say) say(pickup.say);
     nextStep();
-  } else if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  G välju");
+  } else if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  F välju");
   save();
 }
 const pendingTraffic = new Map();
@@ -12542,7 +12573,7 @@ function nearWardrobe() {
 function openWardrobe() {
   if (!nearWardrobe()) return;
   if (drive || stars) return say("Lõpeta esmalt töö või pääse politsei eest.");
-  if (!s.foot || s.car || s.scooter) return say("G   Astu maha ja tule jalgsi poodi.");
+  if (!s.foot || s.car || s.scooter) return say("F   Astu maha ja tule jalgsi poodi.");
   phone = keysOpen = false;
   velocity = 0;
   route = [];
@@ -13822,7 +13853,7 @@ const roadside = (() => {
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
       const out=s.car||!s.foot;
-      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
+      promptRow(out?"F":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(!drive&&!stars){
       shade("V   Teeabi  •  "+point[2]+"  +"+economy.jobs.roadside+" €",W-30,154,17,ui.gold,"right");
     }
@@ -14041,7 +14072,7 @@ function scooterKey(k) {
         go(...dealer);
         return say("Kärdla rolleripood   •   Kohal vajuta O   •   X peatab");
       }
-      if (s.car) return say("G   Välju autost ja vajuta O.");
+      if (s.car) return say("F   Välju autost ja vajuta O.");
       selection=s.chosen ?? 0;
       shopping=true;
       velocity=0;route=[];keys={};
@@ -14052,7 +14083,7 @@ function scooterKey(k) {
       return;
     }
     if (s.chosen==null) return say("O   Sõida Kärdla rolleripoodi.");
-    if (s.car) return say("G   Välju esmalt autost.");
+    if (s.car) return say("F   Välju esmalt autost.");
   }
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};
@@ -14236,7 +14267,7 @@ function bmwCollect() {
   bmwOpen = false;
   takeCar({ kind: "own", car });
   bell();
-  say(spec.name + "   •   " + plate + "   •   G välju");
+  say(spec.name + "   •   " + plate + "   •   F välju");
 }
 function bmwAction(k) {
   if (workshop.open) workshopAction(k);
@@ -14697,14 +14728,14 @@ function taskLines() {
     const step = drive.steps[drive.step];
     const title = drive.kind === "story" ? (s.story + 1) + "/" + storyDrives.length + "  •  " + drive.title : drive.title;
     let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
-    if (craft) hint = craft.kind === "ladder" ? "Tule tornist alla" : craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
-    else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
+    if (craft) hint = craft.kind === "ladder" ? "Tule tornist alla" : craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "F   Välju kõigepealt";
+    else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "F   Istu rooli";
     else if (!inMissionVehicle(step)) {
-      if (step.foot) hint = "G   Astu maha ja jätka jalgsi";
-      else if (step.cycle) hint = s.car ? "G   Välju autost, siis B rattale" : "B   Võta jalgratas";
-      else if (s.car || s.scooter) hint = "G   Välju sõidukist";
-      else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
-      else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
+      if (step.foot) hint = "F   Astu maha ja jätka jalgsi";
+      else if (step.cycle) hint = s.car ? "F   Välju autost, siis B rattale" : "B   Võta jalgratas";
+      else if (s.car || s.scooter) hint = "F   Välju sõidukist";
+      else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "F   Istu rooli";
+      else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel F";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : "E   Alusta tegevust";
     if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
@@ -14714,7 +14745,7 @@ function taskLines() {
   }
   if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
-  if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   E   Paranda mootor"];
+  if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "F   Välju   •   E   Paranda mootor"];
   if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
   if (!classicMode && giverSpot()) return ["Järgmine lugu",storyDrives[s.story].title,"P → 1   Märgi algus kaardile"];
   return null;
@@ -14986,9 +15017,9 @@ function prompts(W, H) {
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
   const ship = nearCraft();
-  if (nearLadder() && !found) rows.push(["G", "Roni tuletorni otsa"]);
-  if (ship && !found) rows.push(["G", ship.kind === "plane" ? "Istu lennukisse" : "Mine paati"]);
-  if (found) rows.push(["G", found.kind === "own" || ownedAuto(found.car) || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : found.car.userData.kit?.bike ? found.car.userData.kit.name + " · võti on ees" : "Võta " + (found.car.userData.kit?.name.toLowerCase() || "auto") + " (politsei!)"]);
+  if (nearLadder() && !found) rows.push(["F", "Roni tuletorni otsa"]);
+  if (ship && !found) rows.push(["F", ship.kind === "plane" ? "Istu lennukisse" : "Mine paati"]);
+  if (found) rows.push(["F", found.kind === "own" || ownedAuto(found.car) || drive?.steps[drive.step]?.take === found.car.userData.look[1] ? "Istu rooli" : found.car.userData.kit?.bike ? found.car.userData.kit.name + " · võti on ees" : "Võta " + (found.car.userData.kit?.name.toLowerCase() || "auto") + " (politsei!)"]);
   if (nearWardrobe() && !drive && !stars) rows.push(["E", "Samaaria • Proovi riideid"]);
   else if (inShop() && !s.car) rows.push(["E", "Osta poest"]);
   else if (b) rows.push(["E", "Anna 1 €: " + b.name]);
@@ -15017,9 +15048,9 @@ function sheet(x, y, w, h) {
 }
 function drawKeys(W, H) {
   const groups = [
-    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või kiirenda rattal"], ["Tühik", "Hüppa, autos käsipidur"], ["U", "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
-    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
-    ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
+    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või kiirenda rattal"], ["Tühik", "Hüppa, autos käsipidur"], ["Ctrl", "Hoia kükitamiseks"], ["F", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
+    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["F6", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
+    ["Vaade ja mäng", ["V / F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F8", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
   box(0, 0, W, H, "rgba(8,21,32,.86)");
   const x = W * 0.055, gap = (W - 2 * x) / 3, row = Math.min(44, (H - 330) / 12);
@@ -16282,7 +16313,7 @@ function glide(turn, dt) {
   if (c.alt > floor + 0.02) return;
   if (dryGround(c.x, c.z)) {
     landHero(...(blocked(c.x, c.z) ? footing(c.x, c.z, 20) || c.home : [c.x, c.z]));
-    banner = { top: "Maandusid langevarjuga", low: "G lennuki juures viib uuesti taevasse", until: clock + 4 };
+    banner = { top: "Maandusid langevarjuga", low: "F lennuki juures viib uuesti taevasse", until: clock + 4 };
   } else {
     landHero(...(footing(c.x, c.z, 60) || c.home));
     banner = { top: "Märg maandumine", low: "Kaluripaat tõi sind randa", until: clock + 4 };
@@ -16549,13 +16580,13 @@ function craftRows() {
     if (errand?.kind === "mail" && errand.step < 3 && c.air && !errand.fall) rows.push(["E", "Lase pakk lahti"]);
     if (!errand && !c.air && Math.abs(c.speed) < 4) rows.push(["E", "Võta õhupost peale"]);
     if (!c.air && c.speed > c.lift) rows.push(["␣", "Tõuse õhku"]);
-    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["G", "Välju"]);
+    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["F", "Välju"]);
     if (c.air && c.speed < c.lift + 1) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
     if (help) rows.push(["W", "Gaas   •   S vähem   •   Tühik üles   •   Shift alla   •   A D pööra"]);
     return rows;
   }
   if (!errand && Math.abs(c.speed) < 4) rows.push(["E", "Otsi võrke merelt"]);
-  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["G", "Astu kaldale"]);
+  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["F", "Astu kaldale"]);
   if (help) rows.push(["W", "Sõida   •   Shift täiskäik   •   S tagasi"]);
   return rows;
 }
@@ -16565,7 +16596,7 @@ function craftLines() {
     if (drive) return null;
     if (craft.kind === "chute") return ["Langevari", craft.open ? "Leia maandumiskoht" : "Vabalangemine", craft.open ? "A D   Pööra" : "Tühik   Ava langevari"];
     if (craft.kind === "ladder") return ["Kõpu tuletorn", onGallery() ? "Rõdu" : "Redel", onGallery() ? "Tühik   Hüppa langevarjuga" : "W   Roni üles"];
-    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "G   Hüppa vähemalt 28 m kõrguselt"];
+    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "F   Hüppa vähemalt 28 m kõrguselt"];
     return [craft.name, waypoint ? "Järgi suunamärki" : craft.kind === "boat" ? "Kalavõrgud" : "Õhupost", "Peatu ja vajuta E, et tööd alustada"];
   }
   if (errand.kind === "mail") return ["Õhupost  " + Math.min(3, errand.step + 1) + " / 3", errand.step < 3 ? "Vii pakk: " + errand.stops[errand.step].name : "Maandu Kärdla lennurajale", "X   Katkesta"];
@@ -16882,11 +16913,11 @@ function ladderRows() {
   const c = craft, rows = [];
   if (c.scope) return [["E", "Pane binokkel ära"], ...(clock < craftHint + 20 ? [["W", "Suumi   •   S kaugemale   •   A D vaata ringi"]] : [])];
   if (c.over === 1) {
-    if (byLadder()) rows.push(["G", "Roni redelist alla"]);
+    if (byLadder()) rows.push(["F", "Roni redelist alla"]);
     rows.push(["␣", "Hüppa langevarjuga"], ["E", "Vaata binokliga"]);
     if (clock < craftHint + 12) rows.push(["W", "Kõnni ringi   •   S pööra ümber"]);
   } else if (!c.over) {
-    if (c.up < 0.7) rows.push(["G", "Lase redelist lahti"]);
+    if (c.up < 0.7) rows.push(["F", "Lase redelist lahti"]);
     if (clock < craftHint) rows.push(["W", "Roni üles   •   S alla   •   Shift kiiremini"]);
   }
   return rows;
@@ -20285,7 +20316,7 @@ const keyProfiles = [
   ["walk", "Jalgsi", [
     ["forward","Edasi","w"], ["left","Vasakule","a"], ["back","Tagasi","s"],
     ["right","Paremale","d"], ["sprint","Jookse","shift"], ["jump","Hüppa"," "],
-    ["crouch","Kükita","u"],
+    ["crouch","Kükita","u","control"],
   ]],
   ["car", "Autoga", [
     ["accelerate","Gaas","w"], ["left","Pööra vasakule","a"], ["reverse","Pidur / tagurda","s"],
@@ -20296,13 +20327,13 @@ const keyActions = Object.fromEntries(keyProfiles.map(([mode,,actions]) => [mode
 const takenKeys = new Set("bcefghijklmnopqrtvxyz0123456789,ä");
 function assignableKey(key) {
   return typeof key === "string" && !takenKeys.has(key) &&
-    (key === "shift" || /^[a-zõöü ;./\[\]\\=\-]$/.test(key));
+    (key === "shift" || key === "control" || /^[a-zõöü ;./\[\]\\=\-]$/.test(key));
 }
 function loadBindings(saved) {
   return Object.fromEntries(keyProfiles.map(([mode,,actions]) => {
-    const read = actions.map(([name,,slot]) => [name, assignableKey(saved?.[mode]?.[name]) ? saved[mode][name] : slot]);
+    const read = actions.map(([name,,slot, def = slot]) => [name, assignableKey(saved?.[mode]?.[name]) ? saved[mode][name] : def]);
     return [mode, Object.fromEntries(new Set(read.map(([,key]) => key)).size === actions.length
-      ? read : actions.map(([name,,slot]) => [name,slot]))];
+      ? read : actions.map(([name,,slot, def = slot]) => [name,def]))];
   }));
 }
 function boundGameKey(mode, physical) {
@@ -20310,10 +20341,13 @@ function boundGameKey(mode, physical) {
   const actions = keyActions[mode], bindings = prefs.bindings[mode];
   const active = actions.find(([name]) => bindings[name] === physical);
   if (active) return active[2];
+  // Browser Ctrl+W may close the tab. Keep U as a chord-safe alias only
+  // when the default crouch is in effect; explicit rebindings still win.
+  if (mode === "walk" && physical === "u" && bindings.crouch === "control") return "u";
   return actions.some(([, ,slot]) => slot === physical) ? null : physical;
 }
 function bindingLabel(key) {
-  return key === " " ? "Tühik" : key === "shift" ? "Shift" : key.toUpperCase();
+  return key === " " ? "Tühik" : key === "shift" ? "Shift" : key === "control" ? "Ctrl" : key.toUpperCase();
 }
 const optionsPanel = document.getElementById("options");
 let pausedMillis = 0;
@@ -20473,7 +20507,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (e.repeat) return;
     if (e.key === "Escape") return endCapture("Klahvi muutmine katkestatud");
     const {mode, name} = bindRows[capturing], key = e.key.toLowerCase();
-    if (e.ctrlKey || e.metaKey || e.altKey || !assignableKey(key)) {
+    if ((e.ctrlKey && key !== "control") || e.metaKey || e.altKey || !assignableKey(key)) {
       note.textContent = "See klahv on mängu või süsteemi jaoks varutud.";
       return;
     }
@@ -22145,7 +22179,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   startPanel.onclick = (e) => {
     const what = e.target.closest("button")?.dataset.do;
     if (what !== "fresh") calm();
-    if (what === "play") close();
+    if (what === "play") { tryStartFullscreen(e); close(); }
     else if (what === "settings") {
       labels("AVAMENÜÜ", "Tagasi ");
       openOptions(() => {
@@ -22157,7 +22191,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     }
     else if (what === "quit") { save(); window.close(); }
     else if (what === "fresh") {
-      if (sure) { calm(); newGame(); close(); }
+      if (sure) { calm(); newGame(); tryStartFullscreen(e); close(); }
       else {
         sure = true;
         item("fresh").textContent = "Kustutan vana mängu. Kindel?";

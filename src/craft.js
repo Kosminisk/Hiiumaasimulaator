@@ -471,7 +471,7 @@ function glide(turn, dt) {
   if (c.alt > floor + 0.02) return;
   if (dryGround(c.x, c.z)) {
     landHero(...(blocked(c.x, c.z) ? footing(c.x, c.z, 20) || c.home : [c.x, c.z]));
-    banner = { top: "Maandusid langevarjuga", low: "G lennuki juures viib uuesti taevasse", until: clock + 4 };
+    banner = { top: "Maandusid langevarjuga", low: "F lennuki juures viib uuesti taevasse", until: clock + 4 };
   } else {
     landHero(...(footing(c.x, c.z, 60) || c.home));
     banner = { top: "Märg maandumine", low: "Kaluripaat tõi sind randa", until: clock + 4 };
@@ -738,13 +738,13 @@ function craftRows() {
     if (errand?.kind === "mail" && errand.step < 3 && c.air && !errand.fall) rows.push(["E", "Lase pakk lahti"]);
     if (!errand && !c.air && Math.abs(c.speed) < 4) rows.push(["E", "Võta õhupost peale"]);
     if (!c.air && c.speed > c.lift) rows.push(["␣", "Tõuse õhku"]);
-    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["G", "Välju"]);
+    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["F", "Välju"]);
     if (c.air && c.speed < c.lift + 1) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
     if (help) rows.push(["W", "Gaas   •   S vähem   •   Tühik üles   •   Shift alla   •   A D pööra"]);
     return rows;
   }
   if (!errand && Math.abs(c.speed) < 4) rows.push(["E", "Otsi võrke merelt"]);
-  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["G", "Astu kaldale"]);
+  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["F", "Astu kaldale"]);
   if (help) rows.push(["W", "Sõida   •   Shift täiskäik   •   S tagasi"]);
   return rows;
 }
@@ -754,7 +754,7 @@ function craftLines() {
     if (drive) return null;
     if (craft.kind === "chute") return ["Langevari", craft.open ? "Leia maandumiskoht" : "Vabalangemine", craft.open ? "A D   Pööra" : "Tühik   Ava langevari"];
     if (craft.kind === "ladder") return ["Kõpu tuletorn", onGallery() ? "Rõdu" : "Redel", onGallery() ? "Tühik   Hüppa langevarjuga" : "W   Roni üles"];
-    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "G   Hüppa vähemalt 28 m kõrguselt"];
+    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "F   Hüppa vähemalt 28 m kõrguselt"];
     return [craft.name, waypoint ? "Järgi suunamärki" : craft.kind === "boat" ? "Kalavõrgud" : "Õhupost", "Peatu ja vajuta E, et tööd alustada"];
   }
   if (errand.kind === "mail") return ["Õhupost  " + Math.min(3, errand.step + 1) + " / 3", errand.step < 3 ? "Vii pakk: " + errand.stops[errand.step].name : "Maandu Kärdla lennurajale", "X   Katkesta"];

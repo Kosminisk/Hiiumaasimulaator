@@ -122,7 +122,7 @@ const roadside = (() => {
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
       const out=s.car||!s.foot;
-      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
+      promptRow(out?"F":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(!drive&&!stars){
       shade("V   Teeabi  •  "+point[2]+"  +"+economy.jobs.roadside+" €",W-30,154,17,ui.gold,"right");
     }

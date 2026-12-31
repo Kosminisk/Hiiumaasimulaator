@@ -60,7 +60,7 @@ function scooterKey(k) {
         go(...dealer);
         return say("Kärdla rolleripood   •   Kohal vajuta O   •   X peatab");
       }
-      if (s.car) return say("G   Välju autost ja vajuta O.");
+      if (s.car) return say("F   Välju autost ja vajuta O.");
       selection=s.chosen ?? 0;
       shopping=true;
       velocity=0;route=[];keys={};
@@ -71,7 +71,7 @@ function scooterKey(k) {
       return;
     }
     if (s.chosen==null) return say("O   Sõida Kärdla rolleripoodi.");
-    if (s.car) return say("G   Välju esmalt autost.");
+    if (s.car) return say("F   Välju esmalt autost.");
   }
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};

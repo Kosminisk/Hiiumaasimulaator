@@ -109,7 +109,7 @@ function nearWardrobe() {
 function openWardrobe() {
   if (!nearWardrobe()) return;
   if (drive || stars) return say("Lõpeta esmalt töö või pääse politsei eest.");
-  if (!s.foot || s.car || s.scooter) return say("G   Astu maha ja tule jalgsi poodi.");
+  if (!s.foot || s.car || s.scooter) return say("F   Astu maha ja tule jalgsi poodi.");
   phone = keysOpen = false;
   velocity = 0;
   route = [];

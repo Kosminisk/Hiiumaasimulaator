@@ -1625,21 +1625,27 @@
         return;
       }
       let k = e.key.toLowerCase();
+      if (e.altKey || e.metaKey || (e.ctrlKey && k !== "control")) return;
+      if (k === "f8") {
+        e.preventDefault();
+        if (!e.repeat && e.isTrusted) { startFullscreenTried = true; fullscreen(); }
+        return;
+      }
       if (book.open) {
         if (k === "j" && !e.repeat) leaveBook();
         return;
       }
       if (optionsKey(e) || mapKey(e)) return;
-      if (renderer && craftKey(k, e)) return;
+      if (renderer && craftKey(k === "f" ? "g" : k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
-      if (renderer && k === "f1") {
+      if (renderer && !mapOpen && (k === "v" || k === "f1")) {
         e.preventDefault();
         if (!e.repeat) toggleFirstPerson();
         return;
       }
       if (heroControlsLocked()) { e.preventDefault(); return; }
       if (s.jail && jailKey(k, e)) return;
-      if (renderer && mapOpen && !["m","escape","r","x","f"].includes(k)) return;
+      if (renderer && mapOpen && !["m","escape","r","x"].includes(k)) return;
       if (renderer && !intro && !shop.open && (shopping || k === "o" || k === "l")) {
         e.preventDefault();
         if (!e.repeat) scooterKey(k);
@@ -1648,15 +1654,22 @@
       if (!e.repeat && k === "f9" && renderer && !drive && !race) {
         classicMode = !classicMode;
         phone = false;
-        say(classicMode ? "Album • J päevik, V minimängud" : "Vaba saar • N lugu, P telefon");
+        say(classicMode ? "Album • J päevik, F6 minimängud" : "Vaba saar • N lugu, P telefon");
         return;
       }
-      if (!classicMode && renderer && (k === "v" || k === "j")) {
+      if (k === "f6") {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (!classicMode && renderer) islandKey("v");
+          else activities();
+        }
+        return;
+      }
+      if (!classicMode && renderer && k === "j") {
         if (!e.repeat) islandKey(k);
         return;
       }
       if (k === "j" && !e.repeat) { journal(); return; }
-      if (k === "v" && !e.repeat) { activities(); return; }
       const raw = k;
       k = boundGameKey(controlProfile(), raw);
       if (k === null) { e.preventDefault(); return; }
@@ -1703,8 +1716,7 @@
       }
       if (k === "c") wide = !wide;
       if (k === "r") navigate();
-      if (k === "f") fullscreen();
-      if (k === "g") s.scooter ? scooterKey("l") : toggleCar();
+      if (k === "f" || k === "g") s.scooter ? scooterKey("l") : toggleCar();
       if (k === "h") bell();
       if (k === "x") route = [];
 
@@ -1713,7 +1725,7 @@
       if (k === "e" && shopUse()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
-        if (s.car) say("Väljumiseks vajuta G.");
+        if (s.car) say("Väljumiseks vajuta F.");
         else if (s.foot || s.scooter) mountBike();
         else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");
@@ -1725,6 +1737,9 @@
       if (mouseLookKey(e)) return;
       gameKey(e);
       syncMouseLook();
+      if (!prefs.menu && !openingActive && !openingKey && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
+          ["w", "a", "s", "d", "f", "g", "e", " ", "enter", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(e.key.toLowerCase()))
+        tryStartFullscreen(e);
     };
     window.onkeyup = (e) => {
       if (openingKey === e.key) openingKey = null;
@@ -1787,6 +1802,12 @@
       if (hit) go(hit[0], hit[1]);
       else go(MAP.x + x * WORLD_SCALE, MAP.z + (y - 45) * WORLD_SCALE);
     };
+    // A click is a trusted activation for both mouse and touch. Run after normal
+    // pointer handling; do not steal the gesture from pointer lock.
+    canvas.addEventListener("click", e => {
+      if (!prefs.menu && !openingActive && !menuOpen() && !optionsPanel.open && !isMouseLookLocked())
+        tryStartFullscreen(e);
+    });
     /* SCRIPTS */
     // The journal limits and helmet palette are available only after the scripts.
     const savedJournal = s.journal;

@@ -389,9 +389,19 @@ function toggleMap() {
   phone = keysOpen = false;
   renderer.domElement.style.display = mapOpen ? "none" : "block";
 }
+let startFullscreenTried = false;
 function fullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch(() => {});
+  try {
+    const result = document.fullscreenElement ? document.exitFullscreen?.() :
+      document.documentElement.requestFullscreen?.();
+    result?.catch(() => {});
+  } catch {}
+}
+function tryStartFullscreen(event) {
+  if (startFullscreenTried || !event.isTrusted || window.chrome?.webview ||
+      (navigator.userActivation && !navigator.userActivation.isActive)) return;
+  startFullscreenTried = true;
+  if (!document.fullscreenElement) fullscreen();
 }
 function hudClick(x, y, mouse = true) {
   // Captured events may carry a stale cursor position over a menu or another action.

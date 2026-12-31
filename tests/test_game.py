@@ -74,6 +74,17 @@ with sync_playwright() as pw:
         play = opening.locator('#start [data-do="play"]')
         assert play.inner_text().startswith("Jätka mängu")
         at = opening.evaluate("[clock,s.x,s.y,s.money]")
+        # Simulate the browser declining fullscreen (e.g. permissions policy). Only a
+        # trusted Play gesture may try; declining is silent and doesn't stop the game.
+        opening.evaluate("""() => {
+            window.fullscreenAttempts = [];
+            document.documentElement.requestFullscreen = () => {
+                fullscreenAttempts.push(navigator.userActivation.isActive);
+                return Promise.reject(new Error("not permitted"));
+            };
+            tryStartFullscreen(new MouseEvent("click"));
+        }""")
+        assert opening.evaluate("fullscreenAttempts.length") == 0
         opening.keyboard.press("w")
         opening.keyboard.press("p")
         opening.locator('#start [data-do="settings"]').click()
@@ -97,6 +108,10 @@ with sync_playwright() as pw:
         assert play.evaluate("button => document.activeElement === button")
         opening.keyboard.press("Enter")
         assert opening.evaluate("!startPanel.open"), "Enter did not close the startup menu"
+        assert opening.evaluate("fullscreenAttempts") == [True]
+        opening.keyboard.press("a")
+        opening.keyboard.press("d")
+        assert opening.evaluate("fullscreenAttempts.length") == 1
         assert opening.evaluate("[s.story,s.money]") == [3, 77], "Continue changed the loaded save"
         assert opening.evaluate("[JSON.parse(localStorage.hiiu1).story,JSON.parse(localStorage.hiiu1).money]") == [3, 77]
         opening.wait_for_function("clock > 0", timeout=60000)
@@ -261,7 +276,14 @@ with sync_playwright() as pw:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")
         # Free play must be available on a clean save, before the first quest.
-        page.keyboard.press("v")
+        if "disable" not in mode:
+            assert page.evaluate("!firstPerson")
+            page.keyboard.press("v")
+            assert page.evaluate("firstPerson && !book.open")
+            page.keyboard.press("F1")
+            assert page.evaluate("!firstPerson")
+            assert page.evaluate("loadBindings().walk.crouch === 'control'")
+        page.keyboard.press("F6")
         assert page.locator("#trips button").count() == 11
         page.evaluate("""() => {
             for (const level of [0,1,2]) {
@@ -775,7 +797,7 @@ with sync_playwright() as pw:
                     velocity=0;leaveCar()
                     for(let i=0;i<40;i++)animatePlayer(.02)
                     if(boarding.out||!s.foot||Math.abs(hero.position.x)>.01||hero.position.y>.1)throw Error('Getting out')
-                    // The player's F1 cockpit must switch to the standing eye on G.
+                    // The player's first-person cockpit must switch to the standing eye on F.
                     const pastView=firstPerson, pastFov=prefs.fov, pastFar=prefs.viewDistance
                     const use=(key,code)=>{
                         window.dispatchEvent(new KeyboardEvent('keydown',{key,code,cancelable:true}))
@@ -794,7 +816,7 @@ with sync_playwright() as pw:
                             presentView()
                             if(!s.car||!useEyeView()||!cockpit||cockpit.panel.visible||!avatar.visible||
                                camera.position.distanceTo(cockpit.panel.position)>.001||!lens(fov,far))throw Error('Cockpit camera '+fov)
-                            use('g','KeyG')
+                            use('f','KeyF')
                             if(s.car||!s.foot||!firstPerson||!boarding.out)throw Error('F1 exit input '+fov)
                             animatePlayer(.02)
                             presentView()

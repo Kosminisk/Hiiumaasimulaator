@@ -363,10 +363,10 @@ def test_tour():
         press("g")
         assert ev("s.foot && !s.car")
         stand = ev("animatePlayer(.1); camera.position.y")
-        page.keyboard.down("u")
+        page.keyboard.down("Control")
         lowered = ev("animatePlayer(.1); camera.position.y")
         assert ev("isCrouching()") and lowered < stand - 0.15
-        page.keyboard.up("u")
+        page.keyboard.up("Control")
         assert abs(ev("animatePlayer(.1); camera.position.y") - stand) < 0.02
         press("F1")
         assert ev("!useEyeView()")

@@ -5,7 +5,7 @@ const keyProfiles = [
   ["walk", "Jalgsi", [
     ["forward","Edasi","w"], ["left","Vasakule","a"], ["back","Tagasi","s"],
     ["right","Paremale","d"], ["sprint","Jookse","shift"], ["jump","Hüppa"," "],
-    ["crouch","Kükita","u"],
+    ["crouch","Kükita","u","control"],
   ]],
   ["car", "Autoga", [
     ["accelerate","Gaas","w"], ["left","Pööra vasakule","a"], ["reverse","Pidur / tagurda","s"],
@@ -16,13 +16,13 @@ const keyActions = Object.fromEntries(keyProfiles.map(([mode,,actions]) => [mode
 const takenKeys = new Set("bcefghijklmnopqrtvxyz0123456789,ä");
 function assignableKey(key) {
   return typeof key === "string" && !takenKeys.has(key) &&
-    (key === "shift" || /^[a-zõöü ;./\[\]\\=\-]$/.test(key));
+    (key === "shift" || key === "control" || /^[a-zõöü ;./\[\]\\=\-]$/.test(key));
 }
 function loadBindings(saved) {
   return Object.fromEntries(keyProfiles.map(([mode,,actions]) => {
-    const read = actions.map(([name,,slot]) => [name, assignableKey(saved?.[mode]?.[name]) ? saved[mode][name] : slot]);
+    const read = actions.map(([name,,slot, def = slot]) => [name, assignableKey(saved?.[mode]?.[name]) ? saved[mode][name] : def]);
     return [mode, Object.fromEntries(new Set(read.map(([,key]) => key)).size === actions.length
-      ? read : actions.map(([name,,slot]) => [name,slot]))];
+      ? read : actions.map(([name,,slot, def = slot]) => [name,def]))];
   }));
 }
 function boundGameKey(mode, physical) {
@@ -30,10 +30,13 @@ function boundGameKey(mode, physical) {
   const actions = keyActions[mode], bindings = prefs.bindings[mode];
   const active = actions.find(([name]) => bindings[name] === physical);
   if (active) return active[2];
+  // Browser Ctrl+W may close the tab. Keep U as a chord-safe alias only
+  // when the default crouch is in effect; explicit rebindings still win.
+  if (mode === "walk" && physical === "u" && bindings.crouch === "control") return "u";
   return actions.some(([, ,slot]) => slot === physical) ? null : physical;
 }
 function bindingLabel(key) {
-  return key === " " ? "Tühik" : key === "shift" ? "Shift" : key.toUpperCase();
+  return key === " " ? "Tühik" : key === "shift" ? "Shift" : key === "control" ? "Ctrl" : key.toUpperCase();
 }
 const optionsPanel = document.getElementById("options");
 let pausedMillis = 0;
@@ -193,7 +196,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (e.repeat) return;
     if (e.key === "Escape") return endCapture("Klahvi muutmine katkestatud");
     const {mode, name} = bindRows[capturing], key = e.key.toLowerCase();
-    if (e.ctrlKey || e.metaKey || e.altKey || !assignableKey(key)) {
+    if ((e.ctrlKey && key !== "control") || e.metaKey || e.altKey || !assignableKey(key)) {
       note.textContent = "See klahv on mängu või süsteemi jaoks varutud.";
       return;
     }

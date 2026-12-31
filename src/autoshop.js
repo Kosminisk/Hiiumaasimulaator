@@ -136,7 +136,7 @@ function bmwCollect() {
   bmwOpen = false;
   takeCar({ kind: "own", car });
   bell();
-  say(spec.name + "   •   " + plate + "   •   G välju");
+  say(spec.name + "   •   " + plate + "   •   F välju");
 }
 function bmwAction(k) {
   if (workshop.open) workshopAction(k);

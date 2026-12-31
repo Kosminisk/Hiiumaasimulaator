@@ -65,11 +65,11 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 | **W A S D** | Liigu | **M** | Saarekaart |
 | **Shift** | Jookse või vänta | **P** | Telefon ja tööd |
 | **Tühik** | Hüppa, autos käsipidur | **N** | Alusta lugu |
-| **G** | Sisse ja välja, redelile | **R** | Sõida ise kohale |
-| **E** | Räägi, osta, tegutse | **F1** | Esimese isiku vaade |
+| **F** | Sisse ja välja, redelile | **R** | Sõida ise kohale |
+| **E** | Räägi, osta, tegutse | **V** | Esimese isiku vaade |
 | **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
 
-**Tab** näitab mängus kõiki klahve.
+**V** vahetab kaamerat (**F1** töötab endiselt), **Ctrl** kükitab (**U** on brauseri klahvikombinatsioonide jaoks varuklahv), **F6** avab minimängud või tavarežiimis teeabi GPS-i. **G** jääb vanaks sõidukisse sisenemise ja väljumise klahviks. **Tab** näitab mängus kõiki klahve. **F8** lülitab täisekraani; kui brauser lubab, avaneb see ka esimese mängu alustamise järel. **Esc** laseb täisekraanilt väljuda.
 
 ## Rohkem infot
 
