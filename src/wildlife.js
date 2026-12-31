@@ -99,7 +99,8 @@ function carDamage(){
   return s.damage?.[myCar.userData.look?.[1]] || 0;
 }
 function damageCar(amount,reason) {
-  const total=Math.min(100,carDamage()+amount);
+  const before=carDamage(), total=Math.min(100,before+amount);
+  if(before<100 && total===100)community.wreck(myCar.userData.look[1]);
   (s.damage??={})[myCar.userData.look[1]]=total;
   if(total===100){route=[];velocity=ride.side=ride.spin=0}
   banner={top:reason,low:"Kahju "+total+"%   •   Peatu ja vajuta 9",until:clock+4,bad:true};

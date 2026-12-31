@@ -487,6 +487,7 @@ function updatePolice(dt) {
     calm = chased && !seen ? calm + dt : Math.max(0, calm - dt * 2);
     if (calm > escapeTime()) {
       clearPolice();
+      community.escape();
       say("Politsei kaotas su jälje");
     }
     held = closest < 5.5 && Math.abs(velocity) < 2.5 && !route.length ? held + dt : 0;
@@ -594,6 +595,7 @@ function nextStep() {
     s.money += drive.pay;
     if (drive.kind === "story") {
       s.story++;
+      community.story(drive.title);
       sagaStep(true);
     }
     else { s.jobs++; community.job(drive.title); }

@@ -2588,9 +2588,8 @@ function crashCar(speed, towards = [ride.side, velocity]) {
   struck = towards;
   vehicleSounds.crash(speed);
   const loss = Math.min(55, Math.round((speed - 5) ** 2 * 0.16));
-  if (loss >= 10) return damageCar(loss, "Avarii");
+  if (loss >= 10 || carDamage()+loss >= 100) return damageCar(loss, "Avarii");
   (s.damage ??= {})[myCar.userData.look[1]] = Math.min(100, carDamage() + loss);
-  if (carDamage() === 100) damageCar(0, "Avarii");
 }
 
 // All distances use the same local coordinates as the map.
@@ -14705,6 +14704,7 @@ function updatePolice(dt) {
     calm = chased && !seen ? calm + dt : Math.max(0, calm - dt * 2);
     if (calm > escapeTime()) {
       clearPolice();
+      community.escape();
       say("Politsei kaotas su jälje");
     }
     held = closest < 5.5 && Math.abs(velocity) < 2.5 && !route.length ? held + dt : 0;
@@ -14812,6 +14812,7 @@ function nextStep() {
     s.money += drive.pay;
     if (drive.kind === "story") {
       s.story++;
+      community.story(drive.title);
       sagaStep(true);
     }
     else { s.jobs++; community.job(drive.title); }
@@ -21614,6 +21615,7 @@ function finishTrial() {
   const old = (s.trials ??= {})[route.id] || { time: Infinity, medal: 0 };
   const pay = economy.trial.slice(old.medal, medal).reduce((a, b) => a + b, 0);
   s.trials[route.id] = { time: Math.min(old.time, Math.round(time * 100) / 100), medal: Math.max(old.medal, medal) };
+  if(s.trials[route.id].time<old.time)community.record(route.name,time.toFixed(2)+" s");
   s.money += pay;
   banner = {
     top: ["Finiš", "Pronks", "Hõbe", "Kuld"][medal],
@@ -21651,6 +21653,7 @@ function stuntLand(x, z) {
   if (far < 8) return;
   const best = (s.jumps ??= {})[i] || 0, first = best < 12 && far >= 12;
   if (far > best) s.jumps[i] = far;
+  if (far >= 12 && far > best) community.record("Hüpe nr "+(i+1),far.toFixed(1)+" m");
   if (first) s.money += economy.jump;
   banner = {
     top: "Hüpe " + far.toFixed(1).replace(".", ",") + " m",
@@ -28649,7 +28652,8 @@ function carDamage(){
   return s.damage?.[myCar.userData.look?.[1]] || 0;
 }
 function damageCar(amount,reason) {
-  const total=Math.min(100,carDamage()+amount);
+  const before=carDamage(), total=Math.min(100,before+amount);
+  if(before<100 && total===100)community.wreck(myCar.userData.look[1]);
   (s.damage??={})[myCar.userData.look[1]]=total;
   if(total===100){route=[];velocity=ride.side=ride.spin=0}
   banner={top:reason,low:"Kahju "+total+"%   •   Peatu ja vajuta 9",until:clock+4,bad:true};
@@ -28668,7 +28672,7 @@ function repairCar(){
 
 // Fictional local feed. Only the current game's save holds posts and reactions.
 const community = (() => {
-  const members = ["Leili Kask","Rein Rand","Mare Kivi","Aadu Kuusk","Piret Lahe","Ene Kallas","Joonas Teller","Sass Saar","Urve Põld","Mart Meri","Kärt Kalda","Volli Tamm"];
+  const members = ["Leili Kask","Rein Rand","Mare Kivi","Aadu Kuusk","Piret Lahe","Ene Kallas","Joonas Teller","Sass Saar","Urve Põld","Mart Meri","Kärt Kalda","Volli Tamm","Liida"];
   const colors = ["#23705f","#74488c","#a54728","#16629b","#915720","#455884"];
   const areas = ["Kärdla Selver","Kärdla kool","Reigi tee","Käina","Kõpu","Tahkuna","Sõru","Heltermaa","Ristna","Käina tee"];
   const pick = list => list[Math.floor(Math.random()*list.length)];
@@ -28743,6 +28747,7 @@ const community = (() => {
     return row;
   }
   function publish(text,author,when=islandTime().slice(0,5)){
+    if(s.feed[0]?.text===text)return;
     const post={text,author,time:when,likes:Math.floor(Math.random()*28)};
     s.feed.unshift(post);
     s.feed.length=Math.min(32,s.feed.length);
@@ -28820,7 +28825,25 @@ const community = (() => {
     const kind=Object.keys(updates).find(k=>sideDrives[k].title===title);
     if(kind){init();publish(pick(updates[kind]),6)}
   }
-  return {open,tick,panel,close,job};
+  function story(title){
+    init();
+    publish("„"+title+"“ sai tehtud! Aitäh, et asja lõpuni viisid.",members.indexOf("Liida"));
+  }
+  function escape(){
+    init();
+    const first="Patrull sõitis teist korda mööda. Keda nad taga ajasid? Jälg paistab kadunud olevat.";
+    publish(s.feed[0]?.text===first?"Sireenid jäid vait. Jälle pääses keegi politsei käest minema!":first,1);
+  }
+  function wreck(plate){
+    init();
+    const first=plate+" on täitsa puruks. Kas kellelgi on puksiiri numbrit?";
+    publish(s.feed[0]?.text===first?"Kas keegi saab autole "+plate+" appi minna? Omal jõul see enam ei liigu.":first,3);
+  }
+  function record(name,result){
+    init();
+    publish("Uus rekord! "+name+" · "+result.replace(".",","),9);
+  }
+  return {open,tick,panel,close,job,story,escape,wreck,record};
 })();
 
 // Startup film. The normal frame loop never runs while this is on screen.
