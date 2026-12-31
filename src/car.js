@@ -554,7 +554,6 @@ let lastSpot = null;
 function updateCars(dt) {
   for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
-  vehicleTick(dt);
   fuelTick(dt);
   engineSound();
   if (s.car) {

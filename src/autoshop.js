@@ -215,7 +215,7 @@ function studioFrame(sign, name, plate, car) {
   car.rotation.y = pi - turn + 0.06 * sin(clock);
   renderer.setRenderTarget(null);
   renderer.render(stage, lens);
-  ctx.setTransform(2880 / w, 0, 0, 1880 / h, 0, 0);
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const sky = "#77dfff",
     white = "#f5f8ff",

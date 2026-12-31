@@ -439,7 +439,7 @@ function drawIsland() {
   const { W, H, k, cx, cy } = mapFrame();
   updateGps();
   mapButtons = [];
-  ctx.setTransform(2880 / W, 0, 0, 1880 / H, 0, 0);
+  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   box(0, 0, W, H, satellite ? "#153444" : "rgb(" + sheetTone.deep + ")");
   ctx.save();
   ctx.translate(cx, cy);
