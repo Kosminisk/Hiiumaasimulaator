@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import traceback
+from time import perf_counter
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -294,6 +295,8 @@ def check_save_generations(browser, url):
             "pins": 3, "paint": 0}),
     }
     for name, fixture in saves.items():
+        start = perf_counter()
+        print(f'Island: starting {name}', flush=True)
         expected = dict(fixture, map=2, distance=250, carAt=base["carAt"])
         if "map" not in fixture and fixture["x"] == 210:
             expected.update(x=-579, y=612.5)
@@ -326,6 +329,7 @@ def check_save_generations(browser, url):
                     page.reload(timeout=120000)
         finally:
             page.close()
+            print(f'Island: {name} ran for {perf_counter() - start:.1f} s', flush=True)
 
 
 class QuietGameHandler(SimpleHTTPRequestHandler):
@@ -425,6 +429,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         myCar.userData.dressed === s.builds['911 HII'] && myCar.userData.rims === "double" """,
         timeout=30000)
 
+    # The final modern car retry is complete: stop its renderer before new fixtures.
+    page.close()
+    print('Island: existing car reload checks complete', flush=True)
     check_save_generations(browser, url)
 
     invalid = browser.new_page(viewport={"width": 640, "height": 400})

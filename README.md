@@ -38,7 +38,7 @@ Ava **Seaded → Klahvid**, et muuta jalgsi liikumise või auto juhtimise klahve
 Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi. Kui mäng on juba WebView2 aknas avatud, toob järgmine käivitus sama akna esile. Mäng jätab meelde akna suuruse ja asukoha, kui see mahub endiselt ekraanile.
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
-Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”.
+Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Kärdlas proovi otsingus „Rookopli”, „idapeatus” või „läänepeatus”. **Home** toob tagasi Keskväljaku vaatesse. Mujal proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”.
 
 Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks ava telefonis (**P**) klahviga **N** „Minu lugu“, vali **Varukoopia** ja **Laadi varukoopia alla**, teises mängus **Taasta failist**. 2D-kaardil on samad nupud reisipäevikus (**J**).
 
@@ -50,7 +50,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 | | |
 |---|---|
-| **67 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
+| **68 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
 | **19 küla** | Viit tüüpi majad oma hoovi ja sissesõiduga, 2,7 km lai saar ja üle 10 km teid, päris rannajoon, kruusateed ja metsarajad, tuletornid, sadamad ja kaart koos teejuhistega |
 | **Sõidukid** | WMB E36, E46, E60 ja E92, Obel Omega, Wolksvagen Passat, Ponyche 911, rollerid, mootorrattad, ratas ja hobune |
 | **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
@@ -81,11 +81,15 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 <details>
 <summary><b>Lood ja tööotsad</b></summary>
 
-**Põhilugu.** Tuled saarele üheks nädalavahetuseks, et müüa vanaisa Arno osa Lehtma paadikuurist. Kaheksa peatüki jooksul selgub, miks Arno lahkus, ja lõpus otsustad ise, kellele kuur jääb. Senist lugu näeb telefonis: **P**, siis **N**.
+**Põhilugu.** Tuled saarele üheks nädalavahetuseks, et müüa vanaisa Arno osa Lehtma paadikuurist. Kaheksa peatüki jooksul selgub, miks Arno lahkus, ja lõpus otsustad ise, kellele kuur jääb. Hääletuse järel algab IX peatükk „Saare mälu“. Aita Maril koolinäituseks Kärdla kraatri lugu uurida. Senist lugu näeb telefonis: **P**, siis **N**.
 
-**67 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Peatükid 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus ja tuleb „külm–soe“ vihje järgi üles otsida. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
+**Pika Maja foto.** Teises loos otsid Kärdla Vabrikuväljakult vana foto võttekohta. Kaheksandas otsid Ristna rannast sinisesse kalevisse mähitud pudelikirja, mis juhatab sind Kalanasse. Üheksateistkümnendas tunned tuttava poi ära raadiokutsungi järgi. Põhiloos pole enam vaja taarat korjata. Telefonis saab endiselt valida taararingi.
 
-**Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, paranda Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb kassa ilma etappide vahelejätmiseta.
+Kärdla kasvas 19. sajandil kalevivabriku ümber. [Hiiumaa Muuseumi Pikk Maja](https://muuseum.hiiumaa.ee/) oli vabriku juhtkonna kasutuses. [Ristna tuletorn](https://www.etts.ee/tuletornide-nimekiri/ristna-tuletorn/) ehitati 1874. aastal raudsõrestikule ja sai betoonümbrise hiljem. Arno foto, kiri ja kutsung on mängu jaoks välja mõeldud.
+
+**68 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Lood 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus ja tuleb „külm–soe“ vihje järgi üles otsida. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
+
+**Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Kui Pitsu jääb takistuse taha, oota paar sekundit ja ta jõuab sulle järele. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, paranda Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb kassa ilma etappide vahelejätmiseta.
 
 **Sõidutööd.** Takso (jootraha sõltub kiirusest ja sujuvusest), õrna kauba kuller, kolm ajavõttu medalitega ja kuus puidust hüpet. Sõida autoga kaardimärgi rõngale ja vajuta **E**, või ava telefon: **2** kuller, **3** takso, **9** rajad.
 
@@ -112,6 +116,8 @@ Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. K
 
 **Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
 
+**Kadunud lammas.** Kui näed tee ääres punase kaelarihmaga lammast, mine jalgsi tema juurde ja vajuta **E**, et karjasele helistada.
+
 **Kütus ja teeabi.** Igal autol on oma paak ja seisukord. Mõlemat näitab koos pöörete, käigu ja kiirusega näidik all paremal. Tangi neljas Hiiu Kütuse tanklas: sõida tankuri kõrvale ja vajuta **9**. Sama klahv toob mujal kanistri, puksiiri või remondi. Kui raha otsas, aidatakse sind ikka.
 
 </details>
@@ -132,7 +138,7 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdu
 
 Mopeedil või mootorrattal hoia sõidu ajal **W + U**, et tõsta esiratas üles. **Shift** tõstab ratast kõrgemale. U vabastamisel või pidurdamisel laskub ratas teele.
 
-Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Seejärel tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
+Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Kui karistusaeg lõpeb saagimisega samal hetkel, saad vabaks. Põgenemiseks tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 

@@ -15,6 +15,12 @@ Ava 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligi
 | Home | Tagasi Kärdla Keskväljakule |
 | Esc | Sulge otsing või naase saarekaardile |
 
+### Kärdla Keskväljak
+
+Otsi **Rookopli**, et näha esimeses isikus ülekäigurada. **Idapeatus** viib väljaku ja **läänepeatus** vastaskülje bussipeatuse juurde. **Home** taastab väljaku vaate turupaviljonist kellatorni poole.
+
+Peatuste ja kaheksa ülekäigukoha asukohad põhinevad OpenStreetMapi andmetel. Märgipostide kaugus sõiduteest, tänavasiltide kujundus ja puude paigutus on hinnangulised.
+
 ### Sadamad ja Käina
 
 Vajuta **/** ja vali **Heltermaa sadam**, **Sõru sadam** või **Käina**. Piletikassade juurde viivad „Heltermaa piletikassa” ja „Sõru piletikassa”. Kassade juurest saab ise kai poole sõita. Leiger ja Soela seisavad laadimisrambi ääres. Parvlaevaga teisele saarele sõita ei saa.
