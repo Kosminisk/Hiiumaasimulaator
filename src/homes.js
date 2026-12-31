@@ -271,7 +271,7 @@ function homeLot(kind, cx, cz) {
   }
 }
 function stoneWall(one, u, v, p, q) {
-  homeShapes.stone ??= new T.IcosahedronGeometry(0.5, 0);
+  homeShapes.stone ??= fieldStone(0);
   const L = Math.hypot(p - u, q - v), n = Math.round(L / 0.5);
   for (let i = 0; i <= n; i++)
     for (let k = 0; k < 3; k++) {

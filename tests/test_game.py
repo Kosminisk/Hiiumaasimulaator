@@ -37,6 +37,86 @@ with sync_playwright() as pw:
         opening_errors = []
         opening.on("pageerror", lambda error: opening_errors.append(str(error)))
         opening.goto(url, timeout=120000)
+        if mode == "--enable-unsafe-swiftshader":
+            print("Standing and walking people, walls and headwear:", opening.evaluate("""() => {
+                if (!renderer || !people.length || !walkers.length) throw Error('Missing 3D people');
+                const problems = [], inventory = {people: people.length, walkers: walkers.length,
+                    standing: 0, walking: 0, caps: 0, glasses: 0, resting: 0};
+                const v = new T.Vector3(), shoe = figurePieces.shoes.slot;
+                const point = (mesh, i) => mesh.localToWorld(mesh.getVertexPosition(i, v));
+                const soleGaps = p => {
+                    p.g.updateMatrixWorld(true);
+                    const mesh = p.skins[0].levels[0].object, {position, slot} = mesh.geometry.attributes;
+                    mesh.skeleton.update();
+                    const sole = [Infinity, Infinity];
+                    for (let i = 0; i < position.count; i++) if (slot.getX(i) === shoe) {
+                        const side = +(position.getX(i) > 0), at = point(mesh, i);
+                        sole[side] = Math.min(sole[side], at.y - ground(at.x, at.z));
+                    }
+                    return sole;
+                };
+                for (const [i, p] of [...people, ...walkers].entries()) {
+                    p.g.updateMatrixWorld(true);
+                    const label = (i < people.length ? 'Person ' : 'Walker ') + i +
+                        ' (' + p.g.position.x.toFixed(2) + ', ' + p.g.position.z.toFixed(2) + ')';
+                    const {x, z} = p.g.position;
+                    if (obstacles.some(([a, b, w, d]) => Math.abs(a-x) < w && Math.abs(b-z) < d))
+                        problems.push(label + ' anchor in obstacle');
+                    if (p.move || p.still || p.fall) {
+                        inventory.resting++;
+                    } else if (i < people.length) {
+                        inventory.standing++;
+                        const feet = soleGaps(p);
+                        if (feet.some(gap => Math.abs(gap) > .06))
+                            problems.push(label + ' standing soles ' + feet.join(', '));
+                    } else {
+                        // Same recorded gait as trafficTick at normal walking pace. Keep
+                        // the real spawn and scale; only one foot is planted during swing.
+                        inventory.walking++;
+                        const joints = [p.frame, p.head, ...p.limbs.flatMap(l => [l.leg,l.shin,l.arm,l.fore])];
+                        const before = joints.map(o => [o.position.clone(),o.quaternion.clone()]);
+                        try {
+                            for (const phase of [0,.25,.5,.75]) {
+                                setPose(p, movePose('walk', phase * moves.walk.seconds));
+                                const feet = soleGaps(p), planted = Math.min(...feet);
+                                if (!feet.every(Number.isFinite) || Math.abs(planted) > .06)
+                                    problems.push(label + ' walking sole, phase ' + phase + ': ' + feet.join(', '));
+                            }
+                        } finally {
+                            joints.forEach((o,j) => { o.position.copy(before[j][0]); o.quaternion.copy(before[j][1]); });
+                            p.g.updateMatrixWorld(true);
+                        }
+                    }
+                    if (!p.look.cap && !p.look.glasses) continue;
+                    // Inspect mesh vertices in the accessory group's local frame, also
+                    // when the walker accessories have been merged with compact().
+                    const frame = p.away ? p.head.children.find(c => !c.isMesh && !c.isLOD) : p.head;
+                    const glass = [false,false];
+                    let cap = false;
+                    frame?.traverse(o => {
+                        if (!o.isMesh || o.isSkinnedMesh || !o.geometry?.attributes.position) return;
+                        const xyz = o.geometry.attributes.position;
+                        for (let j = 0; j < xyz.count; j++) {
+                            frame.worldToLocal(o.localToWorld(v.fromBufferAttribute(xyz,j)));
+                            if (Math.abs(v.x) > .018 && Math.abs(v.x) < .068 &&
+                                Math.abs(v.y) < .028 && v.z > .10 && v.z < .14) glass[+(v.x > 0)] = true;
+                            if (Math.abs(v.x) < .09 && v.y > .09 && v.y < .16 && Math.abs(v.z) < .10) cap = true;
+                        }
+                    });
+                    if (p.look.cap) {
+                        inventory.caps++;
+                        if (!cap) problems.push(label + ' cap not over crown');
+                    }
+                    if (p.look.glasses) {
+                        inventory.glasses++;
+                        if (!glass.every(Boolean)) problems.push(label + ' lenses not at both eyes');
+                    }
+                }
+                if (!inventory.standing || !inventory.walking || !inventory.caps || !inventory.glasses)
+                    problems.push('Missing fixture coverage');
+                if (problems.length) throw Error(JSON.stringify(inventory) + ': ' + problems.slice(0,20).join('; '));
+                return inventory;
+            }"""), flush=True)
         assert opening.evaluate("""() => {
             const snap = () => JSON.stringify([localStorage.hiiu1,s,seed,clock,stars,drive,keys,weatherSnapshot()]);
             const before = snap();
