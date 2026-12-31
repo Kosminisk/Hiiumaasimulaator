@@ -18,15 +18,14 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
-| V | Vabal saarel märgi teeabi väljakutse kaardile, albumirežiimis ava minimängud |
-| J | Vabal saarel peatu autoga Pompsude garaaži ees tähistatud kohal ja ava töökoda, kus saad muuta mootorit, rehve, pidureid, vedrustust ja auto välimust. Albumirežiimis ava reisipäevik |
+| V | Vabal saarel märgi teeabi väljakutse kaardile, 2D-kaardil ava minimängud |
+| J | Vabal saarel peatu autoga Pompsude garaaži ees tähistatud kohal ja ava töökoda, kus saad muuta mootorit, rehve, pidureid, vedrustust ja auto välimust. 2D-kaardil ava reisipäevik |
 | 9 | Teeabi: tangi, kanister, puksiir ja remont |
 | O | Sõida rolleripoodi. Kohal vajuta uuesti O |
 | L | Võta valitud roller või astu maha |
 | Tühik | Hüppa. Autos on see käsipidur, millega saab külglibisemisse, rolleril pidur |
 | I | Võta leitud relv välja või pane ära |
 | Z või klõps | Lase relvaga, tühja käega löö rusikaga |
-| F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
 | N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
 | P | Ava telefon ja vali lugu või töö klahvidega 1–8. 9 avab telefonis rajad |
 | M | Ava saarekaart. Klõps kohal avab selle kaardi, klõps tühjal kohal märgib sihi. Kaldkriips / avab otsingu. Rull suumib, lohistamine liigutab kaarti. |
@@ -117,7 +116,7 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 
 Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka teepinna lähedal.
 
-3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja praamid sõidavad merel. Pärast pikka jooksu tegelane hingeldab ja signaali peale võpatab. Madalast rannaveest saab aeglaselt läbi sõita ja kõndida, sügavamale ei pääse. Ilm muutub ning ööpäev kestab 48 minutit. Öösel tasub vaadata Tahkuna majakat.
+3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja hüppavad auto eest kõrvale; kes jalad alt kaotab, tõuseb püsti ja pahandab ja praamid sõidavad merel. Pärast pikka jooksu tegelane hingeldab ja signaali peale võpatab. Madalast rannaveest saab aeglaselt läbi sõita ja kõndida, sügavamale ei pääse. Ilm muutub ning ööpäev kestab 48 minutit. Öösel tasub vaadata Tahkuna majakat.
 
 - **Suurem saar.** Saar on 2,5 korda laiem ja pikem kui varem. Linnad ja sadamad on sama suured, aga nende vahel on pikem sõit. Vana salvestus kolib uuele saarele ise, ainult sprindi rekord algab otsast.
 - **Kruus ja metsarajad.** Sarve, Jausa ja Harju teed on kruusased ning läbi metsa viivad rajad, mis on kaardil katkendjoonega. Lahtisel pinnal libiseb auto rohkem kui asfaldil. Üle põldude võib samuti sõita.
@@ -135,11 +134,11 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
 - **Lood.** Kõik 67 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen: **E** näitab järgmist repliiki, **Tühik** jätab kogu stseeni vahele. Lood moodustavad kaheksa peatükki. Telefonis avab **N** lehe „Minu lugu“, kus on kirjas senised sündmused ja praegune eesmärk. Pärast viimast lugu mine jalgsi Keskväljakule ja anna oma hääl **1** või **2**-ga. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
 - **Kadunud paat.** 28. loos roni Kõpu tuletorni rõdule ja ava E-ga binokkel. Otsi punast Meretähte ning hoia paati vaate keskel, kuni märkamine kinnitatakse. Tule alla ja teata leiust majakavahile.
-- **Lood 29–67.** Pärast „Kadunud paati“ alusta Kõpust lugu „Meretähe hommik“. Peatu uue töölaua juures ja vajuta **E**. Sorteeri esemeid siltide järgi, vali kaalu ja veonimekirja põhjal koorem või sea tööd vihjete abil järjekorda. **Esc** sulgeb töölaua lugu edasi viimata. Vana salvestus, kus 28 lugu on tehtud, avaneb uue loo juures.
+- **Lood 29–67.** Pärast „Kadunud paati“ alusta Kõpust lugu „Meretähe hommik“. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus puu või maja taga: tähise juures ütleb mäng, kas oled külmas või soojas. Laterna, raadio ja aku juures vajuta **E** kolm korda siis, kui osuti on rohelisel. Möödalask võtab ühe tabamuse tagasi. Eraldi aken avaneb ainult Selveri kassas ja kala haakimisel. Vana salvestus, kus 28 lugu on tehtud, avaneb uue loo juures.
 - **Kohvikutepäevad ja kalapüük.** 22. loos avad Keskväljakul kohviku. Järgmises loos mine Lehtma kai algusse jalgsi ja vajuta E. Haagi kala kahe täpse vajutusega, kui liikuv joon on rohelises alas. Kalale saad minna ka kohe telefonist.
 - **Hiiumaa heaks.** Vajuta P ja seejärel 0 või klõpsa Facebooki ikoonil. Uusi teateid tuleb ka lugemise ajal. Kerimiseks kasuta hiireratast või nooleklahve. Esc sulgeb grupi. Kell 22–06 häirib rollerimüra magajaid. Mäng salvestab kuni 32 postitust koos sinu meeldimistega.
 - **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata. **9** telefonis avab rajad.
-- **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (80 €). 6 kutsub parandama Selveri kassade võrguühendust (120 €). 7 viib Uudo kalakohta ahvenat püüdma (95 €). 8 alustab külmaringi (130 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ja vajuta E. IT-töö algab ja lõpeb Selveri sees kassa juures. Ühenda sama märgiga pesad, häälesta raadiosagedus nooltega ning sisesta proovimakse sentides. Esc sulgeb töölaua, E lubab uuesti proovida.
+- **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (80 €). 6 kutsub parandama Selveri kassade võrguühendust (120 €). 7 viib Uudo kalakohta ahvenat püüdma (95 €). 8 alustab külmaringi (130 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ja vajuta E. IT-töö algab ja lõpeb Selveri sees kassa juures. Ühenda kassas sama märgiga pesad ja sisesta proovimakse sentides. Esc sulgeb kassa, E lubab uuesti proovida.
 - **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 80 € trahvi. Loo, töö, võistluse ja automaatsõidu ajal radar trahvi ei tee. Patrullautod on Skooda Superb Combi ja Mertsedees Vito.
 - **Tupikteed.** Sinine T-märk hoiatab tee lõpu eest. Punavalgete tõkete ja vilkurite juures pööra tagasi. Rambi peale sõida madalast otsast.
 - **Trahv missiooni ajal.** Saad jätkata samast kohast ja sama sõidukiga. Aeg jookseb edasi. Kui ülesanne nõuab politsei eest põgenemist, algab tagaajamine üheksa sekundi pärast uuesti.
@@ -168,9 +167,9 @@ Kaardil ja minikaardil on neil oma märgid. Sõida autoga märgi värvilisele r�
 - **Ajavõtud (⚑, telefonis 9).** Kõpu maantee, Emmaste metsatee ja Heltermaa lõpp. Kell käivitub, kui liikuma hakkad. Iga medali eest saad tasu üks kord. Parim aeg jääb meelde. Automaatsõit (**R**) siin ei loe.
 - **Hüpped (↗, telefonis 9 → 4).** Kiiruta üle puidust rambi. Vähemalt 12 meetri pikkune õhulend toob esimesel korral 60 €, parim pikkus salvestub. Telefon märgib kaardile hoovõtukoha.
 
-## Albumirežiim
+## Album 2D-kaardil
 
-3D-vaates lülita esmalt **F9** abil sisse albumirežiim. Vajuta **V** või klõpsa kollasel nupul **Tegevused**. Kõik 11 mängu on kohe saadaval. Vali raskusaste ja mäng. Iga mängu ja raskusastme parim aeg salvestub eraldi. Vaba mäng ei muuda kampaania järge.
+Reisipäevik ja minimängud avanevad ainult 2D-kaardil, mida mäng kasutab arvutis, kus 3D ei tööta. Vajuta **V** või klõpsa kollasel nupul **Tegevused**. Kõik 11 mängu on kohe saadaval. Vali raskusaste ja mäng. Iga mängu ja raskusastme parim aeg salvestub eraldi. Vaba mäng ei muuda kampaania järge.
 
 Madalal laiekraanil kohandub kalapüügi, ratsutamise, purjetamise ja linnuvaatluse mänguväli ekraani kõrgusega, et näeksid korraga nii mängu kui ka juhtnuppe.
 
@@ -180,7 +179,7 @@ Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versio
 
 Aita Maril korraldada Kärdla Põhikoolis Hiiumaa näitus. Kümnes peatükis ootab kokku 60 ülesannet. Igas ülesandes on neli vooru, kolmandas proovid teist tegevust. Ülesannete seas on rannalindude pildistamine, kohviku tellimused, praamikauba sortimine, takistussõit, kalapüük, purjetamine, mustri kudumine, vooluringid, märgutuled, kaardipusle ja pildipaarid. Peatüki lõpetamisel saad albumisse mälestuse ja 3D-vaatesse uue kiivrivärvi.
 
-Brauser salvestab iga lõpetatud vooru. Pooleli jäänud voor algab uuesti. Enne mängufaili või arvuti vahetamist vali päevikust **Laadi varukoopia alla**. Kui mängid 3D-vaates, lülita uues mängus esmalt **F9** abil sisse albumirežiim. Seejärel vajuta **J**, vali **Taasta failist** ja ava JSON-fail. Taastamine asendab praeguse mänguseisu pärast kinnitamist.
+Brauser salvestab iga lõpetatud vooru. Pooleli jäänud voor algab uuesti. Enne mängufaili või arvuti vahetamist vali päevikust (**J**) või 3D-mängus telefoni lehelt „Minu lugu“ (**P**, siis **N**, **Varukoopia**) **Laadi varukoopia alla**. Uues mängus vali samast kohast **Taasta failist** ja ava JSON-fail. Taastamine asendab praeguse mänguseisu pärast kinnitamist.
 
 ## Selveri kassa
 

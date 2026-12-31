@@ -570,6 +570,9 @@ function startDrive(plan, kind) {
 function nextStep() {
   drive.step++;
   drive.work = 0;
+  drive.ring = null;
+  const next = drive.steps[drive.step];
+  drive.spot = next?.hide ? hidingPlace(spotOf(next.to)) : null;
   rider3.off = true;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
@@ -682,7 +685,7 @@ function startStory() {
 }
 function atWork() {
   const step = drive?.steps[drive.step];
-  return !!step?.work && (!step.shop || inShop()) && dist(...spotOf(step.to)) < 6;
+  return !!step?.work && (!step.shop || inShop()) && dist(...workSpot(step)) < (drive.spot ? 2.5 : 6); // closer, or a hidden object could be taken through a wall
 }
 function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
@@ -691,7 +694,8 @@ function inMissionVehicle(step) {
   // A boat or a parked plane may reach a plain meeting point, but nothing counts from the air.
   if (craft) return !craft.air && craft.kind !== "chute" && !step.car && !step.foot && !step.cycle && !step.plate;
   if (step.foot) return s.foot && !s.car && !s.scooter;
-  if (step.plate) return s.car && myCar.userData.look[1] === step.plate;
+  // Loading is done on foot, with the right car waiting beside.
+  if (step.plate) return (s.car || !!step.work && s.foot && dist(s.carAt[0], s.carAt[1]) < 15) && myCar.userData.look[1] === step.plate;
   if (step.cycle) return onBicycle();
   return !step.car || s.car;
 }
@@ -713,7 +717,7 @@ function updateMissions(dt) {
   showLostBoat(step?.scopeBoat || step?.reportBoat);
   if (!step) return;
   const goal = driveTarget();
-  if (goal && !step.bottles && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
+  if (goal && !step.bottles && !(drive.spot && dist(...goal) < searchRange) && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }
@@ -749,8 +753,9 @@ function updateMissions(dt) {
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else if (step.work) {
-    if (step.fish && drive.work) {
-      drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+    if (drive.work) {
+      if (step.fish) drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+      else handWork(dt);
       done = drive.work >= step.work;
     }
   } else {
