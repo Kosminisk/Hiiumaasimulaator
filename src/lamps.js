@@ -71,6 +71,7 @@ const { lampTick, setLamps } = (() => {
     if (!s.car) {
       side = held = 0;
       setLamps(myCar, false, false, false, false);
+      vehicleSounds.indicator(false, Infinity, true);
     } else {
       const go = +!!(keys.w || keys.arrowup), stop = +!!(keys.s || keys.arrowdown), speed = Math.abs(velocity);
       // The indicator follows a slow, steady turn and ends when the wheel is straight again.
@@ -81,6 +82,8 @@ const { lampTick, setLamps } = (() => {
       const hazard = outOfFuel() || Math.abs(ride.stuck) > 1.5;
       setLamps(myCar, !!keys[" "] || (stop && velocity > 0.4) || (go && velocity < -0.4) || (!go && !stop && speed < 0.1),
         velocity < -0.2 && !!stop, on && (hazard || side < 0), on && (hazard || side > 0));
+      const audible = (hazard || side !== 0) && !myCar.userData.kit?.bike && myCar.userData.shell;
+      vehicleSounds.indicator(on, audible ? 0 : Infinity, true);
     }
     for (const t of traffic) {
       if (!t.car.visible) continue;

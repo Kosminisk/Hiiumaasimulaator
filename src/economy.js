@@ -262,6 +262,7 @@ function crashCar(speed) {
   // speed: metres per second into the obstacle. Parking bumps are free and one crash counts once.
   if (!s.car || speed < 7 || !carSpec() || clock - crashAt < 1.2) return;
   crashAt = clock;
+  vehicleSounds.crash(speed);
   const loss = Math.min(55, Math.round((speed - 5) ** 2 * 0.16));
   if (loss >= 10) return damageCar(loss, "Avarii");
   (s.damage ??= {})[myCar.userData.look[1]] = Math.min(100, carDamage() + loss);

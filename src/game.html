@@ -1820,6 +1820,7 @@
     beginMenu();
     let last = 0;
     function frame(ms) {
+      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) vehicleSounds.quiet();
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
       if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
@@ -1836,7 +1837,7 @@
       else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
-      else renderWorld(dt);
+      else { renderWorld(dt); vehicleSounds.tick(); }
       drawOpeningFade(ms);
       requestAnimationFrame(frame);
     }
