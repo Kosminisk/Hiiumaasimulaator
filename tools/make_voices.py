@@ -83,7 +83,7 @@ def collect():
         lines[ending] = speaker
     # "Name • text", also when the text contains the name of a place.
     for speaker, text, rest in re.findall(r'"(\w+) • ([^"]*)"(?: \+ pick\.name \+ "([^"]*)")?', sources):
-        if speaker == "Album":
+        if speaker in ("Album", "Takso", "Kuller"):
             continue  # a menu label, not a person
         if speaker not in cast:
             sys.exit(f"{speaker} has no voice yet. Add a row to `cast`.")
