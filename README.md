@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/pildid/banner.jpg" alt="Hiiumaa simulaator: punane BMW Kõpu tuletorni all" width="100%"></p>
+<p align="center"><img src="docs/pildid/banner.jpg" alt="Hiiumaa simulaator: punane WMB Kõpu tuletorni all" width="100%"></p>
 
 <h1 align="center">Hiiumaa simulaator 3D</h1>
 
@@ -12,7 +12,7 @@
 
 <table>
 <tr>
-<td width="50%"><img src="docs/pildid/heltermaa.jpg" alt="Punane BMW HIIUMAA sildi juures"><br><b>Tere tulemast saarele</b></td>
+<td width="50%"><img src="docs/pildid/heltermaa.jpg" alt="Punane WMB HIIUMAA sildi juures"><br><b>Tere tulemast saarele</b></td>
 <td width="50%"><img src="docs/pildid/kopu.jpg" alt="Tegelane Kõpu tuletorni rõdul"><br><b>Roni Kõpu tuletorni otsa</b></td>
 </tr>
 <tr>
@@ -49,7 +49,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 |---|---|
 | **67 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
 | **19 küla** | 2,7 km lai saar ja üle 10 km teid, päris rannajoon, kruusateed ja metsarajad, tuletornid, sadamad ja kaart koos teejuhistega |
-| **Sõidukid** | BMW E36, E46, E60 ja E92, Opel Omega, Volkswagen Passat, rollerid, mootorrattad, ratas ja hobune |
+| **Sõidukid** | WMB E36, E46, E60 ja E92, Obel Omega, Wolksvagen Passat, Ponyche 911, rollerid, mootorrattad, ratas ja hobune |
 | **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
 | **Politsei ja vangla** | Tagaotsimistärnid, põgenemine, kautsjon ja saag trellide jaoks |
 | **Elus saar** | Öö ja päev, vihm ja udu, põdrad teel, Metsareiv ja Facebooki grupp „Hiiumaa heaks“ |
@@ -85,7 +85,7 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 <details>
 <summary><b>Autod, liikumine ja teed</b></summary>
 
-Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Hiire tundlikkust saad muuta menüüs **Esc → Juhtimine**. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on BMW E36, E46, E60 ja E92, Opel Omega ning Volkswagen Passat.
+Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Hiire tundlikkust saad muuta menüüs **Esc → Juhtimine**. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on WMB E36, E46, E60 ja E92, Obel Omega ning Wolksvagen Passat.
 
 **W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
@@ -134,4 +134,4 @@ Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Selveri ees i
 
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)
 
-Joonase helesinine BMW Z3 seisab kell 06–22 Selveri parklas. Öösel sõidab ta Heltermaa, Käina ja Sõru kaudu tagasi Kärdlasse. Autopoe hall Volkswagen Passat 1.9 TDI teeb diislihäält ja kiirendades tuleb summutist tahma.
+Joonase helesinine WMB Z3 seisab kell 06–22 Selveri parklas. Öösel sõidab ta Heltermaa, Käina ja Sõru kaudu tagasi Kärdlasse. Autopoe hall Wolksvagen Passat 1.9 TDI teeb diislihäält ja kiirendades tuleb summutist tahma.
