@@ -292,10 +292,8 @@ function roadNumber(x, z) {
   const near = shields.map(([n, a, b]) => [Math.hypot(a - x, b - z), n]).sort((a, b) => a[0] - b[0])[0];
   return near[0] < 95 ? near[1] : "";
 }
-const snapped = new WeakMap();
 function onAsphalt(path) {
   // The path finder walks over a grid. On the map its line follows the middle of the road.
-  if (snapped.has(path)) return snapped.get(path);
   const out = path.map(([x, z]) => {
     if (offRoad(x, z) > 5.5) return [x, z];
     let best = null;
@@ -307,14 +305,28 @@ function onAsphalt(path) {
       }
     return best.slice(0, 2);
   });
-  snapped.set(path, out);
+  // Elsewhere round off the steps of the grid.
+  for (let n = 0; n < 6; n++) {
+    let before = out[0];
+    for (let i = 1; i < out.length - 1; i++) {
+      const p = out[i], q = out[i + 1];
+      out[i] = [(before[0] + 2 * p[0] + q[0]) / 4, (before[1] + 2 * p[1] + q[1]) / 4];
+      before = p;
+    }
+  }
   return out;
+}
+const smoothRide = new WeakMap();
+function rideLine() {
+  // The ride uses up its route from the end, so the smooth copy is cut to the same length.
+  if (!smoothRide.has(route)) smoothRide.set(route, onAsphalt(route));
+  return [[s.x, s.y], ...smoothRide.get(route).slice(0, route.length).reverse()];
 }
 function directions() {
   // Total length and the turns, read from the path the GPS draws.
   if (!gps?.path.length) return null;
-  if (finder.route?.from === gps) return finder.route;
-  const path = [[s.x, s.y], ...onAsphalt(gps.path)], along = [0], steps = [];
+  if (finder.route?.from === gps && finder.route.left === gps.path.length) return finder.route;
+  const path = [[s.x, s.y], ...gps.path], along = [0], steps = [];
   for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   const point = (d) => path[Math.max(0, along.findIndex((v) => v >= d))] || path.at(-1), total = along.at(-1);
   let last = 0;
@@ -330,7 +342,7 @@ function directions() {
   // GPS refreshes every four seconds, even while the player reads the map.
   const prev = finder.route;
   const first = prev && prev.x === s.x && prev.y === s.y && prev.from.goal[0] === gps.goal[0] && prev.from.goal[1] === gps.goal[1] ? prev.first : 0;
-  return (finder.route = { from: gps, total, steps, first, x: s.x, y: s.y });
+  return (finder.route = { from: gps, left: gps.path.length, total, steps, first, x: s.x, y: s.y });
 }
 
 // ---- Picture of a place ----
@@ -450,8 +462,8 @@ function drawIsland() {
   }
   const goal = wayGoal();
   if (gps && !route.length) {
-    trail([[s.x, s.y], ...onAsphalt(gps.path)], 8 / k, "#0d4aa0");
-    trail([[s.x, s.y], ...onAsphalt(gps.path)], 5 / k, "#4c9bff");
+    trail([[s.x, s.y], ...gps.path], 8 / k, "#0d4aa0");
+    trail([[s.x, s.y], ...gps.path], 5 / k, "#4c9bff");
   } else if (route.length) {
     trail([[s.x, s.y], ...route.slice().reverse()], 8 / k, "#0d4aa0");
     trail([[s.x, s.y], ...route.slice().reverse()], 5 / k, "#4c9bff");

@@ -72,16 +72,17 @@ function scooterKey(k) {
     }
     if (s.chosen==null) return say("O   Sõida Kärdla rolleripoodi.");
     if (s.car) return say("G   Välju esmalt autost.");
+    if (breakingOut()) return say("Vangla hoovist pead jalgsi välja saama.");
   }
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};
   save();bell();
-  say(scooters[s.chosen].name+"   •   Shift täisgaas   •   G maha");
+  say(scooters[s.chosen].name+"   •   W gaas   •   G maha");
 }
 function driveScooter(turn,gas,dt) {
   const spec=ridingScooter();
   const dirt=offRoad(s.x,s.y)>4.5 && !paved(s.x,s.y);
-  const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(keys.shift?1:.74)*(dirt ? .62 : 1);
+  const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(dirt ? .62 : 1);
   const force=keys[" "]?26:gas*velocity<0?19:!gas?5:velocity>target?12:spec.accel;
   velocity+=Math.sign(target-velocity)*Math.min(Math.abs(target-velocity),force*dt);
   yaw+=turn*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);
@@ -90,7 +91,7 @@ function animateScooters(dt) {
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
   const tilt=spec ? ((keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0))*(prefs.invert?-1:1)*Math.min(.4,Math.abs(velocity)*.018):0;
-  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*8);
+  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*4);
   if(spec) avatar.rotation.z=scooterLean;
   for(let i=0;i<mounts.length;i++){
     const m=mounts[i], display=displays[i];

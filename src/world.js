@@ -42,6 +42,8 @@ function model(parent, geo, color, x, y, z, w = 1, h = 1, d = 1) {
   return obj;
 }
 // Batch repeated scenery by region to keep the number of draw calls low.
+// While a homestead is set, everything fixed is built turned around its middle.
+let plan = null;
 function fixed(
   geo,
   color,
@@ -54,10 +56,14 @@ function fixed(
   rot = 0,
   material = mat(0xffffff),
 ) {
+  if (plan) {
+    [x, z] = plan.at(x - plan.x, z - plan.z);
+    rot += plan.turn;
+  }
   const key =
     geo.id + ":" + material.id + ":" + Math.floor(x / 60) + ":" + Math.floor(z / 60);
   if (!batches.has(key)) batches.set(key, { geo, material, instances: [] });
-  tmp.position.set(x, y + ground(x, z), z);
+  tmp.position.set(x, y + (plan?.level ?? ground(x, z)), z);
   tmp.rotation.set(0, rot, 0);
   tmp.scale.set(w, h, d);
   tmp.updateMatrix();
@@ -542,7 +548,7 @@ function raceKey() {
     say("Ajavõtt peatatud");
     return;
   }
-  if (nearest() !== 0) {
+  if (dist(...places[0]) >= 16) {
     go(...places[0]);
     say("Stardiks vajuta Selveri juures T");
     return;
@@ -661,8 +667,10 @@ function setupWorld() {
   makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {
-    if (!safe[k]) continue;
     const [x, z] = navAt(k);
+    // Where the coast cuts into a road, the asphalt still counts.
+    if (!safe[k] && offRoad(x, z) < 3.8 && dryGround(x, z)) safe[k] = 1;
+    if (!safe[k]) continue;
     onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
   for (const [x, z, w, d] of obstacles)
@@ -670,7 +678,7 @@ function setupWorld() {
       for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
         if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y) || !dryGround(s.x, s.y)) {
+  if (blocked(s.x, s.y) || !shallow(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }

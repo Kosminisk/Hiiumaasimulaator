@@ -1,8 +1,10 @@
 // Buildings, townspeople and the men outside Selver who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
+// Driveways by 40 m squares, because the terrain asks about every spot of the island.
+const drives = new Map(), driveKey = (x, z) => Math.floor(x / 40) + ":" + Math.floor(z / 40);
 function paved(x, z) {
   return (
-    stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
+    drives.get(driveKey(x, z))?.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d) || stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
   );
 }
 const gable = (() => {
@@ -358,11 +360,13 @@ function town() {
         )
           continue;
         const [wall, look, roof] = homes[(n + i) % 3];
+        plan = homestead(a, d, 6.6, 5.4);
         house(a, d, 6.6, 5.4, 2.9, wall, look, roof, n === 2 ? "metal" : "tiles");
         fixed(cube, 0x8d5040, a + 1.6, 5.3, d - 0.4, 0.62, 1.7, 0.62, 0, surfaces.brick);
         for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.7, 1.15, 1.25);
         doorAt(a - 0.45, d + 2.72, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][n]);
-        obstacles.push([a, d, 3.8, 3.2]);
+        obstacles.push([a, d, ...(plan.odd ? [3.2, 3.8] : [3.8, 3.2])]);
+        plan = null;
       }
   });
   bench(beggars[0].x + 0.4, beggars[0].z - 0.9);
@@ -541,8 +545,18 @@ const beggars = [
   },
 ];
 let bubble = null;
+// Talking distance from the person of a place, or from the mark itself. A driver talks through the window.
+const placePeople = [];
+function withinTalk(i) {
+  const [x, z] = places[i], far = s.car ? 7 : 4.5;
+  const p = (placePeople[i] ??= people.find((q) => !q.look.bottle && Math.hypot(q.x - x, q.z - z) < 14));
+  return dist(x, z) < far || (!!p && dist(p.g.position.x, p.g.position.z) < far);
+}
+// Real time, so the promise also holds after a break. A clock that was set back never silences them for longer.
+const hushTime = 30 * 60e3;
+const hushed = () => s.hush > Date.now() && s.hush <= Date.now() + hushTime;
 function nearBeggar() {
-  if (!renderer || mapOpen || race || s.car) return null;
+  if (!renderer || mapOpen || race || s.car || hushed()) return null;
   return beggars.find((b) => b.body && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
 }
 function giveCoin(b) {
@@ -554,6 +568,7 @@ function giveCoin(b) {
   }
   s.money--;
   s.given++;
+  s.hush = Date.now() + hushTime;
   b.thanks = clock + 6;
   const thanks = ["Oled kuldne inimene!", "Terviseks! Ma mõtlen, aitäh.", "Kõpu tuletornist näeb Rootsit. Peaaegu.", "Lauluga maksan: oi, Hiiumaa…"];
   b.line = thanks[s.given % thanks.length];
@@ -689,7 +704,7 @@ function updatePeople(dt) {
     if (clock < (b.thanks || 0)) feel(b.body, "glad");
     // Recorded movement: wait unsteadily, take a sip now and then, and stagger towards someone close by.
     const d = dist(g.position.x, g.position.z),
-      asks = d < 8 && !race;
+      asks = d < 8 && !race && (!hushed() || clock < (b.thanks || 0));
     if (restBeggar(b, d, asks, dt)) continue;
     const [hx, hz] = b.home, home = Math.hypot(g.position.x - hx, g.position.z - hz);
     let step = [0, 0];

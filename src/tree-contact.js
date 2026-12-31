@@ -1,21 +1,21 @@
-// The existing 24 m scenery bins are independent of tree mesh LOD.
-const trunkWidth = [0.0195, 0.019, 0.0145];  // Pine, spruce, birch; juniper stays passable.
+// The existing 24 m scenery bins are independent of tree mesh LOD. Stone walls and boulders share them.
+const trunkWidth = [0.0195, 0.019, 0.0145, 0.12];  // Pine, spruce, birch, juniper.
+const stoneCells = new Map();
+const trunkRadius = (t) => t.r ?? trunkWidth[t.type] * t.h * (0.86 + 0.3 * (t.turn % 1));
 const trunkContact = { t: 1, approach: 0, sideways: false };
 function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
   const dx = endX - x, dz = endZ - z;
   if (!dx && !dz) return null;
   const c = cos(heading), n = sin(heading);
   const sx = dx * c + dz * n, sz = dx * n - dz * c;
-  const reach = Math.hypot(halfWidth, halfLength) + 1;
+  const reach = Math.hypot(halfWidth, halfLength) + 1.4;
   let first = 1, approach = 0, sideways = false, contact = false;
   for (let i = Math.floor((Math.min(x, endX) - reach) / 24); i <= Math.floor((Math.max(x, endX) + reach) / 24); i++)
     for (let j = Math.floor((Math.min(z, endZ) - reach) / 24); j <= Math.floor((Math.max(z, endZ) + reach) / 24); j++) {
-      const cell = treeCells.get(i + ":" + j);
-      if (!cell) continue;
-      for (let k = 0; k < cell.length; k++) {
-        const t = cell[k], width = trunkWidth[t.type];
-        if (!width) continue;
-        const radius = width * t.h * (0.86 + 0.3 * (t.turn % 1));
+      const key = i + ":" + j, trees = treeCells.get(key), stones = stoneCells.get(key);
+      const many = trees?.length || 0, all = many + (stones?.length || 0);
+      for (let k = 0; k < all; k++) {
+        const t = k < many ? trees[k] : stones[k - many], radius = trunkRadius(t);
         const a = t.x - x, b = t.z - z;
         const tx = a * c + b * n, tz = a * n - b * c;
         const w = halfWidth + radius, l = halfLength + radius;
@@ -54,4 +54,23 @@ function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
   trunkContact.approach = approach;
   trunkContact.sideways = sideways;
   return trunkContact;
+}
+// Walkers, cyclists and riders slide around a trunk. A jump clears the stones.
+const passSpot = [0, 0];
+function passTrunks(x, z, radius, high) {
+  passSpot[0] = x;
+  passSpot[1] = z;
+  for (let i = Math.floor((x - 2) / 24); i <= Math.floor((x + 2) / 24); i++)
+    for (let j = Math.floor((z - 2) / 24); j <= Math.floor((z + 2) / 24); j++) {
+      const key = i + ":" + j, trees = treeCells.get(key), stones = high > 0.35 ? null : stoneCells.get(key);
+      const many = trees?.length || 0, all = many + (stones?.length || 0);
+      for (let k = 0; k < all; k++) {
+        const t = k < many ? trees[k] : stones[k - many], room = radius + trunkRadius(t);
+        const dx = passSpot[0] - t.x, dz = passSpot[1] - t.z, d = Math.hypot(dx, dz);
+        if (d >= room || !d) continue;
+        passSpot[0] = t.x + (dx / d) * room;
+        passSpot[1] = t.z + (dz / d) * room;
+      }
+    }
+  return passSpot;
 }

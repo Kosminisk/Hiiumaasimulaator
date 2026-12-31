@@ -63,12 +63,14 @@ c.aid.open=false;sounds.tick();c.s.car=false;sounds.tick();assert.equal(mechanic
 sounds.crash(15);assert.equal(impact.ramps,1);
 sounds.indicator(false,8);sounds.indicator(true,8);sounds.indicator(true,8);sounds.indicator(false,80);assert.equal(click.ramps,1);
 c.s.car=true;c.velocity=2;c.steerNow=-.65;c.clock=.3;lampTick(.2);
-assert(car.userData.lamps.left[0].visible&&!car.userData.lamps.right[0].visible);
-assert.equal(playerClick.ramps,1,"Automatic player signal clicks on its visual rising edge");
+assert(!car.userData.lamps.left[0].visible&&!car.userData.lamps.right[0].visible&&playerClick.ramps===0,"Steering alone never signals");
+c.emptyTank=true;lampTick(.01);
+assert(car.userData.lamps.left[0].visible&&car.userData.lamps.right[0].visible);
+assert.equal(playerClick.ramps,1,"Player hazard clicks on its visual rising edge");
 lampTick(.01);assert.equal(playerClick.ramps,1,"Same frame phase does not repeat the click");
 c.clock=.6;lampTick(.02);assert(!car.userData.lamps.left[0].visible);
 assert.equal(playerClick.ramps,2,"Visual falling edge clicks without a new control");
-c.emptyTank=true;c.clock=.86;lampTick(.01);
+c.clock=.86;lampTick(.01);
 assert(car.userData.lamps.left[0].visible&&car.userData.lamps.right[0].visible);
 assert.equal(playerClick.ramps,3,"Existing player hazard lights share the player channel");
 assert.equal(click.ramps,1,"Player visual edges do not affect roadside hazards");
