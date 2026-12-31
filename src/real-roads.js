@@ -1,6 +1,6 @@
 // Coordinates are metres east and south of Keskväljak. A polygon contains its
 // outside ring followed by any holes. Roads start with the highway type.
-function buildRealRoads(group, T, roads, water, land) {
+function buildRealRoads(group, T, roads, water, land, areas={}) {
   const size = 320, chunks = new Map(), active = new Map(), ground = new T.Group();
   group.add(ground);
 
@@ -62,7 +62,7 @@ function buildRealRoads(group, T, roads, water, land) {
   // Group crossing edges by northing. The water test only visits edges in
   // the current row, even when the main island has thousands of headlands.
   const coast = new Map(), lakes = new Map();
-  function surfaces(polygons, rows, y, tint) {
+  function surfaces(polygons, rows, y, tint, order) {
     const buf = batch();
     for (const polygon of polygons) {
       const rings = [];
@@ -71,6 +71,7 @@ function buildRealRoads(group, T, roads, water, land) {
         for (let i = 0; i < ring.length; i += 2) points.push(new T.Vector2(ring[i], ring[i + 1]));
         if (points.length < 3) continue;
         rings.push(points);
+        if(!rows)continue;
         for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
           const a = points[j], b = points[i];
           if (a.y === b.y) continue;
@@ -87,7 +88,7 @@ function buildRealRoads(group, T, roads, water, land) {
       // A positive winding in the x,z plane points down in Three.js.
       for (const [a,b,c] of triangles) buf.indices.push(base+a, base+c, base+b);
     }
-    if (buf.indices.length) floor(buf.finish(), y === 0 ? -2 : -1);
+    if (buf.indices.length) floor(buf.finish(), order);
   }
   function contains(rows, x, z) {
     const row = rows.get(Math.floor(z / 32));
@@ -101,9 +102,30 @@ function buildRealRoads(group, T, roads, water, land) {
   const sea = batch();
   for (const x of [-80000,80000]) for (const z of [-80000,80000]) sea.point(x,-.1,z,0x37859a);
   sea.indices.push(0,1,2,2,1,3);
-  floor(sea.finish(), -3);
-  surfaces(land, coast, 0, 0x85a559);
-  surfaces(water, lakes, .015, 0x4a92a2);
+  const ocean=sea.finish();
+  floor(ocean, -30);
+  const rippleTime={value:0};
+  const waves=background.clone();
+  waves.onBeforeCompile=shader=>{
+    shader.uniforms.seconds=rippleTime;
+    shader.fragmentShader="uniform float seconds;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
+      vec2 uv = vMapUv;
+      float wave=sin(uv.y*17.0+sin(uv.x*2.7+seconds*.6)+seconds*1.1);
+      float chop=texture2D(map,uv*vec2(.21,1.15)+vec2(.0,seconds*.032)).r;
+      diffuseColor.rgb*=.87+.13*chop+.06*wave;
+      diffuseColor.rgb+=vec3(.18,.21,.23)*smoothstep(1.86,2.,wave+chop);
+    `);
+  };
+  ocean.material=waves;
+  surfaces(land, coast, 0, 0x85a559,-29);
+  const palette={industrial:0x989893,commercial:0xb6b3a5,farmland:0xb4b36e,meadow:0x9ca960,
+    grassland:0x9bad65,scrub:0x68894c,allotments:0x879353,park:0x709a58,cemetery:0x65894b,
+    village_green:0x859e56,grass:0x94ae60,pitch:0x60915a,beach:0xe6d7ae,sand:0xd9c699};
+  let order=-28;
+  for(const [kind,tint] of Object.entries(palette)){
+    if(areas[kind])surfaces(areas[kind],null,0,tint,order++);
+  }
+  surfaces(water, lakes, .015, 0x4a92a2,-1);
 
   const width = {
     motorway:7.6, trunk:7.3, primary:7.1, secondary:6.6, tertiary:6.1, major_road:6.6,
@@ -132,7 +154,7 @@ function buildRealRoads(group, T, roads, water, land) {
       }
     }
   }
-  for (const road of roads) line(road[0], road, 1);
+  for (const road of roads) if(road[0]!=="pier")line(road[0], road, 1);
   for (const polygon of land) for (const ring of polygon) {
     line("shore", ring, 0);
     line("shore", [ring.at(-2),ring.at(-1),ring[0],ring[1]], 0);
@@ -204,13 +226,12 @@ function buildRealRoads(group, T, roads, water, land) {
         }
       }
       if (kind === "shore") {
-        strip(-7,7,-.06,0x5ca7a5);
-        ribbon(r,.006,0xd4c59c);
+        // The ocean is painted first. Wide blue strips would repaint dry
+        // land on both sides of the line, especially on narrow breakwaters.
+        ribbon(.44,.006,0xb7af94);
       } else if (streams.has(kind)) {
         ribbon(r+.5,.009,0x627d46);
         ribbon(r,.015,0x4a92a2);
-      } else if (kind === "pier") {
-        ribbon(r,.043,0xa18b72);
       } else if (kind === "crossing") {
         for (let a = 0; a < len; a += .9) strip(-r,r,.057,0xf5f2e4,a,Math.min(a+.46,len));
       } else if (kind === "track") {
@@ -239,7 +260,8 @@ function buildRealRoads(group, T, roads, water, land) {
     return buf.finish();
   }
   let lastX = Infinity, lastZ = Infinity;
-  function update(x,z) {
+  function update(x,z,dt=0) {
+    rippleTime.value+=dt;
     if (Math.hypot(x-lastX,z-lastZ) < 64) return;
     lastX = x;
     lastZ = z;
@@ -268,6 +290,7 @@ function buildRealRoads(group, T, roads, water, land) {
     for (const mesh of ground.children) mesh.geometry.dispose();
     material.dispose();
     background.dispose();
+    waves.dispose();
     grain.dispose();
     active.clear();
     chunks.clear();

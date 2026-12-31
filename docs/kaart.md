@@ -15,6 +15,20 @@ Ava 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligi
 | Home | Tagasi Kärdla Keskväljakule |
 | Esc | Sulge otsing või naase saarekaardile |
 
+### Sadamad ja Käina
+
+Vajuta **/** ja vali **Heltermaa sadam**, **Sõru sadam** või **Käina**. Piletikassade juurde viivad „Heltermaa piletikassa” ja „Sõru piletikassa”. Kassade juurest saab ise kai poole sõita. Leiger ja Soela seisavad laadimisrambi ääres. Parvlaevaga teisele saarele sõita ei saa.
+
+Otsing kasutab sadama nime puhul eelisjärjekorras sadama asukohta. Kärdlas asub samanimeline bussipeatus sadamast lõunas. Väikesadamates paigutab mäng paadid vabale veele kai või kalda lähedale. Need ei näita päris kaikohti. Sõru ja Heltermaa laadimiskohtade aluseks on kaardil märgitud parvlaevateede otsad. Laevade välisilme, kassad, viidad, äärekivid ja märgistus on tõlgendused. 12 kai hulknurgast ning 31 kaijoonest on ühendatud 22 pinda. Joonega märgitud silla laiuseks on arvestatud kolm meetrit. Seitsmes sadamas on sillutis lõigatud rannajoone järgi, maismaapoolne piir on ligikaudne.
+
+Käina kirikuvaremetesse pääseb lääne- ja lõunapoolse ava kaudu. Kaardilt leiab ka Tuuletorni, spordikeskuse ja Käina Konsumi. Põhiplaanid on kaardiandmetest, kõrgused ja viimistlus on hinnangulised.
+
+[Heltermaa](pildid/heltermaa-meetrites.jpg) · [Sõru](pildid/soru-meetrites.jpg) · [Käina](pildid/kaina-meetrites.jpg)
+
+### Posti tänav
+
+„Posti tänav” viib Kärdlasse, „Posti peatus” saare lääneossa. Tänav järgib kaardil märgitud teejoont. Kaardiväljavõttes ei olnud majanumbreid. Mängu Posti tn 1, selle õu ja jalutajate lugu on väljamõeldud. Need ei näita ühegi inimese elukohta. Juhukohtumine on võimalik üksnes seisva Z3 ajal ja ei muuda põhimängu tegelaste asukohti.
+
 ### Kui täpsed on majad?
 
 Kaardil on 17 558 hoonekontuuri. Maja asukoht, suund, seinanurgad ja siseõued tulevad vektorkaardi hoonekihist. See on üldistatud väljavõte, kus hoone võib puududa või olla jaotatud osadeks. Kõrgus on kaardil 4226 hoonel. Ülejäänutel kasutatakse sama suurusklassi mediaani 2 × 2 km ruudus, alla viie näite korral kogu saarel. H näitab kaardiandmeid, erimudeli kõrgus võib erineda. Hoonete värvid, katused, uksed, aknad ja üksikute puude asukohad on kujundatud. Maapind on tasane.
@@ -25,7 +39,7 @@ Keskväljaku paviljon, pritsimaja, sillutis ja haljastus lähtuvad mängija antu
 
 ### Majad Blenderis
 
-[Majade failis](../mudelid/Hiiumaa-majad.blend) on 13 458 eraldi valitavat hoonemudelit. Otsi nime „Hoone” ja H-klahviga nähtava numbri järgi. Vali objekt ning vajuta numbriklahvistiku punkti, et see vaatesse tuua. [Fassaadide failis](../mudelid/Hiiumaa-fassaadid.blend) on puitaken, kortermaja aken ning uks koos trepi ja varikatusega.
+Skript `tools/make_houses.py` loob 13 458 kaardikontuuri järgi eraldi hooned ja ekspordib nende katusegeomeetria. Blenderi tööfaili saab kohapeal luua alloleva käsuga. Vali objekt nime „Hoone” ja H-klahviga nähtava numbri järgi ning vajuta numbriklahvistiku punkti, et see vaatesse tuua. Skript `tools/make_facades.py` loob puitakna, kortermaja akna ning ukse koos trepi ja varikatusega.
 
 ![Blenderis tehtud aknad ja uks](pildid/blender-aknad.png)
 ![Lähivaade Kärdla majale 214480112 3D-kaardil](pildid/maja-blender.jpg)
@@ -45,9 +59,9 @@ python3 -m pip install pmtiles==3.8.2 mapbox-vector-tile==2.3.0 shapely==2.2.0 n
 mkdir extract
 (cd extract && python3 ../tools/extract_hiiumaa.py ../estonia_20261223.pmtiles)
 python3 tools/pack_real_map.py extract
-blender -b -t 2 -P tools/make_houses.py -- mudelid/Hiiumaa-majad.blend
+python3 tools/make_quays.py extract
+blender -b -t 2 -P tools/make_houses.py -- /tmp/Hiiumaa-majad.blend
 blender -b -t 2 -P tools/make_facades.py
-cp /tmp/Hiiumaa-fassaadid.blend mudelid/
 python3 tools/pack.py
 python3 tests/test_real_map.py
 ```

@@ -1,7 +1,7 @@
 // Coordinates are east and south in metres. Polygon holes stay open for courtyards.
 // The square's individually modelled buildings still use these collision outlines.
 function buildRealBuildings(root, T, features, roofMeshes) {
-  const special = new Set([249448393,31299699,251781723,1304839791,709025969,213321292,211207815,213318718]);
+  const special = new Set([215390004,1123673924,1124458195,1123423126,215388991,249448393,31299699,251781723,1304839791,709025969,213321292,211207815,213318718]);
   const cells = new Map(), visible = new Map(), size = 240;
   const key = (i,j) => i*4096+j;
   const cell = x => Math.floor(x/size);
@@ -26,6 +26,7 @@ function buildRealBuildings(root, T, features, roofMeshes) {
     const list=cells.get(key(cell(x),cell(z)));
     if(!list) return false;
     for(const h of list) {
+      if(h.feature[0]===1123673924)continue; // open ruin walls in detailKaina
       if(x<h.left-radius || x>h.right+radius || z<h.top-radius || z>h.bottom+radius) continue;
       let inside=false;
       for(let n=2;n<h.feature.length;n++){
@@ -162,6 +163,9 @@ function buildRealBuildings(root, T, features, roofMeshes) {
   function decorate(h,x,z) {
     if(!h.facade||h.left>x+74||h.right<x-74||h.top>z+74||h.bottom<z-74)return;
     const {eave,floors,front}=h.facade, storey=eave/floors, ring=h.feature[2];
+    // Reserve room for the door and shell. Fill remaining bays with the
+    // wall texture, keeping even apartment blocks within the detail budget.
+    let budget=2000-3*ring.length/2-48-parts.door.geometry.attributes.position.count/3;
     let area=0;
     for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
       area+=ring[j]*ring[i+1]-ring[i]*ring[j+1];
@@ -179,6 +183,11 @@ function buildRealBuildings(root, T, features, roofMeshes) {
           const door=i===front&&b===Math.floor(bays/2)&&level===0;
           const part=door?parts.door:floors>2?parts.modern:parts.wood;
           if(part.count===part.instanceMatrix.count)continue;
+          if(!door){
+            const cost=part.geometry.attributes.position.count/3;
+            if(cost>budget)continue;
+            budget-=cost;
+          }
           pose.position.set(a,door?.03:(level+.245)*storey,c);
           pose.scale.set(Math.min(1.35,w/bays*.34),door?Math.min(1,storey/2.6):storey*.34,1);
           pose.updateMatrix();

@@ -5,8 +5,11 @@ const realIsland = (() => {
   const keysDown=new Set(), sky=0xb6d5e4;
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=22,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
-  let shops,square,sun,beaconView=false;
-  const canStand=(a,b,r=.38)=>!roads.isWater(a,b) && !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
+  let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
+  const views={"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
+  const canStand=(a,b,r=.38)=>
+    (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
+     !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
   async function unpack(payload) {
     const bytes=Uint8Array.from(atob(payload), c=>c.charCodeAt(0));
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
@@ -29,17 +32,27 @@ const realIsland = (() => {
     area.add(sun.target);
     realBeacons(area,T,data.names);
     area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.86));
-    roads=buildRealRoads(area,T,data.roads,data.water,data.land);
+    roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
+    isDeck=buildRealQuays(area,T,roads);
+    harbours=detailHarbours(area,T,data.names);
+    kaina=detailKaina(area,T,data.names,data.buildings);
+    Object.assign(views,harbours.views,kaina.views);
     houses=buildRealBuildings(area,T,data.buildings,roofMeshes);
     woods=buildRealWoods(area,T,data.woods,houses,roads);
     square=detailKardla(area,T);
     shops=detailShops(area,T,data.buildings);
+    posti=detailPosti(area,T,data.names,views,data.roads);
+    addMarinas(area,T,data,roads,isDeck,views,canStand);
     car=openingClone(myCar);
     area.add(car);
     delete data.names["Kärdla keskväljak"]; // bus stop with the same name
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
-    names=Object.entries({"Kärdla Keskväljak":[-10.7,-5.8],...data.names})
+    // Keep the villages searchable even when a short search picks the ferry.
+    const suggested={"Kärdla Keskväljak":[-10.7,-5.8]};
+    for(const name of ["Heltermaa sadam","Sõru sadam","Käina","Elamuskeskus Tuuletorn","Orjaku sadam","Kalana sadam"])
+      suggested[name]=data.names[name];
+    names=Object.entries({...suggested,...data.names})
       .map(([name,point])=>({name,point,key:plain(name)}));
     ready=true;
   }
@@ -65,8 +78,10 @@ const realIsland = (() => {
   }
   function filter(){
     const term=plain(query.trim());
+    const preferred=term==="heltermaa"||term==="soru"?term+" sadam":
+      term==="tuuletorn"?"elamuskeskus tuuletorn":term;
     rows=names.filter(r=>r.key.includes(term)).sort((a,b)=>
-      Number(b.key===term)-Number(a.key===term) || Number(b.key.startsWith(term))-Number(a.key.startsWith(term)));
+      Number(b.key===preferred)-Number(a.key===preferred) || Number(b.key.startsWith(term))-Number(a.key.startsWith(term)));
     const coords=term.match(/^(5[89]\.\d+)[, ]+\s*(2[23]\.\d+)$/);
     if(coords)rows.unshift({name:query,point:[(+coords[2]-22.74703)*57470,(58.9975-coords[1])*111400]});
     index=0;
@@ -78,10 +93,10 @@ const realIsland = (() => {
     if(!row)return;
     const [a,b]=row.point;
     beaconView=false;
-    const entrance={"Coop Hiiu Konsum":[11.1,-100,0],"Selver":[970.2,888.55,.337]}[row.name];
+    const entrance=views[row.name];
     if(entrance && canStand(entrance[0],entrance[1],1.2)){
-      [x,z,angle]=entrance;
-      speed=0;zoom=row.name==="Selver"?14:20;focus=row.name;driving=search=false;notice="";
+      [x,z,angle,zoom]=entrance;
+      speed=0;focus=row.name;driving=search=false;notice="";
       return;
     }
     // A named building's centre is usually inside a wall.
@@ -166,8 +181,9 @@ const realIsland = (() => {
       return;
     }
     if(!search)move(dt);
-    roads.update(x,z);houses.update(x,z);woods.update(x,z);
+    roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
     shops.update(x,z,dt);
+    posti.tick(x,z);
     if(Math.abs(x)<180 && Math.abs(z)<240)square(dt);
     const dx=Math.sin(angle), dz=-Math.cos(angle);
     if(!sun.shadow.map||Math.abs(x-sun.target.position.x)>18||Math.abs(z-sun.target.position.z)>18){

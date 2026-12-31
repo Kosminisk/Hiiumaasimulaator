@@ -58,13 +58,27 @@ def main():
             if g.geom_type != 'LineString' or p.get('kind') in ('rail', 'ferry'):
                 continue
             roads.append([p.get('kind_detail') or p.get('kind'), *line(g.simplify(.18).coords)])
+    marinas = []
     for layer in ('places', 'pois'):
         for _, p, g in features(layer):
             name = p.get('name:et') or p.get('name')
             if name and len(name) < 70:
                 pt = g.representative_point()
-                names.setdefault(name, [round(pt.x, 1), round(pt.y, 1)])
-    data = dict(buildings=buildings, roads=roads, names=names, water=polygons('water', .25),
+                point = [round(pt.x, 1), round(pt.y, 1)]
+                if p.get('kind') in ('harbour', 'marina'):
+                    names[name] = point  # Prefer the berth over the bus stop.
+                    if p.get('kind') == 'marina' and 'ehitamisel' not in name:
+                        marinas.append(name)
+                else:
+                    names.setdefault(name, point)
+    areas = defaultdict(list)
+    kinds = {'beach','grass','grassland','pitch','park','commercial','industrial',
+             'village_green','cemetery','farmland','meadow','scrub','sand','allotments'}
+    for _, props, geom in features('landuse'):
+        kind = props.get('kind')
+        if kind in kinds and geom.geom_type == 'Polygon':
+            areas[kind].append(rings(geom.simplify(.35)))
+    data = dict(areas=areas, marinas=marinas, buildings=buildings, roads=roads, names=names, water=polygons('water', .25),
                 land=polygons('land', .25), woods=polygons('forest', 2))
     print({k:len(v) for k,v in data.items()})
     payload = json.dumps(data, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()

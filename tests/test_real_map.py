@@ -67,6 +67,20 @@ with sync_playwright() as pw:
             page.screenshot(path=Path(os.environ["MAP_PHOTOS"]) / (photo + ".jpg"))
 
     draw("Kärdla Keskväljak", "keskvaljak")
+    assert page.evaluate("""() => {
+      const t=postiSlot*120+35;
+      return z3Route.parked && !!z3Route.clerk &&
+        postiWalkTime(t,postiSlot,true)===35 && postiWalkTime(t,postiSlot,false)===-1 &&
+        postiWalkTime(t+120,postiSlot,true)===-1 && postiWalkTime(t+71,postiSlot,true)===-1;
+    }""")
+    press("/")
+    page.keyboard.type("posti tn 1")
+    press("Enter")
+    page.evaluate("clock=postiSlot*120+35.5")
+    draw("Posti tn 1", "posti")
+    page.evaluate("clock+=120")
+    draw("Posti tn 1")
+    press("Home")
     press("g")
     draw("km/h")
     press("g")
@@ -81,6 +95,19 @@ with sync_playwright() as pw:
         if term == "selver":
             press("h")
             draw("251781723")
+    for term, expected in [("heltermaa", "Heltermaa sadam"), ("soru", "Sõru sadam"),
+                           ("kaina kirik", "Käina kirik"), ("tuuletorn", "Elamuskeskus Tuuletorn"),
+                           ("orjaku sadam", "Orjaku sadam"), ("kardla sadam", "Kärdla sadam"),
+                           ("kalana sadam", "Kalana sadam"), ("soru piletikassa", "Sõru piletikassa"),
+                           ("heltermaa piletikassa", "Heltermaa piletikassa")]:
+        press("/")
+        page.keyboard.type(term)
+        press("Enter")
+        draw("1:1   /   " + expected, term)
+        if term.endswith("piletikassa"):
+            press("g")
+            draw("km/h")
+            press("g")
     press("Home")
     draw("Kärdla Keskväljak")
     press("Escape")
