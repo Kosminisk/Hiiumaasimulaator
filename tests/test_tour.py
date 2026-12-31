@@ -633,6 +633,23 @@ def test_tour():
                 if((site=wildlife.crossing()))break
             }
             if(!site)throw Error('No wildlife crossings')
+            const oldVelocity=velocity
+            velocity=0
+            for(let run=0;run<20;run++){
+                wildlife.spawn(site)
+                let appeared=false
+                for(let i=0;i<140;i++){
+                    wildlife.tick(.05)
+                    for(const a of wildlife.animals)if(a.model.visible){
+                        appeared=true
+                        const p=a.model.position
+                        if(blocked(p.x,p.z))throw Error('Wildlife inside obstacle')
+                    }
+                    if(wildlife.animals.every(a=>a.wait===undefined))break
+                }
+                if(!appeared||wildlife.animals.some(a=>a.model.visible))throw Error('Unfinished crossing '+run)
+            }
+            velocity=oldVelocity
             wildlife.spawn(site)
             for(const a of wildlife.animals)a.wait=undefined
             const hit=(a,speed)=>{
@@ -660,6 +677,14 @@ def test_tour():
         assert ev('carDamage() === 25 && !workPanel && !aid.open && s.money === 0')
         ev('newGame()')
         ev("""() => {
+            community.escape()
+            community.escape()
+            if(s.feed[0].text===s.feed[1].text)throw Error('Repeated escape')
+            const countBefore=s.feed.length
+            damageCar(100,'Avarii')
+            damageCar(5,'Avarii')
+            if(s.feed.length!==countBefore+1||!s.feed[0].text.includes('puruks'))throw Error('Wreck post')
+            newGame()
             Object.assign(s,{chosen:0,garage:[0],scooter:true,foot:false,car:false,ride:false,islandSeconds:0})
             velocity=12
             keys={w:true,u:true}

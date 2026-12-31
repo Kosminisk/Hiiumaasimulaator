@@ -71,7 +71,7 @@ function phoneApps() {
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
     ["8", "Joonas · Aku", "bolt", "#3c9869"], ["9", "Rajad", "flag", "#c9573a"],
-    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb, ["h", "Postiring", "✉", "#227776"],
+    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb, ["h", "Postiring", "✉", "#227776"], ["u", "Küttepuud", "box", "#905526"],
   ];
 }
 function phoneFrame() {

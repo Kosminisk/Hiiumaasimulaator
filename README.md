@@ -89,6 +89,8 @@ Kärdla kasvas 19. sajandil kalevivabriku ümber. [Hiiumaa Muuseumi Pikk Maja](h
 
 **68 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Lood 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus ja tuleb „külm–soe“ vihje järgi üles otsida. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
 
+**Küttepuud.** Ava telefon (**P**) ja vajuta **U**. Võta pikap 880 MAA, vajuta metsas **E**, et puud peale laadida, ja peatu kahe maja väravas. Tasu on 120 €.
+
 **Postiring.** Ava telefon (**P**) ja vajuta **H**. Peatu autoga Palade küla viie postkasti juures. Esimesest peatusest alates on sul minut aega. Terve ringi eest saad 85 €.
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Kui Pitsu jääb takistuse taha, oota paar sekundit ja ta jõuab sulle järele. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, paranda Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb kassa ilma etappide vahelejätmiseta.
@@ -116,7 +118,9 @@ Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. K
 
 **Hiiu Konsumi ees Keskväljakul.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
 
-**Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
+**Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Loomad alustavad ületust väljaspool kaamera vaatevälja. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
+
+**Rattur Kõpu teel.** Kui näed tee ääres tühja rehviga jalgratturit, mine jalgsi tema juurde ja vajuta **E**, et rehv täis pumbata.
 
 **Kadunud lammas.** Kui näed tee ääres punase kaelarihmaga lammast, mine jalgsi tema juurde ja vajuta **E**, et karjasele helistada.
 
