@@ -21,10 +21,10 @@ const storyDrives = [
   {
     title: "Esimene ots",
     at: 0,
-    offer: "Joonas • Kool ootab jäätist. Võta mu BMW parklast!",
+    offer: "Joonas • Kool ootab jäätist. Võta mu auto parklast!",
     pay: 15,
     steps: [
-      { text: "Istu punasesse BMW-sse", take: "036 HIU", from: [773.6, 247.8], say: "Võti on päikesesirmi taga." },
+      { text: "Istu punasesse WMB-sse", take: "036 HIU", from: [773.6, 247.8], say: "Võti on päikesesirmi taga." },
       { text: "Vii jäätis Kärdla kooli", to: 1, car: true, stop: true, time: 60, say: "Mari • Ükski ei jõudnud sulada!" },
     ],
   },
@@ -63,10 +63,10 @@ const storyDrives = [
   {
     title: "Vale võti",
     at: 7,
-    offer: "Rein • Roheline BMW Selveri ees on minu. Võti jäi sisse…",
+    offer: "Rein • Roheline auto Selveri ees on minu. Võti jäi sisse…",
     pay: 90,
     steps: [
-      { text: "Võta roheline BMW Selveri parklast", take: "325 KRD", from: [767.5, 247.9], say: "See ei olnudki Reinu auto?!" },
+      { text: "Võta roheline WMB Selveri parklast", take: "325 KRD", from: [767.5, 247.9], say: "See ei olnudki Reinu auto?!" },
       { text: "Raputa politsei maha", stars: 2, lose: true, say: "Puhas. Nüüd sadamasse." },
       { text: "Vii auto Heltermaale", to: 7, car: true, stop: true, say: "Rein • Oi. Minu oma oli sinine." },
     ],

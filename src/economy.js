@@ -15,6 +15,7 @@ const economy = {
     wagon: { tank: 55, value: 700 }, omega: { price: 1200, tank: 75, value: 600 }, e36: { price: 2400, tank: 62, value: 800 },
     passat: { price: 3200, tank: 62, value: 900 }, z3: { tank: 51, value: 1200 }, e46: { price: 7500, tank: 63, value: 1300 },
     e60: { price: 12000, tank: 70, value: 1800 }, e92: { price: 28000, tank: 63, value: 2500 },
+    ponyche: { price: 52000, tank: 64, value: 3800 },
   },
 };
 
