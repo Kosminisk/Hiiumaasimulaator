@@ -259,11 +259,12 @@ function aidClick(px, py) {
 }
 // ---- Crashes ----
 let crashAt = -9;
-function crashCar(speed) {
+function crashCar(speed, towards = [ride.side, velocity]) {
   // speed: metres per second into the obstacle. Parking bumps are free and one crash counts once.
   jobImpact(speed);
   if (!s.car || speed < 7 || !carSpec() || clock - crashAt < 1.2) return;
   crashAt = clock;
+  struck = towards;
   vehicleSounds.crash(speed);
   const loss = Math.min(55, Math.round((speed - 5) ** 2 * 0.16));
   if (loss >= 10) return damageCar(loss, "Avarii");

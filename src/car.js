@@ -563,6 +563,7 @@ function updateCars(dt) {
     const shell = myCar.userData.shell;
     const lift = carHeight(dt);
     if (!myCar.userData.kit?.bike) suspendBody(shell, dt);
+    showDents();
     myCar.position.y += lift;
     const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : rampPitch(s.x, s.y, yaw);
     ride.pitch += (slope - ride.pitch) * Math.min(1, dt * 7);

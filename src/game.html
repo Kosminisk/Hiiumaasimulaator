@@ -1366,7 +1366,7 @@
             } else velocity = 0;
           } else velocity = 0;
           ride.side = ride.spin = 0;
-          crashCar(approach / dt);
+          crashCar(approach / dt, [dx * cos(yaw) + dy * sin(yaw), dx * sin(yaw) - dy * cos(yaw)]);
           if (bike && approach / dt > 7) return dropBike(approach / dt);
         }
       } else if (renderer && !s.car && !route.length && !inShop()) {

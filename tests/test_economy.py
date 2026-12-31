@@ -59,6 +59,27 @@ check = """() => {
     crashCar(14); const once = carDamage(); crashCar(14)
     if (once < 8 || once > 20 || carDamage() !== once) stop('Crash', once)
     clock += 5; s.damage = {}; crashCar(60); if (carDamage() !== 55) stop('Hard crash')
+    // A crash dents the body where it hit, never too deep, and a repair makes it whole again.
+    const dent = (right, forward) => {
+        s.damage = {}; showDents(); clock += 5; crashCar(20, [right, forward]); showDents()
+        const deep = [0, 0, 0, 0]
+        for (const m of myCar.userData.shell.children) {
+            if (!m.userData.whole || m.geometry === m.userData.whole) continue
+            const p = m.geometry.attributes.position, q = m.userData.whole.attributes.position
+            for (let i = 0; i < p.count; i++) {
+                const d = Math.hypot(p.getX(i) - q.getX(i), p.getZ(i) - q.getZ(i)), {L, W} = myCar.userData.size
+                if (!(d < .301)) stop('Dent too deep', d)
+                const side = Math.abs(q.getX(i)) / W > Math.abs(q.getZ(i)) / L ? (q.getX(i) > 0 ? 1 : 3) : (q.getZ(i) < 0 ? 0 : 2)
+                deep[side] = Math.max(deep[side], d)
+            }
+        }
+        return deep.indexOf(Math.max(...deep)) + (Math.max(...deep) > .05 ? '' : ' flat')
+    }
+    const dents = [dent(0, 1), dent(1, 0), dent(0, -1), dent(-1, 0)].join()
+    if (dents !== '0,1,2,3') stop('Dents front, right, back, left', dents)
+    s.damage = {}; showDents()
+    if (myCar.userData.shell.children.some((m) => m.userData.whole && m.geometry !== m.userData.whole)) stop('Repair leaves dents')
+    s.damage = {[plate()]: 55}
     // Towing costs a fee, moves the car to the garage and keeps the fuel usable.
     setFuel(0); s.money = 1000; openAid(); aidKey('2')
     if (!inGarageBay() || s.money !== 850 || fuelLeft() !== 5 || blocked(s.x, s.y)) stop('Tow')
