@@ -176,8 +176,12 @@ function twoWheeler(colour, plate, kind, k) {
     compact(gear);
     return { steer: rear ? null : steer, wheel };
   });
+  // Pivot body and axles together while the contact shadow stays on the road.
+  const frame = new T.Group();
+  frame.add(...bike.children);
+  bike.add(frame);
   contact(bike, 0.75, 2.1, 0.7);
-  bike.userData = { wheels, shell };
+  bike.userData = { wheels, shell, frame };
   return bike;
 }
 
@@ -204,14 +208,15 @@ function reachFor(root, joint, a, b, bend, target) {
 function seatHero(kit) {
   // Hips on the seat, feet on pedals, pegs or stirrups, hands on the bars or reins.
   const bounce = kit === saddles.horse ? Math.abs(sin(spin)) * Math.min(1, Math.abs(velocity) / 8) * 0.07 : 0;
-  const lean = kit.lean, [sy, sz] = kit.seat, c = cos(lean), n = sin(lean);
+  const lift = kit.bike || kit === saddles.shopScooter ? wheelie.angle : 0;
+  const lean = kit.lean + lift * .55, [sy, sz] = kit.seat, c = cos(lean), n = sin(lean);
   hero.rotation.x = -lean;
   hero.position.set(0, sy + bounce - 0.94 * c, sz + 0.94 * n);
   const own = ([x, y, z]) => {
     const u = y - hero.position.y, v = z - hero.position.z;
     return [x, u * c - v * n, u * n + v * c];
   };
-  heroHead.rotation.x = lean * 0.85;
+  heroHead.rotation.x = lean * 0.85 - lift * .8;
   for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
     const foot = kit === saddles.cycle ? [0.12, 0.56 + cos(spin) * f * 0.19, sin(spin) * f * 0.19] : [kit.feet[0], kit.feet[1] + 0.07, kit.feet[2]];
     reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, own([f * foot[0], foot[1], foot[2]]));

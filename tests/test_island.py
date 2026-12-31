@@ -43,6 +43,15 @@ check = """() => {
         if (!near([b[0] - a[0], b[1] - a[1]], [9, -7])) stop('Place stretched', x, z)
     }
     const dry = (name, x, z) => { if (!dryGround(x, z)) stop(name, 'is in the sea') }
+    const shop = townPins.find(([name]) => name === 'Hiiu Konsum').slice(1,3)
+    if (!(shop[1] < squareStop[1] && squareStop[0] < places[1][0] && places[1][1] < places[0][1])) stop('Kärdla layout')
+    for (const [name,x,z] of [...townPins, ['Keskväljak',...squareStop], ['Samaaria',...clothingStop], ...islandPins.map(p=>[p.name,...p.at])]) {
+        dry(name,x,z)
+        if (blocked(x,z)) stop('Blocked entrance',name)
+    }
+    for (const b of beggars) {
+        if (!near([b.x,b.z],shop,5) || blocked(b.x,b.z)) stop('Away from Hiiu Konsum',b.name)
+    }
     for (const [x, z, name] of places) dry(name, x, z)
     for (const [name, x, z] of villages) dry(name, x, z)
     for (const one of [...landmarks, ...sights, ...stations]) dry(one.name, ...one.at)

@@ -377,6 +377,7 @@ function makeHeights() {
         smooth(8, 20, r) *
         smooth(4, 14, c);
       heights[n] = Math.max(h, 0) + (h - Math.max(h, 0)) * smooth(roadBed, 11, r);
+      if (x>=654 && x<=686 && z>=-25 && z<=8) heights[n]=0;
       heights[n] *= smooth(1, 14, Math.hypot(Math.max(0, Math.abs(x - runway[0]) - runway[2]), Math.max(0, Math.abs(z - runway[1]) - runway[3])));
       forest[n] =
         smooth(0.47, 0.56, fbm(x / 74 + 40, z / 74 + 11, 4)) *

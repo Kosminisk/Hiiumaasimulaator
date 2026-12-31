@@ -258,6 +258,7 @@ function animatePlayer(dt) {
   } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -(heroControlsLocked() ? heroFall.turn : heroYaw(dt)), 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
+  poseWheelie(kit, dt);
   animateHero(dt);
   poseHeroFall(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
@@ -658,11 +659,13 @@ function setupWorld() {
   makeSurfaces();
   town();
   setupSquare();
+  makeKardla();
   makeStations();
   makeCars();
   setupSigns();
   pickSights();
   makeByways();
+  makeIslandPins();
   makeTerrain();
   makeRoads();
   makeTrees();

@@ -27,7 +27,7 @@ const takeOff = [829, 1059]; // Open ground without forest along the runway.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
 const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
-const flatSpots = [...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
+const flatSpots = [[660,110,66], [660,40,45], [615,182,32],...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
 const pavements = [[...runway], [...jailhouse, 21.5, 16.5]];
 
 function roomFor(x, z, w, d, gap = 3) {

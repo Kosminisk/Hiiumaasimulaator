@@ -571,7 +571,16 @@
       fn();
       ctx.restore();
     }
+    // The local shore replaces the old straight cut through town. Leave the
+    // rest of the coast in the same grid as earlier saves.
     const coast = widePath([...mapCoast, mapCoast[0]]).slice(0, -1);
+    const eastBay = coast.findIndex(p => p.map[0]===785 && p.map[1]===228);
+    const westBay = coast.findIndex(p => p.map[0]===692 && p.map[1]===156);
+    coast.splice(eastBay+1,westBay-eastBay-1,
+      [820,182],[800,154],[780,119],[754,74],[738,51],[725,32],[710,24],
+      [696,19],[687,3],[686,-20],[682,-20],[682,-1],[661,-1],[661,-25],
+      [654,-25],[654,4],[637,16],[618,17],[595,10]);
+    /* KARDLA */
     const land = new Path2D(), sheetLand = new Path2D();
     for (let p of mapCoast) sheetLand.lineTo(...p);
     sheetLand.closePath();
@@ -593,7 +602,7 @@
     const places = [
       // In map units, like the roads.
       [754, 258, "Selver", "Joonas Teller", "Selveri töötaja"],
-      [698, 238, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"],
+      townPoint(666, 146, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"),
       [570, 300, "Pompsud", "Pompsud", "Sass ja Volli"],
       [775, 553, "Käina tall", "Tallimees Aadu", "Käina"],
       [210, 391, "Kõpu", "Majakavaht", "Kõpu tuletorn"],
@@ -665,7 +674,9 @@
       [[749, 427], [812, 411], [893, 394]], // Prison
       [[745, 563.5], [745, 590], [749, 613], [764, 621], [779, 637], [802, 645], [830, 626], [850, 612], [866, 594], [873, 580], [866, 556], [866, 518.7]], // Kassari
     ];
+    // Keep the original crystal IDs. The new streets join the same traffic and GPS network.
     const roads = mapRoads.map((road) => widePath(road, true));
+    for (const [, ...path] of townStreets) roads.push(widePath(path,true,true));
     // Causeways carry the Kassari road over shallow water, 7 units to each side.
     const dams = new Path2D();
     for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]])

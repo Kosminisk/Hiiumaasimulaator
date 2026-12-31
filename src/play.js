@@ -53,6 +53,9 @@ function animateHero(dt) {
   else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
   if (kit || !hero.visible || !s.foot || craft || crouchAmount >= 0.001) gait.active = false;
   if (kit || !hero.visible || !s.foot || craft) {
+    // A horn heard from the driver's seat must not make us duck on dismount.
+    gait.heard = honkAt;
+    gait.flinch = 0;
     gait.yaw = null;
     gait.turn = 0;
   }
@@ -516,6 +519,7 @@ function giverSpot() {
   // Where the next story mission starts: on the grass opposite the building.
   const next = storyDrives[s.story];
   if (!next) return null;
+  if (Array.isArray(next.at)) return next.at;
   const [x, z] = places[next.at];
   return (giverSpots[next.at] ??= clearSpot(x - 6, z + 5, 4.8, 1.2));
 }

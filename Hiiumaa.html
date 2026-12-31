@@ -274,7 +274,7 @@ const MAP = {
   x: mapHeart[0] * (1 - WORLD_SCALE), z: mapHeart[1] * (1 - WORLD_SCALE),
   w: 1100 * WORLD_SCALE, h: 890 * WORLD_SCALE,
 };
-const { worldAt, widen, widePath, mapDistance } = (() => {
+const { worldAt, widen, widePath, mapDistance, townPoint } = (() => {
   const K = WORLD_SCALE;
   // Circles that keep their size: x, z, radius. Close ones move together.
   const circles = [
@@ -333,13 +333,13 @@ const { worldAt, widen, widePath, mapDistance } = (() => {
     return old < 1 ? 1 : Math.max(1, Math.min(2 * K, Math.hypot(a[0] - b[0], a[1] - b[1]) / old));
   }
   // A line in map units as a line in the game. `round` cuts the corners of a road.
-  function widePath(points, round = false) {
+  function widePath(points, round = false, local = false) {
     let line = points;
     if (round) {
       // Round the corners a little so the asphalt has no sharp kinks.
       line = [points[0]];
       for (let i = 1; i < points.length - 1; i++) {
-        const [x, z] = points[i], most = inPlace(x, z) ? 9 : 5;
+        const [x, z] = points[i], most = local ? 5 : inPlace(x, z) ? 9 : 5;
         const cut = ([a, b]) => {
           const L = Math.hypot(a - x, b - z), t = Math.min(most, L * 0.35) / L;
           return [x + (a - x) * t, z + (b - z) * t];
@@ -352,6 +352,7 @@ const { worldAt, widen, widePath, mapDistance } = (() => {
       }
       line.push(points.at(-1));
     }
+    if (local) return line;
     const put = (p) => Object.assign(worldAt(...p), { map: p }), out = [put(line[0])];
     // Add points only where the island stretches unevenly.
     const split = (p, q, a, b, depth) => {
@@ -370,7 +371,14 @@ const { worldAt, widen, widePath, mapDistance } = (() => {
     for (let i = 1; i < line.length; i++) split(line[i - 1], line[i], out.at(-1), put(line[i]), 0);
     return out;
   }
-  return { worldAt, widen, widePath, mapDistance };
+  // Within Kärdla the street survey uses its own metre grid. Register it so
+  // shared mission pins are not projected a second time by widenStories().
+  function townPoint(x,z,...rest) {
+    const p = [x,z,...rest];
+    source.set(p, [736+(x-736)/K,248+(z-248)/K]);
+    return p;
+  }
+  return { worldAt, widen, widePath, mapDistance, townPoint };
 })();
 // Older saves hold positions in map units.
 function widerSave(game) {
@@ -918,7 +926,118 @@ function widerSave(game) {
       fn();
       ctx.restore();
     }
+    // The local shore replaces the old straight cut through town. Leave the
+    // rest of the coast in the same grid as earlier saves.
     const coast = widePath([...mapCoast, mapCoast[0]]).slice(0, -1);
+    const eastBay = coast.findIndex(p => p.map[0]===785 && p.map[1]===228);
+    const westBay = coast.findIndex(p => p.map[0]===692 && p.map[1]===156);
+    coast.splice(eastBay+1,westBay-eastBay-1,
+      [820,182],[800,154],[780,119],[754,74],[738,51],[725,32],[710,24],
+      [696,19],[687,3],[686,-20],[682,-20],[682,-1],[661,-1],[661,-25],
+      [654,-25],[654,4],[637,16],[618,17],[595,10]);
+    // Kärdla is drawn at a larger local scale than the open countryside.
+// Approximate anchors, street alignments and data licences in docs/kaart.md.
+// The bus corridor is simplified from GTFS. Side streets connect playable yards.
+const townStreets = [
+  ["Heltermaa mnt", [698,238],[675,218],[642,193],[631,189]],
+  ["Käina mnt", [679,247.7],[651,231],[640,219],[631,189]],
+  ["Kõrgessaare mnt", [631,189],[616,187],[596,192],[544,195],[523,188],[493,184],[465,200],[450,232],[468,272],[483,303]],
+  ["Keskväljak", [631,189],[628,172],[604,152],[604,129],[628,113],[638,96]],
+  ["Uus", [604,152],[648,154],[659,146],[690,146],[714,149]],
+  ["Sadama", [638,96],[643,83],[646,68],[647,41],[662,33],[674,9]],
+  ["Vabaduse", [628,113],[640,120],[688,120],[714,112]],
+  ["Posti", [616,187],[595,161],[580,132],[588,112],[628,113]],
+  ["Vabrikuväljak", [588,112],[603,96],[606,64],[616,38],[647,41]],
+  ["Ranna", [616,38],[645,32],[662,33],[684,42],[711,47]],
+  ["Hausma tee", [711,47],[716,75],[714,112],[714,149],[727,194],[757,220]],
+  ["Aia", [690,146],[687,174],[675,218]],
+  ["Põllu", [628,172],[650,178],[687,174],[720,171]],
+  ["Valli", [646,68],[680,54],[711,47]],
+  ["Pikk", [603,96],[638,96],[653,80],[690,80],[716,75]],
+  ["Tiigi", [580,132],[555,149],[544,195]],
+  ["Linnu", [690,80],[688,120],[690,146]],
+  ["Allika", [555,149],[525,141],[505,168],[493,184]],
+  ["Veski", [588,112],[553,108],[525,141]],
+];
+const townPins = [
+  ["Kärdla sadam",674,9,"Transport","Sadama tänava lõpus on jahisadam ja kaks muuli."],
+  ["Kärdla bussijaam",628,94,"Transport","Siit lähevad bussid üle saare."],
+  ["Pikk maja",630,60,"Vaatamist","Hiiumaa muuseum endise kalevivabriku direktorite elamus."],
+  ["Kärdla kirik",672,78,"Vaatamist","Püha Ristija Johannese kirik linnapargi servas."],
+  ["Kärdla laululava",663,109,"Vaatamist","Lauluväljak linnapargis."],
+  ["Kärdla linnapark",670,95,"Loodus","Jalgsi laululava ja kiriku vahelt läbi pargi."],
+  ["Kärdla kultuurikeskus",618,143,"Vaatamist","Raamatukogu ja kultuurikeskus Keskväljaku kõrval."],
+  ["Kärdla turg",641,162,"Poed","Kohalikud köögiviljad ja marjad."],
+  ["Rannapaargu",618,30,"Vaatamist","Mereäärne söögikoht ja rand."],
+  ["Hausma rand",702,34,"Loodus","Ujumiskoht sadamast ida pool."],
+  ["Kärdla jalgpalliväljak",706,207,"Vaatamist","Kunstmuruväljak Heltermaa maantee lähedal."],
+  ["Hiiu Konsum",634,132,"Poed","Vello, Kalju ja Uudo ootavad poe ees."],
+];
+function makeKardla() {
+  makeKardlaHouses();
+  makeKardlaPort();
+  hall(618,24,12,6,3.2,0xdfb57b,"planks",0x63544a,"metal");
+  board(618,2.76,27.15,6,.68,lettering("RANNAPAARGU","#38484d","#fff9da"));
+  // Produce stalls, with striped canvas and shallow crates.
+  pavements.push([641,163,10,5]);
+  block(0xb2a693,641,.015,163,20,.05,10);
+  for (const [x,tone] of [[635,0xa93429],[641,0x236453],[647,0xb57926]]) {
+    obstacles.push([x,165,2.1,1.1]);
+    for (const f of [-1,1]) for (const k of [-1,1]) block(0x794729,x+1.85*f,1.2,165+k*.86,.09,2.4,.09);
+    for (let i=-5;i<=5;i++) {
+      const col=i%2?tone:0xfff1da;
+      block(col,x+i*.4,2.44,165,.4,.12,2.6);
+      block(col,x+i*.4,2.3,163.7,.4,.28,.05);
+    }
+    block(0xab7346,x,.43,164.5,4,.86,.86);
+    for (let i=0;i<4;i++) {
+      const a=x-1.47+.98*i;
+      block(0xe4b481,a,.92,164.5,.9,.13,.74);
+      for (let j=0;j<12;j++) fixed(round,[0xc43827,0xd78b28,0x659443,0x603048][i],a+(j%4-1.5)*.2,1.04,164.3+Math.floor(j/4)*.2,.105,.1,.11);
+    }
+  }
+  // Football pitch with cut stripes, halfway circle and open goal mouths.
+  pavements.push([706,195,11,15]);
+  for(let n=-4;n<=4;n++) block(n%2?0x468d50:0x52985b,706,.035,195+n*3,19,.07,3);
+  const chalk=0xf5f1d8;
+  block(chalk,706,.078,195,18,.024,.1);
+  fixed(new T.RingGeometry(2.87,3,36).rotateX(-pi/2),chalk,706,.091,195,1,1,1);
+  for(const f of [-1,1]) {
+    block(chalk,706+f*9,.078,195,.1,.024,26);
+    block(chalk,706,.078,195+f*13,18,.024,.1);
+    block(chalk,706,1.9,195+f*13,5,.11,.11);
+    for(const k of [-1,1]) block(chalk,706+k*2.45,.95,195+f*13,.11,1.9,.11);
+  }
+  // Low wooden houses in the residential blocks, with fenced front gardens.
+  let n=0;
+  for (const z of [62,82,103,127,148,169,184,210,226]) for (let x=504;x<751;x+=14) {
+    if (x>596 && z<170 && x<697 || x>621 && z>200 || x>682 && z>168 ||
+        Math.abs(ground(x,z))>.04 || offRoad(x,z)>22 || !roomFor(x,z,5,4,3)) continue;
+    const wall=[0xdcb875,0xe3ded1,0x95b5ae,0xad5944,0xb9c59e][n%5];
+    hall(x,z,8.2,5.6,3.1,wall,"planks",n%3?0x783732:0x434d52,"metal");
+    block(0x874936,x+2,4.52,z,.58,1.7,.54);
+    for (const f of [-1,1]) {
+      block(0x9c835c,x+f*3.1,.5,z+4,3.7,.1,.12);
+      for(let j=0;j<14;j++) block(0xc9b184,x+f*(1.4+j*.25),.42,z+4,.18,.84,.075);
+    }
+    n++;
+  }
+  // Painted zebra crossings and street plates face approaching traffic.
+  for(const [x,z,turn] of [[660,146,0],[616,140,1],[638,85,1],[632,154,0]]) {
+    for(let i=-3;i<=3;i++) block(chalk,x+(turn?i*.8:0),.198,z+(turn?0:i*.8),turn?.4:2.6,.01,turn?2.6:.4);
+  }
+  for(const [name,[x,z],[a,b]] of townStreets) {
+    const dir=Math.atan2(a-x,b-z);
+    for(const side of [1,-1]) {
+      const u=x+6*sin(dir)+side*4.35*cos(dir), v=z+6*cos(dir)-side*4.35*sin(dir);
+      if (offRoad(u,v)<3.75 || blocked(u,v)) continue;
+      fixed(trunk,0x52636c,u,1.25,v,.045,2.5,.045);
+      board(u,2.35,v,2.2,.45,lettering(name.toUpperCase(),"#155580","#ffffff"),.22,dir+pi);
+      break;
+    }
+  }
+}
+
     const land = new Path2D(), sheetLand = new Path2D();
     for (let p of mapCoast) sheetLand.lineTo(...p);
     sheetLand.closePath();
@@ -940,7 +1059,7 @@ function widerSave(game) {
     const places = [
       // In map units, like the roads.
       [754, 258, "Selver", "Joonas Teller", "Selveri töötaja"],
-      [698, 238, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"],
+      townPoint(666, 146, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"),
       [570, 300, "Pompsud", "Pompsud", "Sass ja Volli"],
       [775, 553, "Käina tall", "Tallimees Aadu", "Käina"],
       [210, 391, "Kõpu", "Majakavaht", "Kõpu tuletorn"],
@@ -1012,7 +1131,9 @@ function widerSave(game) {
       [[749, 427], [812, 411], [893, 394]], // Prison
       [[745, 563.5], [745, 590], [749, 613], [764, 621], [779, 637], [802, 645], [830, 626], [850, 612], [866, 594], [873, 580], [866, 556], [866, 518.7]], // Kassari
     ];
+    // Keep the original crystal IDs. The new streets join the same traffic and GPS network.
     const roads = mapRoads.map((road) => widePath(road, true));
+    for (const [, ...path] of townStreets) roads.push(widePath(path,true,true));
     // Causeways carry the Kassari road over shallow water, 7 units to each side.
     const dams = new Path2D();
     for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]])
@@ -2717,6 +2838,7 @@ function animatePlayer(dt) {
   } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -(heroControlsLocked() ? heroFall.turn : heroYaw(dt)), 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
+  poseWheelie(kit, dt);
   animateHero(dt);
   poseHeroFall(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
@@ -3117,11 +3239,13 @@ function setupWorld() {
   makeSurfaces();
   town();
   setupSquare();
+  makeKardla();
   makeStations();
   makeCars();
   setupSigns();
   pickSights();
   makeByways();
+  makeIslandPins();
   makeTerrain();
   makeRoads();
   makeTrees();
@@ -3434,7 +3558,8 @@ function positionEyes(dt) {
   const slope = car ? myCar.rotation.x : Math.atan2(
     ground(s.x+3*sin(h),s.y-3*cos(h))-ground(s.x,s.y),3
   );
-  const pitch = (car ? -.077 : s.foot ? -.115 : -.24) + eyeLook.pitch + T.MathUtils.clamp(slope,-.36,.36);
+  // The lens follows the raised rider; keep the road above the handlebars visible.
+  const pitch = (car ? -.077 : s.foot ? -.115 : -.24 + wheelie.angle * .27) + eyeLook.pitch + T.MathUtils.clamp(slope,-.36,.36);
   camera.rotation.set(pitch, -h, 0, "YXZ");
 }
 
@@ -4400,6 +4525,7 @@ function makeHeights() {
         smooth(8, 20, r) *
         smooth(4, 14, c);
       heights[n] = Math.max(h, 0) + (h - Math.max(h, 0)) * smooth(roadBed, 11, r);
+      if (x>=654 && x<=686 && z>=-25 && z<=8) heights[n]=0;
       heights[n] *= smooth(1, 14, Math.hypot(Math.max(0, Math.abs(x - runway[0]) - runway[2]), Math.max(0, Math.abs(z - runway[1]) - runway[3])));
       forest[n] =
         smooth(0.47, 0.56, fbm(x / 74 + 40, z / 74 + 11, 4)) *
@@ -7193,7 +7319,7 @@ function makeShore() {
   reef(c + 33, d - 48, 0.27, 0.95, 0.86, 0.56);
 }
 
-// Buildings, townspeople and the men outside Selver who ask for change.
+// Buildings, townspeople and the men outside Hiiu Konsum who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
 // Driveways by 40 m squares, because the terrain asks about every spot of the island.
 const drives = new Map(), driveKey = (x, z) => Math.floor(x / 40) + ":" + Math.floor(z / 40);
@@ -7545,7 +7671,7 @@ function town() {
         let a = homeX + j * (14 + n * 9),
           d = b + 1 + rnd() * 3;
         if (
-          (a > 724 && a < 762 && d > 223 && d < 246) ||
+          i === 1 ||
           !inside(a, d) ||
           sample(shoreGap, a, d) < 9 ||
           offRoad(a, d) < 8 ||
@@ -7718,22 +7844,22 @@ function local(x, z, coat, i) {
   person(x, z, { coat, ...(looks[i] || { hair: 0x6b3a22, beard: 0x6b3a22 }) });
 }
 
-// ---- Men asking for change outside Selver ----
+// ---- Men asking for change outside Hiiu Konsum ----
 const beggars = [
   {
-    x: 762.6, z: 253.4, name: "Vello",
+    x: 630, z: 133, name: "Vello",
     // Sits on his bench until somebody comes by. The seat is given from x and z.
     rest: { loop: "sit", down: "sitDown", up: "standUp", face: 0, seat: [0.4, -0.94] },
     look: { coat: 0x4d4a35, legs: 0x3a3630, hair: 0x7c7263, beard: 0x8d8475, cap: 0x3b2f2b, tone: 0xbd7d62, worn: true, bottle: true },
     ask: ["Kuule, sul paar senti ei oleks?", "Bussiraha on puudu… aus sõna!", "Üks euro, sõber. Ainult üks."],
   },
   {
-    x: 765.2, z: 254.2, name: "Kalju",
+    x: 633, z: 134, name: "Kalju",
     look: { coat: 0x33475a, legs: 0x4a4335, hair: 0x4a3b2e, beard: 0x5b4636, tone: 0xc08568, worn: true, bottle: true },
     ask: ["Tere-tere! Leiba tahaks osta.", "Leib… noh, vedel leib.", "Ega sul eurot üle ei ole?"],
   },
   {
-    x: 767.4, z: 256.4, name: "Uudo",
+    x: 635.5, z: 133.6, name: "Uudo",
     rest: { loop: "sleep", down: "lieDown", up: "getUpBack", face: 2.6, seat: [0, 0] },
     look: { coat: 0x6a3a32, legs: 0x2f3133, hair: 0x9b9487, cap: 0x55603f, tone: 0xc48a6c, worn: true, bottle: true },
     ask: ["Noormees, anna taara jaoks raha!", "Praam läks ära, raha ka läks…", "Ma maksan esmaspäeval tagasi!"],
@@ -7752,7 +7878,7 @@ const hushTime = 30 * 60e3;
 const hushed = () => s.hush > Date.now() && s.hush <= Date.now() + hushTime;
 function nearBeggar() {
   if (!renderer || mapOpen || race || s.car || hushed()) return null;
-  return beggars.find((b) => b.body && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
+  return beggars.find((b) => b.body && !b.body.off && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
 }
 function giveCoin(b) {
   route = [];
@@ -7832,7 +7958,7 @@ const admireCar = (() => {
       speaker = 0;
       lines = praise.map(group => Math.floor(Math.random()*group.length));
     }
-    const distance = dist(765,255);
+    const distance = dist(beggars[1].x,beggars[1].z);
     if (distance > 24) visit = null;
     if (!s.car || s.tune !== 4 || myCar.userData.kit?.bike || carDamage() === 100 || race || intro || s.jail) return false;
     if (!visit && distance < 16 && clock >= ready && bubble?.d !== 0) {
@@ -7993,7 +8119,7 @@ const takeOff = [829, 1059]; // Open ground without forest along the runway.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
 const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
-const flatSpots = [...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
+const flatSpots = [[660,110,66], [660,40,45], [615,182,32],...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
 const pavements = [[...runway], [...jailhouse, 21.5, 16.5]];
 
 function roomFor(x, z, w, d, gap = 3) {
@@ -8545,16 +8671,173 @@ function makeYards() {
   obstacles.push(...homesteads.flatMap((one) => one.fence || []));
 }
 
+// Keskväljak street furniture in world metres. The new paving is at y=.033.
+function makeSquareArt() {
+  const fixtures = new T.Group();
+  scene.add(fixtures);
+  const teal = 0x176364, cream = 0xfff1d8, steel = 0x263e48, bronze = 0xba8649;
+  const gold = 0xf0af32, red = 0xcf512f, granite = 0xbfb8ab, glass = 0x75b9cb;
+  const box = (...args) => model(fixtures, cube, ...args);
+  const drum = new T.CylinderGeometry(1,1,1,40);
+  const disk = (col,x,h,z,r,depth) => model(fixtures,drum,col,x,h,z,r,depth,r);
+  const tube = (points,r,col) => {
+    const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)));
+    model(fixtures,new T.TubeGeometry(curve,points.length*2,r,6),col,0,0,0);
+  };
+
+  // A timber kiosk with a serving hatch, postcards and a map of the island.
+  const k = 630.6;
+  obstacles.push([k,141.12,1.43,1.14]);
+  box(teal,k,1.3,141,2.77,2.53,1.96);
+  box(steel,k,.14,141,2.8,.21,2);
+  for (let i=-9;i<=9;i++) box(bronze,k+i*.14,.65,142,.104,.82,.055);
+  for (const f of [-1,1]) {
+    box(cream,k+f*1.35,1.3,142,.087,2.53,.1);
+    for(let i=0;i<13;i++) box(bronze,k+f*1.39,1.29,140.13+i*.143,.047,2.19,.084);
+  }
+  box(steel,k-.38,1.57,142.02,1.74,1.16,.09);
+  box(glass,k-.38,1.79,142.085,1.54,.59,.049);
+  for (const f of [-1,0,1]) box(teal,k-.38+f*.42,1.8,142.12,.04,.62,.06);
+  box(cream,k-.38,1.07,142.14,1.89,.092,.35);
+  for (let i=0;i<5;i++) {
+    const x=k-1.08+i*.235;
+    box(cream,x,1.226,142.15,.202,.225,.019);
+    box([red,teal,gold][i%3],x,1.24,142.163,.169,.16,.012);
+  }
+  board(k+.88,1.59,142.055,.76,1.14,(g,w,h)=>{
+    g.fillStyle="#fff0ce"; g.fillRect(0,0,w,h);
+    g.fillStyle="#20464d"; g.textAlign="center"; g.font="bold 162px Georgia";
+    g.fillText("HIIUMAA",w/2,255,w*.9);
+    g.fillStyle="#9fccc8"; g.fillRect(36,336,w-72,843);
+    g.save(); g.translate(45,392); g.scale(.85,.85);
+    g.fillStyle="#397861"; g.fill(sheetLand);
+    for (const i of [0,4,5,6,7]) {
+      const [x,z]=onSheet(places[i]);
+      g.fillStyle=i===0?"#cc4e2f":"#ffdc80";
+      g.beginPath(); g.arc(x,z,17,0,2*pi); g.fill();
+    }
+    g.restore();
+    g.fillStyle="#19454c"; g.font="bold 92px Arial";
+    g.fillText("OLED SIIN • KÄRDLA",w/2,h-146,w*.87);
+  },.16);
+  box(steel,k,2.59,141,3.04,.14,2.27);
+  box(bronze,k,2.684,141,3.08,.054,2.31);
+  board(k,2.355,142.06,2.41,.335,lettering("TURISMIINFO","#145655"),.32);
+  for(let i=-5;i<=5;i++){
+    const col=i%2 ? cream : teal;
+    box(col,k+i*.26,2.18,142.23,.26,.055,.59).rotation.x=.20;
+    box(col,k+i*.26,2.062,142.512,.26,.119,.052);
+  }
+  disk(steel,k,2.92,141,.047,.55);
+  disk(teal,k,3.17,141,.39,.111).rotation.x=pi/2;
+  for(const f of [-1,1]) {
+    box(cream,k,3.09,141+f*.06,.097,.275,.035);
+    disk(cream,k,3.33,141+f*.06,.062,.032).rotation.x=pi/2;
+  }
+
+  // Free-standing drinking fountain with a brass spout and drain.
+  const tap=632.4;
+  obstacles.push([tap,141.36,.24,.31]);
+  disk(steel,tap,.064,141.3,.24,.062);
+  disk(teal,tap,.515,141.3,.118,.91);
+  disk(steel,tap,.873,141.42,.206,.078);
+  disk(granite,tap,.918,141.42,.186,.018);
+  disk(steel,tap,.929,141.51,.045,.009);
+  tube([[tap,.94,141.24],[tap,1.16,141.24],[tap,1.205,141.36],[tap,1.14,141.467]],.027,bronze);
+  disk(glass,tap,1.03,141.465,.007,.21);
+
+  // The six nozzles point into the pool. A ballistic curve carries the spray
+  // from each rim nozzle to a spreading ring on the water.
+  const x=634.6, z=141.7;
+  obstacles.push([x,z,1.23,1.23]);
+  disk(steel,x,.115,z,1.25,.16);
+  disk(granite,x,.238,z,1.21,.17);
+  disk(0x298da4,x,.322,z,1.045,.014);
+  model(fixtures,new T.TorusGeometry(1.13,.098,8,48),granite,x,.331,z).rotation.x=pi/2;
+  disk(bronze,x,.378,z,.128,.097);
+  const stream=new T.MeshStandardMaterial({color:0x9fe5ee,roughness:.16,transparent:true,opacity:.61});
+  const jets=[];
+  for(let i=0;i<6;i++) {
+    const a=pi*i/3, u=cos(a), v=sin(a);
+    const along = t=>[x+(.93-.65*t)*u,.33+.064*(1-t)+2.16*t*(1-t),z+(.93-.65*t)*v];
+    disk(bronze,x+.93*u,.366,z+.93*v,.055,.08);
+    tube(Array.from({length:10},(_,k)=>along(k/9)),.013,stream);
+    jets.push({u,v});
+  }
+
+  // A fish-shaped spring rocker on rubber tiles beside the southern approach.
+  const px=635, pz=148;
+  obstacles.push([px,pz,.83,.47]);
+  for(let i=-1;i<=1;i++) for(const j of [-.5,.5])
+    box((j>0)!==!!i ? teal : 0x317980,px+i,.056,pz+j,.991,.046,.99);
+  disk(steel,px,.113,pz,.22,.07);
+  tube(Array.from({length:55},(_,i)=>[px+.123*cos(i*pi/6),.155+i*.008,pz+.123*sin(i*pi/6)]),.031,red);
+  const shape=new T.Shape();
+  shape.moveTo(-.77,.41);
+  shape.lineTo(-.54,.74); shape.lineTo(-.77,1.05); shape.lineTo(-.29,.89);
+  shape.bezierCurveTo(.12,1.02,.37,1.18,.68,.94);
+  shape.bezierCurveTo(1.05,.59,.31,.43,-.29,.58);
+  shape.closePath();
+  const fish=new T.ExtrudeGeometry(shape,{depth:.052,bevelSize:.014,bevelThickness:.014,bevelSegments:2});
+  for(const f of [-1,1]) {
+    const face=pz+f*.213;
+    model(fixtures,fish,gold,px,0,pz+f*.17-.026);
+    disk(cream,px+.508,.888,face,.093,.028).rotation.x=pi/2;
+    disk(steel,px+.518,.89,face+f*.02,.047,.019).rotation.x=pi/2;
+    for(let i=0;i<3;i++) box(red,px-.17+i*.17,.749,face,.053,.29,.02).rotation.z=.22;
+  }
+  box(red,px-.09,.67,pz,.55,.079,.32);
+  for(const h of [.46,1.075])
+    rod(fixtures,steel,[px+.366,h,pz-.39],[px+.366,h,pz+.39],.035);
+  box(red,px+.366,.769,pz,.094,.646,.077);
+  compact(fixtures);
+
+  const foam = new T.MeshBasicMaterial({color:0xe6fcff});
+  const drops = new T.InstancedMesh(new T.IcosahedronGeometry(1,0),foam,6*7+16);
+  const rings = new T.InstancedMesh(new T.RingGeometry(.9,1,24).rotateX(-pi/2),foam,6);
+  scene.add(drops,rings);
+  const pose = new T.Object3D();
+  let elapsed=0;
+  function tick(dt) {
+    elapsed+=dt;
+    let n=0;
+    for(let i=0;i<jets.length;i++){
+      const {u,v}=jets[i];
+      for(let j=0;j<7;j++){
+        const t=(elapsed*1.48+i*.13+j/7)%1, r=.93-.65*t;
+        pose.position.set(x+r*u,.33+.064*(1-t)+2.16*t*(1-t),z+r*v);
+        pose.scale.setScalar(.022);
+        pose.updateMatrix();
+        drops.setMatrixAt(n++,pose.matrix);
+      }
+      pose.position.set(x+.28*u,.335,z+.28*v);
+      pose.scale.setScalar(.042+.13*((elapsed*1.68+.21*i)%1));
+      pose.updateMatrix();
+      rings.setMatrixAt(i,pose.matrix);
+    }
+    for(let i=0;i<16;i++){
+      const t=(elapsed*1.08+i/16)%1, a=i*pi*.75, r=.153*t;
+      pose.position.set(x+r*cos(a),.33+.096*(1-t)+4.22*t*(1-t),z+r*sin(a));
+      pose.scale.set(.026,.093*(1-t)+.03,.026);
+      pose.updateMatrix();
+      drops.setMatrixAt(n++,pose.matrix);
+    }
+    drops.instanceMatrix.needsUpdate=rings.instanceMatrix.needsUpdate=true;
+  }
+  tick(0);
+  return tick;
+}
+
 // A compressed Keskväljak, with the harbour to the north and Selver to the south.
-const squareStop = [743, 238], clothingStop = [733, 235];
+const squareStop = townPoint(638,143), clothingStop = townPoint(640,140);
 const { setupSquare, updateSquare } = (() => {
   const brass = 0xc49b56, steel = 0x25373c, cream = 0xfff4d8, cedar = 0x9a5832;
   const leaf = new T.IcosahedronGeometry(1, 1);
   let animate;
 
   function paving() {
-    // Cut limestone with darker courses and an inlaid brass compass rose.
-    for (const [x, z, w, d] of [[743, 234.5, 30, 15], [740, 246.5, 4, 9]]) {
+    // Cut limestone with darker courses around the fountain.
+    for (const [x, z, w, d] of [[636.5, 139.5, 35, 21]]) {
       pavements.push([x, z, w/2, d/2]);
       const map = canvasTexture(w*64, d*64, (g, width, height) => {
         g.fillStyle = "#776e65";
@@ -8569,32 +8852,14 @@ const { setupSquare, updateSquare } = (() => {
           g.lineWidth = inset===14 ? 14 : 4;
           g.strokeRect(inset,inset,width-2*inset,height-2*inset);
         }
-        if(w===4) return;
-        g.translate(width/2, 11*64);
-        for (const [r,color] of [[184,"#59666a"],[178,"#d4aa6d"],[174,"#375a63"],[144,"#d4aa6d"],[140,"#e3cfac"]]){
-          g.fillStyle=color;
+        // Concentric courses of darker stone around the jets.
+        g.translate((634.6-619)*64,(141.7-129)*64);
+        g.strokeStyle="#827c73";
+        g.lineWidth=7;
+        for(const radius of [92,113,134]){
           g.beginPath();
-          g.arc(0,0,r,0,2*pi);
-          g.fill();
-        }
-        for(let i=0;i<16;i++){
-          const len=i%2 ? 80 : i%4 ? 108 : 136;
-          for(const f of [-1,1]){
-            g.fillStyle=f<0 ? "#215568" : "#bc733d";
-            g.beginPath();
-            g.moveTo(0,0);
-            g.lineTo(f*19,-34);
-            g.lineTo(0,-len);
-            g.fill();
-          }
-          if(i%4===0) letteringAt(["N","E","S","W"][i/4]);
-          g.rotate(pi/8);
-        }
-        function letteringAt(text) {
-          g.fillStyle="#ffe1a3";
-          g.font="bold 23px serif";
-          g.textAlign="center";
-          g.fillText(text,0,-151);
+          g.arc(0,0,radius,0,2*pi);
+          g.stroke();
         }
       });
       const floor=model(scene,new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map}),x,.033,z);
@@ -8603,19 +8868,19 @@ const { setupSquare, updateSquare } = (() => {
     }
   }
 
-  function shop(x, w, color, name, sign, type) {
-    const modern=type===2, h=modern ? 4.3 : 6, z=232;
-    obstacles.push([x,229.65,w/2+.24,2.95]);
-    fixed(cube,color,x,h/2,229.5,w,h,5,0,modern?surfaces.brick:surfaces.planks);
+  function shop(x, z, w, color, name, sign, type) {
+    const modern=type===2, h=modern ? 4.3 : 6;
+    obstacles.push([x,z-2.35,w/2+.24,2.95]);
+    fixed(cube,color,x,h/2,z-2.5,w,h,5,0,modern?surfaces.brick:surfaces.planks);
     block(steel,x,.22,z,w,.36,.19);
     if(modern) {
-      block(steel,x,h,229.5,w+.44,.32,5.6);
+      block(steel,x,h,z-2.5,w+.44,.32,5.6);
       for(let j=0;j<20;j++) block(cedar,x-w/2+.2+j*w/20,3.98,z+.13,.14,.57,.21);
     } else {
-      fixed(gable,0xa4482f,x,h,229.5,w+.24,2,5.8,0,surfaces.tiles);
+      fixed(gable,0xa4482f,x,h,z-2.5,w+.24,2,5.8,0,surfaces.tiles);
       block(cream,x,h-.14,z+.18,w+.25,.22,.35);
-      fixed(cube,0x964a35,x-w*.32,h+1.6,229.6,.59,1.8,.61,0,surfaces.brick);
-      block(steel,x-w*.32,h+2.55,229.6,.75,.12,.76);
+      fixed(cube,0x964a35,x-w*.32,h+1.6,z-2.4,.59,1.8,.61,0,surfaces.brick);
+      block(steel,x-w*.32,h+2.55,z-2.4,.75,.12,.76);
       for(const f of [-1,0,1]) windowAt(x+f*w*.32,4.7,z,1.24,1.47,cream);
       for(const f of [-1,1]) block(cream,x+f*(w/2-.14),3,z,.21,6,.22);
     }
@@ -8658,8 +8923,8 @@ const { setupSquare, updateSquare } = (() => {
   }
 
   function terrace() {
-    for(const x of [739,747]){
-      const z=234.8;
+    for(const x of [646,650]){
+      const z=139.5;
       obstacles.push([x,z,1.08,1.07]);
       fixed(trunk,steel,x,1.26,z,.045,2.5,.045);
       fixed(cone,0xb44033,x,2.49,z,1.36,.56,1.36);
@@ -8672,8 +8937,8 @@ const { setupSquare, updateSquare } = (() => {
         fixed(trunk,cream,x+f*.42,.919,z,.088,.16,.088);
       }
     }
-    for(const x of [731,755]){
-      const z=240.3;
+    for(const x of [626,650]){
+      const z=145.3;
       bench(x,z);
       obstacles.push([x,z,2.48,.88]);
       for(const f of [-1,1]){
@@ -8693,10 +8958,10 @@ const { setupSquare, updateSquare } = (() => {
   }
 
   function clock() {
-    const x=743,z=232.54;
+    const x=648,z=136.54;
     // A small street clock on the cafe gable, showing the actual island time.
-    block(cream,x,6.64,231.7,2.05,2.54,1.36);
-    block(steel,x,7.99,231.7,2.37,.19,1.62);
+    block(cream,x,6.64,135.7,2.05,2.54,1.36);
+    block(steel,x,7.99,135.7,2.37,.19,1.62);
     board(x,6.82,z,1.84,1.84,(g,w,h)=>{
       g.fillStyle="#fff4d8";
       g.fillRect(0,0,w,h);
@@ -8732,8 +8997,8 @@ const { setupSquare, updateSquare } = (() => {
     scene.add(strings,lights);
     const bulbs=[0xffad48,0x40b8ff,0xff5572,0xffeda2].map(color=>new T.MeshBasicMaterial({color}));
     const wire=new T.MeshBasicMaterial({color:steel});
-    for(const z of [236.9,240.35]) {
-      for(const x of [728.37,757.63]){
+    for(const z of [141.9,145.35]) {
+      for(const x of [623.37,652.63]){
         obstacles.push([x,z,.39,.39]);
         fixed(trunk,steel,x,2.82,z,.079,5.64,.079);
         fixed(trunk,steel,x,.37,z,.196,.74,.196);
@@ -8742,7 +9007,7 @@ const { setupSquare, updateSquare } = (() => {
       }
       const curve=[];
       for(let i=0;i<=44;i++){
-        const a=728.37+29.26*i/44, b=5.28-1.44*sin(pi*i/44);
+        const a=623.37+29.26*i/44, b=5.28-1.44*sin(pi*i/44);
         curve.push(new T.Vector3(a,b,z));
         if(i>0 && i<44) {
           model(strings,trunk,wire,a,b-.055,z,.029,.11,.029);
@@ -8764,24 +9029,401 @@ const { setupSquare, updateSquare } = (() => {
 
   function setupSquare() {
     paving();
-    shop(733,9.7,0x8db7a5,"SAMAARIA","#175750",0);
-    shop(743,9.7,0xeebc73,"Väljaku kohvik","#93382d",1);
-    shop(753,9.7,0xcab599,"Hiiu Konsum","#145294",2);
+    shop(640,138,7.6,0x8db7a5,"SAMAARIA","#175750",0);
+    shop(648,136,7.6,0xeebc73,"Kohvik Gahwa","#93382d",1);
+    shop(634,129.8,14,0xcab599,"Hiiu Konsum","#145294",2);
     terrace();
-    block(steel,743,4.72,232.29,3.41,1.32,.19);
-    board(743,4.72,232.4,3.26,1.17,(g,w,h)=>{
+    block(steel,640,4.72,138.29,3.41,1.32,.19);
+    board(640,4.72,138.4,3.26,1.17,(g,w,h)=>{
       lettering("K Ä R D L A","#17414a","#fff0c8")(g,w,h*.65);
       g.translate(0,h*.65);
       lettering("K E S K V Ä L J A K","#17414a","#f2bb61")(g,w,h*.35);
     });
-    const tick=clock(), flash=festoon();
-    animate=dt=>{tick();flash(dt);};
+    for (const x of [629.8,632]) {
+      fixed(trunk,steel,x,1.35,145.7,.045,2.7,.045);
+      board(x,2.35,145.76,1.9,.51,lettering("KESKVÄLJAK","#185696","#ffffff"));
+      obstacles.push([x,145.7,.12,.12]);
+    }
+    const tick=clock(), flash=festoon(), spray=makeSquareArt();
+    animate=dt=>{tick();flash(dt);spray(dt);};
   }
   function updateSquare(dt) {
-    if(animate && Math.hypot(camera.position.x-743,camera.position.z-238)<180) animate(dt);
+    if(animate && Math.hypot(camera.position.x-638,camera.position.z-143)<180) animate(dt);
   }
   return { setupSquare, updateSquare };
 })();
+
+// The town centre uses local metre positions. Keep the entrances open towards +z.
+function makeKardlaHouses() {
+  const cream = 0xfff6df, slate = 0x384849, wood = 0x985732, dark = 0x23434b;
+  function pad(x,z,w,d) {
+    pavements.push([x,z,w/2,d/2]);
+    fixed(cube,0xc0bcae,x,.012,z,w,.04,d,0,surfaces.concrete);
+  }
+  function bench(x,z) {
+    for (const f of [-1,1]) {
+      block(slate,x+f*.79,.23,z,.09,.46,.54);
+      block(slate,x+f*.79,.64,z-.23,.07,.63,.07);
+    }
+    for (let i=0;i<3;i++) block(wood,x,.48,z+(i-1)*.18,2.1,.07,.16);
+    for (let i=0;i<2;i++) block(wood,x,.72+i*.2,z-.18,2.1,.15,.06);
+    obstacles.push([x,z,1.14,.42]);
+  }
+
+  // Püha Ristija Johannese kirik. West bell tower and tall round-headed windows.
+  {
+    const x=672, z=70, tower=x-6.55;
+    house(x+1.6,z,12.6,7.7,6.1,cream,"plaster",slate,"metal");
+    obstacles.push([x+1.6,z,6.65,4.27],[tower,z,2.46,2.47]);
+    const arch = new T.CylinderGeometry(.5,.5,1,24).rotateX(pi/2);
+    for (const side of [-1,1]) {
+      const wall=z+side*3.89;
+      for(let j=0;j<5;j++) {
+        const a=x-3.18+j*2.39;
+        for(const [w,tone,depth] of [[1.49,0xdecfb5,.1],[1.2,dark,.15]]) {
+          const face=wall+side*depth;
+          block(tone,a,3,face,w,3.08,.12);
+          fixed(arch,tone,a,4.53,face,w,w,.12);
+        }
+        block(cream,a,3.26,wall+side*.22,.078,3.66,.08);
+        for (const y of [2.4,3.47,4.54]) block(cream,a,y,wall+side*.22,1.22,.08,.08);
+        block(0xc3b9ab,a,1.38,wall+side*.18,1.66,.16,.38);
+      }
+    }
+    fixed(cube,cream,tower,5.65,z,4.26,11.3,4.26,0,surfaces.plaster);
+    for(const y of [.36,6.21,8.06,11.2]) block(0xe4ddca,tower,y,z,4.68,.22,4.68);
+    doorAt(tower,z+2.17,1.65,2.73,wood);
+    for(const f of [-1,1]) {
+      for(const dx of [-.54,.54]) {
+        block(dark,tower+dx,9.52,z+f*2.14,.74,1.61,.12);
+        block(dark,tower+f*2.14,9.52,z+dx,.12,1.61,.74);
+        for(let i=0;i<5;i++) {
+          block(slate,tower+dx,8.86+i*.32,z+f*2.22,.76,.1,.11);
+          block(slate,tower+f*2.22,8.86+i*.32,z+dx,.11,.1,.76);
+        }
+      }
+    }
+    const steeple = new T.ConeGeometry(1,1,4);
+    fixed(steeple,slate,tower,14.4,z,3.51,6.44,3.51,pi/4,surfaces.metal);
+    fixed(round,0xc59338,tower,17.65,z,.24,.24,.24);
+    block(0xd0a14e,tower,18.3,z,.09,1.4,.09);
+    block(0xd0a14e,tower,18.52,z,.89,.09,.09);
+    pad(tower,z+4,3,3.9);
+  }
+
+  // Linnapark. Keep the centre line from the church to the stage free.
+  {
+    const crown = new T.IcosahedronGeometry(1,1);
+    for(const [i,[x,z]] of [[657,86],[664,84],[673,88],[681,85],[678,98],[682,105],[657,113],[676,113]].entries()) {
+      if(nearRoad(x,z,5) || blocked(x,z)) continue;
+      const h=4.8+1.4*sin(i*3.7);
+      fixed(trunk,0x685544,x,h/2,z,.2,h,.2);
+      for(const f of [-1,0,1]) fixed(crown,[0x658842,0x769346,0x839d55][f+1],x+f*1.13,h+.55-f*f,z+.64*f,1.85,2.46,1.92);
+      obstacles.push([x,z,.39,.39]);
+    }
+    pad(670,99,2.3,31);
+    pad(663,108,14,2.1);
+    for(const z of [91,103,112]) bench(674,z);
+
+    // Laululava. Arched timber sounding board, stepped risers and a deep eave.
+    const x=663,z=101;
+    for(let i=0;i<5;i++) block(wood,x,.14+i*.23,z+3.45-i*1.61,11.2,.27,1.66);
+    for(let i=-16;i<=16;i++) {
+      const a=x+i*.345,h=4+2.35*cos(i*pi/32);
+      block(i%2 ? 0xb27345 : 0xb87e50,a,h/2,z-3.88,.337,h,.19);
+      block(slate,a,h+.08,z,.35,.2,8.44);
+      if(i%4===0) block(cream,a,h-.13,z,.16,.23,8.52);
+    }
+    for(const side of [-1,1]) for(const dz of [-3.6,0,3.6])
+      block(wood,x+5.52*side,2,z+dz,.26,4,.26);
+    obstacles.push([x,z,5.82,4.5]);
+  }
+
+  // Pikk maja at Vabrikuväljak. Timber boards, white casings and four flues.
+  {
+    const x=630,z=52;
+    house(x,z,18.8,6.4,3.39,0xd3a35b,"planks",0x733e34,"tiles");
+    for(let i=-4;i<=4;i++) if(i) windowAt(x+i*2.05,1.93,z+3.22,1.06,1.56,cream);
+    for(const dx of [-7,-2.8,2.8,7]) {
+      fixed(cube,0x9b513e,x+dx,6.43,z,.52,1.5,.57,0,surfaces.brick);
+      block(0x503832,x+dx,7.16,z,.66,.16,.7);
+    }
+    doorAt(x,z+3.24,1.48,2.4,0x36554f);
+    board(x,3.05,z+3.34,3.58,.42,lettering("HIIUMAA MUUSEUM","#35564f"));
+    obstacles.push([x,z,9.78,3.63]);
+    pad(x,z+4.49,3,2.52);
+  }
+
+  // Walk-in shelter, route sign and benches.
+  {
+    const x=628,z=86;
+    pad(x,z,13,6);
+    block(dark,x,3.24,z,12,.23,5.24);
+    for(let i=-2;i<=2;i++) {
+      block(slate,x+i*2.85,1.58,z-1.94,.14,3.18,.16);
+      if(i<2) fixed(cube,0xb7d8d9,x+i*2.85+1.425,1.64,z-1.94,2.76,2.87,.05,0,glassMaterial);
+    }
+    obstacles.push([x,z-1.94,5.91,.27]);
+    for(const f of [-1,1]) {
+      block(slate,x+5.7*f,1.58,z+1.88,.18,3.18,.18);
+      obstacles.push([x+5.7*f,z+1.88,.26,.26]);
+      bench(x+f*3.3,z-1.14);
+    }
+    board(x,3.14,z+2.65,6,.63,lettering("KÄRDLA BUSSIJAAM","#154d8a"));
+    board(x,1.99,z-1.82,2.7,.64,lettering("Käina   •   Kõpu   •   Sõru","#ffedcd","#243e49"));
+  }
+
+  // Culture centre. Glazed foyer and recessed double doors under the portico.
+  {
+    const x=618,z=135;
+    fixed(cube,0xd9cdb6,x,3.76,z-1,16.9,7.52,6.8,0,surfaces.plaster);
+    block(slate,x,7.58,z-1,17.42,.22,7.24);
+    block(slate,x,3.4,z+3.53,16.9,.18,2.87);
+    pad(x,z+4.19,17,3.32);
+    for (const f of [-1,1]) {
+      for(let i=1;i<=4;i++) {
+        const a=x+f*i*1.84;
+        windowAt(a,5.71,z+2.43,1.36,1.96,cream);
+        windowAt(a,1.84,z+2.43,1.46,2.41,dark);
+        if(i%2===0) {
+          block(cream,a,1.66,z+4.54,.36,3.32,.36);
+          obstacles.push([a,z+4.54,.37,.37]);
+        }
+      }
+      doorAt(x+f*.69,z+2.48,1.15,2.58,dark);
+    }
+    board(x,3.62,z+5.01,10,.88,lettering("KÄRDLA KULTUURIKESKUS","#254149"));
+    obstacles.push([x,z-1,8.8,3.87]);
+  }
+}
+
+// Fixed waterline scenery for the harbour basin north of Sadama tänav.
+// Coordinates are already in world metres. Keep the 674 approach open.
+function makeKardlaPort() {
+  const port = new T.Group();
+  port.name = "Kärdla sadam";
+  scene.add(port);
+  const chalk = 0xfff9e9, zinc = 0x45535b, wood = 0xb48c65, rust = 0xa43f2f;
+  const blue = 0x1e526e, ochre = 0xe7a33f;
+  const box = (...args) => model(port, cube, ...args);
+  const post = (x,z,top,r,color) => model(port,trunk,color,x,(top-1.6)/2,z,r,top+1.6,r);
+  const railing = (a,b,r=.028,color=zinc) => rod(port,color,a,b,r);
+  const light = color => new T.MeshBasicMaterial({color});
+  const stone = new T.DodecahedronGeometry(1);
+  const lifering = new T.TorusGeometry(.3,.073,7,24);
+  const tyre = new T.TorusGeometry(.25,.099,6,16);
+
+  // The concrete faces extend below the water where the terrain slopes away.
+  box(zinc,671.5,-.69,-.8,21,1.35,.35);
+  box(0xc3bbaa,671.5,-.12,.25,21,.29,2.4);
+  for (const [x,z,len,side] of [[657.5,-12,26,-1],[684,-10,20,1]]) {
+    const edge = x + (side < 0 ? 3.32 : -1.82);
+    box(zinc,edge,-.68,z,.35,1.33,len);
+    box(0xc1b8a5,edge+side*.65,-.1,z,1.65,.23,len);
+    for(let i=0;i<len;i+=2.5) {
+      const along = z-len/2+i+.8;
+      post(edge+side*.45,along,.35,.12,zinc);
+      model(port,tyre,zinc,edge-side*.24,-.26,along).rotation.y=pi/2;
+    }
+    for(let i=0;i<len*2;i++){
+      const radius=.45+.21*cos(i*13.9);
+      const boulder = model(port,stone,[zinc,0x73787b,0x968a81][i%3],
+        x+side*((side<0?3.5:2)+.32*sin(i*7)),SEA+.11,z-len/2+i*.5,
+        radius*1.65,radius,radius*1.23);
+      boulder.rotation.set(i*.27,i*.73,i*.18);
+    }
+    // Entering from the north, port is east and starboard is west.
+    const tip=z-len/2+1.2, paint=side<0?0x187052:rust;
+    obstacles.push([x,tip,1,1]);
+    post(x,tip,.45,.95,zinc);
+    post(x,tip,4.2,.46,paint);
+    model(port,trunk,chalk,x,2.25,tip,.47,1.14,.47);
+    model(port,trunk,zinc,x,4.2,tip,.77,.14,.77);
+    model(port,trunk,light(side<0?0x37ff96:0xff352a),x,4.55,tip,.27,.59,.27);
+    model(port,cone,paint,x,5,tip,.47,.4,.47);
+    for(let j=0;j<8;j++){
+      const at = k => [x+.68*cos(k*pi/4),4.86,tip+.68*sin(k*pi/4)];
+      railing(at(j),at(j+1));
+      railing(at(j),[at(j)[0],4.22,at(j)[2]]);
+    }
+  }
+
+  // Two floating pontoons leave the fairway between them clear.
+  for(const x of [664,679]) {
+    const z=-7;
+    piers.push([x,z,pi/2,6]);
+    box(blue,x,-.32,z,1.32,.37,12);
+    for(let i=0;i<48;i++) box(wood,x,-.095,-1.125-i*.25,1.47,.1,.237);
+    for(const n of [-2,-7,-12.7]) {
+      post(x,n,.68,.095,zinc);
+      model(port,trunk,chalk,x,.67,n,.105,.13,.105);
+    }
+    model(port,lifering,0xe95220,x,.32,-1.88);
+  }
+  // Loft the hull between sections to taper the bow. At anchor the mainsail
+  // is furled along the boom and the stays keep the mast visibly rigged.
+  function hullSection() {
+    const points=[], indices=[];
+    for(const [z,r] of [[-3,.04],[-1.3,.88],[.35,1.04],[1.8,.93],[2.65,.74]]) {
+      const n=points.length/3;
+      for(const [f,h] of [[-1,.69],[-.65,-.08],[.65,-.08],[1,.69]]) points.push(r*f,h,z);
+      if(n) for(let k=0;k<4;k++) {
+        const a=n+k,b=n+(k+1)%4;
+        indices.push(a-4,b-4,b,b,a,a-4);
+      }
+    }
+    indices.push(0,3,2,2,1,0,16,17,18,18,19,16);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute("position",new T.Float32BufferAttribute(points,3));
+    geo.setIndex(indices);
+    const flat=geo.toNonIndexed();
+    flat.computeVertexNormals();
+    return flat;
+  }
+  const hull=hullSection();
+  for(const [x,z,paint] of [[666.15,-5,blue],[666.15,-11.3,chalk],[676.85,-5,rust],[676.85,-11.3,blue]]) {
+    const boat=new T.Group();
+    port.add(boat);
+    boat.position.set(x,SEA,z);
+    model(boat,hull,paint,0,0,0);
+    model(boat,cube,chalk,0,.7,.25,1.56,.09,3.54);
+    model(boat,cube,zinc,0,.95,.1,1.13,.53,1.9);
+    model(boat,cube,chalk,0,1.22,.1,1.23,.09,2.02);
+    rod(boat,chalk,[0,.76,-.55],[0,8,-.55],.053);
+    rod(boat,zinc,[0,3.3,-.55],[0,3.3,2.27],.056);
+    rod(boat,chalk,[0,3.43,-.46],[0,3.43,2.2],.108);
+    for(const anchor of [[0,.71,-2.83],[0,.71,2.55],[-.95,.71,0],[.95,.71,0]])
+      rod(boat,zinc,[0,7.85,-.55],anchor,.017);
+    const tie=x<670?-1:1;
+    for(const end of [-1,1]) {
+      const rail=[tie*.68,.69,end*1.55];
+      rod(boat,wood,rail,[tie*1.54,.48,end*1.35],.023);
+      rod(boat,chalk,[tie,0.27,end*.64],[tie,.73,end*.64],.083);
+    }
+    for(const [i,tone] of [0x1171bd,0x192022,chalk].entries())
+      model(boat,cube,tone,.37,7.85-i*.15,-.55,.74,.15,.025);
+  }
+
+  // Timber harbour office. Its foundation meets the quay at z=-1.
+  box(zinc,665,-.24,1.6,8.9,.8,5.25);
+  box(rust,665,1.69,1.6,8.7,3.1,5.1);
+  model(port,gable,rust,665,3.24,1.6,8.7,1.92,5.1);
+  model(port,gable,zinc,665,3.27,1.6,9.3,2.08,5.72);
+  for(const x of [661.6,663.2,666.8,668.4]) {
+    box(chalk,x,1.65,4.19,1.29,1.84,.12);
+    box(blue,x,1.65,4.26,1.07,1.65,.07);
+    box(chalk,x,1.65,4.32,.05,1.66,.08);
+    box(chalk,x,2,4.32,1.1,.05,.08);
+  }
+  box(chalk,665,1.26,4.18,1.64,2.43,.14);
+  box(blue,665,1.24,4.28,1.42,2.28,.13);
+  box(ochre,665.48,1.18,4.37,.15,.08,.07);
+  // The compass rose on the end wall faces arriving passengers.
+  for(const z of [.12,1.6,3.08]) {
+    box(chalk,669.38,1.65,z,.1,1.73,1.15);
+    box(blue,669.46,1.65,z,.09,1.55,.97);
+    box(chalk,669.5,1.95,z,.07,.07,1.03);
+  }
+  for(const z of [-.88,4.08]) box(chalk,669.38,1.7,z,.14,3.14,.16);
+  for(const [x,r,col] of [[669.37,.56,zinc],[669.43,.48,chalk]])
+    model(port,trunk,col,x,3.76,1.6,r,.06,r).rotation.z=pi/2;
+  for(const [dy,dz] of [[.32,.16],[-.32,-.16],[.09,-.18],[-.09,.18]])
+    railing([669.49,3.76,1.6],[669.49,3.76+dy,1.6+dz],.034);
+  obstacles.push([665,1.65,4.48,2.78]);
+  board(665,2.94,4.34,6.1,.66,lettering("KÄRDLA SADAM","#193f54"),.4);
+  for (const x of [661.9,668.1]) {
+    box(wood,x,.46,6.1,1.9,.13,.53);
+    for(const side of [-.7,.7]) box(zinc,x+side,.23,6.1,.1,.46,.39);
+    obstacles.push([x,6.1,1,.34]);
+  }
+  pavements.push([665,4.5,4.7,5.5],[677,2.5,7.2,3.5]);
+  compact(port);
+}
+
+// OSM latitude/longitude from © OpenStreetMap contributors (ODbL).
+// Village locations use the named bus stop. GPS leads to the roadside sign.
+const islandPlaces = [
+  ["Hiiumaa militaarmuuseum", 59.07646, 22.59525, "Tahkuna poolsaare militaarajalugu"],
+  ["Tahkuna hiidrahn", 59.08198, 22.61477, "Rändrahn Tahkuna metsas"],
+  ["Mihkli talumuuseum", 59.02035, 22.60596, "Malvaste küla vana taluhoov"],
+  ["Malvaste", 59.02548, 22.59358, "Küla Tahkuna poolsaarel"],
+  ["Kidaste", 59.00013, 22.5904, "Küla Kärdla ja Kõrgessaare vahel"],
+  ["Reigi Jeesuse kirik", 58.98274, 22.50979, "Pihla küla kivikirik"],
+  ["Lauka", 58.96152, 22.52274, "Küla ja kool Kõrgessaare lähedal"],
+  ["Isabella", 58.94819, 22.52876, "Küla Hiiumaa loodeosas"],
+  ["Paope supelrand", 58.94749, 22.41376, "Rand Paope lahe ääres"],
+  ["Luidja supelrand", 58.93621, 22.39128, "Sanglepiku taga asuv liivarand"],
+  ["Palli supelrand", 58.94826, 22.31266, "Kõpu poolsaare põhjarand"],
+  ["Rebastemägi", 58.91864, 22.23965, "Kõpu poolsaare matkaraja vaatetorn"],
+  ["Kaleste", 58.91796, 22.12488, "Küla Kõpu poolsaare lõunaküljel"],
+  ["Hirmuste supelrand", 58.93829, 22.13863, "Liivarand Kõpu poolsaare põhjaküljel"],
+  ["Villamaa", 58.92119, 22.3912, "Küla Kõpu poolsaare kaelal"],
+  ["Leisu", 58.77647, 22.50635, "Küla läänerannikul"],
+  ["Külama", 58.7393, 22.53494, "Küla Emmaste ja Nurste vahel"],
+  ["Sõru muuseum", 58.69489, 22.52306, "Merepärand Sõru sadamas"],
+  ["Emmaste kirik", 58.70671, 22.59048, "Kivikirik saare lõunaosas"],
+  ["Tilga", 58.71512, 22.61448, "Küla Emmaste lähistel"],
+  ["Kaigutsi", 58.83519, 22.6865, "Küla Käinast läänes"],
+  ["Luguse", 58.81426, 22.73477, "Küla Luguse jõe ääres"],
+  ["Rudolf Tobiase majamuuseum", 58.82497, 22.76182, "Helilooja sünnikodu Käina lähistel"],
+  ["Putkaste", 58.83511, 22.79861, "Küla Käina külje all"],
+  ["Tõllu kivi", 58.80179, 22.7586, "Rändrahn Orjaku lähistel"],
+  ["Kassari rand", 58.77883, 22.82492, "Kassari lõunarannik"],
+  ["Esiküla", 58.80831, 22.83598, "Küla Kassari saarel"],
+  ["Soonlepa", 58.85028, 23.03104, "Küla Suuremõisast kagus"],
+  ["Vanapagana kivi", 58.87574, 22.95518, "Rändrahn Pühalepa kiriku lähedal"],
+  ["Värssu", 58.91671, 22.92541, "Küla saare idarannikul"],
+  ["Partsi", 58.956, 22.86483, "Küla Palade lähistel"],
+  ["Soera Talumuuseum", 58.97028, 22.84866, "Palade kandi taluelu"],
+  ["Kukka suurkivi", 58.98679, 22.86089, "Hiiumaa suurimaid rändrahne"],
+  ["Nõmba", 58.91895, 22.79424, "Küla saare keskosas"],
+  ["Paluküla kirik", 58.9868, 22.80494, "Kivikirik Kärdlast ida pool"],
+];
+const islandPins = [];
+function makeIslandPins() {
+  const names = new Set([...villages.map(([name]) => name), ...landmarks.map(p => p.name), ...places.map(p => p[2])]);
+  const faces = [], posts = new T.Group(), rows = islandPlaces.length;
+  for (const [name, lat, lon, note] of islandPlaces) {
+    if (names.has(name)) continue;
+    const [x, z] = worldAt((lon - 22) * 1000, (59.12 - lat) * 1930);
+    // verge checks land, junctions, parking, tracks, landmarks and obstructions.
+    const spot = verge(x, z, 5.3, 1.8, (a, b) =>
+      !islandPins.some(({at}) => Math.hypot(a-at[0], b-at[1]) < 22) &&
+      !sights.some(({at}) => Math.hypot(a-at[0], b-at[1]) < 12));
+    if (!spot || spot.d > 72) continue;
+    names.add(name);
+    const at = [spot.x, spot.z], y = ground(...at), turn = spot.turn + pi / 2;
+    const row = islandPins.length, width = Math.min(3.35, Math.max(2.1, name.length * .16));
+    islandPins.push({name, at, note});
+    for (const side of [-1,1]) {
+      const offset = side * width * .35;
+      const pole = model(posts, trunk, 0x909a9d, spot.x + cos(turn) * offset, y + .84, spot.z - sin(turn) * offset, .035, 2.12, .035);
+      pole.castShadow = false;
+      const face = new T.PlaneGeometry(width, .51).toNonIndexed(), uv = face.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (row + 1 - uv.getY(i)) / rows);
+      face.translate(0, 0, .04).rotateY(turn + (side < 0 ? pi : 0)).translate(spot.x, y + 1.72, spot.z);
+      faces.push(face);
+    }
+  }
+  if (!faces.length) return;
+  // A single atlas for both directions. Blue village signs, brown visitor signs.
+  const map = canvasTexture(384, rows * 56, g => {
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "700 34px Arial";
+    islandPins.forEach(({name, note}, i) => {
+      const y = i * 56;
+      g.fillStyle = "#fff";
+      g.fillRect(0, y, 384, 56);
+      g.fillStyle = note.startsWith("Küla ") ? "#155397" : "#6b4126";
+      g.fillRect(4, y+3, 376, 50);
+      g.fillStyle = "#fff";
+      g.fillText(name, 192, y+29, 352);
+    });
+  });
+  compact(posts);
+  scene.add(posts, new T.Mesh(join(faces), new T.MeshStandardMaterial({map, roughness: .55, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: .12})));
+}
 
 // Kärdla prison. Being caught with two or more stars outside a mission leads here: wait, pay bail or saw through the bars.
 const myCell = [jailhouse[0], jailhouse[1] - 12]; // Middle of the player's cell.
@@ -9428,6 +10070,7 @@ function toggleCar() {
 function leaveCar(fall = 0) {
   if (!s.car) return;
   settleBody(myCar);
+  clearWheelie();
   s.car = false;
   s.foot = true;
   s.carAt = [s.x, s.y, yaw];
@@ -9457,6 +10100,7 @@ function dropBike(speed) {
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
 const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
+  clearWheelie();
   steerNow = ride.stuck = 0;
   lastSpot = null;
   Object.assign(ride, { tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
@@ -9492,6 +10136,7 @@ function driveCar(turn, gas, dt) {
   const next = velocity + force * dt;
   velocity = (changing || brake || !gas) && next * velocity <= 0 ? 0 : next;
   if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
+  if (kit.bike) turn *= wheelieSteering();
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
   const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
@@ -10865,8 +11510,12 @@ function twoWheeler(colour, plate, kind, k) {
     compact(gear);
     return { steer: rear ? null : steer, wheel };
   });
+  // Pivot body and axles together while the contact shadow stays on the road.
+  const frame = new T.Group();
+  frame.add(...bike.children);
+  bike.add(frame);
   contact(bike, 0.75, 2.1, 0.7);
-  bike.userData = { wheels, shell };
+  bike.userData = { wheels, shell, frame };
   return bike;
 }
 
@@ -10893,14 +11542,15 @@ function reachFor(root, joint, a, b, bend, target) {
 function seatHero(kit) {
   // Hips on the seat, feet on pedals, pegs or stirrups, hands on the bars or reins.
   const bounce = kit === saddles.horse ? Math.abs(sin(spin)) * Math.min(1, Math.abs(velocity) / 8) * 0.07 : 0;
-  const lean = kit.lean, [sy, sz] = kit.seat, c = cos(lean), n = sin(lean);
+  const lift = kit.bike || kit === saddles.shopScooter ? wheelie.angle : 0;
+  const lean = kit.lean + lift * .55, [sy, sz] = kit.seat, c = cos(lean), n = sin(lean);
   hero.rotation.x = -lean;
   hero.position.set(0, sy + bounce - 0.94 * c, sz + 0.94 * n);
   const own = ([x, y, z]) => {
     const u = y - hero.position.y, v = z - hero.position.z;
     return [x, u * c - v * n, u * n + v * c];
   };
-  heroHead.rotation.x = lean * 0.85;
+  heroHead.rotation.x = lean * 0.85 - lift * .8;
   for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
     const foot = kit === saddles.cycle ? [0.12, 0.56 + cos(spin) * f * 0.19, sin(spin) * f * 0.19] : [kit.feet[0], kit.feet[1] + 0.07, kit.feet[2]];
     reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, own([f * foot[0], foot[1], foot[2]]));
@@ -11302,12 +11952,12 @@ const storyDrives = [
   },
   {
     title: "Vello taara",
-    at: 0,
+    at: townPoint(630,133),
     offer: "Vello • Tuul viis mu taarakoti laiali. Aita korjata!",
     pay: 10,
     steps: [
       { text: "Korja pudelid tee äärest", to: [722, 262], bottles: 6, say: "Kõik kuus käes!" },
-      { text: "Vii pudelid Vellole", to: [760, 257], say: "Vello • Sa oled kullatükk. Pant läheb pooleks." },
+      { text: "Vii pudelid Vellole", to: townPoint(630,135), say: "Vello • Sa oled kullatükk. Pant läheb pooleks." },
     ],
   },
   {
@@ -11540,7 +12190,7 @@ storyDrives.push(
     ],
   },
   {
-    title: "Uudo merekott", at: 0, pay: 110,
+    title: "Uudo merekott", at: townPoint(635.5,133.6), pay: 110,
     offer: "Uudo • Mu vana merekott jäi Lehtma sadamasse. Seal on paadi logiraamat.",
     steps: [
       { text: "Sõida Tahkuna teeristile", to: [621,170], time: 120 },
@@ -11651,7 +12301,7 @@ storyDrives.push(
     ],
   },
   {
-    title: "Lehtma ahvenad", at: 0, pay: 185,
+    title: "Lehtma ahvenad", at: townPoint(635.5,133.6), pay: 185,
     offer: "Uudo • Lähme öngitsema! Lehtma kai ääres näkkab, kui kannatust jätkub.",
     steps: [
       { text: "Võta Lehtmast õng", to: [674,122], prop: "box", work: 2, say: "Uudo • Astu kaldale. Hoia õng paigal, kuni kork vee alla kaob." },
@@ -12600,7 +13250,7 @@ function updateCompanions(dt) {
 // neither Liida nor the students can be targeted by gadgets.
 let liida;
 function setupLiida() {
-  const x = 703.4, z = 235.2;
+  const x = places[1][0] + 5.4, z = places[1][1] - 4.1;
   const actor = (a, b, look) => {
     const p = person(a, b, look);
     people.splice(people.indexOf(p), 1);
@@ -12656,7 +13306,7 @@ function setupLiida() {
   });
   const enamel = new T.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .24 });
   const disc = new T.CircleGeometry(.56, 48);
-  for (const [a, b, angle] of [[686, 248.8, -1.12], [717, 240.2, 1.19]]) {
+  for (const [a, b, angle] of [[657, 150.4, -pi/2], [679, 141.6, pi/2]]) {
     const pole = new T.Group();
     scene.add(pole);
     pole.position.set(a, ground(a, b), b);
@@ -12682,8 +13332,8 @@ function updateLiida(dt) {
   const active = !race && !drive && !intro && !classicMode && !mapOpen &&
     !route.length && !s.jail && !phone && !book.open && !shopping;
   const motor = s.car || ridingScooter();
-  const measuring = active && motor && Math.abs(s.x - 698) <= 8 &&
-    Math.abs(s.y - 240) < 7 && offRoad(s.x, s.y) <= 3.4;
+  const measuring = active && motor && Math.abs(s.x - places[1][0]) <= 8 &&
+    Math.abs(s.y - places[1][1]) < 7 && offRoad(s.x, s.y) <= 3.4;
   liida.speed = measuring ? Math.round(Math.abs(velocity) * 3.6) : 0;
   if (liida.speed > 50 && clock >= liida.next) {
     liida.next = clock + 90;
@@ -13377,6 +14027,9 @@ function animateHero(dt) {
   else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
   if (kit || !hero.visible || !s.foot || craft || crouchAmount >= 0.001) gait.active = false;
   if (kit || !hero.visible || !s.foot || craft) {
+    // A horn heard from the driver's seat must not make us duck on dismount.
+    gait.heard = honkAt;
+    gait.flinch = 0;
     gait.yaw = null;
     gait.turn = 0;
   }
@@ -13840,6 +14493,7 @@ function giverSpot() {
   // Where the next story mission starts: on the grass opposite the building.
   const next = storyDrives[s.story];
   if (!next) return null;
+  if (Array.isArray(next.at)) return next.at;
   const [x, z] = places[next.at];
   return (giverSpots[next.at] ??= clearSpot(x - 6, z + 5, 4.8, 1.2));
 }
@@ -15199,6 +15853,8 @@ function placeGiver() {
   const next = storyDrives[s.story], spot = !drive && !race && giverSpot();
   const name = next?.offer.split(" • ")[0];
   if (intro) return;
+  // A mission speaker takes the place of the same local at the shop.
+  for (const b of beggars) b.body.off = !!spot && name === b.name && Math.hypot(spot[0]-b.x,spot[1]-b.z)<12;
   if (!spot || dist(...spot) > 200) {
     if (giverMan) giverMan.off = true;
     return;
@@ -16001,6 +16657,7 @@ function scooterKey(k) {
       return;
     }
     if (s.scooter) {
+      clearWheelie();
       s.scooter=false;s.foot=true;velocity=0;route=[];save();
       return;
     }
@@ -16008,10 +16665,11 @@ function scooterKey(k) {
     if (s.car) return say("G   Välju esmalt autost.");
     if (breakingOut()) return say("Vangla hoovist pead jalgsi välja saama.");
   }
+  clearWheelie();
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};
   save();bell();
-  say(scooters[s.chosen].name+"   •   W gaas   •   G maha");
+  say(scooters[s.chosen].name+"   •   W + U tagarattal   •   G maha");
 }
 function driveScooter(turn,gas,dt) {
   const spec=ridingScooter();
@@ -16019,14 +16677,64 @@ function driveScooter(turn,gas,dt) {
   const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(dirt ? .62 : 1);
   const force=keys[" "]?26:gas*velocity<0?19:!gas?5:velocity>target?12:spec.accel;
   velocity+=Math.sign(target-velocity)*Math.min(Math.abs(target-velocity),force*dt);
-  yaw+=turn*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);
+  yaw+=turn*wheelieSteering()*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);
+}
+// Balance about the rear axle. The steering response falls as the tyre lifts.
+// No saved pose: a newly borrowed or recalled bike always starts level.
+const wheelie = { angle: 0, rate: 0, vehicle: null };
+function wheelieSteering() {
+  return 1 - .78 * T.MathUtils.smoothstep(wheelie.angle, 0, .56);
+}
+function clearWheelie() {
+  const frame = wheelie.vehicle?.userData.frame;
+  if (frame) {
+    frame.rotation.x = 0;
+    frame.position.set(0, 0, 0);
+  }
+  wheelie.vehicle = null;
+  wheelie.rate = wheelie.angle = scooterLean = 0;
+}
+function poseWheelie(kit, dt) {
+  const own = kit === saddles.shopScooter;
+  const vehicle = own ? mounts[s.chosen] : kit?.bike ? myCar : null;
+  if (vehicle !== wheelie.vehicle) clearWheelie();
+  if (!vehicle) return;
+  wheelie.vehicle = vehicle;
+  const brake = keys[" "] || keys.s || keys.arrowdown;
+  const pull = keys.u && (keys.w || keys.arrowup) && !brake && !route.length && !shopping;
+  const speed = T.MathUtils.smoothstep(velocity, 1.8, 6);
+  const target = pull ? speed * (keys.shift ? .72 : .57) : 0;
+  // Damped pitch spring in small fixed-size substeps, also on slow frames.
+  const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    const stiffness = brake ? 205 : target ? 68 : 92;
+    wheelie.rate += ((target - wheelie.angle) * stiffness - wheelie.rate * (brake ? 23 : 13)) * h;
+    wheelie.angle += wheelie.rate * h;
+    if (wheelie.angle < 0 || (!target && wheelie.angle < .001)) wheelie.angle = wheelie.rate = 0;
+  }
+  const { angle } = wheelie, { frame, wheels } = vehicle.userData;
+  if (own) {
+    const turn = +(!!(keys.a || keys.arrowleft)) - +(!!(keys.d || keys.arrowright));
+    const tilt = turn * (prefs.invert ? -1 : 1) * Math.min(.4, Math.abs(velocity) * .018) * wheelieSteering();
+    scooterLean += (tilt - scooterLean) * (1 - Math.exp(-8 * dt));
+    avatar.rotation.z = scooterLean;
+  }
+  // Apply T(axle) * Rx(pitch) * T(-axle) in the vehicle's local space.
+  // Rider and chassis share the same transform, even on a sloped ramp.
+  const axle = own ? wheels[1].position : wheels[1].wheel.parent.position;
+  const dy = axle.y * (1 - cos(angle)) + axle.z * sin(angle);
+  const dz = axle.z * (1 - cos(angle)) - axle.y * sin(angle);
+  if (frame) {
+    frame.rotation.x = angle;
+    frame.position.set(0, dy, dz);
+  }
+  avatar.translateY(dy);
+  avatar.translateZ(dz);
+  avatar.rotateX(angle);
 }
 function animateScooters(dt) {
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
-  const tilt=spec ? ((keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0))*(prefs.invert?-1:1)*Math.min(.4,Math.abs(velocity)*.018):0;
-  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*4);
-  if(spec) avatar.rotation.z=scooterLean;
   for(const m of porchScooters) m.visible=dist(...dealer)<90;
   for(let i=0;i<mounts.length;i++){
     const m=mounts[i], display=displays[i];
@@ -17126,6 +17834,8 @@ function atlas() {
     atlasList = [];
     places.forEach(([x, z, name], i) => add(name, [x, z], placeKinds[i], placeNotes[i], pinTone[i], pinSign[i], { place: i }));
     add("Kärdla Keskväljak", squareStop, "Vaatamist", "Kohvikutepäevade ja laternarongkäigu koht", "#c17425", "K");
+    for (const [name,x,z,kind,note] of townPins) add(name,[x,z],kind,note,"#227788","•",{near:true});
+    for (const {name,at,note} of islandPins) add(name,at,"Vaatamist",note,"#476f56","i",{near:true});
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "WMB, Obel, Wolksvagen ja Ponyche • Ä", "#264bb0", "Ä");
@@ -17261,8 +17971,10 @@ function mapTap(px, py) {
   setWaypoint(x, z);
   if (waypoint === old) return;
   const near = villages.map(([name, a, b]) => [Math.hypot(a - x, b - z), name]).sort((a, b) => a[0] - b[0])[0];
-  const lat = (59.12 - z / 1930).toFixed(4), lon = (22 + x / 1000).toFixed(4);
-  pickPlace({ name: "Märgitud koht", at: [x, z], kind: near[1] + " lähedal", note: lat + "° N   " + lon + "° E", tone: "#d93025", sign: "" }, false);
+  const town = x>490 && x<775 && z>-28 && z<260;
+  const lat = (town ? 58.98974-(z-246.5)/13510 : 59.12-(z-MAP.z)/WORLD_SCALE/1930).toFixed(4);
+  const lon = (town ? 22.76409+(x-754)/7000 : 22+(x-MAP.x)/WORLD_SCALE/1000).toFixed(4);
+  pickPlace({ name: "Märgitud koht", at: [x, z], kind: near[1] + " lähedal", note: "Ligikaudu " + lat + "° N   " + lon + "° E", tone: "#d93025", sign: "" }, false);
   finder.goal = finder.pick;
 }
 // Use the canvas bounds just as the pointerdown handler in game.html does.
@@ -17484,6 +18196,12 @@ function drawIsland() {
       const [rx, rz, rw, rd] = runway;
       box(rx - rw, rz - rd, rw * 2, rd * 2, "#c9d2dc");
     }
+    if (!satellite) {
+      box(654,82,32,34,"#bee0af");
+      box(696,181,20,28,"#94ca99");
+      box(620,130,34,18,"#e9dcc6");
+      box(631,158,20,10,"#e9dcc6");
+    }
     roadLines(ctx, k, satellite);
     if (view.zoom > 4)
       for (const [x, z, w, d] of obstacles) if (w > 1.2 && d > 0.3) box(x - w, z - d, w * 2, d * 2, satellite ? "#a88f7c" : "#d9d3c7");
@@ -17543,6 +18261,24 @@ function drawIsland() {
   for (const p of list) if (p.village) name(p.at, p.name, view.zoom > 2 ? 16 : 13, "#4b5a60", 4, 600);
   if (view.zoom > 1.25)
     for (const p of list) if (!p.village && p.place === undefined && icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
+  if (view.zoom >= 8) {
+    ctx.font = "600 12px Arial";
+    for (const [label,...path] of townStreets) {
+      for (let i=1;i<path.length;i++) {
+        const [x,z]=spot(path[i-1]),[a,b]=spot(path[i]), dx=a-x, dy=b-z;
+        const w=ctx.measureText(label).width+8, d=Math.hypot(dx,dy);
+        if (d<w+16) continue;
+        const u=(x+a)/2, v=(z+b)/2, hw=(Math.abs(dx)*w/d+14)/2, hh=(Math.abs(dy)*w/d+14)/2;
+        if (u+hw>W || v-hh<0 || v+hh>H || !fits(u-hw,v-hh,2*hw,2*hh)) continue;
+        ctx.save();
+        ctx.translate(u,v);
+        ctx.rotate(Math.atan2(dy,dx)+(dx<0?pi:0));
+        halo(label,0,4,12,"#4d6071","center",600);
+        ctx.restore();
+        break;
+      }
+    }
+  }
   if (!classicMode && view.zoom > 1.25) roadside.map((x, z, r, tone, sign) => icon([x, z], tone, sign, 9));
   jobMarks((x, z, r, tone, sign) => icon([x, z], tone, sign, r + 1));
   if (view.zoom > 1.6) {
@@ -17635,7 +18371,7 @@ function mapControls(W, H, k) {
   txt(satellite ? "Kaart" : "Satelliit", lx + 41, ly + 72, 14, "#fff", "center", 700);
   mapButtons.push([lx, ly, 82, 82, () => (satellite = !satellite)]);
   const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / unitKm) * k < 150) || 0.5, w = (step / unitKm) * k;
-  halo("Kärdla  © OpenStreetMapi kaastöölised", lx + 98, H - 25, 13, sheetTone.ink, "left");
+  halo("© OpenStreetMapi kaastöölised · ODbL", lx + 98, H - 25, 13, sheetTone.ink, "left");
   halo(String(step).replace(".", ",") + " km", W - 24, H - 40, 14, sheetTone.ink, "right");
   for (const [tone, h] of [["#fff", 6], [sheetTone.ink, 3]]) box(W - 24 - w, H - 32 + (6 - h) / 2, w, h, tone);
 }
