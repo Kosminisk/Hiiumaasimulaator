@@ -765,7 +765,7 @@ with sync_playwright() as pw:
                 // Side jobs pick random places: every target must be reachable, and time can run out.
                 for(const kind of Object.keys(sideDrives))for(let n=0;n<10;n++){
                     sideJob(kind)
-                    for(const step of drive.steps)if(!open(...spotOf(step.to)))throw Error(kind+' '+step.text)
+                    for(const step of drive.steps)if(!open(...(step.take?driveTarget():spotOf(step.to))))throw Error(kind+' '+step.text)
                     drive.left=.01
                     ;[s.x,s.y]=places[9]
                     updateMissions(.02)

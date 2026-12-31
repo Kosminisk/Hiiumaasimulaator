@@ -188,8 +188,13 @@ check = """() => {
     phoneKey('2'); if (phone || drive || !waypoint) stop('Phone waypoint')
     sit(trialRoutes[1].way[0]); phone = true; phoneKey('9'); phoneKey('2'); if (drive?.route !== trialRoutes[1]) stop('Phone start')
     failDrive(''); waypoint = null
-    phone = true; updateMissions(dt); if (phoneApps().length !== 14) stop('Apps')
-    for (let i = 0; i < 14; i++) { const [, v, size] = appSpot(i); if (v + size + 20 > phoneFrame().y + phoneFrame().h - 12) stop('Icons leave the phone') }
+    phone = true; updateMissions(dt); if (phoneApps().length !== 15) stop('Apps')
+    phoneKey('u')
+    if(drive?.title!==sideDrives.firewood.title || !drive.steps[1].load || drive.steps[0].take!=='880 MAA')stop('Firewood pickup')
+    const [,,firstHouse,secondHouse]=drive.steps
+    if(!firstHouse.stop||!secondHouse.stop||Math.hypot(firstHouse.to[0]-secondHouse.to[0],firstHouse.to[1]-secondHouse.to[1])<=60)stop('Firewood houses')
+    phone=true;phoneKey('1');phone=true
+    for (let i = 0; i < phoneApps().length; i++) { const [, v, size] = appSpot(i); if (v + size + 20 > phoneFrame().y + phoneFrame().h - 12) stop('Icons leave the phone') }
     phone = false
 
     // Follow the road to all five boxes, starting the shared clock at the first one.
