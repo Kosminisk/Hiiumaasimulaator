@@ -3,7 +3,7 @@ const economy = {
   share: 20000, // Raivo's last offer for the boat house.
   story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
   courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
-  jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
+  jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90, post: 85 },
   mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
   trial: [60, 120, 220], jump: 60, // Bronze, silver and gold are each paid once.
   sight: 25, drift: { points: 600, most: 40 },

@@ -2325,7 +2325,7 @@ const economy = {
   share: 20000, // Raivo's last offer for the boat house.
   story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
   courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
-  jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
+  jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90, post: 85 },
   mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
   trial: [60, 120, 220], jump: 60, // Bronze, silver and gold are each paid once.
   sight: 25, drift: { points: 600, most: 40 },
@@ -12269,6 +12269,17 @@ const sideDrives = {
       ],
     }),
   },
+  post: {
+    title: "Palade postiring",
+    note: "Peatu viie postkasti juures. Esimesest peatusest jääb minut.",
+    build: () => ({
+      pay: economy.jobs.post,
+      steps: [[1066,398], [1071,423], [1076,453], [1086,483], [1091,508]].map((to,i) => ({
+        text: "Palade  •  Peatu postkasti juures " + (i+1) + "/5",
+        to, car: true, stop: true, mailbox: true,
+      })),
+    }),
+  },
 };
 
 // Move the positions of the stories onto the real island. Runs once, at startup.
@@ -14733,6 +14744,7 @@ function sirenSound(level) {
 // ---- Missions ----
 let drive = null, beam, rider3, giver, messageBottle;
 const bottles = [];
+let mailbox;
 const spotOf = (to) => (typeof to === "number" ? places[to].slice(0, 2) : to);
 const giverSpots = {};
 function giverSpot() {
@@ -14762,6 +14774,13 @@ function makeMissions() {
     m.visible = false;
     return m;
   };
+  mailbox = new T.Group();
+  model(mailbox,cube,0x71442d,0,.62,0,.11,1.24,.11);
+  model(mailbox,cube,0x24649b,0,1.32,0,.62,.46,.39);
+  model(mailbox,cube,0xfbc544,0,1.57,0,.69,.07,.45);
+  for (const side of [-1,1]) model(mailbox,cube,0x172339,0,1.39,side*.2,.45,.065,.025);
+  mailbox.visible = false;
+  scene.add(mailbox);
   beam = glow(0xffc53a, 2.2, 9);
   giver = glow(0xffc53a, 1.1, 0.5);
   const glass = new T.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.08, emissive: 0x3f7a22, emissiveIntensity: 0.7 });
@@ -14806,6 +14825,7 @@ function nextStep() {
     messageBottle.position.set(x, ground(x,z), z);
   }
   rider3.off = true;
+  if (mailbox) mailbox.visible = false;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
     if (drive.kind === "trial") return finishTrial();
@@ -14826,7 +14846,12 @@ function nextStep() {
   sagaStep();
   const step = drive.steps[drive.step];
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
-  drive.left = drive.limit = stepTime(step, before);
+  if (step.mailbox) {
+    const [x,z] = step.to;
+    mailbox.position.set(x+4, ground(x+4,z), z);
+    mailbox.visible = true;
+    if (drive.step === 1) drive.left = drive.limit = 60;
+  } else drive.left = drive.limit = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
@@ -14866,6 +14891,7 @@ function failDrive(reason) {
   drive = null;
   gps = null;
   rider3.off = true;
+  if (mailbox) mailbox.visible = false;
   messageBottle.visible = false;
   bottles.forEach((b) => (b.visible = false));
 }
@@ -15089,6 +15115,7 @@ function phoneKey(k) {
   else if (k === "6") sideJob("network");
   else if (k === "7") sideJob("catch");
   else if (k === "8") sideJob("backup");
+  else if (k === "h" && !tracksPage) sideJob("post");
   else return false;
   phone = false;
   return true;
@@ -16387,7 +16414,7 @@ function phoneApps() {
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
     ["8", "Joonas · Aku", "bolt", "#3c9869"], ["9", "Rajad", "flag", "#c9573a"],
-    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb,
+    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb, ["h", "Postiring", "✉", "#227776"],
   ];
 }
 function phoneFrame() {
