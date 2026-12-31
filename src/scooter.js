@@ -6,8 +6,8 @@ const scooters = [
   {name:"Piaggio Zip 88BR", style:3, paint:0xb63bfc, accent:0x61edff, price:1600, speed:32, accel:15, turn:2.4, detail:"88 cm³  •  Big Racing  •  Parim kiirendus"},
   {name:"Aprilia SR 88BR", style:4, paint:0xff5414, accent:0x191c29, price:2100, speed:37, accel:13, turn:2.1, detail:"88 cm³  •  Big Racing  •  Suurim tippkiirus"},
 ];
-// By the airport road, away from the crowd at Selver.
-const dealer = [868,266];
+// On the western edge of Kärdla, with the front towards the road.
+const shopPlan = quarterPlan(673,271,2,{}), dealer = shopPlan.at(0,9.55);
 let shopping = false, selection = 0, scooterLean = 0;
 const displays = [], porchScooters = [], mounts = [], pedalParts = [];
 function scooterSave(g) {
@@ -17,14 +17,15 @@ function scooterSave(g) {
 function ridingScooter() {
   return s.scooter && !s.car && !s.ride && !s.foot && scooters[s.chosen];
 }
-// The shop after its reference drawing: 11.8 m wide with a sign wall and a porch. It faces +z like the preview camera.
+// The shop after its reference drawing: 11.8 m wide with a sign wall and a porch.
 function buildDealer() {
   const w=11.8, d=6.5, wood=0xa8693a, green=0x2c5a45, metal=0x353b40, S=surfaces;
-  const x=dealer[0], z=dealer[1]-9.55, one=quarterPlan(x,z,0,{});
-  one.level=Math.max(...[-1,0,1].flatMap(a=>[-1,0,1].map(b=>ground(x+a*6,z+b*4))));
+  const one=shopPlan, {x,z}=one;
+  one.level=Math.max(...[-1,0,1].flatMap(a=>[-1,0,1].map(b=>ground(...one.at(a*6,b*4)))));
+  const picture=(u,y,v,a,h,paint,glow)=>{ const [p,q]=one.at(u,v); board(p,one.level+y,q,a,h,paint,glow,one.turn); };
   const pipe=new T.CylinderGeometry(.5,.5,1,12);
   const put=(geo,tone,u,y,v,a,h,b,skin)=>fixed(geo,tone,x+u,y,z+v,a,h,b,0,skin);
-  const on=(side,draw)=>{ plan=quarterPlan(x,z,side,{level:one.level}); draw(side%2 ? w/2 : d/2, side%2 ? d : w); plan=one; };
+  const on=(side,draw)=>{ plan=quarterPlan(x,z,one.quarter+side,{level:one.level}); draw(side%2 ? w/2 : d/2, side%2 ? d : w); plan=one; };
   plan=one;
   put(cube,0x9a968c,0,-.1,.65,w+.4,.5,d+1.7,S.concrete);
   put(cube,green,0,1.6,0,w,3,d,S.planks);
@@ -41,7 +42,7 @@ function buildDealer() {
   put(cube,metal,0,3.85,d/2,w+.24,.08,.32);
   put(cube,green,0,3.8,d/2+.06,7.3,1.3,.24,S.planks);
   put(cube,metal,0,4.48,d/2+.06,7.44,.08,.38);
-  board(x,one.level+3.82,z+d/2+.2,7,1.16,(g,W,H)=>{
+  picture(0,3.82,d/2+.2,7,1.16,(g,W,H)=>{
     g.fillStyle="#24503d";g.fillRect(0,0,W,H);
     g.fillStyle="#f0ead6";g.textAlign="center";g.textBaseline="middle";
     g.font="900 "+H*.42+"px Arial";g.fillText("KÄRDLA • AUTOD JA ROLLERID",W/2,H*.38,W*.94);
@@ -70,7 +71,7 @@ function buildDealer() {
   };
   for(const f of [-1,1]){
     put(cube,wood,f*3.85,1.55,d/2+.03,3.4,2.3,.12,S.planks);
-    board(x+f*3.85,one.level+1.55,z+d/2+.1,3.16,2.06,goodsPicture,.35);
+    picture(f*3.85,1.55,d/2+.1,3.16,2.06,goodsPicture,.35);
     put(cube,0x2b2f31,f*3.85,1.55,d/2+.1,.05,2.06,.05);
   }
   put(cube,wood,0,1.4,d/2+.03,2.3,2.55,.12,S.planks);
@@ -83,8 +84,8 @@ function buildDealer() {
   on(3,v=>windowAt(x,2.35,z+v+.02,1.4,.55,wood,1));
   on(2,v=>{ put(cube,wood,.6,1.2,v+.03,1.25,2.3,.12,S.planks);put(cube,0x50565a,.6,1.17,v+.07,1,2.1,.1);put(cube,0x9a968c,.6,.05,v+.6,1.8,.2,1.1,S.concrete);
     windowAt(x-1.6,2.1,z+v+.02,.8,.6,wood,0);windowAt(x-4,2.1,z+v+.02,1.6,.6,wood,1); });
-  obstacles.push([x,z,w/2+.25,d/2+.3]);
-  for(const f of [-1,1]) obstacles.push([x+f*3.9,z+d/2+.9,2.1,.7]);
+  obstacles.push(planBox(one,0,0,w/2+.25,d/2+.3));
+  for(const f of [-1,1]) obstacles.push(planBox(one,f*3.9,d/2+.9,2.1,.7));
   plan=null;
   // Yard: a way in from the road, room to park, low stone walls and trees.
   const toRoad=u=>{ let v=13; while(v<40 && offRoad(...one.at(u,v))>2.6) v++; return v; };
@@ -94,16 +95,17 @@ function buildDealer() {
   stoneWall(one,-10.6,-6.4,-10.6,14.5);
   stoneWall(one,-10.6,-6.4,10.6,-6.4);
   stoneWall(one,10.6,-6.4,10.6,14.5);
-  for(const [u,v,type,h] of [[-9.4,-5,2,5.4],[8.6,-4.6,2,6],[8.8,1.5,3,1.3],[9,4.4,3,1.1]]) yardTrees.push({x:x+u,z:z+v,type,h,turn:u*3});
+  for(const [u,v,type,h] of [[-9.4,-5,2,5.4],[8.6,-4.6,2,6],[8.8,1.5,3,1.3],[9,4.4,3,1.1]]) { const [p,q]=one.at(u,v); yardTrees.push({x:p,z:q,type,h,turn:u*3}); }
 }
 function setupScooters() {
   Object.assign(s,scooterSave(s));
   if (!ridingScooter()) s.scooter=false;
-  const x=dealer[0], z=dealer[1]-3, y=ground(x,z);
+  const [x,z]=shopPlan.at(0,6.55), y=ground(x,z);
   for (const [i,u,turn] of [[0,-4.4,1.2],[1,3.2,.5],[4,4.5,.5]]) {
     const m=makeScooter(scooters[i]);
-    m.position.set(x+u,ground(x,z-3)+.16,z-2.4);
-    m.rotation.y=turn;
+    const [p,q]=shopPlan.at(u,4.15);
+    m.position.set(p,shopPlan.level+.16,q);
+    m.rotation.y=turn+shopPlan.turn;
     scene.add(m);
     porchScooters.push(m);
   }
@@ -134,7 +136,7 @@ function scooterKey(k) {
     }
     shopping=false;
     s.chosen=selection;
-    yaw=camYaw=pi;
+    yaw=camYaw=pi-shopPlan.turn;
   } else {
     if (mapOpen || race) return;
     phone=keysOpen=false;
@@ -189,7 +191,8 @@ function animateScooters(dt) {
   if(shopping){
     avatar.visible=false;
     const {x,y,z}=displays[selection].position;
-    camera.position.set(x,y+1.42,z+3.45);
+    const [p,q]=shopPlan.at(0,10);
+    camera.position.set(p,y+1.42,q);
     camera.lookAt(x,y+.55,z);
   }
 }

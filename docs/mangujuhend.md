@@ -75,7 +75,7 @@ Selveri vastas on nii autode kui rollerite müügiplats. Autopoes kehtivad samad
 
 ## Kärdla rolleripood
 
-Vajuta **O** ja jõuad rohelise poe ette lennujaama kõrval. Kui oled autos, välju G-ga. Vajuta kohapeal **O**, vaata pöörlevaid mudeleid nooltega **← →** ja osta **Enteriga**. Esc sulgeb poe. Varem ostetud rolleri saad poes tasuta uuesti valida. **L** toob valitud rolleri sinu juurde ja **B** vahetab selle jalgratta vastu.
+Vajuta **O** ja jõuad rohelise poe ette Kärdla lääneservas. Kui oled autos, välju G-ga. Vajuta kohapeal **O**, vaata pöörlevaid mudeleid nooltega **← →** ja osta **Enteriga**. Esc sulgeb poe. Varem ostetud rolleri saad poes tasuta uuesti valida. **L** toob valitud rolleri sinu juurde ja **B** vahetab selle jalgratta vastu.
 
 Poevaates on müügiplatsile pargitud auto peidetud, et see ei varjaks rollerit. Poest väljudes leiad auto samast kohast.
 
