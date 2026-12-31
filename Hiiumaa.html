@@ -4976,13 +4976,16 @@ function makeWater() {
         // The bottom shows through clear shallows. Far off it is not drawn, so the water closes.
         float murk=max(1.-exp(-max(deep,0.)*1.5/max(.22,down)),smoothstep(120.,260.,away));
         diffuseColor.rgb=mix(vec3(.075,.17,.15),diffuseColor.rgb,smoothstep(.2,2.2,deep));
+        // The last wave runs up the sand in tongues and drains back, over ground that stays wet.
+        float swash=clamp(.075+.3*(texture2D(ripples,vSea*.083).x-.5)+.18*slow.y+.04*sin(time*.75+slow.x*26.),0.,.2)*(1.-smoothstep(60.,130.,away));
+        deep-=swash;
         // Small waves roll in and break into foam that thins out behind them.
         float roll=fract(deep*2.6+time*.11+slow.x*2.4);
         float foam=smoothstep(.62,.98,roll)*smoothstep(1.,.985,roll)*smoothstep(.75,.08,deep);
         foam=max(foam,smoothstep(.1,.0,deep+slow.y*.12));
         foam*=smoothstep(-.12,.16,fine.x+fine.y+slow.x*.5)*(1.-smoothstep(90.,200.,away));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.84,.84),foam);
-        diffuseColor.a=max(mix(.12+.88*pow(1.-down,5.),1.,murk),foam*.9);`,
+        diffuseColor.a=max(mix(.12+.88*pow(1.-down,5.),1.,murk),foam*.9)*(swash>0.?smoothstep(-.012,.012,deep):1.);`,
       )
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(roughness,.9,foam);")
       .replace(
