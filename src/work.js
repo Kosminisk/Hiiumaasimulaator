@@ -146,10 +146,24 @@ function searchHint() {
 }
 function handsBusy() {
   const step = drive?.steps[drive.step];
-  return !!(step?.work && !step.shop && !step.fish && drive.work > handStart && s.foot && !craft);
+  return !!(step?.work && !step.shop && !step.fish && drive.work > handStart && !drive.carry && s.foot && !craft);
 }
 const kneeling = () => handsBusy() && !tallProps.includes(drive.steps[drive.step].prop);
+// ---- `load`: the box goes into the parked car. The player walks it to the boot, or gets in with it. Far from the car it is back at its place ----
+const carWaits = () => !s.car && dist(s.carAt[0], s.carAt[1]) < 30;
+function carryBox() {
+  const [x, z, heading] = s.carAt, back = heroTrafficRoom(myCar)[1] + 0.6, boot = [x - sin(heading) * back, z + cos(heading) * back];
+  if (!s.car && (!s.foot || craft || !carWaits())) return (drive.carry = false), (drive.work = 0), false;
+  return s.car || (blocked(...boot) ? dist(x, z) < 3.6 : dist(...boot) < 1.3);
+}
 function poseHands() {
+  if (drive?.carry && s.foot) {
+    for (const { f, arm, fore } of hero.userData.limbs) {
+      arm.rotation.set(0.35, 0, f * 0.16);
+      fore.rotation.x = 1.15;
+    }
+    return;
+  }
   if (!handsBusy()) return;
   const low = kneeling();
   hero.userData.limbs.forEach(({ f, arm, fore }) => {

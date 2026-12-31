@@ -122,6 +122,7 @@ function taskLines() {
     let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
     if (craft) hint = craft.kind === "ladder" ? "Tule tornist alla" : craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
     else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
+    else if (drive.carry) hint = "Vii kast auto pakiruumi juurde";
     else if (drive.work && !step.fish && step.work) hint = drive.ring ? "E   Taba rohelist" : "Töö käib…";
     else if (!inMissionVehicle(step)) {
       if (step.foot) hint = "G   Astu maha ja jätka jalgsi";

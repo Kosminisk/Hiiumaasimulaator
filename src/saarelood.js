@@ -66,7 +66,7 @@ storyDrives.push(
     offer: "Rein • Praam tõi generaatori. Võta sadama kaubik ja vii see Käinasse.",
     steps: [
       { text: "Istu valgesse kaubikusse 612 KAU", take: "612 KAU", from: [965,470,1.9] },
-      { text: "Laadi generaator peale", to: 7, prop: "box", work: 3, plate: "612 KAU" },
+      { text: "Laadi generaator peale", to: 7, prop: "box", work: 3, load: true, plate: "612 KAU" },
       { text: "Sõida Vaemla teeristile", to: [866,518.7], plate: "612 KAU", time: 95 },
       { text: "Ühenda talli generaator", to: 3, prop: "battery", work: 3, plate: "612 KAU", say: "Aadu • Tuli põleb! Üks latritest on aga tühi." },
     ],
@@ -95,7 +95,7 @@ storyDrives.push(
     offer: "Metsaülem • Metsatee on märg. Võta pikap ja too langenud puu alt tööriistad ära.",
     steps: [
       { text: "Võta pikap 880 MAA", take: "880 MAA", from: [520,420,2.2] },
-      { text: "Tõsta saekast pikapisse", to: [610,477], plate: "880 MAA", prop: "box", work: 2 },
+      { text: "Tõsta saekast pikapisse", to: [610,477], plate: "880 MAA", prop: "box", work: 2, load: true },
       { text: "Sõida läbi Tubala", to: [720,338], plate: "880 MAA", time: 105 },
       { text: "Peatu töökoja ees", to: 2, plate: "880 MAA", stop: true, time: 110, say: "Sass • Meil läheb seda saagi kohe vaja." },
     ],
@@ -165,7 +165,7 @@ storyDrives.push(
     title: "Kakskümmend viis kohukest", at: 0, pay: 160,
     offer: "Joonas • Kohukesed lähevad Sõru peolauale. Külmakast peab vastu ainult ühe sõidu.",
     steps: [
-      { text: "Paki külmakast Selveri ees", to: 0, prop: "box", work: 2 },
+      { text: "Paki külmakast Selveri ees", to: 0, prop: "box", work: 2, load: true },
       { text: "Sõida autoga Käina kaudu", to: 3, car: true, time: 120 },
       { text: "Peatu Orjaku sadamas", to: [792,654], car: true, stop: true, time: 95, passenger: true },
       { text: "Toimeta kohukesed Sõru sadamasse", to: 6, car: true, stop: true, time: 130, say: "Leida • Kõik kakskümmend viis on alles. Isegi ükski ots pole sulanud." },
