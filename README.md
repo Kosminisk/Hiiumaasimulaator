@@ -85,7 +85,7 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 
 **67 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Peatükid 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus ja tuleb „külm–soe“ vihje järgi üles otsida. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
 
-**Postiring.** Ava telefon (**P**) ja vajuta **T**. Peatu autoga Kärdla kooli ees, Heltermaa sadamas, Käina tallis ja lõpuks Selveri ees. Terve ringi eest saad 145 €.
+**Postiring.** Ava telefon (**P**) ja vajuta **H**. Peatu autoga Palade küla viie postkasti juures. Esimesest peatusest alates on sul minut aega. Terve ringi eest saad 85 €.
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, paranda Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb kassa ilma etappide vahelejätmiseta.
 

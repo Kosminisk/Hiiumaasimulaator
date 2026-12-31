@@ -22,6 +22,7 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
 old_save = {"map": 2, "x": 754, "y": 270, "stage": 5, "money": 500, "story": 2}
 check = """() => {
+    const moveMailCar = update
     update = () => {}; renderWorld = () => {}
     const stop = (...text) => { throw Error(text.join(' ')) }
     if (s.money !== 500 || s.story !== 2 || JSON.stringify([s.trials, s.jumps]) !== '[{},{}]') stop('Old save')
@@ -191,17 +192,28 @@ check = """() => {
     for (let i = 0; i < 14; i++) { const [, v, size] = appSpot(i); if (v + size + 20 > phoneFrame().y + phoneFrame().h - 12) stop('Icons leave the phone') }
     phone = false
 
-    // Mail changes hands only after stopping at each of the four addresses.
-    sit(places[1]); phone = true; phoneKey('t')
-    const mailMoney = s.money, mailJobs = s.jobs
-    if (drive?.title !== sideDrives.post.title || drive.steps.map(step => step.to).join() !== '1,7,3,0') stop('Mail route')
-    velocity = 5; updateMissions(.02)
-    if (drive.step !== 0) stop('Mail pickup while moving')
-    for (let i = 0; i < 4; i++) {
-        if (drive?.step !== i || s.money !== mailMoney) stop('Early mail pay', i)
-        arrive()
+    // Follow the road to all five boxes, starting the shared clock at the first one.
+    for (let run = 0; run < 10; run++) {
+        sit(places[0]); phone = true; phoneKey('h')
+        const before = s.money, count = s.jobs
+        if (drive?.title !== sideDrives.post.title || drive.steps.length !== 5 || drive.left !== null) stop('Post start')
+        for (let i = 0; i < 5; i++) {
+            if (drive?.step !== i || s.money !== before || !mailbox.visible) stop('Post stop', i)
+            const [x,z] = driveTarget()
+            if (blocked(x,z) || !dryGround(x,z)) stop('Post access', i)
+            go(x,z)
+            if (!route.length) stop('Post route', i)
+            for (let n=0; n<3000 && drive?.step===i; n++) {
+                clock+=.025; moveMailCar(.025); updateMissions(.025)
+            }
+            if (i===0 && drive?.left!==60) stop('Post clock')
+        }
+        if (drive || mailbox.visible || s.money!==before+economy.jobs.post || s.jobs!==count+1) stop('Post pay', run)
     }
-    if (drive || s.money !== mailMoney + economy.jobs.post || s.jobs !== mailJobs + 1) stop('Mail pay')
+    phone = true; phoneKey('h'); arrive()
+    const balance = s.money
+    updateMissions(61)
+    if (drive || mailbox.visible || s.money!==balance) stop('Post timeout')
 
     // Stunt jumps.
     if (ramps.length < 5) stop('Ramps', ramps.length)

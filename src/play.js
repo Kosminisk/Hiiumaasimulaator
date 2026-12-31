@@ -514,6 +514,7 @@ function sirenSound(level) {
 // ---- Missions ----
 let drive = null, beam, rider3, giver;
 const bottles = [];
+let mailbox;
 const spotOf = (to) => (typeof to === "number" ? places[to].slice(0, 2) : to);
 const giverSpots = {};
 function giverSpot() {
@@ -543,6 +544,13 @@ function makeMissions() {
     m.visible = false;
     return m;
   };
+  mailbox = new T.Group();
+  model(mailbox,cube,0x71442d,0,.62,0,.11,1.24,.11);
+  model(mailbox,cube,0x24649b,0,1.32,0,.62,.46,.39);
+  model(mailbox,cube,0xfbc544,0,1.57,0,.69,.07,.45);
+  for (const side of [-1,1]) model(mailbox,cube,0x172339,0,1.39,side*.2,.45,.065,.025);
+  mailbox.visible = false;
+  scene.add(mailbox);
   beam = glow(0xffc53a, 2.2, 9);
   giver = glow(0xffc53a, 1.1, 0.5);
   const glass = new T.MeshStandardMaterial({ color: 0x3f6b2a, roughness: 0.08, emissive: 0x3f7a22, emissiveIntensity: 0.7 });
@@ -576,6 +584,7 @@ function nextStep() {
   const next = drive.steps[drive.step];
   drive.spot = next?.hide ? hidingPlace(spotOf(next.to)) : null;
   rider3.off = true;
+  if (mailbox) mailbox.visible = false;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
     if (drive.kind === "trial") return finishTrial();
@@ -596,7 +605,12 @@ function nextStep() {
   sagaStep();
   const step = drive.steps[drive.step];
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
-  drive.left = drive.limit = stepTime(step, before);
+  if (step.mailbox) {
+    const [x,z] = step.to;
+    mailbox.position.set(x+4, ground(x+4,z), z);
+    mailbox.visible = true;
+    if (drive.step === 1) drive.left = drive.limit = 60;
+  } else drive.left = drive.limit = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
@@ -636,6 +650,7 @@ function failDrive(reason) {
   drive = null;
   gps = null;
   rider3.off = true;
+  if (mailbox) mailbox.visible = false;
   bottles.forEach((b) => (b.visible = false));
 }
 function driveTarget() {
@@ -853,12 +868,12 @@ function phoneKey(k) {
     }
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
-  else if (k === "t") sideJob("post");
   else if (k === "4") sideJob("bottles");
   else if (k === "5") sideJob("dog");
   else if (k === "6") sideJob("network");
   else if (k === "7") sideJob("catch");
   else if (k === "8") sideJob("backup");
+  else if (k === "h" && !tracksPage) sideJob("post");
   else return false;
   phone = false;
   return true;

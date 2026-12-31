@@ -151,19 +151,6 @@ const sideDrives = {
       ],
     }),
   },
-  post: {
-    title: "Postiring",
-    note: "Vii kooli kirjad sadamasse ja too saare post tagasi",
-    build: () => ({
-      pay: economy.jobs.post,
-      steps: [
-        { text: "Võta Kärdla kooli eest kirjakott", to: 1, car: true, stop: true, say: "Mari • Lapsed kirjutasid mandri sõpruskoolile. Vii kirjad Heltermaale!" },
-        { text: "Vaheta kirjakotid Heltermaa sadamas", to: 7, car: true, stop: true, say: "Rein • Siin on tänane post. Käina talli pakk on kõige peal." },
-        { text: "Anna pakk Käina tallis Aadule", to: 3, car: true, stop: true, say: "Aadu • Uued ratsasaapad! Ülejäänud kirju ootab Joonas Selveri ees." },
-        { text: "Anna post Selveri ees Joonasele", to: 0, car: true, stop: true },
-      ],
-    }),
-  },
   bottles: {
     title: "Taararing",
     note: "Korja kaheksa pudelit",
@@ -173,6 +160,17 @@ const sideDrives = {
         { text: "Korja taarat: " + pick.name, to: pick.place, bottles: 8, say: "Kott on täis!" },
         { text: "Vii taara Selverisse", to: 0, say: "Joonas • Automaat töötab, uskumatu!" },
       ],
+    }),
+  },
+  post: {
+    title: "Palade postiring",
+    note: "Peatu viie postkasti juures. Esimesest peatusest jääb minut.",
+    build: () => ({
+      pay: economy.jobs.post,
+      steps: [[1066,398], [1071,423], [1076,453], [1086,483], [1091,508]].map((to,i) => ({
+        text: "Palade  •  Peatu postkasti juures " + (i+1) + "/5",
+        to, car: true, stop: true, mailbox: true,
+      })),
     }),
   },
 };
