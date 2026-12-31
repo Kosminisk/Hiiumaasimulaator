@@ -30,12 +30,12 @@ const storyDrives = [
   },
   {
     title: "Vello taara",
-    at: 0,
+    at: townPoint(630,133),
     offer: "Vello • Tuul viis mu taarakoti laiali. Aita korjata!",
     pay: 10,
     steps: [
       { text: "Korja pudelid tee äärest", to: [722, 262], bottles: 6, say: "Kõik kuus käes!" },
-      { text: "Vii pudelid Vellole", to: [760, 257], say: "Vello • Sa oled kullatükk. Pant läheb pooleks." },
+      { text: "Vii pudelid Vellole", to: townPoint(630,135), say: "Vello • Sa oled kullatükk. Pant läheb pooleks." },
     ],
   },
   {

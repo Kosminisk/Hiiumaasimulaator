@@ -214,6 +214,7 @@ function toggleCar() {
 function leaveCar(fall = 0) {
   if (!s.car) return;
   settleBody(myCar);
+  clearWheelie();
   s.car = false;
   s.foot = true;
   s.carAt = [s.x, s.y, yaw];
@@ -243,6 +244,7 @@ function dropBike(speed) {
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
 const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
+  clearWheelie();
   steerNow = ride.stuck = 0;
   lastSpot = null;
   Object.assign(ride, { tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
@@ -278,6 +280,7 @@ function driveCar(turn, gas, dt) {
   const next = velocity + force * dt;
   velocity = (changing || brake || !gas) && next * velocity <= 0 ? 0 : next;
   if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
+  if (kit.bike) turn *= wheelieSteering();
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
   const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);

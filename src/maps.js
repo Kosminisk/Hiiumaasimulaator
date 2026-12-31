@@ -98,6 +98,8 @@ function atlas() {
     atlasList = [];
     places.forEach(([x, z, name], i) => add(name, [x, z], placeKinds[i], placeNotes[i], pinTone[i], pinSign[i], { place: i }));
     add("Kärdla Keskväljak", squareStop, "Vaatamist", "Kohvikutepäevade ja laternarongkäigu koht", "#c17425", "K");
+    for (const [name,x,z,kind,note] of townPins) add(name,[x,z],kind,note,"#227788","•",{near:true});
+    for (const {name,at,note} of islandPins) add(name,at,"Vaatamist",note,"#476f56","i",{near:true});
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "WMB, Obel, Wolksvagen ja Ponyche • Ä", "#264bb0", "Ä");
@@ -233,8 +235,10 @@ function mapTap(px, py) {
   setWaypoint(x, z);
   if (waypoint === old) return;
   const near = villages.map(([name, a, b]) => [Math.hypot(a - x, b - z), name]).sort((a, b) => a[0] - b[0])[0];
-  const lat = (59.12 - z / 1930).toFixed(4), lon = (22 + x / 1000).toFixed(4);
-  pickPlace({ name: "Märgitud koht", at: [x, z], kind: near[1] + " lähedal", note: lat + "° N   " + lon + "° E", tone: "#d93025", sign: "" }, false);
+  const town = x>490 && x<775 && z>-28 && z<260;
+  const lat = (town ? 58.98974-(z-246.5)/13510 : 59.12-(z-MAP.z)/WORLD_SCALE/1930).toFixed(4);
+  const lon = (town ? 22.76409+(x-754)/7000 : 22+(x-MAP.x)/WORLD_SCALE/1000).toFixed(4);
+  pickPlace({ name: "Märgitud koht", at: [x, z], kind: near[1] + " lähedal", note: "Ligikaudu " + lat + "° N   " + lon + "° E", tone: "#d93025", sign: "" }, false);
   finder.goal = finder.pick;
 }
 // Use the canvas bounds just as the pointerdown handler in game.html does.
@@ -456,6 +460,12 @@ function drawIsland() {
       const [rx, rz, rw, rd] = runway;
       box(rx - rw, rz - rd, rw * 2, rd * 2, "#c9d2dc");
     }
+    if (!satellite) {
+      box(654,82,32,34,"#bee0af");
+      box(696,181,20,28,"#94ca99");
+      box(620,130,34,18,"#e9dcc6");
+      box(631,158,20,10,"#e9dcc6");
+    }
     roadLines(ctx, k, satellite);
     if (view.zoom > 4)
       for (const [x, z, w, d] of obstacles) if (w > 1.2 && d > 0.3) box(x - w, z - d, w * 2, d * 2, satellite ? "#a88f7c" : "#d9d3c7");
@@ -515,6 +525,24 @@ function drawIsland() {
   for (const p of list) if (p.village) name(p.at, p.name, view.zoom > 2 ? 16 : 13, "#4b5a60", 4, 600);
   if (view.zoom > 1.25)
     for (const p of list) if (!p.village && p.place === undefined && icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
+  if (view.zoom >= 8) {
+    ctx.font = "600 12px Arial";
+    for (const [label,...path] of townStreets) {
+      for (let i=1;i<path.length;i++) {
+        const [x,z]=spot(path[i-1]),[a,b]=spot(path[i]), dx=a-x, dy=b-z;
+        const w=ctx.measureText(label).width+8, d=Math.hypot(dx,dy);
+        if (d<w+16) continue;
+        const u=(x+a)/2, v=(z+b)/2, hw=(Math.abs(dx)*w/d+14)/2, hh=(Math.abs(dy)*w/d+14)/2;
+        if (u+hw>W || v-hh<0 || v+hh>H || !fits(u-hw,v-hh,2*hw,2*hh)) continue;
+        ctx.save();
+        ctx.translate(u,v);
+        ctx.rotate(Math.atan2(dy,dx)+(dx<0?pi:0));
+        halo(label,0,4,12,"#4d6071","center",600);
+        ctx.restore();
+        break;
+      }
+    }
+  }
   if (!classicMode && view.zoom > 1.25) roadside.map((x, z, r, tone, sign) => icon([x, z], tone, sign, 9));
   jobMarks((x, z, r, tone, sign) => icon([x, z], tone, sign, r + 1));
   if (view.zoom > 1.6) {
@@ -607,7 +635,7 @@ function mapControls(W, H, k) {
   txt(satellite ? "Kaart" : "Satelliit", lx + 41, ly + 72, 14, "#fff", "center", 700);
   mapButtons.push([lx, ly, 82, 82, () => (satellite = !satellite)]);
   const step = [0.5, 1, 2, 5, 10].findLast((v) => (v / unitKm) * k < 150) || 0.5, w = (step / unitKm) * k;
-  halo("Kärdla  © OpenStreetMapi kaastöölised", lx + 98, H - 25, 13, sheetTone.ink, "left");
+  halo("© OpenStreetMapi kaastöölised · ODbL", lx + 98, H - 25, 13, sheetTone.ink, "left");
   halo(String(step).replace(".", ",") + " km", W - 24, H - 40, 14, sheetTone.ink, "right");
   for (const [tone, h] of [["#fff", 6], [sheetTone.ink, 3]]) box(W - 24 - w, H - 32 + (6 - h) / 2, w, h, tone);
 }

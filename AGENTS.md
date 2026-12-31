@@ -40,6 +40,8 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `menu.html`, `menu.js` | Main menu after the startup film. The game clock starts when it closes. Tests turn it off with `menu:false` in `localStorage.hiiuSettings` |
 | `game.html` | Source: data, rules, quest, input, 2D map |
 | `view.js` | First-person view, mouse look, crouch and cockpit |
+| `kardla.js`, `kardla-houses.js`, `kardla-port.js` | Town streets and landmarks in local metres. Register shared story points with townPoint. See docs/kaart.md |
+| `island-pins.js` | Named roadside signs and GPS stops projected from geographic points |
 | `square.js`, `wardrobe.js` | Kärdla square, Samaaria fitting room and outfit ownership |
 | `autoshop.js` | Dealer and owned cars. `studioFrame` draws the turning car and title for the dealer and the workshop |
 | `tuning.js` | Workshop on J in the garage: parts and looks per number plate in `s.builds`, `fitParts` (driving), `dressCar` (looks). Add a part in `workshopRows` and `economy.parts` |

@@ -679,6 +679,8 @@ function placeGiver() {
   const next = storyDrives[s.story], spot = !drive && !race && giverSpot();
   const name = next?.offer.split(" • ")[0];
   if (intro) return;
+  // A mission speaker takes the place of the same local at the shop.
+  for (const b of beggars) b.body.off = !!spot && name === b.name && Math.hypot(spot[0]-b.x,spot[1]-b.z)<12;
   if (!spot || dist(...spot) > 200) {
     if (giverMan) giverMan.off = true;
     return;

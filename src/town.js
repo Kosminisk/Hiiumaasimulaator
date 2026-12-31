@@ -1,4 +1,4 @@
-// Buildings, townspeople and the men outside Selver who ask for change.
+// Buildings, townspeople and the men outside Hiiu Konsum who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
 // Driveways by 40 m squares, because the terrain asks about every spot of the island.
 const drives = new Map(), driveKey = (x, z) => Math.floor(x / 40) + ":" + Math.floor(z / 40);
@@ -350,7 +350,7 @@ function town() {
         let a = homeX + j * (14 + n * 9),
           d = b + 1 + rnd() * 3;
         if (
-          (a > 724 && a < 762 && d > 223 && d < 246) ||
+          i === 1 ||
           !inside(a, d) ||
           sample(shoreGap, a, d) < 9 ||
           offRoad(a, d) < 8 ||
@@ -523,22 +523,22 @@ function local(x, z, coat, i) {
   person(x, z, { coat, ...(looks[i] || { hair: 0x6b3a22, beard: 0x6b3a22 }) });
 }
 
-// ---- Men asking for change outside Selver ----
+// ---- Men asking for change outside Hiiu Konsum ----
 const beggars = [
   {
-    x: 762.6, z: 253.4, name: "Vello",
+    x: 630, z: 133, name: "Vello",
     // Sits on his bench until somebody comes by. The seat is given from x and z.
     rest: { loop: "sit", down: "sitDown", up: "standUp", face: 0, seat: [0.4, -0.94] },
     look: { coat: 0x4d4a35, legs: 0x3a3630, hair: 0x7c7263, beard: 0x8d8475, cap: 0x3b2f2b, tone: 0xbd7d62, worn: true, bottle: true },
     ask: ["Kuule, sul paar senti ei oleks?", "Bussiraha on puudu… aus sõna!", "Üks euro, sõber. Ainult üks."],
   },
   {
-    x: 765.2, z: 254.2, name: "Kalju",
+    x: 633, z: 134, name: "Kalju",
     look: { coat: 0x33475a, legs: 0x4a4335, hair: 0x4a3b2e, beard: 0x5b4636, tone: 0xc08568, worn: true, bottle: true },
     ask: ["Tere-tere! Leiba tahaks osta.", "Leib… noh, vedel leib.", "Ega sul eurot üle ei ole?"],
   },
   {
-    x: 767.4, z: 256.4, name: "Uudo",
+    x: 635.5, z: 133.6, name: "Uudo",
     rest: { loop: "sleep", down: "lieDown", up: "getUpBack", face: 2.6, seat: [0, 0] },
     look: { coat: 0x6a3a32, legs: 0x2f3133, hair: 0x9b9487, cap: 0x55603f, tone: 0xc48a6c, worn: true, bottle: true },
     ask: ["Noormees, anna taara jaoks raha!", "Praam läks ära, raha ka läks…", "Ma maksan esmaspäeval tagasi!"],
@@ -557,7 +557,7 @@ const hushTime = 30 * 60e3;
 const hushed = () => s.hush > Date.now() && s.hush <= Date.now() + hushTime;
 function nearBeggar() {
   if (!renderer || mapOpen || race || s.car || hushed()) return null;
-  return beggars.find((b) => b.body && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
+  return beggars.find((b) => b.body && !b.body.off && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
 }
 function giveCoin(b) {
   route = [];
@@ -637,7 +637,7 @@ const admireCar = (() => {
       speaker = 0;
       lines = praise.map(group => Math.floor(Math.random()*group.length));
     }
-    const distance = dist(765,255);
+    const distance = dist(beggars[1].x,beggars[1].z);
     if (distance > 24) visit = null;
     if (!s.car || s.tune !== 4 || myCar.userData.kit?.bike || carDamage() === 100 || race || intro || s.jail) return false;
     if (!visit && distance < 16 && clock >= ready && bubble?.d !== 0) {

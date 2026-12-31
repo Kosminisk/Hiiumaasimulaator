@@ -154,6 +154,7 @@ function scooterKey(k) {
       return;
     }
     if (s.scooter) {
+      clearWheelie();
       s.scooter=false;s.foot=true;velocity=0;route=[];save();
       return;
     }
@@ -161,10 +162,11 @@ function scooterKey(k) {
     if (s.car) return say("G   Välju esmalt autost.");
     if (breakingOut()) return say("Vangla hoovist pead jalgsi välja saama.");
   }
+  clearWheelie();
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};
   save();bell();
-  say(scooters[s.chosen].name+"   •   W gaas   •   G maha");
+  say(scooters[s.chosen].name+"   •   W + U tagarattal   •   G maha");
 }
 function driveScooter(turn,gas,dt) {
   const spec=ridingScooter();
@@ -172,14 +174,64 @@ function driveScooter(turn,gas,dt) {
   const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(dirt ? .62 : 1);
   const force=keys[" "]?26:gas*velocity<0?19:!gas?5:velocity>target?12:spec.accel;
   velocity+=Math.sign(target-velocity)*Math.min(Math.abs(target-velocity),force*dt);
-  yaw+=turn*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);
+  yaw+=turn*wheelieSteering()*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);
+}
+// Balance about the rear axle. The steering response falls as the tyre lifts.
+// No saved pose: a newly borrowed or recalled bike always starts level.
+const wheelie = { angle: 0, rate: 0, vehicle: null };
+function wheelieSteering() {
+  return 1 - .78 * T.MathUtils.smoothstep(wheelie.angle, 0, .56);
+}
+function clearWheelie() {
+  const frame = wheelie.vehicle?.userData.frame;
+  if (frame) {
+    frame.rotation.x = 0;
+    frame.position.set(0, 0, 0);
+  }
+  wheelie.vehicle = null;
+  wheelie.rate = wheelie.angle = scooterLean = 0;
+}
+function poseWheelie(kit, dt) {
+  const own = kit === saddles.shopScooter;
+  const vehicle = own ? mounts[s.chosen] : kit?.bike ? myCar : null;
+  if (vehicle !== wheelie.vehicle) clearWheelie();
+  if (!vehicle) return;
+  wheelie.vehicle = vehicle;
+  const brake = keys[" "] || keys.s || keys.arrowdown;
+  const pull = keys.u && (keys.w || keys.arrowup) && !brake && !route.length && !shopping;
+  const speed = T.MathUtils.smoothstep(velocity, 1.8, 6);
+  const target = pull ? speed * (keys.shift ? .72 : .57) : 0;
+  // Damped pitch spring in small fixed-size substeps, also on slow frames.
+  const steps = Math.max(1, Math.ceil(dt * 120)), h = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    const stiffness = brake ? 205 : target ? 68 : 92;
+    wheelie.rate += ((target - wheelie.angle) * stiffness - wheelie.rate * (brake ? 23 : 13)) * h;
+    wheelie.angle += wheelie.rate * h;
+    if (wheelie.angle < 0 || (!target && wheelie.angle < .001)) wheelie.angle = wheelie.rate = 0;
+  }
+  const { angle } = wheelie, { frame, wheels } = vehicle.userData;
+  if (own) {
+    const turn = +(!!(keys.a || keys.arrowleft)) - +(!!(keys.d || keys.arrowright));
+    const tilt = turn * (prefs.invert ? -1 : 1) * Math.min(.4, Math.abs(velocity) * .018) * wheelieSteering();
+    scooterLean += (tilt - scooterLean) * (1 - Math.exp(-8 * dt));
+    avatar.rotation.z = scooterLean;
+  }
+  // Apply T(axle) * Rx(pitch) * T(-axle) in the vehicle's local space.
+  // Rider and chassis share the same transform, even on a sloped ramp.
+  const axle = own ? wheels[1].position : wheels[1].wheel.parent.position;
+  const dy = axle.y * (1 - cos(angle)) + axle.z * sin(angle);
+  const dz = axle.z * (1 - cos(angle)) - axle.y * sin(angle);
+  if (frame) {
+    frame.rotation.x = angle;
+    frame.position.set(0, dy, dz);
+  }
+  avatar.translateY(dy);
+  avatar.translateZ(dz);
+  avatar.rotateX(angle);
 }
 function animateScooters(dt) {
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
-  const tilt=spec ? ((keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0))*(prefs.invert?-1:1)*Math.min(.4,Math.abs(velocity)*.018):0;
-  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*4);
-  if(spec) avatar.rotation.z=scooterLean;
   for(const m of porchScooters) m.visible=dist(...dealer)<90;
   for(let i=0;i<mounts.length;i++){
     const m=mounts[i], display=displays[i];

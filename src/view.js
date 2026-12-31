@@ -265,7 +265,8 @@ function positionEyes(dt) {
   const slope = car ? myCar.rotation.x : Math.atan2(
     ground(s.x+3*sin(h),s.y-3*cos(h))-ground(s.x,s.y),3
   );
-  const pitch = (car ? -.077 : s.foot ? -.115 : -.24) + eyeLook.pitch + T.MathUtils.clamp(slope,-.36,.36);
+  // The lens follows the raised rider; keep the road above the handlebars visible.
+  const pitch = (car ? -.077 : s.foot ? -.115 : -.24 + wheelie.angle * .27) + eyeLook.pitch + T.MathUtils.clamp(slope,-.36,.36);
   camera.rotation.set(pitch, -h, 0, "YXZ");
 }
 

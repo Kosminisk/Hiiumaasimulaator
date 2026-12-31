@@ -23,4 +23,4 @@ Hiiumaa rannajoon pärineb Wesseli ja Smithi [GSHHG andmestikust](https://www.so
 
 ## Kärdla kaardi lähtekohad
 
-Keskväljaku asukoha ja Selveri suuna võrdluseks kasutasime [Eesti poodide asukohapunkte](https://github.com/GpxFeed/campgrounds/blob/bf909deb686a3087353c803fc1749e0ab62f5455/gpx-stripped/estonia-supermarkets.gpx) ja [avalikke aadressiandmeid](https://github.com/okestonia/opendata.riik.ee/tree/HEAD/_orgregister). [© OpenStreetMapi kaastöölised, ODbL](https://www.openstreetmap.org/copyright). Hiiu Konsumi lähtepunkt on ligikaudu 58,99856° N, 22,74699° E. Väljakut nihutati veidi läände, et see mahuks mängus kooli ja Selveri vahele. Vahemaad, hooned, kalakai ning Samaaria asukoht on mängu jaoks kohandatud. Dialoogides on hiiu kõnepruugist inspireeritud vorme.
+Kärdla tänavate, sadama ja saare teeviitade lähteandmed ning mõõtkava on kirjas [kaardi kirjelduses](kaart.md).

@@ -21,7 +21,7 @@
 </tr>
 <tr>
 <td width="50%"><img src="docs/pildid/kaina.jpg" alt="Ratsanik Käina talli ees"><br><b>Ratsuta Käinast läbi</b></td>
-<td width="50%"><img src="docs/pildid/selver.jpg" alt="Vello ja Kalju Kärdla Selveri ees"><br><b>Kohtu Selveri meestega</b></td>
+<td width="50%"><img src="docs/pildid/konsum.jpg" alt="Vello, Kalju ja Uudo Hiiu Konsumi ees"><br><b>Kohtu Vello, Kalju ja Uudoga</b></td>
 </tr>
 </table>
 
@@ -107,7 +107,7 @@ Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. K
 
 **Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Seal on mootor, rehvid, pidurid, kergendus, vedrustus, madaldus, veljed, toonklaasid, tagatiib ja värv. Mootori tasemed maksavad 300, 900, 2400 ja 6000 € ning kehtivad kõigile autodele. Muud osad jäävad autole, millele need ostsid.
 
-**Selveri ees.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
+**Hiiu Konsumi ees Keskväljakul.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
 
 **Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
 
@@ -127,11 +127,15 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdu
 <details>
 <summary><b>Kaart, politsei, ilm ja inimesed</b></summary>
 
-**M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Seejärel tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
+**M** avab saarekaardi. Kärdlas saad sõita Keskväljakult mööda linnaparki ja Pikka maja kuni sadama muulideni. Suurenda kaarti tänavanimede nägemiseks. Mujal Hiiumaal otsi näiteks Mihkli talumuuseumi või Reigi kirikut. [Mõõtkava ja kaardi allikad](docs/kaart.md).
+
+Mopeedil või mootorrattal hoia sõidu ajal **W + U**, et tõsta esiratas üles. **Shift** tõstab ratast kõrgemale. U vabastamisel või pidurdamisel laskub ratas teele.
+
+Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Seejärel tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 
-Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
+Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Hiiu Konsumi ees istub Vello pingil ja Uudo puhkab väljakul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
 
 **Facebook.** Vajuta **P → 0** ja loe gruppi „Hiiumaa heaks“. Kui sõidad öösel rolleriga, võid hommikul enda kohta kaebust lugeda. Postitused on väljamõeldud ja jäävad mängu sisse.
 

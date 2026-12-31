@@ -2,7 +2,7 @@
 // neither Liida nor the students can be targeted by gadgets.
 let liida;
 function setupLiida() {
-  const x = 703.4, z = 235.2;
+  const x = places[1][0] + 5.4, z = places[1][1] - 4.1;
   const actor = (a, b, look) => {
     const p = person(a, b, look);
     people.splice(people.indexOf(p), 1);
@@ -58,7 +58,7 @@ function setupLiida() {
   });
   const enamel = new T.MeshStandardMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: .24 });
   const disc = new T.CircleGeometry(.56, 48);
-  for (const [a, b, angle] of [[686, 248.8, -1.12], [717, 240.2, 1.19]]) {
+  for (const [a, b, angle] of [[657, 150.4, -pi/2], [679, 141.6, pi/2]]) {
     const pole = new T.Group();
     scene.add(pole);
     pole.position.set(a, ground(a, b), b);
@@ -84,8 +84,8 @@ function updateLiida(dt) {
   const active = !race && !drive && !intro && !classicMode && !mapOpen &&
     !route.length && !s.jail && !phone && !book.open && !shopping;
   const motor = s.car || ridingScooter();
-  const measuring = active && motor && Math.abs(s.x - 698) <= 8 &&
-    Math.abs(s.y - 240) < 7 && offRoad(s.x, s.y) <= 3.4;
+  const measuring = active && motor && Math.abs(s.x - places[1][0]) <= 8 &&
+    Math.abs(s.y - places[1][1]) < 7 && offRoad(s.x, s.y) <= 3.4;
   liida.speed = measuring ? Math.round(Math.abs(velocity) * 3.6) : 0;
   if (liida.speed > 50 && clock >= liida.next) {
     liida.next = clock + 90;
