@@ -12,7 +12,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 
 | Klahv | Tegevus 3D-vaates |
 | --- | --- |
-| W ja S | Edasi ja tagasi. Tagurdamiseks hoia S või ↓ all. Auto pidurdab esmalt hoo maha. Vabasta käsipidur. Tagurdamisel ilmub kiiruse kõrvale R. |
+| W ja S | Edasi ja tagasi. Tagurdamiseks hoia S või ↓ all. Auto pidurdab esmalt hoo maha. Vabasta käsipidur. Sõites näitab all paremal näidik pöördeid, käiku (tagurdades R), kiirust, kütust ja auto seisukorda. |
 | A ja D | Sõidukis pööra vasakule ja paremale. Jalgsi kolmandas isikus liigu kaamera suhtes külgedele, ka pärast hiirega vaate pööramist. Esimeses isikus pööravad A ja D vaadet nagu varem |
 | Shift | Jalgsi kiirenda sprindini; rattal vänta kiiremini, mootorrattal ja rolleril anna täisgaasi |
 | G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
