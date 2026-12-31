@@ -4887,13 +4887,38 @@ function makeAsphalt() {
   };
   return material;
 }
+// A driveway or track that leads from (x, z) to a road at (a, b) ends along its edge, also at an angle.
+function meetRoad(geo, [x, z], [a, b], first = false) {
+  const pos = geo.attributes.position,
+    end = first ? 0 : pos.count - 5,
+    row = first ? 5 : -5,
+    L = Math.hypot(a - x, b - z),
+    dx = (a - x) / L,
+    dz = (b - z) / L;
+  for (let i = end; i < end + 5; i++) {
+    const u = pos.getX(i),
+      v = pos.getZ(i);
+    let t = -5;
+    while (t < 5 && offRoad(u + dx * t, v + dz * t) > 3.25) t += 0.1;
+    pos.setXYZ(i, u + dx * t, ground(u + dx * t, v + dz * t) + 0.045, v + dz * t);
+    if (pos.count < 15) continue;
+    // Keep the row before it between its neighbours.
+    const p = (pos.getX(i) + pos.getX(i + row * 2)) / 2,
+      q = (pos.getZ(i) + pos.getZ(i + row * 2)) / 2;
+    pos.setXYZ(i + row, p, ground(p, q) + 0.09, q);
+  }
+  geo.computeVertexNormals();
+}
 let asphalt;
 function makeRoads() {
   asphalt = makeAsphalt();
   const gravel = looseMaterial(false);
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
   drawTracks();
-  for (const line of yardLanes) ribbon(line.slice(0, 2), line[2], 0.1, gravel);
+  for (const line of yardLanes) {
+    const strip = ribbon(line.slice(0, 2), line[2], 0.1, gravel);
+    if (offRoad(...line[1]) < 4.5) meetRoad(strip.geometry, line[0], line[1]);
+  }
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
@@ -6311,9 +6336,22 @@ function looseMaterial(track) {
 }
 function drawTracks() {
   const material = looseMaterial(true);
-  // Shorter pieces, so that tracks out of view are skipped.
-  for (const line of tracks)
-    for (let i = 0; i < line.length - 1; i += 12) ribbon(line.slice(i, i + 13), 1.9, 0.11, material);
+  for (const track of tracks) {
+    // Leave out what lies on the road itself.
+    const onRoad = (p) => offRoad(...p) < 2.6, line = track.flatMap((p, i) => {
+      const from = track[i - 1], n = i ? Math.ceil(Math.hypot(p[0] - from[0], p[1] - from[1]) / 2) : 1;
+      return Array.from({ length: n }, (_, k) => (i ? [0, 1].map((m) => from[m] + ((p[m] - from[m]) * (k + 1)) / n) : p));
+    });
+    while (line.length > 3 && onRoad(line[1])) line.shift();
+    while (line.length > 3 && onRoad(line.at(-2))) line.pop();
+    // Shorter pieces, so that tracks out of view are skipped.
+    for (let i = 0; i < line.length - 1; i += 40) {
+      const last = i + 43 >= line.length, piece = line.slice(i, last ? undefined : i + 41), strip = ribbon(piece, 1.9, 0.11, material);
+      if (!i && offRoad(...piece[0]) < 4.5) meetRoad(strip.geometry, piece[1], piece[0], true);
+      if (last && offRoad(...piece.at(-1)) < 4.5) meetRoad(strip.geometry, piece.at(-2), piece.at(-1));
+      if (last) break;
+    }
+  }
 }
 
 function verge(x, z, side, room, accept = () => true) {
@@ -8087,6 +8125,7 @@ function makeHomeShapes() {
     ends.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
   }
   loft.setAttribute("position", new T.Float32BufferAttribute([...loft.attributes.position.array, ...ends], 3));
+  loft.deleteAttribute("normal"); // The old one is too short for the added ends.
   loft.computeVertexNormals();
   const lean = slab([[[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, -0.5], [-0.5, 1, -0.5]]], 0.18);
   homeShapes = { roof, thatch, loft, lean };
@@ -8332,7 +8371,7 @@ function makeLot(one) {
 }
 function makeLots() {
   makeHomeShapes();
-  questSpots = [...places, ...[...sights, ...stations, ...jobSpots].map((one) => one.at), ...fleetSpots.map((one) => one.slice(3, 5)), ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
+  questSpots = [...places, ...busStops.map(([, x, z]) => worldAt(x, z)), ...[...sights, ...stations, ...jobSpots].map((one) => one.at), ...fleetSpots.map((one) => one.slice(3, 5)), ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
   const order = ["yellow", "log", "white", "dark"];
   villages.forEach(([, x, z], n) => {
     for (const kind of [order[n % 4], order[(n + 1) % 4], "shed", order[(n + 2) % 4]]) {

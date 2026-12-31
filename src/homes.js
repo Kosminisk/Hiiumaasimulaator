@@ -73,6 +73,7 @@ function makeHomeShapes() {
     ends.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
   }
   loft.setAttribute("position", new T.Float32BufferAttribute([...loft.attributes.position.array, ...ends], 3));
+  loft.deleteAttribute("normal"); // The old one is too short for the added ends.
   loft.computeVertexNormals();
   const lean = slab([[[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, -0.5], [-0.5, 1, -0.5]]], 0.18);
   homeShapes = { roof, thatch, loft, lean };
@@ -318,7 +319,7 @@ function makeLot(one) {
 }
 function makeLots() {
   makeHomeShapes();
-  questSpots = [...places, ...[...sights, ...stations, ...jobSpots].map((one) => one.at), ...fleetSpots.map((one) => one.slice(3, 5)), ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
+  questSpots = [...places, ...busStops.map(([, x, z]) => worldAt(x, z)), ...[...sights, ...stations, ...jobSpots].map((one) => one.at), ...fleetSpots.map((one) => one.slice(3, 5)), ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
   const order = ["yellow", "log", "white", "dark"];
   villages.forEach(([, x, z], n) => {
     for (const kind of [order[n % 4], order[(n + 1) % 4], "shed", order[(n + 2) % 4]]) {

@@ -892,13 +892,38 @@ function makeAsphalt() {
   };
   return material;
 }
+// A driveway or track that leads from (x, z) to a road at (a, b) ends along its edge, also at an angle.
+function meetRoad(geo, [x, z], [a, b], first = false) {
+  const pos = geo.attributes.position,
+    end = first ? 0 : pos.count - 5,
+    row = first ? 5 : -5,
+    L = Math.hypot(a - x, b - z),
+    dx = (a - x) / L,
+    dz = (b - z) / L;
+  for (let i = end; i < end + 5; i++) {
+    const u = pos.getX(i),
+      v = pos.getZ(i);
+    let t = -5;
+    while (t < 5 && offRoad(u + dx * t, v + dz * t) > 3.25) t += 0.1;
+    pos.setXYZ(i, u + dx * t, ground(u + dx * t, v + dz * t) + 0.045, v + dz * t);
+    if (pos.count < 15) continue;
+    // Keep the row before it between its neighbours.
+    const p = (pos.getX(i) + pos.getX(i + row * 2)) / 2,
+      q = (pos.getZ(i) + pos.getZ(i + row * 2)) / 2;
+    pos.setXYZ(i + row, p, ground(p, q) + 0.09, q);
+  }
+  geo.computeVertexNormals();
+}
 let asphalt;
 function makeRoads() {
   asphalt = makeAsphalt();
   const gravel = looseMaterial(false);
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
   drawTracks();
-  for (const line of yardLanes) ribbon(line.slice(0, 2), line[2], 0.1, gravel);
+  for (const line of yardLanes) {
+    const strip = ribbon(line.slice(0, 2), line[2], 0.1, gravel);
+    if (offRoad(...line[1]) < 4.5) meetRoad(strip.geometry, line[0], line[1]);
+  }
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
