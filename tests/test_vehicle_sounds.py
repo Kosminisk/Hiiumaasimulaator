@@ -80,7 +80,7 @@ with sync_playwright() as pw:
           audioCtx=new Proxy(off,{get:(t,k)=>k==="state"?"running":typeof t[k]==="function"?(...a)=>{made+=k.startsWith("create");return t[k](...a);}:t[k]});
           audioGroups={nature:off.createGain(),effects:off.createGain()};
           for(const g of Object.values(audioGroups)) g.connect(off.destination);
-          place=o; hour=o.hour??12; rainAmount.value=wetness.value=o.rain||0; s.car=!!o.car; s.foot=!o.car&&!o.bike; velocity=o.speed||0; mapOpen=!!o.map;
+          place=o; hour=o.hour??12; rainAmount.value=wetness.value=o.rain||0; s.car=!!o.car; s.foot=!o.car&&!o.bike; velocity=o.speed||0; mapOpen=!!o.map; workPanel=!!o.work;
           places[0]=villages[0]=o.village?[30,10]:[9e3,9e3]; villages[0]=["",...places[0]]; gait.active=!!o.walk; gait.speed=4.5;
           traffic=o.traffic?[{speed:15,car:{visible:true,position:{x:8,z:0}}}]:[];
           let at, failed=null;
@@ -97,7 +97,7 @@ with sync_playwright() as pw:
             "forest": dict(wood=1), "dawn": dict(wood=1, hour=5), "shore": dict(shore=4), "rain": dict(rain=1), "night": dict(wood=1, hour=1),
             "village": dict(village=True, hour=8.95), "car": dict(rain=1, car=True, speed=20), "dry car": dict(wood=1, car=True, speed=20),
             "steps": dict(walk=True, seconds=10), "bicycle": dict(bike=True, speed=6, seconds=10), "traffic": dict(traffic=True, seconds=10),
-            "paused": dict(shore=4, pause=5, seconds=10), "long": dict(wood=0.5, hour=7, seconds=240)}.items()}
+            "paused": dict(shore=4, pause=5, seconds=10), "work window": dict(shore=4, work=True, seconds=10), "long": dict(wood=0.5, hour=7, seconds=240)}.items()}
         for name, one in heard.items():
             print("%-8s rms %.4f  peak %.3f  nodes %d" % (name, one["rms"], one["peak"], one["made"]))
             assert not one["failed"], one["failed"]
