@@ -14,6 +14,7 @@ const { worldAt, widen, widePath, mapDistance, townPoint } = (() => {
   // Circles that keep their size: x, z, radius. Close ones move together.
   const circles = [
     [754, 258, 36], [743, 238, 26], [698, 238, 26], [722, 250, 24], [778, 262, 13], [664, 272, 14], [653, 261, 17], // Kärdla
+    [796, 266, 10], [818, 270, 14], // The main road between Kärdla and the airport. A gap here folds it back on itself.
     [808, 246, 16], [829, 246, 17], [850, 246, 14], [840, 260, 16], // Airport
     [570, 300, 36], [775, 553, 32], [210, 391, 34], [626, 99, 32], [602, 787, 32], [985, 490, 30], [81, 350, 30], [500, 420, 26],
     [474, 280, 24], [462, 262, 17], [485, 321, 16], [512, 318, 22], [522, 330, 14], [392, 364, 24], [320, 365, 17],
