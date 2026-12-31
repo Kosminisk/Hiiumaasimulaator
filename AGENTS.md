@@ -1,12 +1,12 @@
 # Working on Hiiumaa simulaator
 
-Two people, Pleo and Okkerveski, work on this repo with four agents: a Codex (ChatGPT) each, Claude Code and Gemini (Jules). All agents follow this file. `CLAUDE.md` only imports it, so change rules here.
+Three people, Pleo, Kosmi and Okkerveski, work on this repo with five agents: a Codex (ChatGPT) each, Pleo's Claude Code and Gemini (Jules). All agents follow this file. `CLAUDE.md` only imports it, so change rules here.
 
 To avoid conflicts, Claude makes models, movement, looks and new systems, Codex handles bugs, the Windows program and releases, and Gemini adds tests, checks texts and reviews. Gemini changes files under `src/` only when its task names them.
 
 ## Every task
 
-1. Run `git fetch origin` and start a new branch from the latest `origin/main`. The first word says whose agent it is: `pleo-claude/<topic>`, `pleo-codex/<topic>` (Pleo's Codex), `okkerveski-codex/<topic>` (Okkerveski's Codex) and `gemini/<topic>`. Older `codex/` branches keep their names. If your tool already gave you a branch, use that one.
+1. Run `git fetch origin` and start a new branch from the latest `origin/main`. The first word says whose agent it is: `pleo-claude/<topic>`, `pleo-codex/<topic>` (Pleo's Codex), `kosmi-codex/<topic>` (Kosmi's Codex), `okkerveski-codex/<topic>` (Okkerveski's Codex) and `gemini/<topic>`. Older `codex/` branches keep their names. If your tool already gave you a branch, use that one.
 2. If you can see GitHub, check the open pull requests. If one changes the same section (see "Where things are"), tell your user before you start.
 3. Do one thing per branch and keep the diff small. Leave unrelated code alone.
 4. Run the test. If you can't run it, say so in the pull request.
