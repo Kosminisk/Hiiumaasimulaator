@@ -1213,8 +1213,8 @@ function leafAtlas() {
           for (let i = 0; i < n; i++) {
             const f = i / n, x = side * f * w, v = y - f * w * rise + f * f * w * 0.16;
             if (i % 3 === 0) stroke(x, v, side * (f + 3 / n) * w, v - (3 * w * rise) / n, 1.8, tone(27, 28, 16));
-            for (let j = 0; j < 4; j++)
-              stroke(x, v, x + side * (3 + rand() * 9), v + (j % 2 ? 1 : -1) * (3 + rand() * 6), 1.6,
+            for (let j = 0; j < 6; j++)
+              stroke(x, v, x + side * (3 + rand() * 12), v + (j % 2 ? 1 : -1) * (4 + rand() * 10), 1.8,
                 tone(92 + rand() * 26, 24 + rand() * 12, 10 + f * 11 + rand() * 13));
           }
         }
@@ -1253,20 +1253,13 @@ function leafAtlas() {
     });
   });
 }
-function barkTexture(birch) {
-  // Grey tone for both colour and bumps. Upright plates for pine, thin dark lines for birch.
+function barkTexture() {
+  // Birch: grey tone for both colour and bumps, with thin dark lines.
   const map = dataTexture(256, (u, v) => {
-    const grit = noise(u * 64, v * 64, 64) * 0.16;
-    let tone;
-    if (birch) {
-      const line = smooth(0.7, 0.8, noise(u * 8, v * 64, 64)) * smooth(0.45, 0.6, noise(u * 16 + 3, v * 8, 16));
-      const scar = smooth(0.74, 0.86, noise(u * 8 + 40, v * 6 + 9, 64));
+    const grit = noise(u * 64, v * 64, 64) * 0.16,
+      line = smooth(0.7, 0.8, noise(u * 8, v * 64, 64)) * smooth(0.45, 0.6, noise(u * 16 + 3, v * 8, 16)),
+      scar = smooth(0.74, 0.86, noise(u * 8 + 40, v * 6 + 9, 64)),
       tone = 0.86 + grit - Math.max(line * 0.6, scar * 0.74);
-    } else {
-      const crack = Math.abs(noise(u * 32 + noise(u * 16, v * 16, 16) * 1.4, v * 9, 32) - 0.5);
-      const small = Math.abs(noise(u * 64, v * 26, 64) - 0.5);
-      tone = 0.5 + 0.24 * smooth(0, 0.3, crack) + 0.12 * smooth(0, 0.3, small) + grit * 1.2 + 0.14 * noise(u * 8, v * 8, 8);
-    }
     return [tone, tone, tone, 1];
   });
   map.wrapT = T.MirroredRepeatWrapping;
@@ -1312,6 +1305,15 @@ function plantMaterial(options, body, key) {
         `#include <begin_vertex>\n${body.vertex || ""}`,
       );
     sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        #ifdef USE_MAP
+          // Thin needles fade out in the small versions of the picture. This keeps far crowns full.
+          vec2 dots=vec2(textureSize(map,0)),dx=dFdx(vMapUv)*dots,dy=dFdy(vMapUv)*dots;
+          diffuseColor.a*=1.+.22*clamp(.5*log2(max(dot(dx,dx),dot(dy,dy))),0.,6.);
+        #endif`,
+      )
       .replace(
         "#include <normal_fragment_begin>",
         T.ShaderChunk.normal_fragment_begin.replace(
@@ -1375,9 +1377,9 @@ function limb(a, b, r1, r2, col, sides = 7) {
   g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
   return g;
 }
-function stem(path, sides, turns) {
+function stem(path, sides, turns, up = 9) {
   // A smooth round trunk through [x, y, z, radius, colour] points. The bark repeats every metre or so.
-  const at = [], n = [], uv = [], c = [], up = 9;
+  const at = [], n = [], uv = [], c = [];
   const corner = ([x, y, z, r, tone], i) => {
     const a = (i / sides) * 6.283185;
     at.push(x + cos(a) * r, y, z + sin(a) * r);
@@ -1399,7 +1401,7 @@ function bough(y, a, long, wide, droop, lift, dark) {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
     const side = p.getX(i), f = p.getY(i) + 0.5, w = side * wide, d = f * long;
-    p.setXYZ(i, out[0] * d - out[1] * w, y - droop * f + lift * f * f - Math.abs(w) * 0.42, out[1] * d + out[0] * w);
+    p.setXYZ(i, out[0] * d - out[1] * w, y - droop * f + lift * f * f - Math.abs(w) * 0.7, out[1] * d + out[0] * w);
     const v = new T.Vector3(out[0] * 0.55 - out[1] * side * 0.9, 0.75, out[1] * 0.55 + out[0] * side * 0.9).normalize();
     n.setXYZ(i, v.x, v.y, v.z);
     uv.setXY(i, (1.01 + uv.getX(i) * 0.98) / 2, (1.01 + uv.getY(i) * 0.98) / 2);
@@ -1453,13 +1455,13 @@ function treeModels() {
     white = [0.86, 0.84, 0.79],
     twig = [0.3, 0.23, 0.2];
   const blend = (p, q, f) => p.map((v, i) => v + (q[i] - v) * f);
-  const trunk = (bend, thick, top, colour, sides = 10) => {
+  const trunk = (bend, thick, top, colour, sides = 10, turns = 1, up = 5.5) => {
     // Wider at the root, thin at the top, and never quite straight.
     const path = [];
     for (const y of [-0.03, 0, 0.018, 0.05, 0.14, 0.26, 0.38, 0.5, 0.62, 0.75, 0.87, top])
       path.push([sin(y * 5.2) * bend, y, sin(y * 3.7 + 1) * bend - 0.84 * bend,
         thick * (1 - (y / top) * 0.9) * (1 + 0.55 * Math.max(0, 1 - Math.max(0, y) / 0.05) ** 2), colour(y)]);
-    return { path, geometry: stem(path, sides, 2) };
+    return { path, geometry: stem(path, sides, turns, up) };
   };
   const on = (path, y) => {
     const k = Math.max(1, path.findIndex((q) => q[1] >= y)), p = path[k - 1], q = path[k], f = (y - p[1]) / (q[1] - p[1]);
@@ -1496,7 +1498,7 @@ function treeModels() {
   const spruceTrunk = trunk(0.003, 0.019, 0.985, () => blend(grey, rust, 0.12), 8);
   spruce.wood.push(spruceTrunk.geometry);
   for (let ring = 0; ring < 19; ring++) {
-    const t = ring / 19, base = 0.1 + t * 0.85, n = ring < 14 ? 7 : 5;
+    const t = ring / 19, base = 0.1 + t * 0.85, n = ring < 14 ? 9 : 6;
     for (let i = 0; i < n; i++) {
       const long = (0.2 * (1 - t) ** 0.82 + 0.024) * (0.74 + rand() * 0.42);
       spruce.leaf.push(
@@ -1512,7 +1514,7 @@ function treeModels() {
     spruce.wood.push(limb([0, y, 0], [cos(a) * 0.06, y - 0.006, sin(a) * 0.06], 0.0022, 0.0006, twig, 4));
   }
   // Birch: branches climb, then their thin twigs hang.
-  const birchTrunk = trunk(0.016, 0.0145, 0.95, (y) => blend([0.4, 0.37, 0.34], white, smooth(0.0, 0.07, y)));
+  const birchTrunk = trunk(0.016, 0.0145, 0.95, (y) => blend([0.4, 0.37, 0.34], white, smooth(0.0, 0.07, y)), 10, 2, 9);
   birch.wood.push(birchTrunk.geometry);
   for (let i = 0; i < 19; i++) {
     const t = i / 19, y = 0.3 + t * 0.62, a = i * 2.4 + rand() * 0.6, r = 0.19 * sin(0.5 + t * 2.35) * (0.62 + rand() * 0.5);
@@ -1657,7 +1659,7 @@ function makeTrees() {
   const list = [],
     models = treeModels(),
     leaves = leafAtlas(),
-    barks = [barkTexture(false), barkTexture(true)];
+    barks = [photoTexture(barkPhoto), barkTexture()];
   makeUnderPlants();
   // Where the shared sequence stood when the forest was first planted.
   lookSeed = 814465738;
@@ -1710,7 +1712,7 @@ function makeTrees() {
     },
     "leaf",
   );
-  const woodMaterials = barks.map((map) => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map, bumpMap: map, bumpScale: 2.2 }));
+  const woodMaterials = barks.map((map) => new T.MeshStandardMaterial({ color: new T.Color().setScalar(map === barks[0] ? 1.5 : 1), vertexColors: true, roughness: 0.95, map, bumpMap: map, bumpScale: 2.2 }));
   // Photograph each tree once; distant trees reuse the picture.
   const size = 512,
     atlas = new T.WebGLRenderTarget(size * 4, size * 2, {
