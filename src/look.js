@@ -999,6 +999,21 @@ function meetRoad(geo, [x, z], [a, b], first = false) {
   geo.computeVertexNormals();
 }
 let asphalt;
+// A boulder left by the ice: a ball with flat faces split off it.
+function fieldStone(detail) {
+  const geo = new T.IcosahedronGeometry(0.5, detail), at = geo.attributes.position, v = new T.Vector3();
+  const faces = Array.from({ length: 13 }, (_, i) => {
+    const y = 1 - (2 * i + 1) / 13, r = Math.sqrt(1 - y * y), a = i * 2.4;
+    return [new T.Vector3(r * cos(a), y, r * sin(a)), 0.37 + lattice[i * 7] * 0.09];
+  });
+  for (let i = 0; i < at.count; i++) {
+    v.fromBufferAttribute(at, i).normalize();
+    const r = Math.min(0.5, ...faces.map(([n, d]) => (n.dot(v) > 0.2 ? d / n.dot(v) : 1)));
+    at.setXYZ(i, v.x * r, v.y * r, v.z * r);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 function makeRoads() {
   asphalt = makeAsphalt();
   const gravel = looseMaterial(false);
@@ -1085,7 +1100,7 @@ function makeRoads() {
   lines.receiveShadow = true;
   scene.add(lines);
   // Dry stone walls and reflector posts beside the road.
-  const stone = new T.IcosahedronGeometry(0.5, 1);
+  const stone = fieldStone(2);
   smoothRoads.forEach((road, r) => {
     let run = 0;
     for (let i = 1; i < road.length; i++) {
@@ -1112,21 +1127,14 @@ function makeRoads() {
           // The skipped stones still take their random numbers, so that nothing else moves.
           const gate = onTrack(u, v) < 3 || paved(u, v) || lots.some((one) => Math.hypot(one.x - u, one.z - v) < 24);
           if (!gate) solidStone(u, v, 0.4);
-          for (let k = 0; k < 2; k++) {
-            const w = 0.55 + lrnd() * 0.4,
-              g = 0.55 + lrnd() * 0.32;
-            (gate ? () => {} : fixed)(
-              stone,
-              new T.Color(g, g * 0.98, g * 0.9),
-              u + (lrnd() - 0.5) * 0.2,
-              0.2 + k * 0.42,
-              v + (lrnd() - 0.5) * 0.2,
-              w,
-              0.55,
-              w * 0.8,
-              lrnd() * 6,
-              surfaces.stone,
-            );
+          const luck = Array.from({ length: 10 }, lrnd);
+          if (gate) continue;
+          // Three courses, each laid over the joints of the one below. Granite is grey or pinkish, some stones carry lichen.
+          for (let k = 0; k < 3; k++) {
+            const a = luck[k], b = luck[k + 3], c = luck[k + 6], g = 0.42 + a * 0.3, along = (k % 2) * 0.31 + (b - 0.5) * 0.14, out = (c - 0.5) * 0.16;
+            fixed(stone, new T.Color(g * (1 + 0.1 * c), g * (0.96 + (c < 0.25 ? 0.1 : 0)), g * (0.92 - 0.12 * b)),
+              u + dx * along - dz * out, 0.13 + k * 0.3, v + dz * along + dx * out, 0.72 + b * 0.26, 0.42 + a * 0.14, 0.62 - k * 0.07 + c * 0.16,
+              -Math.atan2(dz, dx) + (a - 0.5) * 0.7 + (b < 0.5 ? pi : 0), surfaces.stone);
           }
         }
       }
