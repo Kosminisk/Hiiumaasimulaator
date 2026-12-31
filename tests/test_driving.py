@@ -256,8 +256,8 @@ traverse_island = """() => {
     });
     try {
         info.autoReset = false;
-        // Laps 5–7 are diagnostic only. The original laps 3–4 still gate CI.
-        for (let lap = 0; lap < 7; lap++) {
+        // Laps 5–10 are diagnostic only. The original laps 3–4 still gate CI.
+        for (let lap = 0; lap < 10; lap++) {
             const counts = [], originDistance = s.distance;
             for (const [i, goal] of stops.slice(1).entries()) {
                 go(...goal);
@@ -363,7 +363,17 @@ traverse_island = """() => {
             const known = added.filter(e => e.inLap2Stop1).length;
             intervals.push(`L${i+1}→${i+2} GPU ${before.geometries}→${after.geometries} +${added.length}/-${disposed}; lap2 IDs ${known}/${added.length}; ${owners} ${examples}`);
         }
-        return {laps, failures, identities, registrations, intervals};
+        // Compare ALL checkpoints to lap 5, not just the first stop per lap.
+        const late = laps.slice(5).map((counts, i) => {
+            const baseline = laps[4];
+            const changed = counts.filter((one, stop) => ['geometries','textures','objects','attached','terrain']
+                .some(key => one[key] !== baseline[stop][key])).length;
+            const events = registrations.filter(frame => frame.lap === i+6);
+            const added = events.reduce((n,frame) => n + frame.added.length, 0);
+            const removed = events.reduce((n,frame) => n + frame.removed.length, 0);
+            return `L${i+6} vs L5 ${changed}/${counts.length} stops changed, +${added}/-${removed}`;
+        });
+        return {laps, failures, identities, registrations, intervals, late};
     } finally {
         info.autoReset = autoReset;
         delete window.hiiuGeometryEvent;
@@ -411,7 +421,7 @@ with sync_playwright() as p:
     for interval in samples["intervals"]:
         print(interval, flush=True)
     if samples["failures"]:
-        raise AssertionError("\n".join([samples["failures"][0], *samples["intervals"]]))
+        raise AssertionError("\n".join([samples["failures"][0], *samples["intervals"][:3], *samples["late"]]))
     assert not traversal_errors, traversal_errors
     browser.close()
 
