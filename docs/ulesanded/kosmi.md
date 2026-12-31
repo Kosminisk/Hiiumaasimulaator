@@ -45,7 +45,7 @@ Sinu käes on SUURED tööd: uued mängu osad, kaart, lugu ja politsei.
    - Mudeli nullpunkt on maja keskel maapinnal, esikülg mängus -z suunas.
    - Lähedal kuni 2000 kolmnurka maja kohta, kaugel kuni 100. Sama kuju joonista InstancedMesh'iga, jaota kaart ruutudeks ja näita ainult lähedasi.
    - Kasuta Blenderit skriptiga nagu tools/make_cars.py ja src/carbodies.js: skript on GitHubis, mudelid pakitakse ühte src/ faili. Nii saab igaüks neid uuesti teha. .blend, .glb ja .fbx faile ära lisa.
-   - Ainult enda tehtud mudelid ja CC0 pildid. Kõik uued mudelid ja pildid kokku kuni 15 MB.
+   - Ainult enda tehtud mudelid ja CC0 pildid. Mängu suurusel enam piiri ei ole, aga ükski fail (ka Hiiumaa.html ja Hiiumaa.exe) ei tohi minna üle 90 MB: GitHub ei võta üle 100 MB faile vastu. Kui Hiiumaa.html läheb üle 70 MB, kirjuta see PR-i.
    - Puud, maapind, tee ja taevas on põhimängus juba olemas (src/look.js, src/soil.js, src/sky.js): kasuta neid, ära tee uusi.
    - Alusta väikselt: esimene PR on ainult Kärdla Keskväljak ja kaks maja tüüpi. Kui see on ilus ja sujuv, siis ülejäänud saar.
    Lugu jääb praegu vanale kaardile.
