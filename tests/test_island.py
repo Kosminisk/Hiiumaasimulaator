@@ -1,11 +1,25 @@
 """Check the stretched island: dry roads and places, old saves, routes and ground pieces."""
 import json
 import os
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+# Under load Chromium can show a reloaded file:// page an empty localStorage for a moment.
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=root))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
 old_save = {"x": 210, "y": 398, "stage": 5, "money": 77, "distance": 100, "best": 41, "story": 3, "gems": [10, 11],
             "carAt": [488, 452, 1.5], "spots": [1], "foot": True}
 check = """() => {
@@ -87,6 +101,16 @@ check = """() => {
         if (t.speed > .3) stop('Driver ignores a crash', t.speed)
         for (let n = 0; n < 700; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
         if (t.speed < 5) stop('Driver never leaves', t.speed)
+        // Autopilot drives in the middle of the road: oncoming drivers pull over, nobody touches.
+        Object.assign(t, { road: 0, at: t.total / 2 + 60, way: -1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0, off: 0, offZ: 0 })
+        const line = route
+        s.car = true; s.foot = false; route = [[0, 0]]
+        for (let at = t.total / 2 - 60; at < t.total / 2 + 80; at += 24 / 50) {
+            const [u, v, a, b] = along(path, at)
+            ;[s.x, s.y] = [u, v]; clock += 1 / 50; driveTraffic(1 / 50)
+            if (vehicleContact(vehicleFootprint(myCar, u, v, Math.atan2(a, -b)), vehicleFootprint(t.car))) stop('Hit by oncoming traffic', at, t.side)
+        }
+        s.car = false; s.foot = true; route = line
         traffic.push(...others)
         s.carAt = carStart.slice()
     }
@@ -177,7 +201,7 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("if(!localStorage.hiiu1){localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});"
                          "localStorage.hiiu1=" + json.dumps(json.dumps(old_save)) + "}")
-    page.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
+    page.goto(url, timeout=120000)
     page.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
     result = page.evaluate(check)
     assert page.evaluate(save_checks) == 18
@@ -224,7 +248,7 @@ with sync_playwright() as p:
     invalid.on("pageerror", lambda e: errors.append(str(e)))
     invalid.add_init_script("""localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});
                               localStorage.hiiu1=' [1,2] ';""")
-    invalid.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
+    invalid.goto(url, timeout=120000)
     invalid.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
     assert invalid.evaluate("""s.stage === 0 && !Object.hasOwn(s, '0') &&
                                localStorage.hiiu1backup === ' [1,2] '""")

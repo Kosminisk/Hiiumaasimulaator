@@ -129,8 +129,12 @@ function driveTraffic(dt) {
       });
       if (!beside && clock > t.pass) t.pass = 0;
     } else if (t.behind > 1.8 && free && bend < 0.25 && t.at > 45 && t.at < t.total - 45) t.pass = clock + 1.2;
-    const goal = t.pass ? -lane : lane;
-    t.side += Math.max(-2.4 * dt, Math.min(2.4 * dt, goal - t.side)) * Math.min(1, 0.25 + t.speed / 6);
+    // Autopilot and careless players use the middle of the road: pull over to the verge for them.
+    const pu = (s.x - x) * dx + (s.y - z) * dz, pv = -(s.x - x) * dz + (s.y - z) * dx;
+    const yieldNow = s.car && pu > -50 && pu < 75 && Math.abs(pv) < 1.3 && (route.length || Math.abs(velocity) > 4);
+    if (yieldNow) t.pass = 0;
+    const goal = yieldNow ? 3.2 : t.pass ? -lane : lane;
+    t.side += Math.max(-2.4 * dt, Math.min(2.4 * dt, goal - t.side)) * (yieldNow ? 1 : Math.min(1, 0.25 + t.speed / 6));
     // Pull out slowly even when the nose is close to the car in front.
     if (t.pass && slow === "car") want = Math.max(want, t.side > -0.6 ? 2.5 : cruise);
     if (t.stall > clock) want = 0;

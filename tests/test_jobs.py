@@ -1,11 +1,25 @@
 """Plays the driving jobs through: taxi, fragile courier, time trials in an E36 and stunt jumps."""
 import json
 import os
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parent.parent
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+# Under load Chromium can show a reloaded file:// page an empty localStorage for a moment.
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=root))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
 old_save = {"map": 2, "x": 754, "y": 270, "stage": 5, "money": 500, "story": 2}
 check = """() => {
     update = () => {}; renderWorld = () => {}
@@ -197,7 +211,7 @@ with sync_playwright() as p:
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.add_init_script("if(!localStorage.hiiu1){localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});"
                              "localStorage.hiiu1=" + json.dumps(json.dumps(old_save)) + "}")
-        page.goto((root / "Hiiumaa.html").as_uri(), timeout=200000)
+        page.goto(url, timeout=200000)
         page.set_default_timeout(600000)
         if page.evaluate("!!renderer"):
             result = page.evaluate(check)
