@@ -251,12 +251,13 @@ traverse_island = """() => {
     const baselineIds = [], firstSeen = new Map(), registrations = [];
     let events = [];
     window.hiiuGeometryEvent = (kind, object, geometry) => events.push({
-        kind, id:geometry.uuid, type:geometry.type, name:object?.name || object?.type || null,
+        kind, id:geometry.uuid, mesh:object?.id, type:geometry.type, name:object?.name || object?.type || null,
         parent:object?.parent?.name || object?.parent?.type || null
     });
     try {
         info.autoReset = false;
-        for (let lap = 0; lap < 4; lap++) {
+        // Laps 5–7 are diagnostic only. The original laps 3–4 still gate CI.
+        for (let lap = 0; lap < 7; lap++) {
             const counts = [], originDistance = s.distance;
             for (const [i, goal] of stops.slice(1).entries()) {
                 go(...goal);
@@ -299,10 +300,12 @@ traverse_island = """() => {
                     }
                 });
                 const terrain = terrainMeshes.size;
+                const slots = new Map([...terrainMeshes].map(([mesh, slot]) => [mesh.id, slot]));
                 if (lap === 1) baselineIds[i] = attached;
                 registrations.push({lap:lap+1, stop:i+1, gpuBefore, gpuAfter,
-                    added:gpuAdded.map(e => ({...e, first:firstSeen.get(e.id),
-                        inLap2:baselineIds[i]?.has(e.id) ?? null})), removed:gpuRemoved});
+                    added:gpuAdded.map(e => ({...e, first:firstSeen.get(e.id), slot:slots.get(e.mesh),
+                        inLap2:baselineIds[i]?.has(e.id) ?? null,
+                        inLap2Stop1:baselineIds[0]?.has(e.id) ?? null})), removed:gpuRemoved});
                 if (lap >= 2) {
                     const previous = baselineIds[i];
                     const added = [...attached].filter(id => !previous.has(id));
@@ -332,7 +335,7 @@ traverse_island = """() => {
                     check(count.position.every((v,n) => Math.abs(v-before.position[n]) < .001),
                           `Lap ${lap+1} stop ${i+1}: changed sample position or heading`);
                     for (const key of ['geometries','textures','objects']) {
-                        if (count[key] > before[key]) {
+                        if (lap <= 3 && count[key] > before[key]) {
                             const diff = identities.at(-counts.length+i);
                             const group = diff.added[0]?.slice(1).join('/') || 'none';
                             const gpu = registrations.at(i-counts.length);
@@ -343,7 +346,24 @@ traverse_island = """() => {
                 }
             }
         }
-        return {laps, failures, identities, registrations};
+        const intervals = [];
+        for (let i = 1; i < laps.length-1; i++) {
+            const count = laps[i].length;
+            const frames = registrations.slice(i*count+1, (i+1)*count+1);
+            const added = frames.flatMap(frame => frame.added);
+            const disposed = frames.reduce((n,frame) => n + frame.removed.length, 0);
+            const groups = new Map();
+            for (const e of added) {
+                const group = [e.name,e.parent,e.type,(e.slot || e.first?.[3] || 'unknown').split(':')[0]].join('/');
+                groups.set(group,(groups.get(group) || 0)+1);
+            }
+            const before = laps[i][0], after = laps[i+1][0];
+            const owners = [...groups].map(([label,n]) => label+':'+n).join(' ');
+            const examples = added.slice(0,2).map(e => (e.slot || e.first?.[3] || '?')+'='+e.id.slice(0,8)).join(',');
+            const known = added.filter(e => e.inLap2Stop1).length;
+            intervals.push(`L${i+1}→${i+2} GPU ${before.geometries}→${after.geometries} +${added.length}/-${disposed}; lap2 IDs ${known}/${added.length}; ${owners} ${examples}`);
+        }
+        return {laps, failures, identities, registrations, intervals};
     } finally {
         info.autoReset = autoReset;
         delete window.hiiuGeometryEvent;
@@ -388,7 +408,10 @@ with sync_playwright() as p:
         print("island traversal UUID diff:", json.dumps(identities, separators=(",", ":")), flush=True)
     for events in samples["registrations"]:
         print("island traversal GPU registration:", json.dumps(events, separators=(",", ":")), flush=True)
-    assert not samples["failures"], samples["failures"][0]
+    for interval in samples["intervals"]:
+        print(interval, flush=True)
+    if samples["failures"]:
+        raise AssertionError("\n".join([samples["failures"][0], *samples["intervals"]]))
     assert not traversal_errors, traversal_errors
     browser.close()
 
