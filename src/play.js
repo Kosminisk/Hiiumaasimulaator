@@ -148,7 +148,7 @@ function nearCar() {
   };
   check(myCar, s.carAt[0], s.carAt[1], "own");
   for (const car of parked) if (!car.userData.police) check(car, car.position.x, car.position.z, "parked");
-  for (const t of traffic) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
+  for (const t of traffic) if (t.car.visible) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
   return best;
 }
 function ownedAuto(car) {
@@ -279,7 +279,7 @@ function carBumps() {
       else crime(1, "Avarii! Keegi helistas politseisse.");
     }
   };
-  for (const { car } of traffic) contact(car, true);
+  for (const { car } of traffic) if (car.visible) contact(car, true);
   for (const patrol of cops) if (patrol.on) contact(patrol.car, true);
   // Mission cars parked on the exact objective retain their existing exception.
   for (const car of parked)

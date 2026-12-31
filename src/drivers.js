@@ -129,8 +129,21 @@ function driveTraffic(dt) {
       });
       if (!beside && clock > t.pass) t.pass = 0;
     } else if (t.behind > 1.8 && free && bend < 0.25 && t.at > 45 && t.at < t.total - 45) t.pass = clock + 1.2;
-    const goal = t.pass ? -lane : lane;
-    t.side += Math.max(-2.4 * dt, Math.min(2.4 * dt, goal - t.side)) * Math.min(1, 0.25 + t.speed / 6);
+    // GPS follows waypoints even with velocity zero. Leave space on the opposite
+    // side and keep the choice stable unless we are still nose to nose.
+    if (s.car && route.length && dist(px, pz) < 10) {
+      const across = (s.y - z) * dx - (s.x - x) * dz;
+      // Near the centreline, keep our lane instead of cutting across the player.
+      if (!t.yieldSide || t.waits > .5) t.yieldSide = Math.abs(across) < .25 ? (t.side < 0 ? -3 : 3) : across > 0 ? -3 : 3;
+      t.pass = 0;
+    } else t.yieldSide = null;
+    let goal = t.yieldSide ?? (t.pass ? -lane : lane);
+    if (t.yieldSide && traffic.some((o) => {
+      if (o === t || !o.car.visible) return false;
+      const a = o.car.position.x - px, b = o.car.position.z - pz, side = b * dx - a * dz;
+      return Math.abs(a * dx + b * dz) < 6 && side * (goal - t.side) > 0 && Math.abs(side) < 2.5;
+    })) goal = t.side;
+    t.side += Math.max(-2.4 * dt, Math.min(2.4 * dt, goal - t.side)) * (t.yieldSide ? 1 : Math.min(1, 0.25 + t.speed / 6));
     // Pull out slowly even when the nose is close to the car in front.
     if (t.pass && slow === "car") want = Math.max(want, t.side > -0.6 ? 2.5 : cruise);
     if (t.stall > clock) want = 0;

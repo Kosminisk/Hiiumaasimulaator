@@ -87,6 +87,22 @@ check = """() => {
         if (t.speed > .3) stop('Driver ignores a crash', t.speed)
         for (let n = 0; n < 700; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
         if (t.speed < 5) stop('Driver never leaves', t.speed)
+        // A routed car can be nose to nose with a stopped driver on its waypoint.
+        // Leave a clear path, then return to the ordinary lane after cancelling GPS.
+        Object.assign(t, { at: t.total / 2, way: 1, speed: 0, side: lane, turn: null, stall: clock + 5, hit: 0, waits: 0, pass: 0 })
+        s.car = true; s.foot = false
+        ;[s.x, s.y] = [x + 3 * dx, z + 3 * dz]
+        route = [[x, z]]
+        for (let n = 0; n < 60; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        const lateral = (t.car.position.z - z) * dx - (t.car.position.x - x) * dz
+        if (Math.abs(lateral) < 2.7 || t.speed !== 0) stop('No room for GPS', lateral, t.speed)
+        route = []
+        for (let n = 0; n < 150; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        if (Math.abs(t.side - lane) > .05) stop('Driver failed to return', t.side)
+        s.car = false; s.foot = true
+        t.car.visible = false
+        ;[s.x, s.y] = [t.car.position.x, t.car.position.z]
+        if (nearCar()?.car === t.car) stop('Entered invisible traffic')
         traffic.push(...others)
         s.carAt = carStart.slice()
     }
