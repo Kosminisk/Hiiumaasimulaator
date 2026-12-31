@@ -6695,6 +6695,13 @@ function levelByways() {
       forest[n] *= smooth(0, 4, edge);
       fieldMap[n] = 1;
     });
+  // The scooter shop is cut into the hillside, level with the yard.
+  const [px, pz] = shopPlan.at(0, 4), [wide, deep] = shopPlan.odd ? [9, 7] : [7, 9], level = ground(...dealer);
+  for (let j = 0, n = 0; j < GH; j++)
+    for (let i = 0; i < GW; i++, n++) {
+      const away = Math.hypot(Math.max(0, Math.abs(MAP.x + i * CELL - px) - wide), Math.max(0, Math.abs(MAP.z + j * CELL - pz) - deep));
+      if (away < 16) heights[n] += (level - heights[n]) * (1 - smooth(2, 16, away)) * smooth(roadBed, 11, roadGap[n]);
+    }
 }
 function tintByways(tint) {
   const put = (n, tone, share) => {
