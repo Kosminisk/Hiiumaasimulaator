@@ -412,16 +412,9 @@ with sync_playwright() as p:
     traversal.goto(url, timeout=120000)
     traversal.wait_for_function("!!renderer && !!myCar && !!roadGap", timeout=120000)
     samples = traversal.evaluate(traverse_island)
-    for i, lap in enumerate(samples["laps"], 1):
-        print(f"island traversal lap {i}:", json.dumps(lap, separators=(",", ":")), flush=True)
-    for identities in samples["identities"]:
-        print("island traversal UUID diff:", json.dumps(identities, separators=(",", ":")), flush=True)
-    for events in samples["registrations"]:
-        print("island traversal GPU registration:", json.dumps(events, separators=(",", ":")), flush=True)
-    for interval in samples["intervals"]:
-        print(interval, flush=True)
     if samples["failures"]:
         raise AssertionError("\n".join([samples["failures"][0], *samples["intervals"][:3], *samples["late"]]))
+    print("island traversal resources:", "; ".join(samples["intervals"][:3] + samples["late"]), flush=True)
     assert not traversal_errors, traversal_errors
     browser.close()
 
