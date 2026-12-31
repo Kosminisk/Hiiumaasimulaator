@@ -1380,6 +1380,21 @@
           crashCar(approach / dt, [dx * cos(yaw) + dy * sin(yaw), dx * sin(yaw) - dy * cos(yaw)]);
           if (bike && approach / dt > 7) return dropBike(approach / dt);
         }
+        const push = wallContact(x, y, yaw, w, l);
+        if (push) {
+          const deep = Math.hypot(...push), out = Math.min(1, (step + dt * 2) / deep), a = push[0] / deep, b = push[1] / deep;
+          const into = -velocity * (sin(yaw) * a - cos(yaw) * b);
+          if (free(x + push[0] * out, y + push[1] * out)) {
+            x += push[0] * out;
+            y += push[1] * out;
+          } else [x, y] = [s.x, s.y];
+          crashCar(into);
+          if (into > Math.abs(velocity) * 0.7) {
+            if (gas && gas * velocity > 0) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
+            velocity = 0;
+          } else velocity *= Math.exp(-dt * 2.5);
+          ride.side *= Math.exp(-dt * 2.5);
+        }
       } else if (renderer && !s.car && !route.length && !inShop()) {
         const [a, b] = passTrunks(x, y, s.foot ? 0.25 : 0.35, hop);
         if (a !== x || b !== y) {

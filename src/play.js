@@ -118,6 +118,7 @@ function parkCar(car, x, z, heading) {
     wall = [x, z, size + Math.abs(sin(heading)) * size, size + Math.abs(cos(heading)) * size];
   // A car left on a mission spot must not block the way there.
   if (!places.some(([a, b]) => Math.hypot(a - x, b - z) < 9)) obstacles.push(wall);
+  wall.car = true;
   car.userData.wall = wall;
   placeCar(car, x, z, heading);
   car.rotation.z = car.userData.kit?.bike ? 0.15 : 0;

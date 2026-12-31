@@ -148,6 +148,26 @@ tree_contacts = """() => {
         keys = {s:true};
         for (let n=0; n<48; n++) frame(1/60);
         check(s.y > stop+1.5, 'cannot reverse from tree contact');
+
+        // A building stops the nose, also at speed, and lets the car reverse out. Parked cars keep their own room.
+        treeCells.clear();
+        const house = [x, z-2, 3, 3];
+        obstacles.push(house);
+        try {
+            for (const hz of [30,60,144]) {
+                begin(28);
+                for (let n=0; n<4*hz && velocity; n++) frame(1/hz);
+                const nose = s.y - 2.26 - (z+1);
+                check(!velocity && nose > -.6 && nose < .2 && carDamage() > 20, 'nose in the wall at '+hz+' fps: '+nose);
+            }
+            const from = s.y;
+            keys = {s:true};
+            for (let n=0; n<48; n++) frame(1/60);
+            check(s.y > from+1.5, 'cannot reverse from a wall');
+            check(wallContact(x, z+2.5, 0, 1.04, 2.26), 'wall contact missing');
+            house.car = true;
+            check(!wallContact(x, z+2.5, 0, 1.04, 2.26), 'parked car counted twice');
+        } finally { obstacles.splice(obstacles.indexOf(house), 1); }
         keys = {};
         velocity = 20;
         for (let n=0; n<60 && velocity; n++) frame(1/60);
