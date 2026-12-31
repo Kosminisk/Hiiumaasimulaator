@@ -22,7 +22,8 @@ const landmarks = [
 ];
 landmarks.forEach(({ at }) => widen(at));
 const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]].map(([n, x, z]) => [n, ...worldAt(x, z)]);
-const runway = [829, 246, 28, 4.5]; // Middle and half size.
+const runway = [901, 246, 100, 4.5]; // Middle and half size.
+const takeOff = [829, 1059]; // Open ground without forest along the runway.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
 const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
@@ -157,7 +158,7 @@ function makeVillages() {
     // Airport: runway with markings and terminal. The aeroplane is in craft.js.
     const [rx, rz, w, d] = runway;
     flat(rx, rz, w, d, 0, mat(0x3c3f42));
-    for (let i = -5; i <= 5; i++) flat(rx + i * 4.6, rz, 1.1, 0.12, 0, mat(0xecebe4), 0.07);
+    for (let i = -20; i <= 20; i++) flat(rx + i * 4.6, rz, 1.1, 0.12, 0, mat(0xecebe4), 0.07);
     for (const f of [-1, 1]) for (let i = -3; i <= 3; i++) flat(rx + f * (w - 2.4), rz + i * 1.1, 1.5, 0.28, 0, mat(0xecebe4), 0.07);
     const [x, z] = put(lennujaam, 6.5, 3);
     hall(x, z, 11, 4.8, 3.1, 0xdfe5e8, "metal", 0x3e5c74, "metal");

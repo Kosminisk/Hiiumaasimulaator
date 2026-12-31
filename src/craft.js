@@ -402,7 +402,7 @@ function flyStep(turn, dt) {
     const nose = (ground(c.x + sin(c.heading) * 2, c.z - cos(c.heading) * 2) - ground(c.x - sin(c.heading) * 2, c.z + cos(c.heading) * 2)) / 4;
     c.pitch += (nose + (up > 0 && c.speed > c.lift * 0.8 ? 0.1 : 0) - c.pitch) * (1 - Math.exp(-dt * 6));
     c.roll *= Math.exp(-dt * 6);
-    // A little faster it leaves the ground by itself: the runway is only 50 m long.
+    // A little faster it leaves the ground by itself: a light push is enough.
     // Raising the nose without power is the end of a landing, not a new take-off.
     if (c.speed > c.lift && c.throttle > 0.3 && (up > 0 || (c.speed > c.lift + 1 && c.throttle > 0.6 && !up))) {
       c.air = 0.001;

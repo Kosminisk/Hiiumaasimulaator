@@ -94,12 +94,11 @@ function bmwDelivery(spec) {
   const walls = obstacles.filter((wall) => wall !== selected?.userData.wall);
   for (const dz of [2, 3, 4, 5, 6, 7, 8, 9]) {
     for (const dx of [0, 4, -4, 6, -6, 9, -9]) {
-      const x = dealer[0] + dx,
-        z = dealer[1] + dz;
+      const [x, z] = shopPlan.at(dx, 9.55 + dz);
       if (!inside(x, z) || walls.some(([a, b, w, d]) => Math.abs(a - x) < w + 1.15 && Math.abs(b - z) < d + 2.5))
         continue;
       if (other.some(({ position: p }) => Math.abs(x - p.x) < 3.7 && Math.abs(z - p.z) < 5.1)) continue;
-      return [x, z, pi];
+      return [x, z, pi - shopPlan.turn];
     }
   }
 }

@@ -377,12 +377,13 @@ function makeHeights() {
         smooth(8, 20, r) *
         smooth(4, 14, c);
       heights[n] = Math.max(h, 0) + (h - Math.max(h, 0)) * smooth(roadBed, 11, r);
+      heights[n] *= smooth(1, 14, Math.hypot(Math.max(0, Math.abs(x - runway[0]) - runway[2]), Math.max(0, Math.abs(z - runway[1]) - runway[3])));
       forest[n] =
         smooth(0.47, 0.56, fbm(x / 74 + 40, z / 74 + 11, 4)) *
         smooth(6, 20, c) *
         smooth(17, 42, near);
       // Planes leave the runway to the east, over open ground.
-      if (x > runway[0] && x < runway[0] + 230) forest[n] *= smooth(14, 24, Math.abs(z - runway[1]));
+      if (x > takeOff[0] && x < takeOff[1]) forest[n] *= smooth(14, 24, Math.abs(z - runway[1]));
     }
   }
   levelByways();
@@ -472,7 +473,7 @@ function makeTerrain() {
       col = mix3([0.27, 0.24, 0.18], col, smooth(3.6, 5.2, r + dry * 0.8));
       let grass =
         smooth(5, 10, c) * smooth(3.9, 5.2, r) * (1 - forest[n] * 0.55);
-      if (paved(x, z) || (Math.abs(x-dealer[0]) < 3.5 && Math.abs(z-dealer[1]+3) < 2.5)) {
+      if (paved(x, z)) {
         grass = 0;
         col = [0.23, 0.22, 0.2];
       }
@@ -1618,7 +1619,7 @@ function makeTrees() {
         (Math.abs(x - runway[0]) < runway[2] + 10 && Math.abs(z - runway[1]) < runway[3] + 3) ||
         paved(x, z) ||
         clearing(x, z) ||
-        (x > runway[0] && x < runway[0] + 230 && Math.abs(z - runway[1]) < 13) ||
+        (x > takeOff[0] && x < takeOff[1] && Math.abs(z - runway[1]) < 13) ||
         obstacles.some(
           ([a, b, w, d]) => Math.abs(a - x) < w + 3 && Math.abs(b - z) < d + 3,
         )

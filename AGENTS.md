@@ -1,12 +1,12 @@
 # Working on Hiiumaa simulaator
 
-Two people work on this repo with three agents: Codex (ChatGPT), Claude Code and Gemini (Jules). All agents follow this file. `CLAUDE.md` only imports it, so change rules here.
+Three people, Pleo, Kosmi and Okkerveski, work on this repo with five agents: a Codex (ChatGPT) each, Pleo's Claude Code and Gemini (Jules). All agents follow this file. `CLAUDE.md` only imports it, so change rules here.
 
 To avoid conflicts, Claude makes models, movement, looks and new systems, Codex handles bugs, the Windows program and releases, and Gemini adds tests, checks texts and reviews. Gemini changes files under `src/` only when its task names them.
 
 ## Every task
 
-1. Run `git fetch origin` and start a new branch from the latest `origin/main`. Codex uses `codex/<topic>`, Claude uses `pleo-claude/<topic>`, Gemini uses `gemini/<topic>`. If your tool already gave you a branch, use that one.
+1. Run `git fetch origin` and start a new branch from the latest `origin/main`. The first word says whose agent it is: `pleo-claude/<topic>`, `pleo-codex/<topic>` (Pleo's Codex), `kosmi-codex/<topic>` (Kosmi's Codex), `okkerveski-codex/<topic>` (Okkerveski's Codex) and `gemini/<topic>`. Older `codex/` branches keep their names. If your tool already gave you a branch, use that one.
 2. If you can see GitHub, check the open pull requests. If one changes the same section (see "Where things are"), tell your user before you start.
 3. Do one thing per branch and keep the diff small. Leave unrelated code alone.
 4. Run the test. If you can't run it, say so in the pull request.
@@ -48,7 +48,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `patrol.js`, `liida.js`, `signs.js` | Police models, school patrol and road-end signs |
 | `saga.js` | The plot over all story missions: chapters, conversations before a mission, talk on the way, the vote at the end and the page „Minu lugu“. Works by mission index |
 | `saarelood.js`, `cargo.js`, `coastlife.js` | Stories 8 onward, 3D objectives, fishing and Pitsu |
-| `scooter.js`, `scooter-model.js` | Kärdla shop, garage, handling, display camera and five scooter builds |
+| `scooter.js`, `scooter-model.js` | Kärdla shop (`buildDealer`, placed and turned by `shopPlan`), garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and album mode switch |
 | `traffic.js` | Pedestrians, their greetings (`hellos`) and ferries |
 | `atmosphere.js` | Island clock, weather and night lighting |
