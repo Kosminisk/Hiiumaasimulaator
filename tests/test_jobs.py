@@ -202,7 +202,8 @@ check = """() => {
     // Follow the road to all five boxes, starting the shared clock at the first one.
     s.gems = tokens.map((_,i) => i) // Road crystals would add money unrelated to the job.
     for (let run = 0; run < 10; run++) {
-        sit(places[0]); phone = true; phoneKey('u')
+        sit(places[0]); phone = true; window.onkeydown(new KeyboardEvent('keydown', {key: 'u', code: 'KeyU'}))
+        if (keys.u) stop('Phone key keeps the player crouching')
         const before = s.money, count = s.jobs
         if (drive?.title !== sideDrives.post.title || drive.steps.length !== 5 || drive.left !== null) stop('Post start')
         for (let i = 0; i < 5; i++) {
