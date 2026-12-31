@@ -32,6 +32,7 @@ function resetBMW() {
     const car = findPlate(plate);
     if (car) scene.remove(car);
   }
+  if (workshop.open) closeWorkshop();
   bmwOpen = false;
 }
 function bmwRoom() {
@@ -138,7 +139,8 @@ function bmwCollect() {
   say(spec.name + "   •   " + plate + "   •   G välju");
 }
 function bmwAction(k) {
-  if (k === "arrowleft" || k === "arrowup") bmwSelect(bmwStudio.at - 1);
+  if (workshop.open) workshopAction(k);
+  else if (k === "arrowleft" || k === "arrowup") bmwSelect(bmwStudio.at - 1);
   else if (k === "arrowright" || k === "arrowdown") bmwSelect(bmwStudio.at + 1);
   else if (k === "a" || k === "d") bmwStudio.turn += k === "a" ? -0.38 : 0.38;
   else if (k === "enter") bmwCollect();
@@ -196,8 +198,9 @@ function bmwKey(e) {
   }
   return true;
 }
-function drawBMW() {
-  const { room, at, turn, cars, note } = bmwStudio,
+function studioFrame(sign, name, plate, car) {
+  // The turning car on the left with its title. Returns the measures for the panel on the right.
+  const { room, turn } = bmwStudio,
     { stage, lens, plinth } = room;
   const scale = Math.min(hudWidth / 1280, hudHeight / 850),
     w = hudWidth / scale,
@@ -210,10 +213,7 @@ function drawBMW() {
   lens.bottom = -lens.top;
   lens.updateProjectionMatrix();
   plinth.position.x = ((split - w) * px) / 2;
-  const spec = bmwShop[at],
-    owned = s.bmws.includes(spec.kind),
-    kit = cars.get(spec.plate).car.userData.kit;
-  cars.get(spec.plate).preview.rotation.y = pi - turn + 0.06 * sin(clock);
+  car.rotation.y = pi - turn + 0.06 * sin(clock);
   renderer.setRenderTarget(null);
   renderer.render(stage, lens);
   ctx.setTransform(2880 / w, 0, 0, 1880 / h, 0, 0);
@@ -230,11 +230,11 @@ function drawBMW() {
   }
   box(0, 0, split, y + 102, dark);
   box(0, y + 100, split, 3, sky);
-  txt("K Ä R D L A    /    A U T O P O O D", 48, y + 21, 18, sky);
-  txt(spec.name, 46, y + 74, 45, white, "left", 900);
+  txt("K Ä R D L A    /    " + sign, 48, y + 21, 18, sky);
+  txt(name, 46, y + 74, 45, white, "left", 900);
   box(split - 196, y + 16, 146, 52, white, 6);
   box(split - 196, y + 16, 19, 52, "#174d9d", 4);
-  txt(spec.plate, split - 114, y + 51, 26, dark, "center", 900);
+  txt(plate, split - 114, y + 51, 26, dark, "center", 900);
   box(split / 2 - 186, y + 665, 372, 57, dark, 14);
   txt("‹     A  /  D      Pööra autot     ›", split / 2, y + 702, 22, white, "center");
   button(split / 2 - 186, y + 665, 186, 57, "a");
@@ -242,6 +242,14 @@ function drawBMW() {
   box(split, 0, w - split, h, dark);
   txt("MU GARAAŽ", x, y + 27, 20, sky);
   txt(s.money + " €", x + 406, y + 28, 28, white, "right");
+  return { x, y, split, sky, white, muted, dark, button };
+}
+function drawBMW() {
+  if (workshop.open) return drawWorkshop();
+  const { at, cars, note } = bmwStudio, spec = bmwShop[at], { car, preview } = cars.get(spec.plate),
+    owned = s.bmws.includes(spec.kind),
+    kit = car.userData.kit,
+    { x, y, sky, white, muted, dark, button } = studioFrame("A U T O P O O D", spec.name, spec.plate, preview);
   bmwShop.forEach(({ name, plate, kind, colour, price, paint }, i) => {
     const b = y + 50 + i * 65,
       sel = at === i;
@@ -281,9 +289,9 @@ canvas.addEventListener(
     const r = canvas.getBoundingClientRect(),
       x = (e.clientX - r.left) / r.width,
       y = (e.clientY - r.top) / r.height;
-    const hit = bmwStudio.hit.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const hit = bmwStudio.hit.findLast((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (!hit) return;
-    if (typeof hit.key === "number") bmwSelect(hit.key);
+    if (typeof hit.key === "number" && !workshop.open) bmwSelect(hit.key);
     else bmwAction(hit.key);
   },
   true,

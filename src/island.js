@@ -19,15 +19,9 @@ function islandKey(k) {
   }
   if (k !== "j") return;
   if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
-  if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et tellida mootori täiustus.");
-  if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne mootori tuunimist.");
-  if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
-  const price = economy.tune[s.tune || 0];
-  if (s.money < price) return say("Mootori järgmine tase maksab " + price + " €.");
-  s.money -= price;
-  s.tune = (s.tune || 0) + 1;
-  save();
-  say("Mootori tase " + s.tune + " / 4   −" + price + " €");
+  if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et töökotta minna.");
+  if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne töökotta minekut.");
+  openWorkshop();
 }
 
 // A call takes place even if the player never opens the phone. The marker is

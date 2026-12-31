@@ -23,6 +23,7 @@ jobs:
           CHROMIUM: /usr/bin/google-chrome
         run: |
           node tests/test_vehicle_sounds.cjs
+          node tests/test_engine_revs.cjs
           python3 tests/test_vehicle_sounds.py
           python3 tests/test_game.py
           python3 tests/test_tour.py

@@ -217,6 +217,7 @@ function leaveCar() {
   s.carAt = [s.x, s.y, yaw];
   velocity = 0;
   route = [];
+  getOut();
   for (const side of [-1.9, 1.9, 3]) {
     const x = s.x + cos(yaw) * side,
       z = s.y + sin(yaw) * side;
@@ -424,7 +425,7 @@ function carHeight(dt) {
 }
 // Two combustion pulses per revolution. The first oscillator supplies the
 // exhaust thump, the second the sharp injector clatter, the third the crank.
-function dieselSound() {
+function dieselSound(rpm) {
   const now = audioCtx.currentTime;
   if (!engine.diesel) {
     const real = new Float32Array(33), imag = new Float32Array(33);
@@ -439,16 +440,31 @@ function dieselSound() {
     engine.diesel = true;
   }
   const load = dieselThrottle() && !motor.change ? 0.9 : 0;
-  const rpm = motorRevs();
   const firing = rpm / 30;
   for (const [i, ratio] of [1, 2, 0.5].entries())
     engine.notes[i][0].frequency.setTargetAtTime(firing * ratio, now, 0.075);
   engine.filter.frequency.setTargetAtTime(810 + load * 900 + rpm * 0.13, now, 0.07);
   engine.gain.gain.setTargetAtTime(0.031 + load * 0.022, now, 0.07);
 }
+function twoWheelRev(scooter, speed = Math.abs(velocity)) {
+  // 0 to 1. Motorcycles climb and drop through simple gears, scooters just wind up.
+  return scooter ? Math.min(1, speed / scooter.speed) : 0.28 + ((speed / 10) % 1) * 0.72;
+}
+function roadEngineCutoff() {
+  return s.car && !craft && (outOfFuel() || carDamage() >= 100);
+}
+function roadRevs(scooter, spec, speed = route.length ? routeSpeed() : Math.abs(velocity)) {
+  if (roadEngineCutoff()) return 0;
+  if (!spec) return twoWheelRev(scooter, speed);
+  if (route.length) return motorRevs();
+  // Before the new car gets its first physics tick, the old car still owns motor and telemetry.
+  if (motor.car !== myCar) return 820;
+  if (telemetry.maxRpm === spec.redline && Number.isFinite(telemetry.rpm) && telemetry.rpm > 0) return telemetry.rpm;
+  return motorRevs();
+}
 function engineSound() {
   const scooter = ridingScooter();
-  if (!s.car && !scooter && !craft?.tone) {
+  if ((!s.car && !scooter && !craft?.tone) || roadEngineCutoff()) {
     engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
     return;
   }
@@ -469,16 +485,16 @@ function engineSound() {
       filter.connect(gain).connect(audioGroups.engine);
       engine = { gain, filter, notes };
     }
-    if (s.car && !craft && myCar.userData.kit?.diesel) return dieselSound();
+    const spec = !craft && !scooter && carSpec();
+    const rpm = craft ? 0 : roadRevs(scooter, spec);
+    if (spec && myCar.userData.kit?.diesel) return dieselSound(rpm);
     if (engine.diesel) {
       for (const [o] of engine.notes) o.type = "sawtooth";
       engine.filter.frequency.cancelScheduledValues(audioCtx.currentTime);
       engine.diesel = false;
     }
     // The note climbs with the revs and drops on each gear change. Motorcycles have five simple gears.
-    const v = Math.abs(velocity) / 10,
-      rev = craft ? 0.15 + craft.throttle * 0.85 : scooter ? Math.min(1, Math.abs(velocity) / scooter.speed)
-        : myCar.userData.kit?.bike ? 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72 : motorRevs() / 6600;
+    const rev = craft ? 0.15 + craft.throttle * 0.85 : spec ? rpm / 6600 : rpm;
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
@@ -488,20 +504,20 @@ function engineSound() {
 function settleBody(car) {
   const shell = car.userData.shell;
   shell.rotation.x = shell.rotation.z = 0;
-  if (!car.userData.kit?.bike) shell.position.y = 0;
+  if (!car.userData.kit?.bike) shell.position.y = -(car.userData.drop || 0);
 }
 function suspendBody(shell, dt) {
   // Signed lateral acceleration also rolls the body correctly in reverse.
   // Route following supplies no tyre forces. Let the body settle on autopilot.
   const loaded = !route.length && ride.air < 0.1;
   const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
-  const soft = carSpec()?.soft || 1, pitch = loaded ? ride.push * 0.0042 * soft : 0;
+  const soft = (carSpec()?.soft || 1) * tuning.soft, pitch = loaded ? ride.push * 0.0042 * soft : 0;
   shell.rotation.z += (lateral * 0.006 * soft - shell.rotation.z) * (1 - Math.exp(-dt * 7));
   shell.rotation.x += (pitch - shell.rotation.x) * (1 - Math.exp(-dt * 9));
   // Damped impulse on the sprung mass only. Wheel contact and the ramp
   // trajectory stay independent of frame rate and suspension travel.
   const t = ride.rebound;
-  shell.position.y = t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0;
+  shell.position.y = (t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0) - (myCar.userData.drop || 0);
 }
 let lastSpot = null;
 function updateCars(dt) {
@@ -509,7 +525,6 @@ function updateCars(dt) {
   showDrivers();
   vehicleTick(dt);
   fuelTick(dt);
-  engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
     placeCar(myCar, s.x, s.y, yaw, dt);
