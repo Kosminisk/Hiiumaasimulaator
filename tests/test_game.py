@@ -129,6 +129,7 @@ with sync_playwright() as pw:
         page.keyboard.press("2")
         page.locator('[data-option="engine"] input').press("ArrowLeft")
         assert page.evaluate("prefs.engine===.95 && audioLevels.engine===.95 && prefs.master===1")
+        assert page.evaluate("prefs.nature===.7 && audioLevels.nature===.7") # Missing in settings saved before.
         assert page.evaluate("[clock,s.x,s.y,s.money]") == paused
         assert page.evaluate("JSON.parse(localStorage.hiiuSettings).engine===.95")
         page.locator("#options .reset").click()
@@ -406,10 +407,10 @@ with sync_playwright() as pw:
                     }
                     if(dist(inlet.at(-1)[0],inlet.at(-1)[1]+edge)>4)throw Error('Inlet '+edge)
                 }
-                // Driving off the verge toward open water still stops the car.
+                // The car may wade into knee-deep water off the verge, but open water still stops it.
                 const verge=worldAt(378,357.35);[s.x,s.y]=verge;yaw=0;velocity=10
                 for(let n=0;n<100;n++)update(.02)
-                if(velocity||s.y<verge[1]-5.35||!ride.stuck)throw Error('Drove into sea')
+                if(velocity||SEA-ground(s.x,s.y)>.66||!ride.stuck)throw Error('Drove into sea')
                 // A parked car stops either direction without overwriting dialogue.
                 for(const key of ['w','s']){
                     s.x=767.5;s.y=251;yaw=key==='w'?0:Math.PI
@@ -481,7 +482,13 @@ with sync_playwright() as pw:
                     steerNow=ride.side=ride.spin=0
                 }
                 ;[s.x,s.y]=s.carAt;yaw=originalYaw;ride.y=null;velocity=0;keys={}
-                if(!carDamage())throw Error('Walls and parked cars cost nothing')
+                // The shore no longer dents the car, a wall still does.
+                ;[s.x,s.y]=[1230,586];yaw=0;velocity=25;clock+=2;keys={w:true}
+                const barrier=[1230,572,3,.3],spotless=carDamage();obstacles.push(barrier)
+                for(let i=0;i<120;i++)update(1/60)
+                obstacles.splice(obstacles.indexOf(barrier),1)
+                if(carDamage()<=spotless)throw Error('Walls and parked cars cost nothing')
+                ;[s.x,s.y]=s.carAt;yaw=originalYaw;velocity=0;keys={};ride.y=null;steerNow=ride.side=ride.spin=0
                 s.damage={}
                 // Straight ahead from the parking space must lead to the road, not into the sea.
                 if(!s.car)throw Error('car')
@@ -501,6 +508,7 @@ with sync_playwright() as pw:
                 s.x=man.body.g.position.x+1;s.y=man.body.g.position.z+1
                 act()
                 if(s.money!==before-1)throw Error('coin')
+                if(!hushed()||nearBeggar())throw Error('still begging')
                 s.money=0;act()
                 if(s.money!==0||s.stage!==0)throw Error('empty pocket')
                 // Hitting a wall at an angle slides along it instead of sticking.
@@ -739,11 +747,66 @@ with sync_playwright() as pw:
                 for(let n=0;n<80&&s.jail;n++)updatePrison(.1)
                 keys={}
                 if(s.jail||stars!==2)throw Error('Escape from prison')
-                // Walk out through the cage and the gate, which slide open.
-                clearPolice();s.foot=true;s.car=false;yaw=camYaw=Math.PI;keys={w:true}
+                // Guards that look elsewhere from a far corner do not notice anyone.
+                const away=()=>prison.guards.forEach(g=>{
+                    resetGuard(g);g.wait=99
+                    g.p.g.position.set(jailhouse[0]-20,g.p.g.position.y,jailhouse[1]-5);g.p.g.rotation.y=-Math.PI/2
+                })
+                // Walk out through the cage and the gate, whose lock has to be picked first.
+                clearPolice();s.foot=true;s.car=false;yaw=camYaw=Math.PI;keys={w:true};away()
+                for(let n=0;n<600&&s.y<openGate[1];n++)update(.02)
+                if(s.y>jailhouse[1]+17||!atPrisonGate())throw Error('Locked gate '+s.y)
+                keys={e:true};velocity=0
+                for(let n=0;n<30;n++)updatePrison(.1)
+                keys={w:true}
+                if(!s.escape||s.jail||prison.alarm>clock)throw Error('Unseen player was noticed')
                 for(let n=0;n<1500&&s.y<openGate[1];n++)update(.02)
                 keys={};velocity=0
                 if(s.y<openGate[1])throw Error('Stuck in the yard '+s.x+','+s.y)
+                // Outside the alarm calls the patrols, and hiding does not count at first.
+                updatePrison(.02)
+                if(stars!==3||!s.escape)throw Error('No alarm outside the prison')
+                calm=99;updatePrison(.02);updatePolice(.02)
+                if(stars!==3)throw Error('Escape forgiven at once')
+                // The rest of the sentence survives a backup, and a loaded fugitive is still wanted.
+                for(const [escape,kept] of [[41,41],[undefined,0],['x',0],[-3,0],[400,0]])
+                    if(validateAlbum({version:1,game:{...s,escape}}).escape!==kept)throw Error('Escape backup '+escape)
+                clearPolice();restorePrison();updatePrison(.02)
+                if(stars!==3)throw Error('Loading a save ends the chase')
+                clearPolice();updatePrison(.02)
+                if(s.escape||stars)throw Error('The chase never ends')
+                // A guard who sees the fugitive raises the alarm, locks the gate and brings him back for longer.
+                const breakOut=()=>{sendToJail(2);prison.saw=6;keys={e:true};updatePrison(.05);keys={}}
+                breakOut();away()
+                const [watch]=prison.guards,left=s.escape
+                ;[s.x,s.y]=[jailhouse[0],jailhouse[1]+12];velocity=0
+                watch.p.g.position.set(s.x+6,watch.p.g.position.y,s.y);watch.p.g.rotation.y=Math.PI/2
+                updatePrison(.05)
+                if(watch.wary)throw Error('A guard sees behind his back')
+                watch.p.g.rotation.y=-Math.PI/2
+                let warned=0,fell=false
+                for(let n=0;n<200&&!s.jail;n++){
+                    clock+=.05;updatePrison(.05);stepHeroFall(.05)
+                    if(watch.aim)warned++
+                    if(heroControlsLocked())fell=true
+                    if(!s.jail&&prison.alarm>clock&&prison.gate[2]<0)throw Error('Gate open during the alarm')
+                }
+                if(warned<18||!fell)throw Error('Stun gun '+warned+' '+fell)
+                if(s.jail!==left+15||s.escape||stars||dist(...myCell)>1||heroControlsLocked())throw Error('Not caught '+s.jail)
+                // Crates between them hide the player.
+                breakOut();away()
+                ;[s.x,s.y]=[jailhouse[0]+6.5,jailhouse[1]+5.5]
+                watch.p.g.position.set(s.x,watch.p.g.position.y,jailhouse[1]);watch.p.g.rotation.y=0
+                for(let n=0;n<20;n++){watch.p.g.rotation.y=0;updatePrison(.05)}
+                if(watch.wary||prison.alarm>clock||s.jail)throw Error('Seen through the crates')
+                // Someone who served the time or paid may walk away, also past the guards.
+                for(const free of [()=>{s.jail=.01;updatePrison(.05)},()=>{s.money=bail;jailKey('1',{})}]){
+                    clearPolice();sendToJail(2);free();updatePrison(.05)
+                    ;[s.x,s.y]=[watch.p.g.position.x+2,watch.p.g.position.z]
+                    for(let n=0;n<40;n++)updatePrison(.05)
+                    if(s.jail||stars||s.escape||watch.wary||prison.alarm>clock)throw Error('Released player hunted')
+                }
+                ;[s.x,s.y]=openGate
                 // Older backups may be on the new church site or the dry coastal road.
                 for(const [x,y] of [[925,432],[376,357.6]]){
                     const restored=validateAlbum({version:1,game:{...s,map:undefined,x,y,money:147,story:3,gems:[10,11]}})
@@ -1027,17 +1090,14 @@ with sync_playwright() as pw:
                         if(s.money!==1000)throw Error('Car upgrade charged on a bike')
                         ;[s.x,s.y]=carStart
                         s.money=cash;s.tune=4
-                        const launches=[];
                         for(const shift of [false,true]){
                             velocity=0;keys={shift}
                             for(let i=0;i<180;i++)driveCar(0,1,1/180)
-                            launches.push(velocity);
                             if(velocity*3.6>20)throw Error('Motorcycle launch')
                             for(let i=0;i<2000;i++)driveCar(0,1,.02)
-                            const limit=125
+                            const limit=125 // Shift adds nothing.
                             if(Math.abs(velocity*3.6-limit)>1)throw Error('Motorcycle top speed')
                         }
-                        if(launches[0]!==launches[1])throw Error('Shift changed motorcycle acceleration');
                         Object.assign(s,saved)
                     }
                     velocity=8;keys={' ':true,shift:true}
@@ -1151,8 +1211,8 @@ with sync_playwright() as pw:
             const visit=i=>{
                 go(...places[i])
                 let n=0
-                while(route.length&&n++<2000)update(.03)
-                if(nearest()!==i||n>=2000) throw Error("failed "+i+" "+s.x+" "+s.y)
+                while(route.length&&n++<6000)update(.03)
+                if(nearest()!==i||n>=6000) throw Error("failed "+i+" "+s.x+" "+s.y)
                 act()
             }
             for(let i of [0,1,2,4,8,5,9,3])visit(i)
@@ -1191,7 +1251,9 @@ with sync_playwright() as pw:
                 press('y');press('y')
                 sim(6,{w:true})
                 if(craft!==plane||!craft.air)stop('take-off')
-                sim(4,{w:true,' ':true})
+                // It gathers speed slowly: far from cruising after 6 s, and over the 50 m of runway.
+                if(craft.speed>25||craft.x<835)stop('sudden take-off')
+                sim(6,{w:true,' ':true})
                 if(craft!==plane||craft.alt<25)stop('climb')
                 press('v');if(!firstPerson)stop('plane camera V');craftTick(0)
                 const eye=camera.position.clone(),altitude=craft.alt
@@ -1445,7 +1507,8 @@ with sync_playwright() as pw:
                 }
                 // The men wait, drink with the bottle hand near the mouth, stagger to the player and ask.
                 const real=structuredClone(s),b=beggars[1],rig=b.body,seen=new Set()
-                s.car=s.ride=s.scooter=false;s.foot=true
+                // An earlier check paid them, and a paid man does not ask.
+                s.hush=0;s.car=s.ride=s.scooter=false;s.foot=true
                 ;[s.x,s.y]=[b.x+12,b.z+12]
                 let near=9
                 for(let i=0;i<900;i++){

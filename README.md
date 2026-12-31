@@ -50,7 +50,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 | | |
 |---|---|
 | **67 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
-| **19 küla** | 2,7 km lai saar ja üle 10 km teid, päris rannajoon, kruusateed ja metsarajad, tuletornid, sadamad ja kaart koos teejuhistega |
+| **19 küla** | Viit tüüpi majad oma hoovi ja sissesõiduga, 2,7 km lai saar ja üle 10 km teid, päris rannajoon, kruusateed ja metsarajad, tuletornid, sadamad ja kaart koos teejuhistega |
 | **Sõidukid** | WMB E36, E46, E60 ja E92, Obel Omega, Wolksvagen Passat, Ponyche 911, rollerid, mootorrattad, ratas ja hobune |
 | **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
 | **Politsei ja vangla** | Tagaotsimistärnid, põgenemine, kautsjon ja saag trellide jaoks |
@@ -58,20 +58,22 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 <p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
 
-Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning mängija suunatule ja teeabi auto ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
+Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
+
+Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade elu ja sinu sammud muutuvad koha, kellaaja ja ilmaga. Looduse tugevust muudad seadetes valikust „Loodus“.
 
 ## Klahvid
 
 | Klahv | Tegevus | Klahv | Tegevus |
 |---|---|---|---|
 | **W A S D** | Liigu | **M** | Saarekaart |
-| **Shift** | Jookse; paat, lennuk ja redel | **P** | Telefon ja tööd |
+| **Shift** | Jookse | **P** | Telefon ja tööd |
 | **Tühik** | Hüppa, autos käsipidur | **N** | Alusta lugu |
 | **F** | Sisse ja välja, redelile | **R** | Sõida ise kohale |
 | **E** | Räägi, osta, tegutse | **V** | Esimese isiku vaade |
 | **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
 
-**V** vahetab kaamerat (**F1** töötab endiselt), **Ctrl** kükitab (**U** on brauseri klahvikombinatsioonide jaoks varuklahv), **F6** avab minimängud või tavarežiimis teeabi GPS-i. **G** jääb vanaks sõidukisse sisenemise ja väljumise klahviks. **Tab** näitab mängus kõiki klahve. **F8** lülitab täisekraani. **Esc** laseb täisekraanilt väljuda.
+**Tab** näitab mängus kõiki klahve. **F8** lülitab täisekraani, **F6** avab tegevused või teeabi. **G** ja **F1** jäävad sõiduki ja vaate varuklahvideks.
 
 ## Rohkem infot
 
@@ -95,7 +97,7 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 
 Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **V** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Hiire tundlikkust saad muuta menüüs **Esc → Juhtimine**. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on WMB E36, E46, E60 ja E92, Obel Omega ning Wolksvagen Passat.
 
-**W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal, rolleril ja jalgrattal piisab täiskiiruseks **W**-st. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
+**W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
 3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
 
@@ -123,7 +125,7 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **F**, roni **W**-ga rõdu
 <details>
 <summary><b>Kaart, politsei, ilm ja inimesed</b></summary>
 
-**M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
+**M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Seejärel tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 

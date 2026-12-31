@@ -90,7 +90,6 @@ function villageSign(name, x, z) {
   for (const f of [-0.85, 0.85]) model(g, trunk, 0x8b9094, f, 0.95, 0, 0.035, 1.9, 0.035);
 }
 function makeVillages() {
-  const paints = [[0xd9a94e, 0x7a3b2b], [0xb8463a, 0x3f4548], [0xe6e0cf, 0x54412f], [0x6c8c7a, 0x3f4548], [0x8fa9b8, 0x6b3a2c], [0x8a6a48, 0x4b4f45]];
   const flat = (x, z, w, d, tone, look, y = 0.04) => {
     const m = model(scene, cube, look, x, y, z, w * 2, 0.04, d * 2);
     m.castShadow = false;
@@ -198,19 +197,9 @@ function makeVillages() {
     }
   }
   makePrison();
-  villages.forEach(([name, x, z], n) => {
+  villages.forEach(([name, x, z]) => {
     villageSign(name, x, z);
-    for (let i = 0; i < 4; i++) {
-      const spot = plot(x + cos(i * 1.7 + n) * 11, z + sin(i * 1.7 + n) * 11, 4.4, 4, 4.5);
-      if (!spot) continue;
-      const [a, d] = spot, [wall, roof] = paints[(i * 2 + n) % paints.length], w = i === 3 ? 4.6 : 6.4;
-      house(a, d, w, i === 3 ? 4 : 5.2, i === 3 ? 2.3 : 2.9, i === 3 ? 0x7d3a2c : wall, (n + i) % 3 === 2 ? "plaster" : "planks", roof, i % 2 ? "metal" : "tiles");
-      if (i < 3) {
-        fixed(cube, 0x8d5040, a + 1.5, 5.2, d - 0.4, 0.6, 1.6, 0.6, 0, surfaces.brick);
-        for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.6, 1.1, 1.2);
-        doorAt(a - 0.45, d + 2.62, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][i]);
-      } else doorAt(a, d + 2.02, 1.7, 2, 0x4a2a20);
-      obstacles.push([a, d, w / 2 + 0.6, 3.2]);
-    }
   });
+  makeLots();
+  makeYards();
 }

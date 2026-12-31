@@ -193,6 +193,14 @@ function makeSurfaces() {
       },
       0.3,
     ],
+    // Bundles of reed: thin stalks down the slope and a faint edge where each layer ends.
+    thatch: [
+      (u, v) => {
+        const stalk = fbm(u * 64, v * 4, 3, 64), layer = (v * 4 + grain(u, v, 8) * 0.25) % 1, patch = grain(u, v, 4);
+        return [(0.42 + stalk * 0.5 + patch * 0.24) * (0.7 + 0.3 * smooth(0, 0.14, layer)), stalk * 0.9 + (1 - layer) * 0.3, 1];
+      },
+      0.42,
+    ],
     stone: [
       (u, v) => {
         const a = grain(u, v, 8),
@@ -306,6 +314,8 @@ const roadBed = 5;
 function dryGround(x, z) {
   return inside(x, z) || (roadGap && offRoad(x, z) <= roadBed && ground(x, z) > SEA);
 }
+// Knee-deep water at the shore carries walkers and vehicles, slowly.
+const shallow = (x, z) => dryGround(x, z) || (!!renderer && ground(x, z) > SEA - 0.65);
 function makeHeights() {
   roadGap = distanceTo(smoothRoads, 40);
   shoreGap = distanceTo([[...coast, coast[0]]], 70);
@@ -888,6 +898,7 @@ function makeRoads() {
   const gravel = looseMaterial(false);
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
   drawTracks();
+  for (const line of driveLines) ribbon(line.slice(0, 2), line[2], 0.1, gravel);
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
@@ -945,6 +956,11 @@ function makeRoads() {
   lines.receiveShadow = true;
   scene.add(lines);
   // Dry stone walls and reflector posts beside the road.
+  const solid = (x, z, r) => {
+    const cell = Math.floor(x / 24) + ":" + Math.floor(z / 24);
+    if (!stoneCells.has(cell)) stoneCells.set(cell, []);
+    stoneCells.get(cell).push({ x, z, r });
+  };
   const stone = new T.IcosahedronGeometry(0.5, 1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
@@ -969,10 +985,13 @@ function makeRoads() {
             places.some(([p, q]) => Math.hypot(p - u, q - v) < 44)
           )
             continue;
+          // The skipped stones still take their random numbers, so that nothing else moves.
+          const gate = onTrack(u, v) < 3 || paved(u, v) || lots.some((one) => Math.hypot(one.x - u, one.z - v) < 24);
+          if (!gate) solid(u, v, 0.4);
           for (let k = 0; k < 2; k++) {
             const w = 0.55 + lrnd() * 0.4,
               g = 0.55 + lrnd() * 0.32;
-            fixed(
+            (gate ? () => {} : fixed)(
               stone,
               new T.Color(g, g * 0.98, g * 0.9),
               u + (lrnd() - 0.5) * 0.2,
@@ -1009,8 +1028,11 @@ function makeRoads() {
       places.some(([p, q]) => Math.hypot(p - x, q - z) < 30)
     )
       continue;
+    const onWay = onTrack(x, z) < 1.8 + w;
+    // Pebbles roll away under the wheels.
+    if (w > 0.7 && !onWay) solid(x, z, w * 0.42);
     const g = 0.45 + lrnd() * 0.3;
-    fixed(
+    (onWay ? () => {} : fixed)(
       stone,
       new T.Color(g, g * 0.97, g * 0.9),
       x,
@@ -1567,6 +1589,7 @@ function makeTrees() {
         turn: roll * 40,
       });
     }
+  list.push(...yardTrees.map((one) => ({ ...one, y: ground(one.x, one.z) })));
   treeTotal = list.length;
   const leafMaterial = plantMaterial(
     { map: leaves, alphaTest: 0.42, vertexColors: true, alphaToCoverage: true },

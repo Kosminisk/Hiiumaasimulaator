@@ -162,6 +162,53 @@ tree_contacts = """() => {
     }
 }"""
 
+rider_rules = """() => {
+    const saved = {s, keys, route, yaw, velocity, clock, myCar, ride: {...ride}, wet: wetness.value};
+    const check = (pass, label) => { if (!pass) throw Error('Rider rules: ' + label) };
+    const [x, z] = roads[0][40], stones = [...stoneCells.values()].flat();
+    const sit = (car, speed) => {
+        myCar = car; s = {...saved.s, car: true, foot: false, ride: false, scooter: false, x, y: z, damage: {}, carAt: [x, z, 0]};
+        resetCarMotion(); wetness.value = 0; yaw = 0; velocity = speed; route = []; keys = {}; heroFall = null; hop = 0;
+    };
+    try {
+        // Stones stop cars and stay off everything people drive on.
+        check(stones.length > 1000 && !stones.some(q => offRoad(q.x, q.z) < 4 + q.r || onTrack(q.x, q.z) < 1.6), 'stones on a road or track');
+        const q = stones[0];
+        check(trunkHit(q.x, q.z + 7, q.x, q.z - 7, 0, 1.04, 2.2), 'car drove through a stone wall');
+        check(Math.hypot(passTrunks(q.x + .1, q.z, .25, 0)[0] - q.x, passSpot[1] - q.z) > q.r, 'walked through a stone wall');
+        // The driver leaves on the left, also beside a neighbour.
+        const wall = [x - 2.7, z, 1.1, 2.2];
+        obstacles.push(wall);
+        sit(saved.myCar, 0); leaveCar();
+        obstacles.splice(obstacles.indexOf(wall), 1);
+        check(s.x < x - 1 && s.foot, 'left through the passenger door');
+        // Without load the engine races.
+        sit(saved.myCar, 9);
+        for (let i = 0; i < 60; i++) driveCar(0, 1, 1 / 60);
+        ride.air = 1;
+        for (let i = 0; i < 40; i++) driveCar(0, 1, 1 / 60);
+        check(roadRevs(null, carSpec()) > carSpec().redline * .9, 'no revs in the air');
+        // A bend is fine, holding the full lean at speed is not.
+        const bike = parked.find(c => c.userData.kit?.name === 'Mootorratas');
+        const hold = (seconds, speed) => { sit(bike, speed); for (let i = 0; i < 240 && s.car; i++) driveCar(i < seconds * 60 ? 1 : 0, 0, 1 / 60); return s.car };
+        check(hold(1, 20) && Math.abs(ride.lean) < .2, 'a short bend threw the rider off');
+        check(hold(4, 12), 'fell at town speed');
+        velocity = 20;
+        sit(bike, 22);
+        for (let i = 0; i < 240 && s.car; i++) { velocity = 22; driveCar(1, 1, 1 / 60); }
+        check(!s.car && ride.down === 1 && heroControlsLocked(), 'no fall from a held lean');
+        // One coin buys half an hour of peace, a clock that was set back does not buy more.
+        s.hush = Date.now() + hushTime - 5; check(hushed(), 'still begging');
+        s.hush = Date.now() - 1; check(!hushed(), 'never begs again');
+        s.hush = Date.now() + hushTime * 3; check(!hushed(), 'silent for too long');
+        // The line on the map does not wobble and the finder knows every road.
+        check(roads.flat().every(([a, b]) => safe[Math.round((b - MAP.z) / 5) * navWide + Math.round((a - MAP.x) / 5)]), 'the path finder misses a piece of road');
+    } finally {
+        heroFall = null; wetness.value = saved.wet; Object.assign(ride, saved.ride);
+        ({s, keys, route, yaw, velocity, clock, myCar} = saved);
+    }
+}"""
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 360})
@@ -172,6 +219,7 @@ with sync_playwright() as p:
     page.wait_for_function("typeof myCar !== 'undefined' && !!myCar && !!roadGap", timeout=120000)
     page.wait_for_timeout(1000)
     page.evaluate(tree_contacts)
+    page.evaluate(rider_rules)
     result = page.evaluate(measure)
     browser.close()
 

@@ -1287,6 +1287,7 @@ function widerSave(game) {
       money: 3,
       garage: [], chosen: null, scooter: false,
       given: 0,
+      hush: 0,
       car: false,
       damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
@@ -1295,7 +1296,7 @@ function widerSave(game) {
       bmws: [], outfits: [0], outfit: 0,
       arms: [],
       ammo: 0,
-      jail: 0,
+      jail: 0, escape: 0,
       drift: 0,
       spots: [],
       jobs: 0,
@@ -1373,7 +1374,9 @@ function widerSave(game) {
     function nearest() {
       let best = -1,
         d = mapOpen ? 32 * WORLD_SCALE : 16;
+      const close = renderer && !mapOpen;
       places.forEach(([x, y], i) => {
+        if (close && !withinTalk(i)) return;
         if (dist(x, y) < d) {
           best = i;
           d = dist(x, y);
@@ -1592,7 +1595,8 @@ function widerSave(game) {
       if (s.foot) return isCrouching() ? 2 : 9;
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
-      return clock < boost ? 36 : s.ride ? 30 : 24;
+      if (s.car) return clock < boost ? 36 : 24;
+      return s.ride ? 30 : 14;
     }
     function update(dt) {
       syncHeldGameKeys();
@@ -1626,7 +1630,7 @@ function widerSave(game) {
           yaw += turn * dt * 2.35;
           const aim =
             gas *
-            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : 21);
+            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 14 : 10);
           velocity += (aim - velocity) * (1 - Math.exp(-dt * 6));
           if (Math.abs(velocity) < 0.03) velocity = 0;
           u = Math.sin(yaw) * velocity;
@@ -1653,12 +1657,18 @@ function widerSave(game) {
         if (route.length) route.pop();
         return;
       }
+      if (renderer && !route.length) {
+        // Water holds back more the deeper it gets.
+        const drag = Math.exp(-dt * 4 * Math.max(0, SEA - ground(s.x, s.y)));
+        if (drag < 1 && !manualFoot) velocity *= drag;
+        if (drag < 1 && s.car) ride.side *= drag;
+      }
       const step = route.length ? Math.min(d, dt * routeSpeed()) : dt * (mapOpen ? routeSpeed() : d);
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
       const caught = blocked(s.x, s.y);
-      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
+      const free = (a, b) => shallow(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
         !rampBlocks(s.x, s.y, a, b, s.car ? 0.95 : 0.25);
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.
@@ -1670,7 +1680,8 @@ function widerSave(game) {
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
           else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
-          if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
+          if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
+          else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;
@@ -1682,9 +1693,9 @@ function widerSave(game) {
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       // Tree trunks are a manual 3D driving obstacle, not a GPS or quest barrier.
-      if (renderer && s.car && !myCar.userData.kit?.bike && !route.length && dt > 0 &&
+      if (renderer && s.car && !route.length && dt > 0 &&
           Math.abs(ride.air + (ride.ramp || 0)) < 0.4) {
-        const w = 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + 0.91;
+        const bike = myCar.userData.kit?.bike, w = bike ? 0.35 : 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + (bike ? 0.3 : 0.91);
         const hit = trunkHit(s.x, s.y, x, y, yaw, w, l);
         if (hit) {
           const { approach, sideways, t } = hit;
@@ -1703,6 +1714,14 @@ function widerSave(game) {
           } else velocity = 0;
           ride.side = ride.spin = 0;
           crashCar(approach / dt);
+          if (bike && approach / dt > 7) return dropBike(approach / dt);
+        }
+      } else if (renderer && !s.car && !route.length && !inShop()) {
+        const [a, b] = passTrunks(x, y, s.foot ? 0.25 : 0.35, hop);
+        if (a !== x || b !== y) {
+          if (free(a, b)) [x, y] = [a, b];
+          else [x, y] = [s.x, s.y];
+          if (!manualFoot) velocity *= Math.min(1, Math.hypot(x - s.x, y - s.y) / step);
         }
       }
       let reached = step === d;
@@ -2013,7 +2032,7 @@ function widerSave(game) {
       }
       if (optionsKey(e) || mapKey(e)) return;
       if (s.jail && (k === "f" || k === "g")) return;
-      if (renderer && craftKey(k === "f" ? "g" : k, e)) return;
+      if (renderer && craftKey(k === "f" ? "g" : k === "v" ? "f1" : k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && !mapOpen && (k === "v" || k === "f1")) {
         e.preventDefault();
@@ -2097,6 +2116,7 @@ function widerSave(game) {
       if (k === "h") bell();
       if (k === "x") route = [];
 
+      if (k === "e" && atPrisonGate()) return;
       if (k === "e" && atWork()) return startWork();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
@@ -2494,6 +2514,8 @@ function model(parent, geo, color, x, y, z, w = 1, h = 1, d = 1) {
   return obj;
 }
 // Batch repeated scenery by region to keep the number of draw calls low.
+// While a homestead is set, everything fixed is built turned around its middle.
+let plan = null;
 function fixed(
   geo,
   color,
@@ -2506,10 +2528,14 @@ function fixed(
   rot = 0,
   material = mat(0xffffff),
 ) {
+  if (plan) {
+    [x, z] = plan.at(x - plan.x, z - plan.z);
+    rot += plan.turn;
+  }
   const key =
     geo.id + ":" + material.id + ":" + Math.floor(x / 60) + ":" + Math.floor(z / 60);
   if (!batches.has(key)) batches.set(key, { geo, material, instances: [] });
-  tmp.position.set(x, y + ground(x, z), z);
+  tmp.position.set(x, y + (plan?.level ?? ground(x, z)), z);
   tmp.rotation.set(0, rot, 0);
   tmp.scale.set(w, h, d);
   tmp.updateMatrix();
@@ -2994,7 +3020,7 @@ function raceKey() {
     say("Ajavõtt peatatud");
     return;
   }
-  if (nearest() !== 0) {
+  if (dist(...places[0]) >= 16) {
     go(...places[0]);
     say("Stardiks vajuta Selveri juures T");
     return;
@@ -3113,8 +3139,10 @@ function setupWorld() {
   makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {
-    if (!safe[k]) continue;
     const [x, z] = navAt(k);
+    // Where the coast cuts into a road, the asphalt still counts.
+    if (!safe[k] && offRoad(x, z) < 3.8 && dryGround(x, z)) safe[k] = 1;
+    if (!safe[k]) continue;
     onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
   for (const [x, z, w, d] of obstacles)
@@ -3122,7 +3150,7 @@ function setupWorld() {
       for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
         if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y) || !dryGround(s.x, s.y)) {
+  if (blocked(s.x, s.y) || !shallow(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }
@@ -4173,6 +4201,14 @@ function makeSurfaces() {
       },
       0.3,
     ],
+    // Bundles of reed: thin stalks down the slope and a faint edge where each layer ends.
+    thatch: [
+      (u, v) => {
+        const stalk = fbm(u * 64, v * 4, 3, 64), layer = (v * 4 + grain(u, v, 8) * 0.25) % 1, patch = grain(u, v, 4);
+        return [(0.42 + stalk * 0.5 + patch * 0.24) * (0.7 + 0.3 * smooth(0, 0.14, layer)), stalk * 0.9 + (1 - layer) * 0.3, 1];
+      },
+      0.42,
+    ],
     stone: [
       (u, v) => {
         const a = grain(u, v, 8),
@@ -4286,6 +4322,8 @@ const roadBed = 5;
 function dryGround(x, z) {
   return inside(x, z) || (roadGap && offRoad(x, z) <= roadBed && ground(x, z) > SEA);
 }
+// Knee-deep water at the shore carries walkers and vehicles, slowly.
+const shallow = (x, z) => dryGround(x, z) || (!!renderer && ground(x, z) > SEA - 0.65);
 function makeHeights() {
   roadGap = distanceTo(smoothRoads, 40);
   shoreGap = distanceTo([[...coast, coast[0]]], 70);
@@ -4868,6 +4906,7 @@ function makeRoads() {
   const gravel = looseMaterial(false);
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
   drawTracks();
+  for (const line of driveLines) ribbon(line.slice(0, 2), line[2], 0.1, gravel);
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
@@ -4925,6 +4964,11 @@ function makeRoads() {
   lines.receiveShadow = true;
   scene.add(lines);
   // Dry stone walls and reflector posts beside the road.
+  const solid = (x, z, r) => {
+    const cell = Math.floor(x / 24) + ":" + Math.floor(z / 24);
+    if (!stoneCells.has(cell)) stoneCells.set(cell, []);
+    stoneCells.get(cell).push({ x, z, r });
+  };
   const stone = new T.IcosahedronGeometry(0.5, 1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
@@ -4949,10 +4993,13 @@ function makeRoads() {
             places.some(([p, q]) => Math.hypot(p - u, q - v) < 44)
           )
             continue;
+          // The skipped stones still take their random numbers, so that nothing else moves.
+          const gate = onTrack(u, v) < 3 || paved(u, v) || lots.some((one) => Math.hypot(one.x - u, one.z - v) < 24);
+          if (!gate) solid(u, v, 0.4);
           for (let k = 0; k < 2; k++) {
             const w = 0.55 + lrnd() * 0.4,
               g = 0.55 + lrnd() * 0.32;
-            fixed(
+            (gate ? () => {} : fixed)(
               stone,
               new T.Color(g, g * 0.98, g * 0.9),
               u + (lrnd() - 0.5) * 0.2,
@@ -4989,8 +5036,11 @@ function makeRoads() {
       places.some(([p, q]) => Math.hypot(p - x, q - z) < 30)
     )
       continue;
+    const onWay = onTrack(x, z) < 1.8 + w;
+    // Pebbles roll away under the wheels.
+    if (w > 0.7 && !onWay) solid(x, z, w * 0.42);
     const g = 0.45 + lrnd() * 0.3;
-    fixed(
+    (onWay ? () => {} : fixed)(
       stone,
       new T.Color(g, g * 0.97, g * 0.9),
       x,
@@ -5547,6 +5597,7 @@ function makeTrees() {
         turn: roll * 40,
       });
     }
+  list.push(...yardTrees.map((one) => ({ ...one, y: ground(one.x, one.z) })));
   treeTotal = list.length;
   const leafMaterial = plantMaterial(
     { map: leaves, alphaTest: 0.42, vertexColors: true, alphaToCoverage: true },
@@ -6091,24 +6142,24 @@ function updateLook() {
   showGround(s.x, s.y, lite ? 85 : 125, craft?.air && !lite ? 760 : 470);
 }
 
-// The existing 24 m scenery bins are independent of tree mesh LOD.
-const trunkWidth = [0.0195, 0.019, 0.0145];  // Pine, spruce, birch; juniper stays passable.
+// The existing 24 m scenery bins are independent of tree mesh LOD. Stone walls and boulders share them.
+const trunkWidth = [0.0195, 0.019, 0.0145, 0.12];  // Pine, spruce, birch, juniper.
+const stoneCells = new Map();
+const trunkRadius = (t) => t.r ?? trunkWidth[t.type] * t.h * (0.86 + 0.3 * (t.turn % 1));
 const trunkContact = { t: 1, approach: 0, sideways: false };
 function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
   const dx = endX - x, dz = endZ - z;
   if (!dx && !dz) return null;
   const c = cos(heading), n = sin(heading);
   const sx = dx * c + dz * n, sz = dx * n - dz * c;
-  const reach = Math.hypot(halfWidth, halfLength) + 1;
+  const reach = Math.hypot(halfWidth, halfLength) + 1.4;
   let first = 1, approach = 0, sideways = false, contact = false;
   for (let i = Math.floor((Math.min(x, endX) - reach) / 24); i <= Math.floor((Math.max(x, endX) + reach) / 24); i++)
     for (let j = Math.floor((Math.min(z, endZ) - reach) / 24); j <= Math.floor((Math.max(z, endZ) + reach) / 24); j++) {
-      const cell = treeCells.get(i + ":" + j);
-      if (!cell) continue;
-      for (let k = 0; k < cell.length; k++) {
-        const t = cell[k], width = trunkWidth[t.type];
-        if (!width) continue;
-        const radius = width * t.h * (0.86 + 0.3 * (t.turn % 1));
+      const key = i + ":" + j, trees = treeCells.get(key), stones = stoneCells.get(key);
+      const many = trees?.length || 0, all = many + (stones?.length || 0);
+      for (let k = 0; k < all; k++) {
+        const t = k < many ? trees[k] : stones[k - many], radius = trunkRadius(t);
         const a = t.x - x, b = t.z - z;
         const tx = a * c + b * n, tz = a * n - b * c;
         const w = halfWidth + radius, l = halfLength + radius;
@@ -6147,6 +6198,25 @@ function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
   trunkContact.approach = approach;
   trunkContact.sideways = sideways;
   return trunkContact;
+}
+// Walkers, cyclists and riders slide around a trunk. A jump clears the stones.
+const passSpot = [0, 0];
+function passTrunks(x, z, radius, high) {
+  passSpot[0] = x;
+  passSpot[1] = z;
+  for (let i = Math.floor((x - 2) / 24); i <= Math.floor((x + 2) / 24); i++)
+    for (let j = Math.floor((z - 2) / 24); j <= Math.floor((z + 2) / 24); j++) {
+      const key = i + ":" + j, trees = treeCells.get(key), stones = high > 0.35 ? null : stoneCells.get(key);
+      const many = trees?.length || 0, all = many + (stones?.length || 0);
+      for (let k = 0; k < all; k++) {
+        const t = k < many ? trees[k] : stones[k - many], room = radius + trunkRadius(t);
+        const dx = passSpot[0] - t.x, dz = passSpot[1] - t.z, d = Math.hypot(dx, dz);
+        if (d >= room || !d) continue;
+        passSpot[0] = t.x + (dx / d) * room;
+        passSpot[1] = t.z + (dz / d) * room;
+      }
+    }
+  return passSpot;
 }
 
 // Gravel roads, forest tracks, fields, bus stops, signposts and the ferry queue.
@@ -6980,9 +7050,11 @@ function makeShore() {
 
 // Buildings, townspeople and the men outside Selver who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
+// Driveways by 40 m squares, because the terrain asks about every spot of the island.
+const drives = new Map(), driveKey = (x, z) => Math.floor(x / 40) + ":" + Math.floor(z / 40);
 function paved(x, z) {
   return (
-    stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
+    drives.get(driveKey(x, z))?.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d) || stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
   );
 }
 const gable = (() => {
@@ -7338,11 +7410,13 @@ function town() {
         )
           continue;
         const [wall, look, roof] = homes[(n + i) % 3];
+        plan = homestead(a, d, 6.6, 5.4);
         house(a, d, 6.6, 5.4, 2.9, wall, look, roof, n === 2 ? "metal" : "tiles");
         fixed(cube, 0x8d5040, a + 1.6, 5.3, d - 0.4, 0.62, 1.7, 0.62, 0, surfaces.brick);
         for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.7, 1.15, 1.25);
         doorAt(a - 0.45, d + 2.72, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][n]);
-        obstacles.push([a, d, 3.8, 3.2]);
+        obstacles.push([a, d, ...(plan.odd ? [3.2, 3.8] : [3.8, 3.2])]);
+        plan = null;
       }
   });
   bench(beggars[0].x + 0.4, beggars[0].z - 0.9);
@@ -7521,8 +7595,18 @@ const beggars = [
   },
 ];
 let bubble = null;
+// Talking distance from the person of a place, or from the mark itself. A driver talks through the window.
+const placePeople = [];
+function withinTalk(i) {
+  const [x, z] = places[i], far = s.car ? 7 : 4.5;
+  const p = (placePeople[i] ??= people.find((q) => !q.look.bottle && Math.hypot(q.x - x, q.z - z) < 14));
+  return dist(x, z) < far || (!!p && dist(p.g.position.x, p.g.position.z) < far);
+}
+// Real time, so the promise also holds after a break. A clock that was set back never silences them for longer.
+const hushTime = 30 * 60e3;
+const hushed = () => s.hush > Date.now() && s.hush <= Date.now() + hushTime;
 function nearBeggar() {
-  if (!renderer || mapOpen || race || s.car) return null;
+  if (!renderer || mapOpen || race || s.car || hushed()) return null;
   return beggars.find((b) => b.body && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
 }
 function giveCoin(b) {
@@ -7534,6 +7618,7 @@ function giveCoin(b) {
   }
   s.money--;
   s.given++;
+  s.hush = Date.now() + hushTime;
   b.thanks = clock + 6;
   const thanks = ["Oled kuldne inimene!", "Terviseks! Ma mõtlen, aitäh.", "Kõpu tuletornist näeb Rootsit. Peaaegu.", "Lauluga maksan: oi, Hiiumaa…"];
   b.line = thanks[s.given % thanks.length];
@@ -7669,7 +7754,7 @@ function updatePeople(dt) {
     if (clock < (b.thanks || 0)) feel(b.body, "glad");
     // Recorded movement: wait unsteadily, take a sip now and then, and stagger towards someone close by.
     const d = dist(g.position.x, g.position.z),
-      asks = d < 8 && !race;
+      asks = d < 8 && !race && (!hushed() || clock < (b.thanks || 0));
     if (restBeggar(b, d, asks, dt)) continue;
     const [hx, hz] = b.home, home = Math.hypot(g.position.x - hx, g.position.z - hz);
     let step = [0, 0];
@@ -7826,7 +7911,6 @@ function villageSign(name, x, z) {
   for (const f of [-0.85, 0.85]) model(g, trunk, 0x8b9094, f, 0.95, 0, 0.035, 1.9, 0.035);
 }
 function makeVillages() {
-  const paints = [[0xd9a94e, 0x7a3b2b], [0xb8463a, 0x3f4548], [0xe6e0cf, 0x54412f], [0x6c8c7a, 0x3f4548], [0x8fa9b8, 0x6b3a2c], [0x8a6a48, 0x4b4f45]];
   const flat = (x, z, w, d, tone, look, y = 0.04) => {
     const m = model(scene, cube, look, x, y, z, w * 2, 0.04, d * 2);
     m.castShadow = false;
@@ -7934,21 +8018,382 @@ function makeVillages() {
     }
   }
   makePrison();
-  villages.forEach(([name, x, z], n) => {
+  villages.forEach(([name, x, z]) => {
     villageSign(name, x, z);
-    for (let i = 0; i < 4; i++) {
-      const spot = plot(x + cos(i * 1.7 + n) * 11, z + sin(i * 1.7 + n) * 11, 4.4, 4, 4.5);
-      if (!spot) continue;
-      const [a, d] = spot, [wall, roof] = paints[(i * 2 + n) % paints.length], w = i === 3 ? 4.6 : 6.4;
-      house(a, d, w, i === 3 ? 4 : 5.2, i === 3 ? 2.3 : 2.9, i === 3 ? 0x7d3a2c : wall, (n + i) % 3 === 2 ? "plaster" : "planks", roof, i % 2 ? "metal" : "tiles");
-      if (i < 3) {
-        fixed(cube, 0x8d5040, a + 1.5, 5.2, d - 0.4, 0.6, 1.6, 0.6, 0, surfaces.brick);
-        for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.6, 1.1, 1.2);
-        doorAt(a - 0.45, d + 2.62, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][i]);
-      } else doorAt(a, d + 2.02, 1.7, 2, 0x4a2a20);
-      obstacles.push([a, d, w / 2 + 0.6, 3.2]);
+  });
+  makeLots();
+  makeYards();
+}
+
+// Village homes after reference drawings: a log farmhouse with a thatched roof, a yellow boarded house,
+// a white one from the 1930s, a red shed and a modern dark one. Measures are in metres, the front faces +z.
+const homeKinds = {
+  log: { w: 16.5, d: 7.5, gate: 6 },
+  yellow: { w: 14, d: 8.2, gate: 6.4 },
+  white: { w: 12.8, d: 9, gate: -6.2 },
+  shed: { w: 8.5, d: 5.8, gate: 0 },
+  dark: { w: 12.5, d: 8.5, gate: 5.4 },
+};
+// House turned in quarter turns, because walls are boxes along the axes.
+function quarterPlan(x, z, quarter, more) {
+  quarter = (quarter + 4) % 4;
+  const c = [1, 0, -1, 0][quarter], n = [0, 1, 0, -1][quarter];
+  return { ...more, x, z, quarter, turn: (quarter * pi) / 2, odd: quarter % 2 === 1, at: (u, v) => [x + u * c + v * n, z - u * n + v * c] };
+}
+const quarterTo = (x, z, p, q) => (Math.abs(q - z) >= Math.abs(p - x) ? (q > z ? 0 : 2) : p > x ? 1 : 3);
+// A box given in the directions of the house, as middle and half size in the world.
+const planBox = (one, u, v, w, d) => [...one.at(u, v), ...(one.odd ? [d, w] : [w, d])];
+const homesteads = [], driveLines = [], yardTrees = [];
+let questSpots;
+const openLand = (x, z, room) => inside(x, z) && sample(shoreGap, x, z) > 4 && onTrack(x, z) > 3 &&
+  !obstacles.some(([p, q, w, d]) => Math.abs(p - x) < w + room && Math.abs(q - z) < d + room);
+function pave(x, z, a, b) {
+  for (let i = Math.floor((x - a) / 40); i * 40 < x + a; i++)
+    for (let j = Math.floor((z - b) / 40); j * 40 < z + b; j++) {
+      const key = i + ":" + j;
+      if (!drives.has(key)) drives.set(key, []);
+      drives.get(key).push([x, z, a, b]);
+    }
+}
+function driveway(one, u, from, to, half) {
+  driveLines.push([one.at(u, from), one.at(u, to), half]);
+  pave(...planBox(one, u, (from + to) / 2, half + 0.1, Math.abs(to - from) / 2));
+}
+
+// Sheets with a thickness: every face gets a twin below it, and open edges are closed.
+function slab(faces, thick) {
+  const p = [], edges = new Map(), low = ([x, y, z]) => [x, y - thick, z];
+  const face = (f) => { for (let i = 2; i < f.length; i++) p.push(...f[0], ...f[i - 1], ...f[i]); };
+  for (const f of faces) {
+    face(f);
+    face(f.map(low).reverse());
+    f.forEach((a, i) => {
+      const b = f[(i + 1) % f.length], back = b + "|" + a;
+      if (!edges.delete(back)) edges.set(a + "|" + b, [a, b]);
+    });
+  }
+  for (const [a, b] of edges.values()) face([b, a, low(a), low(b)]);
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+  g.computeVertexNormals();
+  return g;
+}
+let homeShapes;
+function makeHomeShapes() {
+  const roof = slab([
+    [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0], [-0.5, 1, 0]],
+    [[0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, 0], [0.5, 1, 0]],
+  ], 0.06);
+  // Thatch: the upper half of each gable leans in towards the ridge.
+  const m = 0.52, e = 0.25, r = 0.41;
+  const thatch = slab([
+    [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, m, e], [r, 1, 0], [-r, 1, 0], [-0.5, m, e]],
+    [[0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, m, -e], [-r, 1, 0], [r, 1, 0], [0.5, m, -e]],
+    [[0.5, m, e], [0.5, m, -e], [r, 1, 0]],
+    [[-0.5, m, -e], [-0.5, m, e], [-r, 1, 0]],
+  ], 0.1);
+  // The boarded gable under the thatch stops where the hip begins.
+  const h = 0.5, loft = slab([[[-0.5, h, 0.25], [0.5, h, 0.25], [0.5, h, -0.25], [-0.5, h, -0.25]]], 0.01);
+  const ends = [];
+  for (const f of [1, -1]) {
+    const q = [[f * 0.5, 0, 0.5 * f], [f * 0.5, 0, -0.5 * f], [f * 0.5, h, -0.25 * f], [f * 0.5, h, 0.25 * f]];
+    ends.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
+  }
+  loft.setAttribute("position", new T.Float32BufferAttribute([...loft.attributes.position.array, ...ends], 3));
+  loft.computeVertexNormals();
+  const lean = slab([[[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, -0.5], [-0.5, 1, -0.5]]], 0.18);
+  homeShapes = { roof, thatch, loft, lean };
+}
+
+function buildHome(kind, one) {
+  const { w, d } = homeKinds[kind], { x, z } = one, S = surfaces;
+  const put = (geo, tone, u, y, v, a, h, b, skin, turn = 0) => fixed(geo, tone, x + u, y, z + v, a, h, b, turn, skin);
+  // The same drawing on another side of the house: 1 is the right gable, 2 the back, 3 the left gable.
+  const on = (side, draw) => { plan = quarterPlan(x, z, one.quarter + side, { level: one.level }); draw(side % 2 ? w / 2 : d / 2); plan = one; };
+  const pane = (u, y, v, a, h, frame, bars = 1) => windowAt(x + u, y, z + v + 0.02, a, h, frame, bars);
+  const walls = (tone, skin, eave, stoneTone = 0x8a847a) => {
+    put(cube, stoneTone, 0, 0, 0, w + 0.12, 0.9, d + 0.12, S.stone);
+    put(cube, tone, 0, (eave + 0.45) / 2, 0, w, eave - 0.45, d, S[skin]);
+  };
+  const corners = (tone, eave, size = 0.2) => { for (const a of [-1, 1]) for (const b of [-1, 1]) put(cube, tone, a * w / 2, (eave + 0.45) / 2, b * d / 2, size, eave - 0.45, size); };
+  const topRoof = (tone, skin, eave, ridge, side, front, shape = "roof") => {
+    const rise = ridge - eave, k = (d + front * 2) / d;
+    put(homeShapes[shape], tone, 0, eave - rise * (k - 1) + 0.16, 0, w + side * 2, rise * k, d + front * 2, S[skin]);
+  };
+  const chimney = (u, ridge) => { put(cube, 0x9d5b46, u, ridge + 0.05, 0, 0.62, 1.7, 0.62, S.brick); put(cube, 0x6d675f, u, ridge + 0.93, 0, 0.76, 0.1, 0.76); };
+  const steps = (v, a) => { for (let i = 0; i < 3; i++) put(cube, 0xa09a8e, 0, 0.36 - i * 0.14, v + 0.2 + i * 0.3, a, 0.14, 0.4 + i * 0.04, S.concrete); };
+  const battens = (tone, eave) => {
+    for (const side of [0, 1, 2, 3]) on(side, (v) => { const a = side % 2 ? d : w; for (let u = -a / 2 + 0.3; u < a / 2; u += 0.42) put(cube, tone, u, (eave + 0.45) / 2, v, 0.05, eave - 0.45, 0.05); });
+  };
+  // Glazed porch with its own small gable roof.
+  const porch = (v, a, deep, eave, tone, skin, trim, roof, roofSkin) => {
+    const m = v + deep / 2;
+    put(cube, 0x8a847a, 0, 0, m, a + 0.1, 0.9, deep + 0.1, S.stone);
+    put(cube, tone, 0, (eave + 0.45) / 2, m, a, eave - 0.45, deep, S[skin]);
+    put(gable, tone, 0, eave, m, deep, 0.75, a, S[skin], pi / 2);
+    put(homeShapes.roof, roof, 0, eave - 0.05, m + 0.1, deep + 0.4, 0.93, a + 0.5, S[roofSkin], pi / 2);
+    for (const f of [-1, 1]) { put(cube, trim, f * a / 2, (eave + 0.45) / 2, v + deep, 0.14, eave - 0.45, 0.14); pane(f * (a / 2 - 0.5), 1.75, v + deep, 0.5, 1.25, trim, 1); }
+    steps(v + deep, 1.7);
+  };
+  const doors = (v, a, h, tone, trim) => {
+    put(cube, trim, 0, 0.45 + h / 2, v + 0.02, a + 0.22, h + 0.14, 0.1);
+    put(cube, tone, 0, 0.45 + h / 2, v + 0.06, a, h, 0.1, S.planks);
+    put(cube, 0x33332f, 0.08, 1.4, v + 0.13, 0.05, 0.16, 0.06);
+    if (a > 1.1) put(cube, 0x4b3a28, 0, 0.45 + h / 2, v + 0.115, 0.03, h, 0.02);
+    for (const f of a > 1.1 ? [-1, 1] : [0]) put(cube, 0xffffff, f * a / 4, 0.45 + h * 0.72, v + 0.1, 0.36, h * 0.32, 0.05, paneMaterial);
+  };
+  const body = (u, v, a, b) => obstacles.push(planBox(one, u, v, a, b));
+  plan = one;
+  body(0, 0, w / 2 + 0.3, d / 2 + 0.3);
+  if (kind === "log") {
+    const wood = 0x91877a, trim = 0x6b5844, eave = 2.95, ridge = 6.1;
+    walls(wood, "planks", eave);
+    corners(0x776d60, eave, 0.34);
+    for (const f of [-1, 1]) put(cube, 0x776d60, 2, 1.7, f * d / 2, 0.26, 2.5, 0.16);
+    put(homeShapes.loft, 0x857a6b, 0, eave - 0.02, 0, w, ridge - eave, d, S.planks);
+    topRoof(0xa89a82, "thatch", eave, ridge, 0.6, 0.75, "thatch");
+    // Crossed sticks hold the ridge down.
+    for (let i = 0; i < 15; i++) for (const f of [-1, 1]) {
+      const u = -6 + i * 0.86;
+      if (Math.abs(u + 1.7) > 0.5) put(cube, 0x6a5c4a, u, ridge + 0.17, f * 0.24, 0.1, 0.75, 0.09);
+    }
+    chimney(-1.7, ridge);
+    for (const u of [-5.3, 4.9]) pane(u, 1.65, d / 2, 1, 1.15, trim, 1);
+    pane(-1.45, 1.65, d / 2, 0.5, 1.15, trim, 0);
+    doors(d / 2, 1.2, 1.95, 0x7a5d3f, trim);
+    steps(d / 2, 1.9);
+    on(2, (v) => { for (const u of [-5, 0.4]) pane(u, 1.9, v, 0.9, 0.5, trim, 1); });
+    for (const side of [1, 3]) on(side, (v) => pane(0, 3.75, v, 0.6, 0.75, trim, 1));
+  } else if (kind === "yellow") {
+    const wall = 0xd8a23f, white = 0xf1eee4, tile = 0xb5553b, eave = 3.35, ridge = 7.3;
+    walls(wall, "planks", eave);
+    put(gable, wall, 0, eave, 0, w, ridge - eave, d, S.planks);
+    topRoof(tile, "tiles", eave, ridge, 0.4, 0.5);
+    corners(white, eave);
+    for (const side of [0, 1, 2, 3]) on(side, (v) => put(cube, white, 0, 1, v + 0.02, side % 2 ? d : w, 0.09, 0.07));
+    for (const side of [1, 3]) on(side, (v) => { put(cube, white, 0, eave, v + 0.02, d, 0.1, 0.07); for (const u of [-2, 2]) pane(u, 2, v, 1.1, 1.5, white); pane(0, 4.9, v, 1.05, 1.4, white); for (const u of [-2.1, 2.1]) pane(u, 4.3, v, 0.45, 0.6, white, 0); });
+    for (const u of [-5.4, -3.3, 3.3, 5.4]) pane(u, 2, d / 2, 1.1, 1.5, white);
+    on(2, (v) => { for (const u of [-5.2, 5.2]) pane(u, 2, v, 1.1, 1.5, white); pane(-3, 2, v, 0.6, 1.5, white, 0); pane(3, 2.1, v, 0.6, 1, white, 0); porch(v, 3, 1.3, 2.75, wall, "planks", white, tile, "tiles"); doors(v + 1.3, 0.95, 2, 0xa77b3d, white); });
+    put(cube, wall, 0, 4.75, d / 2 - 1.9, 3.5, 2.5, 2.2, S.planks);
+    for (const f of [-1, 1]) put(cube, white, f * 1.75, 4.95, d / 2 - 0.8, 0.13, 2, 0.13);
+    put(homeShapes.lean, tile, 0, 5.98, d / 2 - 2, 4, 1.1, 3, S.tiles);
+    pane(0, 5.05, d / 2 - 0.8, 1.5, 1.2, white, 2);
+    porch(d / 2, 3.7, 1.4, 2.8, wall, "planks", white, tile, "tiles");
+    doors(d / 2 + 1.4, 1.5, 2.05, 0xb0813f, white);
+    for (const u of [-2.4, 2.4]) chimney(u, ridge);
+    body(0, d / 2 + 0.7, 1.9, 1);
+    body(0, -d / 2 - 0.65, 1.6, 0.9);
+  } else if (kind === "white") {
+    const wall = 0xf1efe9, trim = 0x6a6253, sheetTone = 0x55494a, eave = 3.7, ridge = 8.1;
+    walls(wall, "plaster", eave, 0x716a62);
+    put(gable, wall, 0, eave, 0, w, ridge - eave, d, S.plaster);
+    topRoof(sheetTone, "metal", eave, ridge, 0.35, 0.45);
+    for (const side of [1, 3]) on(side, (v) => { for (const u of [-2.1, 2.1]) pane(u, 2, v, 1.15, 1.5, trim); for (const u of [-1.1, 1.1]) pane(u, 5, v, 1.05, 1.45, trim); for (const u of [-3, 3]) pane(u, 4.6, v, 0.45, 0.65, trim, 0); pane(0, 6.9, v, 0.5, 0.65, trim, 0); });
+    for (const side of [0, 2]) on(side, (v) => {
+      put(cube, wall, 0, 4.85, v - 1.5, 4.1, 2.5, 3.04, S.plaster);
+      put(homeShapes.lean, sheetTone, 0, 6.05, v - 1.55, 4.7, 1.25, 4, S.metal);
+      pane(0, 4.95, v, 1.6, 1.4, trim, 2);
+      for (const f of side ? [-1, 0] : [-1, 1]) pane(f * 4.1, 2, v, 1.6, 1.5, trim, 2);
+    });
+    for (const a of [-1, 1]) for (const b of [-1, 1]) put(cube, 0x3f3c3b, a * (w / 2 - 0.1), 2, b * (d / 2 + 0.06), 0.09, 3.5, 0.09);
+    porch(d / 2, 3.8, 1.3, 2.95, wall, "plaster", trim, sheetTone, "metal");
+    doors(d / 2 + 1.3, 1.3, 2.15, 0x8b7b60, trim);
+    on(2, (v) => { put(cube, trim, 3.2, 1.6, v + 0.02, 1.15, 2.3, 0.1); put(cube, 0xd8d2c2, 3.2, 1.55, v + 0.06, 0.95, 2.1, 0.1, S.planks); put(cube, 0xa09a8e, 3.2, 0.2, v + 0.45, 1.5, 0.4, 0.8, S.concrete); });
+    for (const u of [-2.3, 2.3]) chimney(u, ridge);
+    body(0, d / 2 + 0.65, 1.95, 0.95);
+  } else if (kind === "shed") {
+    const wall = 0x8e2c24, white = 0xe9e5da, iron = 0x2b2826, eave = 2.7, ridge = 4.4 - 0.16;
+    walls(wall, "planks", eave);
+    put(gable, wall, 0, eave, 0, w, ridge - eave, d, S.planks);
+    topRoof(0x4b4843, "metal", eave, ridge, 0.4, 0.5);
+    battens(0x7d251e, eave);
+    corners(white, eave);
+    for (const u of [-2.65, 0]) {
+      put(cube, white, u, 1.3, d / 2 + 0.05, 2.45, 2.35, 0.1);
+      put(cube, 0x84291f, u, 1.25, d / 2 + 0.09, 2.2, 2.2, 0.1, S.planks);
+      put(cube, iron, u, 1.25, d / 2 + 0.15, 0.03, 2.2, 0.02);
+      for (const y of [0.55, 1.95]) for (const f of [-1, 1]) put(cube, iron, u + f * 0.75, y, d / 2 + 0.16, 0.65, 0.05, 0.03);
+      put(cube, iron, u, 1.25, d / 2 + 0.17, 0.4, 0.06, 0.04);
+    }
+    put(cube, white, 2.35, 1.35, d / 2 + 0.05, 1.12, 2.1, 0.1);
+    put(cube, 0x84291f, 2.35, 1.3, d / 2 + 0.09, 0.92, 1.95, 0.1, S.planks);
+    pane(3.35, 1.75, d / 2 + 0.04, 0.5, 1.05, white, 0);
+    for (const side of [1, 3]) on(side, (v) => put(cube, white, 0, eave, v + 0.02, d, 0.07, 0.07));
+  } else {
+    const wall = 0x33322f, oak = 0xa06a3e, black = 0x23262a, eave = 3.1, ridge = 6;
+    walls(wall, "planks", eave, 0x9b9a96);
+    put(gable, wall, 0, eave, 0, w, ridge - eave, d, S.planks);
+    topRoof(0x3a4048, "metal", eave, ridge, 0.35, 0.5);
+    battens(0x272623, eave);
+    put(cube, oak, -5.6, 1.75, d / 2 + 0.03, 1, 2.6, 0.08, S.planks);
+    pane(-3.6, 1.7, d / 2 + 0.04, 2.5, 2.15, black, 1);
+    put(cube, oak, 4, 1.75, d / 2 + 0.03, 1.9, 2.6, 0.08, S.planks);
+    pane(4, 2, d / 2 + 0.07, 1.65, 1.2, black, 1);
+    // Covered entrance with a wooden screen.
+    put(homeShapes.lean, 0x3a4048, 0, 2.75, d / 2 + 0.7, 4.1, 0.75, 1.8, S.metal);
+    put(cube, oak, 0, 0.2, d / 2 + 0.8, 3.9, 0.4, 1.6, S.planks);
+    put(cube, oak, 0, 0.09, d / 2 + 1.75, 3.9, 0.18, 0.4, S.planks);
+    for (let i = 0; i < 9; i++) put(cube, oak, -1.75 + i * 0.16, 1.6, d / 2 + 1.45, 0.06, 2.4, 0.08);
+    put(cube, oak, 1.85, 1.6, d / 2 + 1.45, 0.12, 2.4, 0.12);
+    doors(d / 2, 1, 2.1, 0x24272b, black);
+    for (const side of [1, 3]) on(side, (v) => { for (const u of [-1.9, 1.9]) pane(u, 1.75, v + 0.04, 0.9, 2.15, black, 0); });
+    on(2, (v) => {
+      pane(0, 1.7, v + 0.04, 2.7, 2.2, black, 1);
+      pane(-4.1, 1.7, v + 0.04, 1.7, 2.1, black, 1);
+      pane(4.1, 1.9, v + 0.04, 1.8, 0.7, black, 1);
+      put(cube, oak, -1.6, 0.2, v + 1.3, 7.6, 0.36, 2.6, S.planks);
+    });
+    put(trunk, black, 1.9, ridge - 0.1, 0.5, 0.2, 1.9, 0.2);
+    body(-0.05, d / 2 + 0.9, 2, 1.1);
+    body(1.6, -d / 2 - 1.3, 3.9, 1.4);
+  }
+  plan = null;
+}
+
+const lotHalf = 10.6;
+function homeLot(kind, cx, cz) {
+  // The closest place by a road where the house, its yard and the way in all fit.
+  const { w, d, gate } = homeKinds[kind], front = d / 2 + 6.6, back = d / 2 + 4.6, spots = [];
+  for (const road of smoothRoads)
+    for (let i = 1; i < road.length; i++) {
+      const [a, b] = road[i - 1], u = road[i][0] - a, v = road[i][1] - b, L = Math.hypot(u, v) || 1;
+      if (Math.hypot(a - cx, b - cz) > 190) continue;
+      for (let t = 0; t < L; t += 4)
+        for (const f of [1, -1])
+          for (const away of [6, 9, 13]) {
+            const p = a + (u * t) / L, q = b + (v * t) / L, x = p - (v / L) * f * (front + away), z = q + (u / L) * f * (front + away);
+            const far = Math.hypot(x - cx, z - cz) + away * 2;
+            if (far < 190) spots.push([far, x, z, quarterTo(x, z, p, q)]);
+          }
+    }
+  spots.sort((a, b) => a[0] - b[0]);
+  for (const [, x, z, quarter] of spots) {
+    const one = quarterPlan(x, z, quarter, { kind, front, back });
+    const [mx, mz, a, b] = planBox(one, 0, (front - back) / 2, lotHalf, (front + back) / 2);
+    if (questSpots.some(([p, q]) => Math.abs(p - mx) < a + 12 && Math.abs(q - mz) < b + 12) || places.some(([p, q]) => Math.hypot(p - mx, q - mz) < 34)) continue;
+    if (obstacles.some(([p, q, w, d]) => Math.abs(p - mx) < a + w + 1.6 && Math.abs(q - mz) < b + d + 1.6)) continue;
+    let fits = true, low = 99, high = -99;
+    for (let i = -2; i <= 2 && fits; i++)
+      for (let j = -2; j <= 2 && fits; j++) {
+        const u = mx + (i * a) / 2, v = mz + (j * b) / 2, y = ground(u, v);
+        fits = inside(u, v) && sample(shoreGap, u, v) > 6 && offRoad(u, v) > 5.4 && onTrack(u, v) > 4 && !paved(u, v) && !onField(u, v);
+        low = Math.min(low, y);
+        high = Math.max(high, y);
+      }
+    if (!fits || high - low > 1) continue;
+    let v = front;
+    while (v < front + 22 && openLand(...one.at(gate, v), 1.9) && offRoad(...one.at(gate, v)) > 2.6) v++;
+    if (offRoad(...one.at(gate, v)) > 2.6 || offRoad(...one.at(0, d / 2)) >= offRoad(...one.at(0, -d / 2))) continue;
+    one.road = v;
+    // The floor sits on the highest corner, and the stone base reaches down to the lowest.
+    one.level = Math.max(...[-1, 0, 1].flatMap((f) => [-1, 0, 1].map((g) => ground(...one.at((f * w) / 2, (g * d) / 2))))) - 0.12;
+    return one;
+  }
+}
+function makeLot(one) {
+  const { kind, front, back, road } = one, { w, d, gate } = homeKinds[kind], side = gate < 0 ? -1 : 1, start = d / 2 + 1.4;
+  driveway(one, gate, start, road, kind === "shed" ? 2.1 : 1.7);
+  // A second car fits beside the way in.
+  const bay = kind === "shed" ? -3.4 : gate + side * 2.9;
+  if (Math.abs(bay) < lotHalf - 1) driveway(one, bay, start, front - 0.9, 1.4);
+  if (kind !== "shed") {
+    const path = d / 2 + 2.9, [from, to] = [one.at(0, path), one.at(gate, path)];
+    driveLines.push([from, to, 0.6]);
+  }
+  buildHome(kind, one);
+  // Stone wall by the road and on one side, boards on the other, bushes at the back.
+  homeShapes.stone ??= new T.IcosahedronGeometry(0.5, 0);
+  const wall = (u, v, p, q) => {
+    const L = Math.hypot(p - u, q - v), n = Math.round(L / 0.5);
+    for (let i = 0; i <= n; i++)
+      for (let k = 0; k < 3; k++) {
+        const j = Math.min(n, i + (k % 2) / 2), [x, z] = one.at(u + ((p - u) * j) / n, v + ((q - v) * j) / n);
+        const a = lattice[(i * 37 + k * 101 + Math.floor(Math.abs(x) * 7)) % 60000], b = lattice[(i * 53 + k * 17 + Math.floor(Math.abs(z) * 11)) % 60000], g = 0.3 + a * 0.28;
+        fixed(homeShapes.stone, new T.Color(g, g * (0.93 + b * 0.05), g * (0.84 + b * 0.1)), x + (a - 0.5) * 0.14, 0.15 + k * 0.29, z + (b - 0.5) * 0.14, 0.62 + a * 0.28, 0.4 + b * 0.16, 0.56 + b * 0.2, a * 40, surfaces.stone);
+      }
+    obstacles.push(planBox(one, (u + p) / 2, (v + q) / 2, Math.abs(p - u) / 2 + 0.35, Math.abs(q - v) / 2 + 0.35));
+  };
+  const gap = 2.9;
+  wall(-lotHalf, front, gate - gap, front);
+  wall(gate + gap, front, lotHalf, front);
+  wall(-side * lotHalf, -back, -side * lotHalf, front - 0.6);
+  for (let v = -back; v < front - 1; v += 2.4) {
+    const [x, z] = one.at(side * lotHalf, v + 1.2);
+    for (const y of [0.35, 0.65, 0.95]) fixed(cube, 0x8d7a62, x, y, z, 0.05, 0.12, 2.4, one.turn);
+    fixed(cube, 0x6f5d49, ...((p) => [p[0], 0.55, p[1]])(one.at(side * lotHalf, v)), 0.11, 1.15, 0.11, one.turn);
+  }
+  obstacles.push(planBox(one, side * lotHalf, (front - back) / 2 + 0.2, 0.1, (front + back) / 2 - 0.4));
+  for (let u = -lotHalf + 1; u < lotHalf - 1; u += 1.15) {
+    const [x, z] = one.at(u, -back), a = noise(x * 2, z * 2);
+    if (Math.abs(u) > 1.4) yardTrees.push({ x, z, type: 3, h: 0.95 + a * 0.5, turn: a * 40 });
+  }
+  // Small birches where the yard is free.
+  for (const [u, v] of [[-side * (lotHalf - 2.2), front - 2.6], [side * (lotHalf - 2.4), -back + 2.2], [-side * (lotHalf - 2.4), -back + 2]]) {
+    const [x, z] = one.at(u, v), a = noise(x, z);
+    if (Math.abs(u - gate) > 3.4 && Math.abs(u - bay) > 2.6 && a > 0.3) yardTrees.push({ x, z, type: 2, h: 3.6 + a * 2.4, turn: a * 40 });
+  }
+  // Firewood by the side wall and a letter box at the gate.
+  const [px, pz] = one.at(-side * (lotHalf - 0.95), -1.5);
+  for (let i = 0; i < 4; i++) for (let k = 0; k < 9; k++) {
+    const [x, z] = one.at(-side * (lotHalf - 0.95), -2.7 + k * 0.31);
+    fixed(cube, [0xb48a5c, 0xa67c50, 0xc19a6b][(i + k) % 3], x, 0.17 + i * 0.27, z, 0.7, 0.24, 0.27, one.turn);
+  }
+  obstacles.push(one.odd ? [px, pz, 1.5, 0.45] : [px, pz, 0.45, 1.5]);
+  const [mx, mz] = one.at(gate - gap - 0.3, front + 0.75);
+  block(0x5b5d5e, mx, 0.55, mz, 0.07, 1.1, 0.07);
+  fixed(cube, 0x2f5f8a, mx, 1.15, mz, 0.3, 0.32, 0.22, one.turn);
+}
+function makeLots() {
+  makeHomeShapes();
+  questSpots = [...places, ...[...sights, ...stations, ...jobSpots].map((one) => one.at), ...fleetSpots.map((one) => one.slice(3, 5)), ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
+  const order = ["yellow", "log", "white", "dark"];
+  villages.forEach(([, x, z], n) => {
+    for (const kind of [order[n % 4], order[(n + 1) % 4], "shed", order[(n + 2) % 4]]) {
+      const one = homeLot(kind, x, z);
+      if (!one) continue;
+      lots.push(one);
+      makeLot(one);
     }
   });
+}
+const lots = [];
+
+// The smaller houses of the old towns: a driveway beside each one and a fence behind it.
+function homestead(x, z, w, d) {
+  const one = quarterPlan(x, z, quarterTo(x, z, ...roadSpot(x, z)), { w, d });
+  homesteads.push(one);
+  return one;
+}
+function makeYards() {
+  for (const one of homesteads) {
+    const { w, d } = one;
+    for (const side of [1, -1]) {
+      const u = side * (w / 2 + 2.9);
+      let v = -d / 2 + 1.2;
+      while (v < 42 && openLand(...one.at(u, v), 1.8) && offRoad(...one.at(u, v)) > 2.6) v++;
+      if (v < d / 2 + 2 || offRoad(...one.at(u, v)) > 2.6) continue;
+      one.side = side;
+      driveway(one, u, -d / 2 + 0.2, v, 1.6);
+      break;
+    }
+  }
+  for (const one of homesteads) {
+    if (!one.side) continue;
+    const { w, d, side } = one, back = -d / 2 - 4, far = -side * (w / 2 + 3.4), near = side * (w / 2 + 5.2), front = d / 2 + 2;
+    const pieces = [];
+    for (let i = 0; i < 6; i++) pieces.push([far + ((near - far) * (i + 0.5)) / 6, back, Math.abs(near - far) / 12, 0.06]);
+    for (let i = 0; i < 5; i++) pieces.push([far, back + ((front - back) * (i + 0.5)) / 5, 0.06, (front - back) / 10]);
+    plan = one;
+    for (const [u, v, a, b] of pieces) {
+      const [x, z, p, q] = planBox(one, u, v, a, b);
+      if ([-1, 0, 1].some((k) => !openLand(x + k * p, z + k * q, 0.4) || offRoad(x + k * p, z + k * q) < 5 || paved(x + k * p, z + k * q)) || questSpots.some(([m, n]) => Math.hypot(m - x, n - z) < 10)) continue;
+      for (const y of [0.35, 0.65, 0.95]) block(0x8d7a62, one.x + u, y, one.z + v, a * 2 + 0.05, 0.11, b * 2 + 0.05);
+      for (const k of [-1, 1]) block(0x6f5d49, one.x + u + (a > b ? k * a : 0), 0.55, one.z + v + (a > b ? 0 : k * b), 0.11, 1.1, 0.11);
+      (one.fence ??= []).push([x, z, p + 0.08, q + 0.08]);
+    }
+    plan = null;
+  }
+  obstacles.push(...homesteads.flatMap((one) => one.fence || []));
 }
 
 // A compressed Keskväljak, with the harbour to the north and Selver to the south.
@@ -8191,10 +8636,14 @@ const { setupSquare, updateSquare } = (() => {
 
 // Kärdla prison. Being caught with two or more stars outside a mission leads here: wait, pay bail or saw through the bars.
 const myCell = [jailhouse[0], jailhouse[1] - 12]; // Middle of the player's cell.
-const prison = { saw: 0, alarm: 0, gate: 0, bars: [myCell[0], myCell[1] + 3, 2.3, 0.35], lamps: [] };
+const prison = {
+  saw: 0, alarm: 0, bars: [myCell[0], myCell[1] + 3, 2.3, 0.35], lamps: [],
+  gate: [jailhouse[0], jailhouse[1] + 17, -1, 0.35], // Locked during an escape until somebody picks it.
+  walls: [], guards: [], spot: [0, 0], pick: 0, out: false, hunt: 0,
+};
 const bail = economy.bail;
 function makePrison() {
-  const [x, z] = jailhouse, wallTone = 0xb7b3a7, grey = surfaces.concrete;
+  const [x, z] = jailhouse, wallTone = 0xb7b3a7, grey = surfaces.concrete, first = obstacles.length;
   model(scene, cube, mat(0x8d8b84), x, 0.03, z, 43, 0.05, 33).castShadow = false;
   // Outer wall with pillars and coils of wire. The gate is on the road side.
   const wire = new T.TorusGeometry(0.3, 0.012, 4, 9);
@@ -8262,13 +8711,21 @@ function makePrison() {
   block(0xf0efe9, x - 14, 3.2, z - 7.7, 1.7, 1.1, 0.06);
   model(scene, new T.TorusGeometry(0.24, 0.02, 6, 18), 0xd9562b, x - 14, 2.95, z - 7.35).rotation.x = pi / 2;
   model(scene, round, 0xc9682c, x - 12.4, 0.14, z - 4, 0.13, 0.13, 0.13);
+  // Stacks of crates hide a crouching or standing player. The way from the cell to the gate stays free.
+  for (const [a, b] of [[-7, -1], [6.5, 3.5], [-6, 7.5]]) {
+    for (const [c, y, w] of [[-0.85, 0.65, 1.6], [0.85, 0.65, 1.6], [-0.1, 1.75, 1.9]]) fixed(cube, y > 1 ? 0x8a7350 : 0x9b835c, x + a + c, y, z + b, w, y > 1 ? 0.9 : 1.3, 1.7, 0, surfaces.planks);
+    obstacles.push([x + a, z + b, 2, 1.2]);
+  }
   const guard = { coat: 0x33424c, cap: 0x1b242a, legs: 0x222a30, badge: true, shoes: 0x15171a };
-  person(x + 5, z + 13.6, guard);
-  person(x + 9, z - 5, { ...guard, beard: 0x5a4634 });
+  addGuard(person(x + 5, z + 13.6, guard), [[5, 13.6], [-14, 13.6], [-14, 0], [-14, 13.6]]);
+  addGuard(person(x + 9, z - 5, { ...guard, beard: 0x5a4634 }), [[9, -5], [-9.5, -5], [9, -5], [13.7, 8.4]]);
   person(x - 4.7, z - 11.4, { coat: 0xd2701f, legs: 0xd2701f, top: "tee", beard: 0x4a3b2c });
   person(x + 9.4, z - 11.2, { coat: 0xd2701f, legs: 0xd2701f, top: "tank", hair: 0x8a5f33, long: true });
   person(x - 12.6, z - 2.4, { coat: 0xd2701f, legs: 0xd2701f, top: "tee", glasses: true });
-  obstacles.push(prison.bars);
+  prison.walls = obstacles.slice(first);
+  prison.beam = model(scene, cube, new T.MeshBasicMaterial({ color: 0xff4a2a }), 0, 0, 0);
+  prison.beam.visible = false;
+  obstacles.push(prison.bars, prison.gate);
   prison.bars[2] = -1; // The cage is open until someone is locked up.
 }
 function shutCage(shut) {
@@ -8277,7 +8734,13 @@ function shutCage(shut) {
 // Restore the cell before the first movement and camera updates.
 function restorePrison() {
   shutCage(!!s.jail);
-  prison.saw = prison.alarm = 0;
+  prison.saw = prison.pick = prison.alarm = prison.hunt = 0;
+  prison.out = false;
+  prison.gate[2] = -1;
+  prison.guards.forEach(resetGuard);
+  // Seconds of the sentence that were left when the bars gave way. 0 means nobody is escaping.
+  s.escape = s.jail || !renderer ? 0 : Math.max(0, Math.min(99, Math.floor(s.escape) || 0));
+  if (s.escape && inYard()) s.foot = !(s.car = s.ride = s.scooter = false);
   if (!s.jail) return;
   s.foot = !!renderer;
   s.car = s.ride = s.scooter = false;
@@ -8289,13 +8752,16 @@ function restorePrison() {
   keys = {};
 }
 function sendToJail(level) {
-  s.jail = 20 + level * 15;
+  lockUp(20 + level * 15, "Vangla", "Oota, maksa või põgene", "Valvur • Tere tulemast Kärdla vanglasse!");
+}
+function lockUp(seconds, top, low, text) {
+  s.jail = seconds;
   [s.x, s.y] = myCell;
   restorePrison();
   waypoint = gps = armed = null;
   officer.off = true;
-  banner = { top: "Vangla", low: "Oota, maksa või põgene", until: clock + 4 };
-  say("Valvur • Tere tulemast Kärdla vanglasse!");
+  banner = { top, low, until: clock + 4 };
+  say(text);
   save();
 }
 function leaveJail(text) {
@@ -8333,20 +8799,251 @@ function updatePrison(dt) {
       if (Math.floor(prison.saw * 4) > before) gadgetSound("water");
     } else prison.saw = Math.max(0, prison.saw - dt * 0.4);
     if (prison.saw > 6) {
+      s.escape = Math.max(1, Math.ceil(s.jail));
       s.jail = prison.saw = 0;
       shutCage(false);
-      prison.alarm = clock + 25;
-      crime(2, "Valvur • Kinni võtke! Vang jookseb!");
+      crime(2, "Trellid on läbi! Hiili valvurite selja taga väravani.");
       save();
     } else if (!s.jail) leaveJail("Valvur • Vaba! Ära enam tagasi tule.");
   }
-  if (!renderer || !near) return;
+  if (!renderer) return;
+  trackEscape();
+  if (!near) return;
+  updateGuards(dt);
+  // An alarm locks the gate again.
+  if (alarm) prison.pick = 0;
+  else if (atPrisonGate() && keys.e && !heroControlsLocked() && Math.abs(velocity) < 1) {
+    if (Math.floor((prison.pick + dt) * 3) > Math.floor(prison.pick * 3)) gadgetSound("water");
+    prison.pick += dt;
+  } else if (prison.pick < pickTime) prison.pick = Math.max(0, prison.pick - dt * 0.4);
+  // The gate never shuts on someone standing in it.
+  const shut = hunted() && (alarm || prison.pick < pickTime);
+  if (!shut) prison.gate[2] = -1;
+  else if (Math.abs(s.x - x) > 3.5 || Math.abs(s.y - z - 17) > 0.8) prison.gate[2] = 3.2;
   const slide = (m, to, speed) => (m.position.x += (to - m.position.x) * Math.min(1, dt * speed));
   slide(prison.cage, myCell[0] + (s.jail ? 0 : 3.9), 3);
-  slide(prison.door, x + (!s.jail && dist(x, z + 17) < 13 ? 6.6 : 0), alarm ? 1.6 : 3);
+  slide(prison.door, x + (!s.jail && prison.gate[2] < 0 && dist(x, z + 17) < 13 ? 6.6 : 0), shut ? 6 : 3);
   prison.lamps.forEach((m, i) => m.material.color.setHex(alarm && Math.floor(clock * 5 + i) % 2 ? 0xff2a1a : 0xfff0c8));
 }
+// ---- Escape: guards on patrol, their stun gun and the alarm at the gate ----
+const inYard = () => Math.abs(s.x - jailhouse[0]) < 22.5 && Math.abs(s.y - jailhouse[1]) < 18;
+const hunted = () => s.escape > 0 && !race && !craft;
+const pickTime = 2.5; // Seconds of holding E at the gate.
+const atPrisonGate = () => breakingOut() && Math.abs(s.x - jailhouse[0]) < 3.2 && s.y > jailhouse[1] + 14.4 && s.y < jailhouse[1] + 17;
+const breakingOut = () => hunted() && inYard();
+function addGuard(p, posts) {
+  p.still = true;
+  const gun = new T.Group();
+  p.arms[1].fore.add(gun);
+  model(gun, cube, 0xf0c419, 0, -0.33, 0.03, 0.045, 0.16, 0.05);
+  model(gun, cube, 0x1b1d20, 0, -0.3, -0.02, 0.04, 0.05, 0.09);
+  compact(gun);
+  const g = { p, posts, gun, talk: { d: 0, at: new T.Vector3(), text: "", who: p } };
+  resetGuard(g);
+  prison.guards.push(g);
+}
+function resetGuard(g) {
+  const body = g.p.g;
+  Object.assign(g, { to: 1, wait: 0, wary: 0, aim: 0, rest: 0, shot: 0, step: 0, talkEnd: 0 });
+  g.gun.visible = false;
+  body.position.x = g.p.x = jailhouse[0] + g.posts[0][0];
+  body.position.z = g.p.z = jailhouse[1] + g.posts[0][1];
+}
+function prisonWall(x, z, room) {
+  for (const wall of prison.walls)
+    if (Math.abs(x - wall[0]) < wall[2] + room && Math.abs(z - wall[1]) < wall[3] + room) return true;
+  return prison.gate[2] > 0 && Math.abs(x - prison.gate[0]) < 3.2 && Math.abs(z - prison.gate[1]) < 0.35;
+}
+// Unlike the patrol cars, a guard cannot look through a thin prison wall.
+function guardSees(x, z, d) {
+  for (let t = 0.4; t < d - 0.2; t += 0.3)
+    if (prisonWall(x + ((s.x - x) * t) / d, z + ((s.y - z) * t) / d, 0)) return false;
+  return true;
+}
+function shout(g, text, time = 2.5) {
+  g.talk.text = text;
+  g.talkEnd = clock + time;
+}
+function trackEscape() {
+  if (!s.escape) return;
+  if (inYard()) {
+    // The patrol cars are called only when somebody gets out of the gate.
+    if (!prison.out) {
+      copDue = clock + 9;
+      calm = 0;
+    }
+  } else if (!prison.out) {
+    prison.out = true;
+    prison.hunt = clock + 20;
+    crime(3, "Häire! Vang on väravast väljas. Politsei otsib sind!");
+    copDue = clock + 3;
+    save();
+  }
+  if (!prison.out) return;
+  if (!stars) {
+    s.escape = 0;
+    prison.out = false;
+  } else if (prison.hunt > clock) {
+    // The towers tell the patrols where the fugitive runs, so the first seconds outside do not count as hiding.
+    calm = 0;
+    lastSeen.x = s.x;
+    lastSeen.z = s.y;
+  }
+}
+function catchFugitive() {
+  clearPolice();
+  const left = Math.min(99, s.escape + 15);
+  lockUp(left, "Vahele jäid", "Põgenemine pikendas karistust. Istud veel " + clockText(left), "Valvur • Käes! Tagasi kongi.");
+  prison.guards.forEach((g) => shout(g, "Käes! Tagasi kongi."));
+}
+function updateGuards(dt) {
+  const loose = hunted(), low = isCrouching(), [x, z] = jailhouse;
+  prison.beam.visible = false;
+  for (const g of prison.guards) {
+    const body = g.p.g, at = body.position;
+    const dx = s.x - at.x, dz = s.y - at.z, d = Math.hypot(dx, dz), toPlayer = Math.atan2(dx, dz);
+    const off = angleGap(toPlayer, body.rotation.y), side = Math.abs(off);
+    // Sneaking shortens both sight and hearing. Running is heard from behind.
+    const seen = loose && d < (low ? 11 : 22) && (side < 0.95 || d < (low ? 1.3 : velocity > 5 ? 8 : 3)) && guardSees(at.x, at.z, d);
+    let hunting = loose && prison.alarm > clock;
+    g.wary = Math.max(0, Math.min(1, g.wary + dt * (seen ? (d < 8 ? 2.5 : 1.4) : -0.5)));
+    if (seen && (hunting || g.wary >= 1)) {
+      if (!hunting) {
+        shout(g, "Seis! Vang on lahti!");
+        say("Valvur • Kinni võtke! Vang jookseb!");
+        hunting = true;
+      }
+      prison.alarm = clock + 8;
+      prison.spot[0] = s.x;
+      prison.spot[1] = s.y;
+    } else if (seen && g.talkEnd < clock) shout(g, "Mis seal liigub?", 1);
+    if (hunting && seen && d < 1.25) return catchFugitive();
+    let face = null, pace = 0, goalX = 0, goalZ = 0;
+    if (g.aim && !seen) {
+      // Out of sight in time.
+      g.aim = 0;
+      g.rest = clock + 1;
+    }
+    if (hunting && seen && (g.aim || (d < 7.5 && d > 2 && clock > g.rest && !heroControlsLocked()))) {
+      // A second of warning. The last moment of it no longer follows the player, so a quick step aside helps.
+      const before = Math.ceil(g.aim * 4);
+      g.aim += dt;
+      if (Math.ceil(g.aim * 4) > before) gadgetSound("water");
+      if (g.aim < 0.9) face = toPlayer;
+      if (g.aim >= 1.15) {
+        g.aim = 0;
+        g.rest = clock + 4;
+        g.shot = clock + 0.25;
+        gadgetSound("potato");
+        if (d < 8.5 && side < 1 && Math.abs(d * sin(off)) < 0.75) {
+          startHeroFall(dx, dz, 2.5, true);
+          say("Elektripüss tabas! Jalad ei kuula sõna.");
+        }
+      }
+    } else if (hunting) {
+      // They stay inside the gate: outside the police take over.
+      const apart = seen ? 0 : g === prison.guards[0] ? 0.9 : -0.9;
+      goalX = Math.max(x - 20.5, Math.min(x + 20.5, prison.spot[0] + apart));
+      goalZ = Math.min(z + 15.8, prison.spot[1]);
+      pace = 6.5;
+    } else if (g.wary > 0.3 && seen) face = toPlayer;
+    else if (g.wait > 0) g.wait -= dt;
+    else {
+      goalX = x + g.posts[g.to][0];
+      goalZ = z + g.posts[g.to][1];
+      pace = 1.5;
+    }
+    if (pace) {
+      const ax = goalX - at.x, az = goalZ - at.z, far = Math.hypot(ax, az);
+      if (far < 0.4) {
+        if (!hunting) {
+          g.to = (g.to + 1) % g.posts.length;
+          g.wait = 2.5;
+        }
+        pace = 0;
+      } else face = guardStep(g, Math.atan2(ax, az), Math.min(far, pace * dt));
+    }
+    const turnRate = hunting ? 9 : 3.5;
+    // Standing still they look both ways.
+    if (face === null && !g.aim && g.shot < clock) body.rotation.y += sin(clock * 1.7) * 1.3 * dt;
+    else if (face !== null) body.rotation.y += angleGap(face, body.rotation.y) * Math.min(1, dt * turnRate);
+    // The place everyone returns to in updatePeople moves along.
+    g.p.x = at.x;
+    g.p.z = at.z;
+    at.y = ground(at.x, at.z);
+    poseGuard(g, pace, dt);
+    if (hunting) feel(g.p, "angry");
+    if (g.talkEnd > clock && d < 40) {
+      g.talk.at.set(at.x, at.y + 2.05, at.z);
+      bubble = g.talk;
+    }
+  }
+}
+// Walks towards the goal and around whatever stands in the way. Returns the direction it took.
+const guardBends = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
+function guardStep(g, want, length) {
+  const at = g.p.g.position;
+  // Keep going around on the same side.
+  const flip = clock < (g.bendEnd || 0) ? g.bendSide : 1;
+  for (const bend of guardBends) {
+    const a = want + bend * flip;
+    if (prisonWall(at.x + sin(a) * 0.9, at.z + cos(a) * 0.9, 0.05) || prisonWall(at.x + sin(a) * length, at.z + cos(a) * length, 0.05)) continue;
+    if (bend) {
+      g.bendSide = Math.sign(bend * flip);
+      g.bendEnd = clock + 1;
+    }
+    at.x += sin(a) * length;
+    at.z += cos(a) * length;
+    return a;
+  }
+  return want;
+}
+function poseGuard(g, pace, dt) {
+  const { frame, limbs, head } = g.p, run = pace > 3, swing = !pace ? 0 : run ? 0.85 : 0.42;
+  g.step += dt * (run ? 11 : 5.2);
+  frame.rotation.set(run ? 0.16 : 0, 0, 0);
+  frame.position.y = pace ? Math.abs(sin(g.step)) * (run ? 0.05 : 0.02) - (run ? 0.04 : 0.01) : 0;
+  for (const { f, leg, shin, arm, fore } of limbs) {
+    const turn = sin(g.step) * f * swing;
+    leg.rotation.set(turn - 0.03, 0, f * 0.045);
+    shin.rotation.x = 0.05 + (pace ? Math.max(0, sin(g.step + f * 0.9) * f) * (run ? 1.3 : 0.55) : 0);
+    arm.rotation.set(-turn * 0.9, 0, f * 0.09);
+    fore.rotation.x = run ? -1.3 : -0.14;
+  }
+  if (pace) head.rotation.set(0, sin(clock * 1.1 + g.p.phase) * 0.35, 0);
+  const fired = g.shot > clock;
+  g.gun.visible = g.aim > 0 || fired;
+  if (!g.gun.visible) return;
+  const { arm, fore } = g.p.arms[1], body = g.p.g, a = body.rotation.y;
+  arm.rotation.set(-pi / 2, 0, 0);
+  fore.rotation.x = 0;
+  // The red line shows where the gun points, the thick yellow one is the shot.
+  const { beam } = prison, x = body.position.x + sin(a) * 0.65 + cos(a) * 0.2, z = body.position.z + cos(a) * 0.65 - sin(a) * 0.2;
+  const y = body.position.y + 1.4, reach = Math.max(0.5, Math.hypot(s.x - x, s.y - z)), w = fired ? 0.035 : 0.012;
+  beam.visible = true;
+  beam.material.color.setHex(fired ? 0xffe14a : 0xff4a2a);
+  beam.position.set(x + (sin(a) * reach) / 2, y - 0.12, z + (cos(a) * reach) / 2);
+  beam.scale.set(w, w, reach);
+  beam.rotation.set(0, a, 0);
+}
+function drawEscape(W) {
+  if (!breakingOut() || mapOpen) return;
+  let aimed = false, wary = 0;
+  for (const g of prison.guards) {
+    aimed ||= g.aim > 0;
+    wary = Math.max(wary, g.wary);
+  }
+  const [text, tone] = aimed ? ["Elektripüss! Põika kõrvale või kao kastide taha!", ui.red]
+    : prison.alarm > clock ? ["Häire! Lukku ei saa muukida – kao valvurite silmist", ui.red]
+    : wary > 0.15 ? ["Valvur märkas midagi…", ui.gold]
+    : prison.pick >= pickTime ? ["Värav on lahti!", ui.gold]
+    : atPrisonGate() ? ["Hoia E all, et väravalukk lahti muukida", ui.gold]
+    : ["Hiili väravani ja muugi lukk lahti  •  kükitades märgatakse sind hiljem", ui.cream];
+  shade(text, W / 2, 118, 24, tone, "center");
+  if (prison.pick > 0.05) box(W / 2 - 120, 132, 240 * Math.min(1, prison.pick / pickTime), 7, ui.gold, 4);
+}
 function drawJail(W, H) {
+  drawEscape(W);
   if (!s.jail || (renderer && mapOpen)) return;
   const x = W / 2 - 230, y = H - 232;
   sheet(x, y, 460, 148);
@@ -8578,7 +9275,7 @@ function toggleCar() {
     route = [];
   }
 }
-function leaveCar() {
+function leaveCar(fall = 0) {
   if (!s.car) return;
   settleBody(myCar);
   s.car = false;
@@ -8587,10 +9284,11 @@ function leaveCar() {
   velocity = 0;
   route = [];
   getOut();
-  for (const side of [-1.9, 1.9, 3]) {
-    const x = s.x + cos(yaw) * side,
-      z = s.y + sin(yaw) * side;
-    if (inside(x, z) && !blocked(x, z)) {
+  // The driver's side first: squeeze out beside a neighbour or step past it before using the other door.
+  for (const [side, back] of fall ? [[fall * 1.2, 0], [-fall * 1.2, 0]] : [[-1.9, 0], [-1.5, 0], [-1.25, 0], [-1.5, 3], [-1.5, -3], [1.9, 0], [3, 0]]) {
+    const x = s.x + cos(yaw) * side - sin(yaw) * back,
+      z = s.y + sin(yaw) * side + cos(yaw) * back;
+    if (shallow(x, z) && !blocked(x, z)) {
       s.x = x;
       s.y = z;
       break;
@@ -8598,24 +9296,33 @@ function leaveCar() {
   }
   save();
 }
+function dropBike(speed) {
+  // The bike stays on its side. The rider tumbles, gets up and can ride on.
+  const side = Math.sign(ride.lean) || 1;
+  leaveCar(side);
+  ride.down = side;
+  ride.tip = 0;
+  startHeroFall(sin(yaw), -cos(yaw), Math.min(7, 2 + speed * 0.25), true);
+}
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
   steerNow = ride.stuck = 0;
   lastSpot = null;
-  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  Object.assign(ride, { tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
 }
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
-  if (ride.air > 0.12) return; // No grip in the air.
   const spec = carSpec();
+  if (ride.air > 0.12) return spinFree(spec, gas, dt); // No grip in the air.
+  ride.free *= Math.exp(-dt * 8);
   if (spec) return driveFourWheels(spec, turn, gas, dt);
   const kit = myCar.userData.kit,
     rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
     brake = keys[" "],
-    top = kit.top * 1.39 * (rough ? 0.62 * (kit.grip || 1) : 1),
+    top = kit.top * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
-    pull = kit.pull * 1.3;
+    pull = kit.pull;
   // Opposite throttle brakes to a full stop before engaging the other
   // direction. A held handbrake must never pull a stopped vehicle backwards.
   const changing = velocity * gas < 0;
@@ -8639,12 +9346,27 @@ function driveCar(turn, gas, dt) {
   const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
+  // The bike first has to lean, and at speed it turns only as much as it leans.
+  const aim = within(Math.atan((velocity * rate) / 9.8), 0.75);
+  ride.lean += within(aim - ride.lean, dt * 1.5);
+  if (speed > 4) rate += (Math.tan(ride.lean) * 9.8 / velocity - rate) * smooth(4, 8, speed);
+  // Holding a full lean at speed ends on the side, sooner on loose or wet ground.
+  if (speed > 14 && Math.abs(ride.lean) > 0.7 && turn * ride.lean * velocity > 0) ride.tip += dt * (rough || wetness.value > 0.4 ? 1.5 : 1);
+  else ride.tip = Math.max(0, ride.tip - dt * 2);
   ride.spin += (rate - ride.spin) * Math.min(1, dt * 12);
   if (speed < 1) ride.spin = rate;
   slideBody(dt);
-  ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
   ride.side *= Math.exp(-dt * (brake ? 3 : 11));
   settleSlide(dt);
+  if (ride.tip > 1.6) dropBike(speed);
+}
+function spinFree(spec, gas, dt) {
+  // Without load the engine races to the limiter within moments, and drops just as fast off the throttle.
+  const pull = gas && !outOfFuel() && !keys[" "] ? 1 : 0;
+  ride.free += (pull - ride.free) * (1 - Math.exp(-dt * (pull ? 7 : 4)));
+  if (!spec || motor.car !== myCar) return;
+  motor.rev = pull ? Math.max(motor.rev, ride.free) : Math.max(0.14, motor.rev * Math.exp(-dt * 2));
+  telemetry.rpm = motorRevs();
 }
 function slideBody(dt) {
   // Turning leaves some of the old direction as a slide.
@@ -8828,7 +9550,7 @@ function roadEngineCutoff() {
 }
 function roadRevs(scooter, spec, speed = route.length ? routeSpeed() : Math.abs(velocity)) {
   if (roadEngineCutoff()) return 0;
-  if (!spec) return twoWheelRev(scooter, speed);
+  if (!spec) return Math.max(twoWheelRev(scooter, speed), scooter ? 0 : ride.free);
   if (route.length) return motorRevs();
   // Before the new car gets its first physics tick, the old car still owns motor and telemetry.
   if (motor.car !== myCar) return 820;
@@ -8923,7 +9645,8 @@ function updateCars(dt) {
       myCar.position.y += lift;
       myCar.rotation.x = rampPitch(...s.carAt);
     }
-    myCar.rotation.z = myCar.userData.kit?.bike ? 0.15 : 0;
+    myCar.rotation.z = myCar.userData.kit?.bike ? (ride.down ? -ride.down * 1.35 : 0.15) : 0;
+    if (ride.down) myCar.position.y += 0.2;
     ride.y = null;
     ride.air = ride.vy = 0;
     ride.side = 0;
@@ -9561,8 +10284,8 @@ const fleet = {
   hatch: { name: "Väikeauto", top: 33, pull: 7.2, tone: 1.1 },
   van: { name: "Kaubik", top: 30, pull: 5.6, tone: 0.65 },
   pickup: { name: "Pikap", top: 34, pull: 7.6, tone: 0.7, grip: 1.35 },
-  scooter: { name: "Roller", top: 17, pull: 5, base: 1.28, tone: 1.9, wheel: 0.22, bike: true, seat: [0.87, 0.3], feet: [0.13, 0.33, -0.12], hands: [0.3, 1.05, -0.36], lean: 0.02 },
-  moto: { name: "Mootorratas", top: 25, pull: 4.2, base: 1.45, tone: 1.35, wheel: 0.31, bike: true, seat: [0.9, 0.24], feet: [0.17, 0.41, 0.2], hands: [0.32, 1.04, -0.42], lean: 0.3 },
+  scooter: { name: "Roller", top: 23.6, pull: 6.5, base: 1.28, tone: 1.9, wheel: 0.22, bike: true, seat: [0.87, 0.3], feet: [0.13, 0.33, -0.12], hands: [0.3, 1.05, -0.36], lean: 0.02 },
+  moto: { name: "Mootorratas", top: 34.75, pull: 5.5, base: 1.45, tone: 1.35, wheel: 0.31, bike: true, seat: [0.9, 0.24], feet: [0.17, 0.41, 0.2], hands: [0.32, 1.04, -0.42], lean: 0.3 },
 };
 // Sizes come from the bodies, so the drawing, the wheels and the collisions agree.
 for (const [kind, kit] of Object.entries({ ...fleet, ...dealerFleet })) if (!kit.bike) Object.assign(kit, carBodies[kind].at);
@@ -9949,26 +10672,21 @@ const { lampTick, setLamps } = (() => {
     for (const m of set.left) m.visible = left;
     for (const m of set.right) m.visible = right;
   }
-  let side = 0, held = 0, last = null;
-  function lampTick(dt) {
+  let last = null;
+  function lampTick() {
     if (last && last !== myCar) setLamps(last, false, false, false, false);
     last = myCar;
     const on = clock % 0.8 < 0.45;
     if (!s.car) {
-      side = held = 0;
       setLamps(myCar, false, false, false, false);
       vehicleSounds.indicator(false, Infinity, true);
     } else {
       const go = +!!(keys.w || keys.arrowup), stop = +!!(keys.s || keys.arrowdown), speed = Math.abs(velocity);
-      // The indicator follows a slow, steady turn and ends when the wheel is straight again.
-      const turning = speed < 13 && Math.abs(steerNow) > 0.45 ? Math.sign(steerNow) : 0;
-      held = turning ? Math.min(0.5, held + dt) : Math.max(0, held - dt * 1.5);
-      if (turning && held > 0.18) side = turning;
-      else if (!held) side = 0;
+      // Steering alone never signals. Only a stranded car blinks.
       const hazard = outOfFuel() || Math.abs(ride.stuck) > 1.5;
       setLamps(myCar, !!keys[" "] || (stop && velocity > 0.4) || (go && velocity < -0.4) || (!go && !stop && speed < 0.1),
-        velocity < -0.2 && !!stop, on && (hazard || side < 0), on && (hazard || side > 0));
-      const audible = (hazard || side !== 0) && !myCar.userData.kit?.bike && myCar.userData.shell;
+        velocity < -0.2 && !!stop, on && hazard, on && hazard);
+      const audible = hazard && !myCar.userData.kit?.bike && myCar.userData.shell;
       vehicleSounds.indicator(on, audible ? 0 : Infinity, true);
     }
     for (const t of traffic) {
@@ -11744,6 +12462,7 @@ const gait = {
   owner: null, vx: 0, vz: 0, px: 0, pz: 0, // manual movement between collision checks
   active: false, x: 0, z: 0, speed: 0, push: 0, phase: 0, // measured movement
   sink: 0, sinkSpeed: 0, slope: 0, wasUp: false, // hips
+  tired: 0, breath: 0, look: 0, flinch: 0, heard: 0, // layers added on top of any stride
   feet: [-1, 1].map((f) => ({ f, held: false, q: 1, at: [f * 0.1, 0], from: [f * 0.1, 0], y: 0 })), // at: world when held, else sideways and forward
 };
 const angleGap = (a, b) => Math.atan2(sin(a - b), cos(a - b));
@@ -11916,19 +12635,31 @@ function strideHero(dt) {
   });
   g.slope += (low - g.slope) * Math.min(1, dt * 10);
 
+  // Added on top of the stride: breath and tiredness after a sprint, a glance along the camera, a duck at a horn.
+  const still = 1 - Math.min(1, v / 3);
+  g.tired = Math.max(0, Math.min(1, g.tired + (v > 7.5 ? dt / 14 : -dt / 9)));
+  g.breath += dt * (1.7 + 3.4 * g.tired);
+  if (honkAt !== g.heard) {
+    g.heard = honkAt;
+    if (honkAt > clock) g.flinch = 1;
+  }
+  g.flinch = Math.max(0, g.flinch - dt * 1.8);
+  const aside = angleGap(camYaw, facing), chest = sin(g.breath), duck = g.flinch * g.flinch * (3 - 2 * g.flinch) * still;
+  g.look += ((Math.abs(aside) < 2 && !up ? within(aside, 1.05) : 0) - g.look) * (1 - Math.exp(-dt * 7));
   const run = Math.min(1, v / 9), bob = walking && !up ? -cos((g.phase - duty / 2) * pi * 4) * (0.01 + run * 0.03) : 0;
-  const lean = within(v * 0.013 + g.push * 0.013, 0.3), roll = within(g.turn * v * 0.011, 0.24);
-  hero.position.set(0, -0.095 - run * 0.045 + bob + g.slope + g.sink + sin(clock * 1.7) * 0.003, 0);
+  const lean = within(v * 0.013 + g.push * 0.013, 0.3) + still * (g.tired * (0.24 + chest * 0.03)) + duck * 0.2,
+    roll = within(g.turn * v * 0.011, 0.24) + still * sin(clock * 0.47) * 0.018;
+  hero.position.set(0, -0.095 - run * 0.045 + bob + g.slope + g.sink + chest * (0.003 + g.tired * 0.006) - duck * 0.07, 0);
   hero.rotation.set(-lean + g.sink * 0.9, sin(g.phase * pi * 2) * 0.09 * Math.min(1, v / 4), -roll, "YXZ");
-  heroHead.rotation.set(lean * 0.75 - g.sink * 0.5, within(-g.turn * 0.07, 0.4), roll * 0.6);
+  heroHead.rotation.set(lean * 0.75 - g.sink * 0.5, within(-g.turn * 0.07, 0.4) - g.look, roll * 0.6);
   hero.updateMatrix();
   heroInverse.copy(hero.matrix).invert();
   hero.userData.limbs.forEach(({ f, leg, shin, arm, fore }, i) => {
     footPoint.set(...ankles[i]).applyMatrix4(heroInverse);
     reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, footPoint.toArray());
     const swing = -cos((g.phase + i * 0.5 - 0.06) * pi * 2) * Math.min(1, v / 1.5) * (0.24 + run * 0.6);
-    arm.rotation.set(up ? 0.5 : swing + run * 0.05 + sin(clock * 1.7 + i) * 0.015, 0, f * (0.09 + run * 0.09 + (up ? 0.55 : 0) - g.sink * 1.2));
-    fore.rotation.x = up ? 0.7 : 0.12 + Math.min(1.25, v * v * 0.018) + Math.max(0, swing) * 0.35;
+    arm.rotation.set(up ? 0.5 : swing + run * 0.05 + sin(g.breath + i) * 0.015 + still * g.tired * 0.42 + duck * 0.9, 0, f * (0.09 + run * 0.09 + (up ? 0.55 : 0) - g.sink * 1.2));
+    fore.rotation.x = up ? 0.7 : 0.12 + Math.min(1.25, v * v * 0.018) + Math.max(0, swing) * 0.35 + duck * 1.3;
   });
 }
 
@@ -12288,6 +13019,7 @@ function animateHero(dt) {
 }
 function mountBike() {
   if (s.car || race) return;
+  if (breakingOut()) return say("Vangla hoovist pead jalgsi välja saama.");
   s.scooter = false;
   s.foot = false;
   velocity = 0;
@@ -12376,7 +13108,7 @@ function takeCar(found) {
   if (pickup?.take === car.userData.look[1]) {
     if (pickup.say) say(pickup.say);
     nextStep();
-  } else if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  F välju");
+  } else if (kind === "own" || car.userData.kit?.bike) say("W gaas  •  S pidur ja tagasikäik  •  G välju");
   save();
 }
 const pendingTraffic = new Map();
@@ -12672,7 +13404,7 @@ function updatePolice(dt) {
     held = closest < 5.5 && Math.abs(velocity) < 2.5 && !route.length ? held + dt : 0;
     if (held > 3.4) busted();
   }
-  sirenSound(wanted ? Math.max(0, 1 - closest / 90) : 0);
+  sirenSound(Math.max(wanted ? 1 - closest / 90 : 0, breakingOut() && prison.alarm > clock ? 0.6 : 0));
 }
 function sirenSound(level) {
   if (!level && !siren) return;
@@ -12958,6 +13690,16 @@ function wayGoal() {
   }
   return waypoint;
 }
+function followGps(path) {
+  // Drop the part already driven. Search again only after leaving the line.
+  let near = -1, best = 14;
+  for (let i = 0; i < path.length && i < 40; i++) {
+    const d = dist(...path[i]);
+    if (d < best) [near, best] = [i, d];
+  }
+  if (near > 0) path.splice(0, near);
+  return near >= 0;
+}
 function updateGps() {
   // Craft use the heading marker. A road route is only useful after disembarking.
   if (craft) return;
@@ -12968,12 +13710,12 @@ function updateGps() {
     return;
   }
   const moved = gps && Math.hypot(gps.goal[0] - goal[0], gps.goal[1] - goal[1]) > 6;
-  if (gps && !moved && clock - gpsAt < 4) return;
+  if (gps && !moved && (followGps(gps.path) || clock - gpsAt < 4)) return;
   gpsAt = clock;
   // Borrow the path finder without starting the automatic ride or its messages.
   const words = [message, until];
   go(...goal);
-  gps = { goal: goal.slice(), path: route.slice().reverse() };
+  gps = { goal: goal.slice(), path: onAsphalt(route.slice().reverse()) };
   route = [];
   [message, until] = words;
 }
@@ -13047,9 +13789,10 @@ function driveSave(g) {
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
     given: count(g.given, 0, 1e6),
+    hush: count(g.hush, 0, 1e14),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),
-    jail: count(Math.floor(g.jail), 0, 99),
+    jail: count(Math.floor(g.jail), 0, 99), escape: count(g.escape, 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story), ending: count(g.ending, 0, 2),
@@ -14768,6 +15511,7 @@ function scooterKey(k) {
     }
     if (s.chosen==null) return say("O   Sõida Kärdla rolleripoodi.");
     if (s.car) return say("F   Välju esmalt autost.");
+    if (breakingOut()) return say("Vangla hoovist pead jalgsi välja saama.");
   }
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};
@@ -14786,7 +15530,7 @@ function animateScooters(dt) {
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
   const tilt=spec ? ((keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0))*(prefs.invert?-1:1)*Math.min(.4,Math.abs(velocity)*.018):0;
-  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*8);
+  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*4);
   if(spec) avatar.rotation.z=scooterLean;
   for(let i=0;i<mounts.length;i++){
     const m=mounts[i], display=displays[i];
@@ -15356,8 +16100,9 @@ function mapMarks(k, turn = 0) {
     trail([[s.x, s.y], ...gps.path], 4.4 / k, ui.line);
   }
   if (route.length) {
-    trail([[s.x, s.y], ...route.slice().reverse()], 7 / k, "#5a2415");
-    trail([[s.x, s.y], ...route.slice().reverse()], 4.4 / k, "#ff8a57");
+    const line = rideLine();
+    trail(line, 7 / k, "#5a2415");
+    trail(line, 4.4 / k, "#ff8a57");
   }
   const mark = (x, z, size, tone, sign, dark = ui.solid) =>
     at(x, z, 1 / k, () => {
@@ -15420,9 +16165,9 @@ function taskLines() {
       else if (step.cycle) hint = s.car ? "F   Välju autost, siis B rattale" : "B   Võta jalgratas";
       else if (s.car || s.scooter) hint = "F   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "F   Istu rooli";
-      else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel F";
+      else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : "E   Alusta tegevust";
-    if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia W";
+    if (step.speed && s.foot && !craft) hint = "F   Istu autosse, ratas ei jõua nii kiiresti";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
     if (drive.kind === "trial") hint = s.car ? "P → 1   Katkesta" : "F   Istu rooli";
@@ -15686,6 +16431,7 @@ function hud() {
     ctx.globalAlpha = 1;
   }
   if (stars && lastSeen.hidden && calm > 0.5) shade("Sind ei nähta  •  püsi peidus " + Math.ceil(escapeTime() - calm) + " s", W / 2, 118, 22, ui.gold, "center");
+  if (ride.tip > 0.35) shade("Liiga järsk kalle – lase pöördest lahti!", W / 2, 150, 24, ui.gold, "center");
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);
@@ -15715,7 +16461,7 @@ function prompts(W, H) {
   else if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
-  if (n === 0 && !s.car) rows.push(["T", "Heltermaa sprint"]);
+  if (!s.car && dist(...places[0]) < 16) rows.push(["T", "Heltermaa sprint"]);
   promptRows(rows, W, H);
 }
 function promptRows(rows, W, H) {
@@ -15738,7 +16484,7 @@ function sheet(x, y, w, h) {
 }
 function drawKeys(W, H) {
   const groups = [
-    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse; paadi, lennuki ja redeli juhtimine"], ["Tühik", "Hüppa, autos käsipidur"], ["Ctrl", "Hoia kükitamiseks"], ["F", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
+    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse"], ["Tühik", "Hüppa, autos käsipidur"], ["Ctrl", "Hoia kükitamiseks"], ["F", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
     ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["F6", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["V / F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F8", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
@@ -16078,10 +16824,8 @@ function roadNumber(x, z) {
   const near = shields.map(([n, a, b]) => [Math.hypot(a - x, b - z), n]).sort((a, b) => a[0] - b[0])[0];
   return near[0] < 95 ? near[1] : "";
 }
-const snapped = new WeakMap();
 function onAsphalt(path) {
   // The path finder walks over a grid. On the map its line follows the middle of the road.
-  if (snapped.has(path)) return snapped.get(path);
   const out = path.map(([x, z]) => {
     if (offRoad(x, z) > 5.5) return [x, z];
     let best = null;
@@ -16093,14 +16837,28 @@ function onAsphalt(path) {
       }
     return best.slice(0, 2);
   });
-  snapped.set(path, out);
+  // Elsewhere round off the steps of the grid.
+  for (let n = 0; n < 6; n++) {
+    let before = out[0];
+    for (let i = 1; i < out.length - 1; i++) {
+      const p = out[i], q = out[i + 1];
+      out[i] = [(before[0] + 2 * p[0] + q[0]) / 4, (before[1] + 2 * p[1] + q[1]) / 4];
+      before = p;
+    }
+  }
   return out;
+}
+const smoothRide = new WeakMap();
+function rideLine() {
+  // The ride uses up its route from the end, so the smooth copy is cut to the same length.
+  if (!smoothRide.has(route)) smoothRide.set(route, onAsphalt(route));
+  return [[s.x, s.y], ...smoothRide.get(route).slice(0, route.length).reverse()];
 }
 function directions() {
   // Total length and the turns, read from the path the GPS draws.
   if (!gps?.path.length) return null;
-  if (finder.route?.from === gps) return finder.route;
-  const path = [[s.x, s.y], ...onAsphalt(gps.path)], along = [0], steps = [];
+  if (finder.route?.from === gps && finder.route.left === gps.path.length) return finder.route;
+  const path = [[s.x, s.y], ...gps.path], along = [0], steps = [];
   for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   const point = (d) => path[Math.max(0, along.findIndex((v) => v >= d))] || path.at(-1), total = along.at(-1);
   let last = 0;
@@ -16116,7 +16874,7 @@ function directions() {
   // GPS refreshes every four seconds, even while the player reads the map.
   const prev = finder.route;
   const first = prev && prev.x === s.x && prev.y === s.y && prev.from.goal[0] === gps.goal[0] && prev.from.goal[1] === gps.goal[1] ? prev.first : 0;
-  return (finder.route = { from: gps, total, steps, first, x: s.x, y: s.y });
+  return (finder.route = { from: gps, left: gps.path.length, total, steps, first, x: s.x, y: s.y });
 }
 
 // ---- Picture of a place ----
@@ -16236,8 +16994,8 @@ function drawIsland() {
   }
   const goal = wayGoal();
   if (gps && !route.length) {
-    trail([[s.x, s.y], ...onAsphalt(gps.path)], 8 / k, "#0d4aa0");
-    trail([[s.x, s.y], ...onAsphalt(gps.path)], 5 / k, "#4c9bff");
+    trail([[s.x, s.y], ...gps.path], 8 / k, "#0d4aa0");
+    trail([[s.x, s.y], ...gps.path], 5 / k, "#4c9bff");
   } else if (route.length) {
     trail([[s.x, s.y], ...route.slice().reverse()], 8 / k, "#0d4aa0");
     trail([[s.x, s.y], ...route.slice().reverse()], 5 / k, "#4c9bff");
@@ -16801,7 +17559,7 @@ const crafts = [], drops = [], nets = [];
 let wakeMesh, wakeAt = 0, wakeDue = 0, goalRing, canopy, footShade;
 const wakes = [], craftPoint = new T.Vector3();
 const craftRules = {
-  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: economy.planeRepair },
+  plane: { name: "Lennuk", reach: 7, tone: 1.7, lift: 16, stall: 13.5, ceiling: 140, repair: economy.planeRepair },
   boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
 };
 const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
@@ -16959,7 +17717,7 @@ function chuteModel() {
 
 // ---- Where they wait ----
 function addCraft(kind, obj, x, z, heading) {
-  const one = { kind, obj, x, z, heading, alt: 0, speed: 0, slip: 0, vy: 0, pitch: 0, roll: 0, throttle: 0, air: 0, start: [x, z, heading], ...craftRules[kind] };
+  const one = { kind, obj, x, z, heading, alt: 0, speed: 0, slip: 0, vy: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, throttle: 0, power: 0, air: 0, start: [x, z, heading], ...craftRules[kind] };
   scene.add(obj);
   if (kind === "plane") obstacles.push((one.wall = [x, z, 3.4, 3.4]));
   crafts.push(one);
@@ -16968,7 +17726,7 @@ function addCraft(kind, obj, x, z, heading) {
 }
 function restCraft(one) {
   // Stand still where it is now.
-  one.speed = one.slip = one.vy = one.pitch = one.roll = one.throttle = one.air = 0;
+  one.speed = one.slip = one.vy = one.pitch = one.roll = one.pitchRate = one.rollRate = one.throttle = one.power = one.air = 0;
   one.alt = one.kind === "plane" ? ground(one.x, one.z) + 0.07 : SEA;
   if (one.wall) [one.wall[0], one.wall[1]] = [one.x, one.z];
   poseCraft(one, 0);
@@ -17168,40 +17926,62 @@ function treeAt(x, z, y) {
   return false;
 }
 function flyPlane(turn, dt) {
+  // Short equal steps, so that a slow computer flies the same plane. A crash ends the flight halfway.
+  const c = craft, steps = Math.ceil(dt * 120 - 1e-6);
+  for (let i = 0; i < steps && craft === c; i++) flyStep(turn, dt / steps);
+}
+function flyStep(turn, dt) {
   const c = craft, up = +!!(keys[" "] || keys.arrowup) - +!!(keys.shift || keys.arrowdown);
   c.throttle = Math.max(0, Math.min(1, c.throttle + (+!!keys.w - +!!keys.s) * dt * 0.75));
+  c.power += (c.throttle - c.power) * (1 - Math.exp(-dt * 1.3));
+  // The propeller pulls less the faster it flies. At idle it brakes, which keeps landings short.
+  const pull = c.power * 5 * (1 - c.speed * 0.0065), drag = c.speed * c.speed * 0.0008 + 1.5 * (1 - c.power) ** 2;
   const floor = ground(c.x, c.z) + 0.07;
   if (!c.air) {
     // Rolling. S brakes, then backs away slowly from whatever is in the way.
-    const goal = c.throttle * 32 - (keys.s && !c.throttle ? 2.5 : 0);
-    c.speed += Math.max(-dt * (keys.s ? 11 : 4), Math.min(dt * 7.5, goal - c.speed));
+    const paved = Math.abs(c.x - runway[0]) < runway[2] && Math.abs(c.z - runway[1]) < runway[3];
+    if (keys.s && !c.throttle && c.speed <= 0) c.speed = Math.max(-2.5, c.speed - dt * 2);
+    else {
+      const rest = (drag + (paved ? 0.2 : 0.9) + (keys.s ? 6.5 : 0)) * dt, next = c.speed + pull * dt;
+      c.speed = Math.sign(next) * Math.max(0, Math.abs(next) - rest);
+    }
     c.heading += turn * dt * Math.min(1.1, Math.abs(c.speed) * 0.22) * (c.speed < 0 ? -1 : 1);
     const x = c.x + sin(c.heading) * c.speed * dt, z = c.z - cos(c.heading) * c.speed * dt;
     if (!dryGround(x, z) || blocked(x, z) || (Math.abs(c.speed) > 6 && treeAt(x, z, floor + 1))) {
       if (Math.abs(c.speed) > 13) return craftTrouble("Lennuk vajab remonti", "Sina oled terve. Mehaanik viis lennuki lennujaama  •  −" + c.repair + " €");
-      c.speed = c.throttle = 0;
+      c.speed = c.throttle = c.power = 0;
     } else [c.x, c.z] = [x, z];
     c.alt = ground(c.x, c.z) + 0.07;
-    c.vy = 0;
+    c.vy = c.pitchRate = c.rollRate = 0;
     const nose = (ground(c.x + sin(c.heading) * 2, c.z - cos(c.heading) * 2) - ground(c.x - sin(c.heading) * 2, c.z + cos(c.heading) * 2)) / 4;
-    c.pitch += (nose + (up > 0 && c.speed > c.lift * 0.8 ? 0.1 : 0) - c.pitch) * Math.min(1, dt * 6);
+    c.pitch += (nose + (up > 0 && c.speed > c.lift * 0.8 ? 0.1 : 0) - c.pitch) * (1 - Math.exp(-dt * 6));
     c.roll *= Math.exp(-dt * 6);
-    // At full speed it leaves the ground by itself, so nobody runs off the end.
-    if (c.speed > c.lift && (up > 0 || (c.speed > 23 && c.throttle > 0.6 && up > -1))) {
+    // A little faster it leaves the ground by itself: the runway is only 50 m long.
+    // Raising the nose without power is the end of a landing, not a new take-off.
+    if (c.speed > c.lift && c.throttle > 0.3 && (up > 0 || (c.speed > c.lift + 1 && c.throttle > 0.6 && !up))) {
       c.air = 0.001;
       c.vy = 1.5;
     }
     return;
   }
   c.air += dt;
-  const slow = Math.max(0, c.lift - c.speed);
-  c.speed += (12 + c.throttle * (c.top - 12) - c.pitch * 15 - c.speed) * Math.min(1, dt * 0.55);
+  // Climbing costs speed and diving gives it back.
+  // Holding S after the throttle has closed lowers the flaps, but never slows the plane into a stall.
+  const flaps = keys.s && !c.throttle && c.speed > c.lift + 1 ? 3 : 0;
+  c.speed = Math.max(6, c.speed + (pull - drag - flaps - (9.8 * c.vy) / Math.max(12, c.speed)) * dt);
+  const stall = Math.min(1, Math.max(0, c.stall - c.speed) / 3);
   // With full throttle and no other key it still climbs clear of the ground.
-  const lift = !up && c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : 0;
-  c.pitch += (up * 0.42 + lift - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
-  c.roll += (turn * 0.85 - c.roll) * Math.min(1, dt * 2.6);
-  c.heading += sin(c.roll) * dt * 1.05;
-  c.vy += (sin(c.pitch) * c.speed - slow * 1.5 - (c.throttle < 0.05 ? 1.6 : 0) - c.vy) * Math.min(1, dt * 3);
+  // Otherwise a slow plane lowers its own nose and glides, so letting go of the keys is safe.
+  const trim = up ? 0 : c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : Math.min(0, c.speed - 21) * 0.04;
+  // Near the ground the air under the wings holds an idling plane up, so Shift can't slam it down.
+  const dive = c.throttle < 0.3 ? 0.38 * Math.min(1, 0.25 + (c.alt - floor) / 16) : 0.38;
+  const nose = up * (up > 0 ? 0.3 * (1 - stall) : dive) + trim * (1 - stall) - stall * 0.45;
+  c.pitchRate += ((nose - c.pitch) * 12 - c.pitchRate * 6.5) * dt;
+  c.pitch += c.pitchRate * dt;
+  c.rollRate += ((turn * 0.85 - c.roll) * 12 - c.rollRate * 6.5) * dt;
+  c.roll += c.rollRate * dt;
+  c.heading += sin(c.roll) * dt * 1.05 * Math.min(1, 38 / c.speed);
+  c.vy += (sin(c.pitch) * c.speed - stall * 4.5 - c.vy) * (1 - Math.exp(-dt * 3));
   if (c.alt > c.ceiling) c.vy = Math.min(c.vy, (c.ceiling - c.alt) * 0.5);
   c.x += sin(c.heading) * Math.cos(c.pitch) * c.speed * dt;
   c.z -= cos(c.heading) * Math.cos(c.pitch) * c.speed * dt;
@@ -17267,7 +18047,7 @@ function glide(turn, dt) {
   if (c.alt > floor + 0.02) return;
   if (dryGround(c.x, c.z)) {
     landHero(...(blocked(c.x, c.z) ? footing(c.x, c.z, 20) || c.home : [c.x, c.z]));
-    banner = { top: "Maandusid langevarjuga", low: "F lennuki juures viib uuesti taevasse", until: clock + 4 };
+    banner = { top: "Maandusid langevarjuga", low: "G lennuki juures viib uuesti taevasse", until: clock + 4 };
   } else {
     landHero(...(footing(c.x, c.z, 60) || c.home));
     banner = { top: "Märg maandumine", low: "Kaluripaat tõi sind randa", until: clock + 4 };
@@ -17386,8 +18166,8 @@ function poseCraft(one, dt) {
   obj.position.set(one.x, one.alt, one.z);
   obj.rotation.set(one.pitch, -one.heading, -one.roll);
   const { prop, blur, beacon } = obj.userData, on = craft === one;
-  prop.rotation.z += dt * (on ? 9 + one.throttle * 60 : 0);
-  blur.visible = on && one.throttle > 0.15;
+  prop.rotation.z += dt * (on ? 9 + one.power * 60 : 0);
+  blur.visible = on && one.power > 0.15;
   beacon.visible = on && Math.floor(clock * 2.2) % 2 === 0;
 }
 function updateWake(dt) {
@@ -17512,7 +18292,7 @@ function craftKey(k, e) {
     keys[k] = true;
     return true;
   }
-  if (["m", "p", "c", "v", "h", "k", "q", "y", "f1", "tab", "escape"].includes(k)) return false;
+  if (["m", "p", "c", "f", "h", "k", "q", "y", "f1", "tab", "escape"].includes(k)) return false;
   if (e.repeat) return true;
   if (craft.kind === "ladder") {
     ladderKey(k);
@@ -17534,13 +18314,13 @@ function craftRows() {
     if (errand?.kind === "mail" && errand.step < 3 && c.air && !errand.fall) rows.push(["E", "Lase pakk lahti"]);
     if (!errand && !c.air && Math.abs(c.speed) < 4) rows.push(["E", "Võta õhupost peale"]);
     if (!c.air && c.speed > c.lift) rows.push(["␣", "Tõuse õhku"]);
-    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["F", "Välju"]);
-    if (c.air && c.speed < c.lift + 1) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
+    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["G", "Välju"]);
+    if (c.air && c.speed < c.stall + 1.5) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
     if (help) rows.push(["W", "Gaas   •   S vähem   •   Tühik üles   •   Shift alla   •   A D pööra"]);
     return rows;
   }
   if (!errand && Math.abs(c.speed) < 4) rows.push(["E", "Otsi võrke merelt"]);
-  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["F", "Astu kaldale"]);
+  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["G", "Astu kaldale"]);
   if (help) rows.push(["W", "Sõida   •   Shift täiskäik   •   S tagasi"]);
   return rows;
 }
@@ -17550,7 +18330,7 @@ function craftLines() {
     if (drive) return null;
     if (craft.kind === "chute") return ["Langevari", craft.open ? "Leia maandumiskoht" : "Vabalangemine", craft.open ? "A D   Pööra" : "Tühik   Ava langevari"];
     if (craft.kind === "ladder") return ["Kõpu tuletorn", onGallery() ? "Rõdu" : "Redel", onGallery() ? "Tühik   Hüppa langevarjuga" : "W   Roni üles"];
-    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "F   Hüppa vähemalt 28 m kõrguselt"];
+    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "G   Hüppa vähemalt 28 m kõrguselt"];
     return [craft.name, waypoint ? "Järgi suunamärki" : craft.kind === "boat" ? "Kalavõrgud" : "Õhupost", "Peatu ja vajuta E, et tööd alustada"];
   }
   if (errand.kind === "mail") return ["Õhupost  " + Math.min(3, errand.step + 1) + " / 3", errand.step < 3 ? "Vii pakk: " + errand.stops[errand.step].name : "Maandu Kärdla lennurajale", "X   Katkesta"];
@@ -18741,10 +19521,10 @@ const voiceClips = {
 
 // Mix the existing sound envelopes through one shared set of gain nodes.
 // Settings can change before the player makes the first sound.
-const audioLevels = { master: 1, engine: 1, effects: 1, speech: 1 };
+const audioLevels = { master: 1, engine: 1, effects: 1, speech: 1, nature: 0.7 };
 let audioGroups = null, audioEnabled = false;
-function applyVolume(master, engineVolume, effects, speech) {
-  Object.assign(audioLevels, { master, engine: engineVolume, effects, speech });
+function applyVolume(master, engineVolume, effects, speech, nature = audioLevels.nature) {
+  Object.assign(audioLevels, { master, engine: engineVolume, effects, speech, nature });
   if (audioGroups)
     for (const group in audioLevels) audioGroups[group].gain.value = audioLevels[group];
 }
@@ -18763,7 +19543,7 @@ function startAudio() {
   master.gain.value = audioLevels.master;
   master.connect(audioCtx.destination);
   audioGroups = { master };
-  for (const group of ["engine", "effects", "speech"]) {
+  for (const group of ["engine", "effects", "speech", "nature"]) {
     const node = audioCtx.createGain();
     node.gain.value = audioLevels[group];
     node.connect(master);
@@ -18977,6 +19757,591 @@ const vehicleSounds = (() => {
   }
   document.addEventListener("visibilitychange", () => { if (document.hidden) quiet(); });
   return { tick, quiet, indicator, crash: (speed) => hit("crash", clamp((speed - 5) / 19 + 0.22)) };
+})();
+
+// The living island: wind, sea, rain, animals, villages, footsteps and passing cars.
+// Everything is synthesised by one fixed audio graph. Nature goes to its own mixer group,
+// steps, the bicycle and cars to the effects. Positions are in metres, like the game.
+const ambience = (() => {
+  const E = { hour: 12, wood: 0, open: 1, sea: 0, village: 0, field: 0, rain: 0, wet: 0, storm: 0, day: 1, night: 0, song: 0, evening: 0, inside: 0, x: 0, z: 0 };
+  const clamp = (n, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n));
+  const roll = (a, b) => a + Math.random() * (b - a);
+  const bump = (h, a, b, c, d) => smooth(a, b, h) * (1 - smooth(c, d, h));
+  const surface = {}, seaAt = [0, 0], villageAt = [0, 0], fieldAt = [0, 0], right = [1, 0];
+  let graph, settlements, due = 0, gust = 0.5, gustGoal = 0.5, gustDue = 0, lastHour = -1, bellLeft = 0, bellDue = 0;
+  let tractorDue = 0, tractorOn = false, wasUp = false, fall = 0, crept = 0, stepSide = 0, stepX = 0, stepZ = 0;
+  const footDown = [true, true];
+  const paused = () => !renderer || document.hidden || openingActive || menuOpen() || mapOpen || book.open || optionsPanel.open || workPanel || aid.open;
+
+  // ---- Notes of the animals. Each schedules one call on a voice and returns when it ends ----
+  function note(v, t, length, from, to, level, attack = 0.012) {
+    v.pitch.setValueAtTime(from, t);
+    v.pitch.exponentialRampToValueAtTime(to, t + length);
+    v.env.setValueAtTime(0, t);
+    v.env.linearRampToValueAtTime(level, t + Math.min(attack, length * 0.35));
+    v.env.linearRampToValueAtTime(level * 0.75, t + length * 0.65);
+    v.env.linearRampToValueAtTime(0, t + length);
+    return t + length;
+  }
+  function cry(v, t, length, from, top, to, peak, level) {
+    // One breath that rises to `top` and falls again.
+    v.pitch.setValueAtTime(from, t);
+    v.pitch.exponentialRampToValueAtTime(top, t + length * peak);
+    v.pitch.exponentialRampToValueAtTime(to, t + length);
+    v.env.setValueAtTime(0, t);
+    v.env.linearRampToValueAtTime(level, t + length * peak);
+    v.env.linearRampToValueAtTime(level * 0.7, t + length * 0.7);
+    v.env.linearRampToValueAtTime(0, t + length);
+    return t + length;
+  }
+  function rasp(v, t, length, hz, level) {
+    level *= 9; // A narrow band holds little of the noise.
+    v.band.setValueAtTime(hz, t);
+    v.hiss.setValueAtTime(0, t);
+    v.hiss.linearRampToValueAtTime(level, t + Math.min(0.006, length * 0.3));
+    v.hiss.linearRampToValueAtTime(0, t + length);
+    return t + length;
+  }
+  function warbler(v, t) {
+    // Willow warbler: a soft whistle that slides down the scale and slows at the end.
+    const n = Math.round(roll(11, 16)), top = roll(4000, 4500);
+    for (let i = 0; i < n; i++) {
+      const q = i / n, hz = top * (1 - q * 0.46) * (i % 2 ? 0.95 : 1.04);
+      t = note(v, t, 0.075 + q * 0.09, hz * 1.09, hz * 0.93, 0.35 + 0.65 * Math.sin(Math.PI * (0.12 + q * 0.8))) + 0.03 + q * 0.035;
+    }
+    return t;
+  }
+  function chaffinch(v, t) {
+    // Three speeding trills, each lower, and a flourish.
+    let gap = 0.075;
+    for (const hz of [4300, 3700, 3000]) {
+      const n = Math.round(roll(3, 5));
+      for (let i = 0; i < n; i++, gap *= 0.95) t = note(v, t, 0.055, hz * 1.14, hz * 0.84, 0.8) + gap * 0.7;
+    }
+    t = note(v, t + 0.02, 0.1, 2500, 4300, 1);
+    return note(v, t, 0.15, 4300, 2300, 0.9);
+  }
+  function tit(v, t) {
+    // Great tit: the two-note saw.
+    const high = roll(4300, 4900), low = high * roll(0.74, 0.82), n = Math.round(roll(3, 6)), pace = roll(0.1, 0.13);
+    for (let i = 0; i < n; i++) {
+      t = note(v, t, pace, high, high * 0.985, 0.9) + 0.03;
+      t = note(v, t, pace * 1.25, low, low * 0.98, 0.75) + 0.06;
+    }
+    return t;
+  }
+  function blackbird(v, t) {
+    // A slow flute phrase without a fixed tune, then a thin twitter.
+    const n = Math.round(roll(4, 7));
+    let hz = roll(1700, 2300);
+    for (let i = 0; i < n; i++) {
+      const to = clamp(hz * roll(0.74, 1.32), 1500, 2900);
+      t = note(v, t, roll(0.12, 0.3), hz, to, roll(0.7, 1), 0.03) + roll(0.02, 0.09);
+      hz = clamp(to * roll(0.85, 1.2), 1500, 2900);
+    }
+    for (let i = 0; i < 4; i++) t = note(v, t, 0.04, roll(3800, 5200), roll(3300, 4500), 0.2) + 0.025;
+    return t;
+  }
+  function cuckoo(v, t) {
+    const hz = roll(630, 670), n = Math.round(roll(4, 9));
+    for (let i = 0; i < n; i++) {
+      t = note(v, t, 0.16, hz, hz * 0.985, 0.9, 0.035) + 0.14;
+      t = note(v, t, 0.29, hz * 0.795, hz * 0.78, 1, 0.045) + roll(0.55, 0.68);
+    }
+    return t;
+  }
+  function skylark(v, t) {
+    // High above the field: a long run of short repeated motifs.
+    for (let m = Math.round(roll(6, 10)); m > 0; m--) {
+      const a = roll(2700, 4700), b = a * roll(0.78, 1.25), n = Math.round(roll(2, 5)), length = roll(0.045, 0.085);
+      for (let i = 0; i < n; i++) t = note(v, t, length, a, b, roll(0.5, 0.9)) + 0.022;
+    }
+    return t;
+  }
+  function woodpecker(v, t) {
+    const n = Math.round(roll(11, 16)), hz = roll(850, 1250);
+    for (let i = 0; i < n; i++) t = rasp(v, t, 0.024, hz, 1 - (i / n) * 0.65) + 0.026 - i * 0.0006;
+    return t;
+  }
+  function crow(v, t) {
+    voice(v, "sawtooth", 62, 75, 1150, 1.1);
+    for (let i = Math.round(roll(2, 4)); i > 0; i--) t = note(v, t, roll(0.24, 0.34), 520, 410, 0.9, 0.05) + roll(0.18, 0.3);
+    return t;
+  }
+  function gull(v, t) {
+    voice(v, "sawtooth", 24, 26, 1750, 1.3);
+    const n = Math.random() < 0.4 ? 1 : Math.round(roll(3, 7)), hz = roll(760, 950);
+    for (let i = 0; i < n; i++) {
+      const up = hz * (1 + 0.32 * Math.sin((Math.PI * (i + 1)) / (n + 1)));
+      t = cry(v, t, n === 1 ? 0.7 : roll(0.24, 0.32), hz * 0.85, up * 1.18, hz * 0.8, n === 1 ? 0.16 : 0.27, 1) + roll(0.06, 0.13);
+    }
+    return t;
+  }
+  function cricket(v, t) {
+    // Three wing strokes to a chirp, never evenly spaced.
+    const hz = roll(4250, 4650);
+    for (let i = Math.round(roll(6, 14)); i > 0; i--) {
+      for (let k = 0; k < 3; k++) t = note(v, t, 0.017, hz, hz * 0.985, 0.55 + k * 0.2, 0.006) + 0.016;
+      t += roll(0.24, 0.42);
+    }
+    return t;
+  }
+  function grasshopper(v, t) {
+    const n = Math.round(roll(18, 38)), hz = roll(6200, 7600);
+    for (let i = 0; i < n; i++) t = rasp(v, t, 0.032, hz, 0.3 + 0.7 * Math.min(1, (i * 2) / n)) + 0.021;
+    return t;
+  }
+  function corncrake(v, t) {
+    for (let i = Math.round(roll(4, 9)); i > 0; i--) {
+      for (let k = 0; k < 2; k++) {
+        for (let j = 0; j < 9; j++) t = rasp(v, t, 0.012, 3600, 0.9) + 0.004;
+        t += 0.11 + k * 0.32;
+      }
+    }
+    return t;
+  }
+  function owl(v, t) {
+    // Tawny owl: one hoot, a long wait and a trembling answer.
+    voice(v, "sine", 0, 0, 1500, 0.5);
+    const hz = roll(720, 800);
+    t = note(v, t, 0.75, hz * 0.97, hz * 0.9, 0.9, 0.12) + roll(1.7, 2.6);
+    t = note(v, t, 0.1, hz * 0.9, hz * 0.9, 0.35, 0.03) + 0.13;
+    for (let i = 0; i < 7; i++) t = note(v, t, 0.075, hz, hz * 0.98, 0.35 + i * 0.06, 0.03) + 0.008;
+    return note(v, t, 0.85, hz * 1.02, hz * 0.86, 0.9, 0.09);
+  }
+  function dog(v, t) {
+    voice(v, "sawtooth", 34, 42, 780, 0.9);
+    const hz = roll(330, 460);
+    for (let i = Math.round(roll(2, 6)); i > 0; i--) {
+      rasp(v, t, 0.1, 1300, 0.07);
+      t = cry(v, t, 0.16, hz * 0.8, hz * 1.35, hz * 0.68, 0.22, 1) + roll(0.16, 0.5);
+    }
+    return t;
+  }
+  function sheep(v, t) {
+    voice(v, "sawtooth", 8.5, 16, 950, 1.1);
+    const hz = roll(270, 390), length = roll(0.6, 1.1);
+    return note(v, t, length, hz * 1.05, hz * 0.88, 1, 0.09);
+  }
+  function rooster(v, t) {
+    voice(v, "sawtooth", 27, 18, 1500, 0.9);
+    t = note(v, t, 0.16, 520, 660, 0.7, 0.03) + 0.05;
+    t = note(v, t, 0.13, 760, 800, 0.8, 0.03) + 0.04;
+    return cry(v, t, 1.1, 840, 960, 560, 0.28, 1);
+  }
+  function hammer(v, t) {
+    const hz = roll(620, 1100), pace = roll(0.38, 0.55);
+    voice(v, "triangle", 0, 0, 1700, 0.5);
+    for (let i = Math.round(roll(3, 8)); i > 0; i--) {
+      const hit = roll(0.7, 1);
+      rasp(v, t, 0.045, hz * 1.6, hit * 0.4);
+      note(v, t, 0.06, hz * 0.52, hz * 0.4, hit * 0.5, 0.003);
+      t += pace * roll(0.92, 1.1);
+    }
+    return t;
+  }
+  // How likely each one is here and now, loudness at the source, distance in metres, seconds between calls, calls from one perch.
+  const wildlifeCalls = [
+    [warbler, () => 1.5 * E.song * (E.wood + E.open * 0.12), 0.05, 12, 45, 4, 9, 6],
+    [chaffinch, () => 1.6 * E.song * (E.wood + E.village * 0.4), 0.05, 12, 45, 5, 11, 6],
+    [tit, () => 1.1 * E.song * (E.wood * 0.8 + E.village * 0.7 + 0.08), 0.045, 9, 38, 4, 12, 5],
+    [blackbird, () => 1.3 * (E.song * 0.5 + bump(E.hour, 18.5, 20, 22, 23)) * (E.wood * 0.8 + E.village * 0.5), 0.055, 15, 55, 3, 8, 7],
+    [cuckoo, () => 0.5 * E.song * (E.wood * 0.7 + E.open * 0.25), 0.075, 70, 130, 9, 25, 3],
+    [skylark, () => 1.4 * E.song * (E.field + E.open * 0.18) * (1 - E.sea * 0.7), 0.045, 25, 60, 2, 6, 5],
+    [woodpecker, () => 0.45 * E.song * E.wood, 0.14, 25, 80, 8, 24, 4],
+    [crow, () => 0.22 * E.day * (E.village + E.field + E.wood * 0.3), 0.12, 40, 110, 6, 20, 3],
+    [gull, () => 2.6 * E.day * E.sea * (1 - E.rain * 0.45), 0.09, 14, 75, 2.5, 10, 4, "sea"],
+    [cricket, () => 2.2 * E.evening * (E.open * 0.8 + 0.1) * (1 - E.sea * 0.5), 0.06, 3, 16, 0.5, 2.5, 9],
+    [grasshopper, () => 1.1 * bump(E.hour, 10, 12, 18, 20) * E.open * (1 - E.wet) * (1 - E.village * 0.5), 0.06, 3, 14, 2, 7, 6],
+    [corncrake, () => 0.8 * E.night * (E.field + E.open * 0.08) * (1 - E.rain), 0.075, 45, 95, 5, 14, 5],
+    [owl, () => 0.8 * E.night * (E.wood + E.open * 0.12) * (1 - E.rain), 0.085, 35, 95, 14, 34, 3],
+    [dog, () => (0.25 + E.night * 0.35) * E.village + 0.09 * E.night, 0.11, 55, 140, 6, 26, 3, "village"],
+    [sheep, () => 0.4 * E.day * E.field, 0.1, 30, 85, 3, 13, 5, "field"],
+    [rooster, () => 1.3 * bump(E.hour, 3.4, 4.2, 7.5, 9) * E.village, 0.11, 35, 95, 8, 24, 3, "village"],
+    [hammer, () => 0.7 * bump(E.hour, 8, 9, 17.5, 19) * E.village * (1 - E.rain), 0.12, 40, 95, 4, 15, 5, "village"],
+  ].map(([play, weight, level, near, far, wait, most, times, home]) => ({ play, weight, level, near, far, wait, most, times, home, share: 0 }));
+  const perches = Array.from({ length: 6 }, (_, i) => ({ call: null, x: 0, z: 0, left: 0, at: i * 1.1, voice: null }));
+
+  // ---- The graph, made once ----
+  function voice(v, type, rate, depth, hz, q) {
+    // Timbre of the next call: wave, roughness and the resonance of the throat.
+    if (v.tone.type !== type) v.tone.type = type;
+    v.rate.value = rate;
+    v.depth.value = depth;
+    v.throat.frequency.value = hz;
+    v.throat.Q.value = q;
+  }
+  function prepare() {
+    try {
+      if (!startAudio() || audioCtx.state !== "running") return null;
+      if (graph?.ctx === audioCtx) return graph;
+      const ctx = audioCtx, rate = ctx.sampleRate;
+      const gain = (to, value = 0) => { const n = ctx.createGain(); n.gain.value = value; n.connect(to); return n; };
+      const filter = (to, type, hz, q) => {
+        const n = ctx.createBiquadFilter();
+        n.type = type; n.frequency.value = hz; n.Q.value = q; n.connect(to);
+        return n;
+      };
+      const pan = (to) => { const n = ctx.createStereoPanner(); n.connect(to); return n; };
+      const osc = (to, type, hz) => {
+        const n = ctx.createOscillator();
+        n.type = type; n.frequency.value = hz; n.connect(to); n.start();
+        return n;
+      };
+      const loop = (seconds, fill) => {
+        const n = ctx.createBufferSource(), size = Math.floor(rate * seconds);
+        n.buffer = ctx.createBuffer(2, size, rate);
+        for (let c = 0; c < 2; c++) fill(n.buffer.getChannelData(c), size);
+        n.loop = true;
+        n.start();
+        return n;
+      };
+      // Pink noise, different on each side, and scattered single drops. Lengths that don't share a rhythm.
+      const noise = loop(7.3, (data, size) => {
+        let a = 0, b = 0, c = 0;
+        const lead = Math.floor(rate * 0.1), first = new Float32Array(lead);
+        for (let i = -lead; i < size; i++) {
+          const w = Math.random() * 2 - 1;
+          a = 0.99765 * a + w * 0.099; b = 0.963 * b + w * 0.2965; c = 0.57 * c + w * 1.0527;
+          const value = (a + b + c + w * 0.1848) * 0.16;
+          if (i < 0) first[i + lead] = value; else data[i] = value;
+        }
+        // Fade the end into what came before the start, so the seam has no click.
+        for (let i = 0; i < lead; i++) {
+          const q = i / lead;
+          data[size - lead + i] = data[size - lead + i] * Math.sqrt(1 - q) + first[i] * Math.sqrt(q);
+        }
+      });
+      const drops = loop(5.9, (data, size) => {
+        for (let n = 0; n < 1900; n++) {
+          const at = Math.floor(Math.random() * size), loud = 0.12 + 0.4 * Math.random() ** 4, fade = rate * roll(0.0006, 0.003);
+          for (let i = 0; i < fade * 5; i++) data[(at + i) % size] += (Math.random() * 2 - 1) * loud * Math.exp(-i / fade);
+        }
+      });
+      // A closed door or a car roof dulls everything outside. The drumming on the roof itself passes by it.
+      const nature = gain(audioGroups.nature), effects = gain(audioGroups.effects), muffle = filter(nature, "lowpass", 18000, 0.3), carMuffle = filter(effects, "lowpass", 18000, 0.3);
+      const layers = {};
+      for (const name of ["wind", "sea", "rain", "life", "village"]) layers[name] = gain(muffle, 1);
+      layers.life.gain.value = 0.55;
+      layers.roof = gain(nature, 1);
+      layers.cars = gain(carMuffle, 0.6);
+      layers.steps = gain(effects, 1.9);
+      layers.bike = gain(effects, 1);
+      const lane = (to, source, type, hz, q) => {
+        const g = gain(to), f = filter(g, type, hz, q);
+        source.connect(f);
+        return { gain: g.gain, frequency: f.frequency };
+      };
+      const g = { ctx, layers, nature: nature.gain, effects: effects.gain, muffle: muffle.frequency, carMuffle: carMuffle.frequency, awake: false,
+        needles: lane(layers.wind, noise, "bandpass", 720, 0.45), leaves: lane(layers.wind, noise, "bandpass", 3300, 0.5), breeze: lane(layers.wind, noise, "lowpass", 300, 0.2),
+        hiss: lane(layers.rain, noise, "bandpass", 1900, 0.25), patter: lane(layers.rain, drops, "bandpass", 2300, 0.3), roof: lane(layers.roof, drops, "lowpass", 620, 0.6) };
+      const seaPan = pan(layers.sea), seaGain = gain(seaPan);
+      g.seaPan = seaPan.pan;
+      g.seaLevel = seaGain.gain;
+      g.surf = lane(seaGain, noise, "lowpass", 380, 0.2);
+      g.waves = [0, 1].map((i) => ({ ...lane(seaGain, noise, "bandpass", 500, 0.35), due: i * 3 }));
+      g.voices = perches.map(() => {
+        const side = pan(layers.life), place = gain(side), air = filter(place, "lowpass", 9000, 0.2), throat = filter(air, "lowpass", 9000, 0.3);
+        const env = gain(throat), hiss = gain(air), band = filter(hiss, "bandpass", 2000, 2.2), tone = osc(env, "sine", 1000), depth = gain(tone.frequency), mod = osc(depth, "sine", 0);
+        noise.connect(band);
+        return { pan: side.pan, place: place.gain, air: air.frequency, throat, env: env.gain, hiss: hiss.gain, band: band.frequency, tone, pitch: tone.frequency, depth: depth.gain, rate: mod.frequency, free: 0 };
+      });
+      // Church bell: slow low partials and a bright clang.
+      const bellPan = pan(layers.village), bellPlace = gain(bellPan), low = gain(bellPlace), high = gain(bellPlace);
+      g.bell = { pan: bellPan.pan, place: bellPlace.gain, low: low.gain, high: high.gain,
+        tones: [[0.5, 0.4], [1, 0.5], [1.19, 0.3], [1.5, 0.3], [2, 0.42], [2.76, 0.2]].map(([k, level], i) => [osc(gain(i < 3 ? low : high, level), "sine", 400 * k).frequency, k]) };
+      const tractorPan = pan(layers.village), tractor = gain(tractorPan);
+      osc(filter(tractor, "lowpass", 210, 1.2), "sawtooth", 26);
+      g.tractor = { pan: tractorPan.pan, gain: tractor.gain };
+      g.cars = [0, 1].map(() => {
+        const side = pan(layers.cars), tyres = lane(side, noise, "lowpass", 600, 0.2), hum = gain(side), motor = osc(filter(hum, "lowpass", 260, 0.7), "sawtooth", 70);
+        return { pan: side.pan, tyres, hum: hum.gain, motor: motor.frequency, car: null, d: 0, fresh: true };
+      });
+      g.steps = [-0.12, 0.12].map((side) => {
+        const p = pan(layers.steps), thud = gain(p), out = lane(p, noise, "bandpass", 1500, 0.8), tone = osc(thud, "sine", 100);
+        p.pan.value = side;
+        return { ...out, thud: thud.gain, pitch: tone.frequency };
+      });
+      // The edge of a sawtooth is one pawl of the free wheel, so its pitch is the click rate.
+      const freewheel = gain(layers.bike), clicks = osc(filter(freewheel, "bandpass", 3300, 1.6), "sawtooth", 20);
+      g.bike = { clicks: clicks.frequency, freewheel: freewheel.gain, chain: lane(layers.bike, noise, "bandpass", 2100, 1.4), tyres: lane(layers.bike, noise, "bandpass", 900, 0.6) };
+      // Times below belong to this context's clock.
+      due = gustDue = tractorDue = bellDue = bellLeft = 0;
+      perches.forEach((one, i) => Object.assign(one, { call: null, voice: null, at: i * 1.1 }));
+      return graph = g;
+    } catch { return null; } // Audio is optional.
+  }
+  const follow = (param, value, t, lag = 0.25) => param.setTargetAtTime(value, t, lag);
+
+  // ---- What surrounds the player, five times a second ----
+  function look() {
+    const x = E.x = s.x, z = E.z = s.y, h = E.hour = islandHour(), m = camera.matrixWorld.elements, flat = Math.hypot(m[0], m[2]) || 1;
+    right[0] = m[0] / flat; right[1] = m[2] / flat;
+    E.wood = 0;
+    for (let i = 0; i < 5; i++) E.wood += sample(forest, x + (i === 1 ? 22 : i === 2 ? -22 : 0), z + (i === 3 ? 22 : i === 4 ? -22 : 0)) / 5;
+    E.wood = clamp(E.wood * 1.25);
+    E.open = 1 - E.wood;
+    const shore = sample(shoreGap, x, z), sx = sample(shoreGap, x - 14, z) - sample(shoreGap, x + 14, z), sz = sample(shoreGap, x, z - 14) - sample(shoreGap, x, z + 14), slope = Math.hypot(sx, sz);
+    E.sea = 1 - smooth(4, 66, shore);
+    // Towards the falling distance is the sea. Out on the water it is on every side.
+    const reach = shore > 0 ? Math.max(8, shore + 6) : 0;
+    seaAt[0] = x + (slope > 1 ? (sx / slope) * reach : 0);
+    seaAt[1] = z + (slope > 1 ? (sz / slope) * reach : 0);
+    settlements ??= [...villages.map(([, a, b]) => [a, b]), ...[0, 1, 3, 6, 7].map((i) => places[i])];
+    let near = Infinity;
+    for (const one of settlements) {
+      const d = Math.hypot(one[0] - x, one[1] - z);
+      if (d < near) { near = d; villageAt[0] = one[0]; villageAt[1] = one[1]; }
+    }
+    E.village = 1 - smooth(50, 140, near);
+    near = Infinity;
+    for (const { at } of fields) {
+      const d = Math.hypot(at[0] - x, at[1] - z);
+      if (d < near) { near = d; fieldAt[0] = at[0]; fieldAt[1] = at[1]; }
+    }
+    E.field = 1 - smooth(60, 150, near);
+    E.rain = rainAmount.value;
+    E.wet = wetness.value;
+    // Morning mist also covers the sky, but it comes without wind.
+    const cover = scene.userData.sky?.material.uniforms.overcast.value || 0;
+    E.storm = Math.max(E.rain, h > 8.5 || h < 3 ? cover * 0.5 : 0);
+    E.day = bump(h, 3.6, 5.2, 20.5, 22.3);
+    E.night = 1 - bump(h, 3, 4.4, 21.8, 23.2);
+    E.song = E.day * (0.32 + 0.9 * bump(h, 3.6, 4.8, 7, 10) + 0.3 * bump(h, 17, 18.5, 20, 21.5)) * (1 - E.rain * 0.88);
+    E.evening = (h > 12 ? smooth(18, 20.5, h) : 1 - smooth(0.5, 2.8, h)) * (1 - E.wet) * (1 - E.storm * 0.5);
+    E.inside = inShop() || shop.open || bmwOpen || wardrobeOpen ? 1 : s.car && !craft && !myCar?.userData.kit?.bike ? 1 : craft?.kind === "plane" ? 1 : 0;
+  }
+  const panTo = (x, z, d = Math.hypot(x - E.x, z - E.z)) => (d < 0.5 ? 0 : clamp((((x - E.x) * right[0] + (z - E.z) * right[1]) / d) * Math.min(1, d / 7) * 0.8, -0.8, 0.8));
+  function sing(g, t) {
+    let playing = 0;
+    for (const v of g.voices) playing += v.free > t;
+    for (const one of perches) {
+      const { call } = one;
+      if (!call) {
+        if (one.at > t) continue;
+        // Silence takes part in the draw, so a rainy noon stays almost empty.
+        let sum = 0.8;
+        for (const c of wildlifeCalls) sum += c.share = c.weight();
+        let pick = Math.random() * sum;
+        one.at = t + roll(2, 8);
+        for (const c of wildlifeCalls) {
+          if ((pick -= c.share) > 0) continue;
+          if (perches.some((p) => p !== one && p.call === c && c.play !== cricket && c.play !== gull)) break; // One singer of a kind at a time.
+          const a = Math.random() * Math.PI * 2, d = roll(c.near, c.far), home = c.home === "sea" ? seaAt : c.home === "village" ? villageAt : c.home === "field" ? fieldAt : null;
+          const spread = c.home === "sea" ? d * 0.6 : 30;
+          one.call = c;
+          one.x = home ? home[0] + Math.cos(a) * spread : E.x + Math.cos(a) * d;
+          one.z = home ? home[1] + Math.sin(a) * spread : E.z + Math.sin(a) * d;
+          one.left = Math.ceil(Math.random() * c.times);
+          one.at = t + roll(0, 1.5);
+          break;
+        }
+        continue;
+      }
+      const d = Math.hypot(one.x - E.x, one.z - E.z), v = one.voice;
+      if (v) {
+        // Calls keep their place in the world while the player moves and turns.
+        follow(v.pan, panTo(one.x, one.z, d), t, 0.12);
+        follow(v.place, call.level * fade(d, call), t, 0.12);
+        if (v.free < t) one.voice = null;
+      }
+      if (one.at > t) continue;
+      if (!one.left || d > 190) { one.call = null; one.voice = null; one.at = t + roll(1, 8); continue; }
+      if (playing > 3) { one.at = t + roll(0.4, 1.6); continue; }
+      const free = g.voices.find((q) => q.free < t);
+      if (!free) continue;
+      free.pan.setValueAtTime(panTo(one.x, one.z, d), t);
+      free.place.cancelScheduledValues(t);
+      free.place.setValueAtTime(call.level * fade(d, call), t);
+      free.air.setValueAtTime(1100 + 12000 * Math.exp(-d / 75), t);
+      voice(free, "sine", 0, 0, 9000, 0.3);
+      free.free = call.play(free, t + roll(0.03, 0.2)) + 0.05;
+      one.voice = free;
+      one.left--;
+      one.at = free.free + roll(call.wait, call.most);
+      playing++;
+    }
+  }
+  // Half as loud at the nearest usual distance times two, not at one metre: levels in the table are what you hear.
+  const fade = (d, c) => Math.min(1.25, (c.near * 2) / (c.near + d)) * (1 - smooth(140, 190, d));
+
+  function weather(g, t) {
+    if (t > gustDue) { gustGoal = roll(0.15, 1) ** 1.3; gustDue = t + roll(1.5, 6.5); }
+    gust += (gustGoal - gust) * 0.09;
+    const wind = (0.3 + 0.7 * E.storm) * (0.35 + gust * 0.9) * (1 - E.night * (1 - E.storm) * 0.35);
+    follow(g.needles.gain, wind * (0.05 + E.wood * 0.95) * 0.21, t, 0.4);
+    follow(g.needles.frequency, 560 + gust * 380 + E.storm * 160, t, 0.6);
+    follow(g.leaves.gain, wind * gust * (0.12 + E.wood * 0.88) * 0.1, t, 0.35);
+    follow(g.breeze.gain, wind * (0.35 + E.open * 0.65 + E.sea * 0.3) * 0.17, t, 0.5);
+    follow(g.breeze.frequency, 210 + gust * 190 + E.storm * 120, t, 0.5);
+    follow(g.hiss.gain, E.rain * 0.13, t);
+    follow(g.patter.gain, E.rain * 0.24, t);
+    follow(g.roof.gain, E.inside * E.rain * 0.3, t);
+  }
+  function sea(g, t) {
+    follow(g.seaLevel, E.sea ** 1.6 * (0.75 + E.storm * 0.55), t, 0.4);
+    follow(g.seaPan, panTo(seaAt[0], seaAt[1]) * 0.75, t, 0.4);
+    follow(g.surf.gain, 0.08 + gust * 0.025, t, 0.8);
+    for (const wave of g.waves) {
+      if (t < wave.due) continue;
+      const size = roll(0.35, 1) * 0.2, rise = roll(1.2, 2.9), start = roll(260, 420), crest = roll(900, 1500);
+      wave.gain.setTargetAtTime(size, t, rise * 0.5);
+      wave.gain.setTargetAtTime(size * 0.3, t + rise, 0.55);
+      wave.gain.setTargetAtTime(0, t + rise + 1.1, 1.1);
+      wave.frequency.setValueAtTime(start, t);
+      wave.frequency.linearRampToValueAtTime(crest, t + rise);
+      wave.frequency.linearRampToValueAtTime(crest * 1.7, t + rise + 3);
+      wave.frequency.linearRampToValueAtTime(start, t + rise + 4.4);
+      wave.due = t + rise + 4.5 + roll(0, 5);
+    }
+  }
+  function village(g, t) {
+    const b = g.bell, hour = Math.floor(E.hour);
+    const kardla = Math.hypot(places[0][0] - E.x, places[0][1] - E.z), kaina = Math.hypot(places[3][0] - E.x, places[3][1] - E.z), home = kardla < kaina ? places[0] : places[3], d = Math.min(kardla, kaina);
+    if (hour === (lastHour + 1) % 24 && hour > 6 && hour < 23 && d < 420 && !bellLeft) {
+      bellLeft = hour % 12 || 12;
+      bellDue = t + 0.3;
+      const pitch = kardla < kaina ? 415 : 494;
+      for (const [frequency, k] of b.tones) frequency.setValueAtTime(pitch * k, t);
+    }
+    lastHour = hour;
+    if (bellLeft) {
+      follow(b.place, 0.12 * (1 - smooth(60, 420, d)) + 0.004, t);
+      follow(b.pan, panTo(home[0], home[1], d) * 0.8, t);
+    }
+    if (bellLeft && bellDue < t + 0.21) {
+      const at = Math.max(t, bellDue);
+      b.low.setTargetAtTime(0.5, at, 0.006);
+      b.low.setTargetAtTime(0, at + 0.035, 1.1);
+      b.high.setTargetAtTime(0.45, at, 0.003);
+      b.high.setTargetAtTime(0, at + 0.02, 0.38);
+      bellDue = at + roll(2.35, 2.5);
+      bellLeft--;
+    }
+    if (t > tractorDue) { tractorOn = !tractorOn && Math.random() < 0.6; tractorDue = t + roll(35, 90); }
+    const far = Math.hypot(fieldAt[0] - E.x, fieldAt[1] - E.z), work = tractorOn ? bump(E.hour, 6.5, 8, 19, 20.5) * (1 - E.rain) : 0;
+    follow(g.tractor.gain, work * 0.022 * smooth(20, 90, far) * (1 - smooth(120, 380, far)) * (0.7 + gust * 0.4), t, 1.5);
+    follow(g.tractor.pan, panTo(fieldAt[0], fieldAt[1], far), t, 0.4);
+  }
+  const range = (t) => (t.car.visible && t.car !== myCar ? Math.hypot(t.car.position.x - E.x, t.car.position.z - E.z) : Infinity);
+  function cars(g, t) {
+    let a = null, b = null, da = 130, db = 130;
+    for (const one of traffic) {
+      const d = range(one);
+      if (d < da) { b = a; db = da; a = one; da = d; } else if (d < db) { b = one; db = d; }
+    }
+    const [p, q] = g.cars;
+    if (p.car === b || q.car === a) [a, b] = [b, a]; // Each car stays on its lane.
+    for (const lane of g.cars) {
+      const one = lane === p ? a : b, fresh = one !== lane.car;
+      lane.car = one;
+      if (!one || fresh) {
+        // Fall silent before the lane jumps to another car.
+        follow(lane.tyres.gain, 0, t, 0.04);
+        follow(lane.hum, 0, t, 0.04);
+        lane.d = one ? range(one) : 0;
+        continue;
+      }
+      const d = range(one), near = (7 / (7 + d)) ** 1.15 * (1 - smooth(90, 130, d)), closing = clamp((lane.d - d) / 0.2, -35, 35), speed = clamp(one.speed / 15);
+      lane.d = d;
+      follow(lane.pan, panTo(one.car.position.x, one.car.position.z, d), t, 0.1);
+      follow(lane.tyres.gain, near * speed * (0.24 + E.wet * 0.12), t, 0.12);
+      follow(lane.tyres.frequency, (420 + 2600 * near) * (1 + E.wet * 0.5), t, 0.12);
+      follow(lane.hum, near * (0.045 + speed * 0.06), t, 0.12);
+      follow(lane.motor, (44 + one.speed * 3.1) * (1 + closing / 340), t, 0.12);
+    }
+  }
+  function bicycle(g, t) {
+    const { bike } = g, on = onBicycle() && !craft, speed = on ? (route.length ? routeSpeed() : Math.abs(velocity)) : 0, pedals = !!(route.length || keys.w || keys.arrowup || keys.s || keys.arrowdown);
+    const moving = smooth(0.8, 2.5, speed), loose = speed ? getSurfaceAt(s.x, s.y, surface).loose : 0;
+    follow(bike.clicks, clamp(speed * 7.2, 6, 90), t, 0.08);
+    follow(bike.freewheel, pedals ? 0 : moving * 0.02, t, 0.03);
+    follow(bike.chain.gain, pedals ? moving * (0.007 + 0.004 * Math.sin(t * 9)) : 0, t, 0.06);
+    follow(bike.tyres.gain, moving * clamp(speed / 12) * (0.02 + loose * 0.07 + E.wet * 0.03), t, 0.1);
+    follow(bike.tyres.frequency, 700 + loose * 500 + E.wet * 900, t);
+  }
+
+  // ---- Footsteps: resonance, loudness, grains, their spread in seconds, thud ----
+  const soles = { asphalt: [1350, 0.1, 2, 0.055, 0.035], gravel: [2000, 0.13, 6, 0.12, 0.018], sand: [1050, 0.07, 4, 0.12, 0.014], grass: [2500, 0.055, 4, 0.13, 0.014], litter: [3100, 0.07, 6, 0.15, 0.014], water: [820, 0.2, 5, 0.26, 0.02] };
+  function step(g, strength, t) {
+    const v = g.steps[(stepSide = 1 - stepSide)], deep = SEA + 0.02 - ground(s.x, s.y), indoors = inShop();
+    let name = indoors || rampHeight(s.x, s.y) > 0.05 ? "asphalt" : deep > 0 ? "water" : getSurfaceAt(s.x, s.y, surface).name;
+    if (name === "grass" && E.wood > 0.35) name = "litter";
+    const [hz, loud, count, spread, thud] = soles[name], wet = indoors || name === "water" ? 0 : E.wet, grains = count + (wet > 0.3 ? 2 : 0);
+    v.gain.cancelScheduledValues(t);
+    v.frequency.cancelScheduledValues(t);
+    v.gain.setTargetAtTime(0, t, 0.003);
+    let at = t + 0.012;
+    for (let i = 0; i < grains; i++) {
+      const late = i && i >= count;
+      v.frequency.setValueAtTime(late ? 3600 : hz * roll(0.75, 1.3), at);
+      v.gain.setTargetAtTime(loud * strength * roll(0.55, 1) * (late ? 0.5 * wet : i ? 0.75 : 1), at, 0.0035);
+      v.gain.setTargetAtTime(0, at + (name === "water" ? 0.03 : 0.011), name === "water" ? 0.035 : 0.012);
+      at += (spread / count) * roll(0.6, 1.3) + 0.012;
+    }
+    v.thud.cancelScheduledValues(t);
+    v.pitch.setValueAtTime(roll(88, 108), t);
+    v.thud.setTargetAtTime(thud * strength, t + 0.008, 0.005);
+    v.thud.setTargetAtTime(0, t + 0.028, 0.022);
+  }
+  function walk(g, t) {
+    const up = hop > 0.03, afoot = s.foot && !s.car && !s.scooter && !craft && !heroControlsLocked();
+    if (up) fall = Math.max(fall, -hopSpeed);
+    if (!afoot) { wasUp = false; fall = 0; footDown[0] = footDown[1] = true; stepX = s.x; stepZ = s.y; return; }
+    if (wasUp && !up) {
+      step(g, 1 + clamp(fall / 6) * 0.9, t);
+      step(g, 0.9, t + 0.03);
+      fall = 0;
+      footDown[0] = footDown[1] = true;
+    } else if (!up && gait.active) {
+      // The same moment the body plants a foot.
+      for (let i = 0; i < 2; i++) {
+        const down = gait.feet[i].held;
+        if (down && !footDown[i] && gait.speed > 0.5) step(g, 0.38 + clamp(gait.speed / 9) * 0.62, t);
+        footDown[i] = down;
+      }
+    } else if (!up) {
+      // Crouched legs have no planted feet; count the distance instead.
+      const moved = Math.hypot(s.x - stepX, s.y - stepZ);
+      crept = moved > 1.5 ? 0 : crept + moved;
+      if (crept > 0.8) { crept = 0; step(g, 0.22, t); }
+    }
+    wasUp = up; stepX = s.x; stepZ = s.y;
+  }
+
+  function quiet() {
+    if (!graph?.awake) return;
+    graph.awake = false;
+    const t = graph.ctx.currentTime;
+    follow(graph.nature, 0, t, 0.025);
+    follow(graph.effects, 0, t, 0.025);
+  }
+  function tick() {
+    if (paused()) return quiet();
+    const g = prepare();
+    if (!g) return;
+    const t = g.ctx.currentTime;
+    walk(g, t);
+    if (g.awake && t < due) return;
+    due = t + 0.2;
+    look();
+    // A running engine and the rush of air cover more of the island than the roof does.
+    const speed = Math.abs(velocity), high = craft?.alt > 4 ? smooth(4, 60, craft.alt) : 0;
+    const level = (E.inside ? 0.6 - 0.25 * smooth(4, 22, speed) : 1 - 0.35 * smooth(6, 24, s.foot ? 0 : speed)) * (1 - high * 0.75);
+    follow(g.nature, level, t, g.awake ? 0.3 : 0.5);
+    follow(g.effects, 1, t, 0.1);
+    follow(g.muffle, E.inside ? 750 : 18000, t, 0.12);
+    follow(g.carMuffle, E.inside ? 600 : 18000, t, 0.12);
+    g.awake = true;
+    weather(g, t);
+    sea(g, t);
+    sing(g, t);
+    village(g, t);
+    cars(g, t);
+    bicycle(g, t);
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) quiet(); });
+  return { tick, quiet, around: E, get graph() { return graph; } };
 })();
 
 // Each chapter contributes one illustrated page to the island's travelling exhibition.
@@ -21357,12 +22722,13 @@ function setupTraffic() {
   trafficTick(0);
 }
 
-// One long island summer day takes ten minutes of riding. The forecast, stars
+// One long island summer day takes 48 minutes. The forecast, stars
 // and tides of light regenerate from elapsed time on reload.
 const rainAmount = { value: 0 }, wetness = { value: 0 };
 const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode, cycleWeather } = (() => {
   const smooth = T.MathUtils.smoothstep;
-  const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / 25) % 24;
+  const hourSeconds = 120; // A whole day takes 48 minutes.
+  const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / hourSeconds) % 24;
   let seed = 8917;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let weather = "Selge",
@@ -21583,7 +22949,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
         tz = s.y + far * dz;
       headlamp.position.set(x, ground(x, z) + (s.foot ? 1.5 : 1.04), z);
       headlamp.target.position.set(tx, ground(tx, tz), tz);
-      headlamp.intensity = night * (s.car ? 132 : 49);
+      // Only vehicles carry a lamp.
+      headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 132 : 49);
       lens.opacity = night;
       beamMaterial.uniforms.power.value = night * 0.32;
       towers.forEach((b, i) => {
@@ -21862,7 +23229,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ], [
       ["master", "Üldhelitugevus", 1, "Muuda kõigi mänguhelide tugevust korraga.", 0, 1],
       ["engine", "Mootor", 1, "Reguleeri mootori häält sõidu ajal.", 0, 1],
-      ["effects", "Heliefektid", 1, "Kell, sireen ja muud tegevuste helid.", 0, 1],
+      ["effects", "Heliefektid", 1, "Kell, sireen, sammud, mööduvad autod ja muud tegevuste helid.", 0, 1],
+      ["nature", "Loodus", .7, "Muuda tuule, mere, vihma, lindude ja külahelide tugevust.", 0, 1],
       ["speech", "Kõne tugevus", 1, "Muuda tegelaste kõne helitugevust. Subtiitrid jäävad nähtavale.", 0, 1],
       ["voices", "Tegelaste hääled", true, "Lülita tegelaste kõne sisse või välja. Mängus teeb sama klahv K."],
     ], [
@@ -21919,7 +23287,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (renderer) resize();
   }
   function mixSound() {
-    applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech);
+    applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech, prefs.nature);
   }
   function setupOptions() {
     prefs.voices = !voiceOff;
@@ -22977,7 +24345,7 @@ function raveDeer(stage) {
 // Pick a stretch of country road with dry, unobstructed verges on both sides.
 const wildlife = (() => {
   const animals = [], smoke = [];
-  let delay = 3, warning = 0;
+  let delay = 120, warning = 0;
   function setup() {
     for (const moose of [true,false,false]) {
       const model = makeWildAnimal(moose);
@@ -23035,7 +24403,7 @@ const wildlife = (() => {
     });
     if(!intro && !craft && !mapOpen && Math.abs(velocity)>4 && (delay-=dt)<=0){
       const site=crossing();
-      if(site){spawn(site);delay=16+Math.random()*27}
+      if(site){spawn(site);delay=240+Math.random()*300}
       else delay=1.5;
     }
     for(const a of animals){
@@ -23749,7 +25117,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     beginMenu();
     let last = 0;
     function frame(ms) {
-      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) vehicleSounds.quiet();
+      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
       if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
@@ -23766,7 +25134,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
       else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
-      else { renderWorld(dt); vehicleSounds.tick(); }
+      else { renderWorld(dt); vehicleSounds.tick(); ambience.tick(); }
       drawOpeningFade(ms);
       requestAnimationFrame(frame);
     }

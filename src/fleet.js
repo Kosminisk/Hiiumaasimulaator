@@ -15,8 +15,8 @@ const fleet = {
   hatch: { name: "Väikeauto", top: 33, pull: 7.2, tone: 1.1 },
   van: { name: "Kaubik", top: 30, pull: 5.6, tone: 0.65 },
   pickup: { name: "Pikap", top: 34, pull: 7.6, tone: 0.7, grip: 1.35 },
-  scooter: { name: "Roller", top: 17, pull: 5, base: 1.28, tone: 1.9, wheel: 0.22, bike: true, seat: [0.87, 0.3], feet: [0.13, 0.33, -0.12], hands: [0.3, 1.05, -0.36], lean: 0.02 },
-  moto: { name: "Mootorratas", top: 25, pull: 4.2, base: 1.45, tone: 1.35, wheel: 0.31, bike: true, seat: [0.9, 0.24], feet: [0.17, 0.41, 0.2], hands: [0.32, 1.04, -0.42], lean: 0.3 },
+  scooter: { name: "Roller", top: 23.6, pull: 6.5, base: 1.28, tone: 1.9, wheel: 0.22, bike: true, seat: [0.87, 0.3], feet: [0.13, 0.33, -0.12], hands: [0.3, 1.05, -0.36], lean: 0.02 },
+  moto: { name: "Mootorratas", top: 34.75, pull: 5.5, base: 1.45, tone: 1.35, wheel: 0.31, bike: true, seat: [0.9, 0.24], feet: [0.17, 0.41, 0.2], hands: [0.32, 1.04, -0.42], lean: 0.3 },
 };
 // Sizes come from the bodies, so the drawing, the wheels and the collisions agree.
 for (const [kind, kit] of Object.entries({ ...fleet, ...dealerFleet })) if (!kit.bike) Object.assign(kit, carBodies[kind].at);

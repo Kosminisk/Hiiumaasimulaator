@@ -1,9 +1,10 @@
-// One long island summer day takes ten minutes of riding. The forecast, stars
+// One long island summer day takes 48 minutes. The forecast, stars
 // and tides of light regenerate from elapsed time on reload.
 const rainAmount = { value: 0 }, wetness = { value: 0 };
 const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode, cycleWeather } = (() => {
   const smooth = T.MathUtils.smoothstep;
-  const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / 25) % 24;
+  const hourSeconds = 120; // A whole day takes 48 minutes.
+  const hour = () => (15 + 1 / 3 + (s.islandSeconds || 0) / hourSeconds) % 24;
   let seed = 8917;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let weather = "Selge",
@@ -224,7 +225,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
         tz = s.y + far * dz;
       headlamp.position.set(x, ground(x, z) + (s.foot ? 1.5 : 1.04), z);
       headlamp.target.position.set(tx, ground(tx, tz), tz);
-      headlamp.intensity = night * (s.car ? 132 : 49);
+      // Only vehicles carry a lamp.
+      headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 132 : 49);
       lens.opacity = night;
       beamMaterial.uniforms.power.value = night * 0.32;
       towers.forEach((b, i) => {

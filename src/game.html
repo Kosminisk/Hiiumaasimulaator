@@ -940,6 +940,7 @@
       money: 3,
       garage: [], chosen: null, scooter: false,
       given: 0,
+      hush: 0,
       car: false,
       damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
@@ -948,7 +949,7 @@
       bmws: [], outfits: [0], outfit: 0,
       arms: [],
       ammo: 0,
-      jail: 0,
+      jail: 0, escape: 0,
       drift: 0,
       spots: [],
       jobs: 0,
@@ -1026,7 +1027,9 @@
     function nearest() {
       let best = -1,
         d = mapOpen ? 32 * WORLD_SCALE : 16;
+      const close = renderer && !mapOpen;
       places.forEach(([x, y], i) => {
+        if (close && !withinTalk(i)) return;
         if (dist(x, y) < d) {
           best = i;
           d = dist(x, y);
@@ -1245,7 +1248,8 @@
       if (s.foot) return isCrouching() ? 2 : 9;
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
-      return clock < boost ? 36 : s.ride ? 30 : 24;
+      if (s.car) return clock < boost ? 36 : 24;
+      return s.ride ? 30 : 14;
     }
     function update(dt) {
       syncHeldGameKeys();
@@ -1279,7 +1283,7 @@
           yaw += turn * dt * 2.35;
           const aim =
             gas *
-            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : 21);
+            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 14 : 10);
           velocity += (aim - velocity) * (1 - Math.exp(-dt * 6));
           if (Math.abs(velocity) < 0.03) velocity = 0;
           u = Math.sin(yaw) * velocity;
@@ -1306,12 +1310,18 @@
         if (route.length) route.pop();
         return;
       }
+      if (renderer && !route.length) {
+        // Water holds back more the deeper it gets.
+        const drag = Math.exp(-dt * 4 * Math.max(0, SEA - ground(s.x, s.y)));
+        if (drag < 1 && !manualFoot) velocity *= drag;
+        if (drag < 1 && s.car) ride.side *= drag;
+      }
       const step = route.length ? Math.min(d, dt * routeSpeed()) : dt * (mapOpen ? routeSpeed() : d);
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
       const caught = blocked(s.x, s.y);
-      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
+      const free = (a, b) => shallow(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
         !rampBlocks(s.x, s.y, a, b, s.car ? 0.95 : 0.25);
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.
@@ -1323,7 +1333,8 @@
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
           else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
-          if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
+          if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
+          else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;
@@ -1335,9 +1346,9 @@
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       // Tree trunks are a manual 3D driving obstacle, not a GPS or quest barrier.
-      if (renderer && s.car && !myCar.userData.kit?.bike && !route.length && dt > 0 &&
+      if (renderer && s.car && !route.length && dt > 0 &&
           Math.abs(ride.air + (ride.ramp || 0)) < 0.4) {
-        const w = 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + 0.91;
+        const bike = myCar.userData.kit?.bike, w = bike ? 0.35 : 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + (bike ? 0.3 : 0.91);
         const hit = trunkHit(s.x, s.y, x, y, yaw, w, l);
         if (hit) {
           const { approach, sideways, t } = hit;
@@ -1356,6 +1367,14 @@
           } else velocity = 0;
           ride.side = ride.spin = 0;
           crashCar(approach / dt);
+          if (bike && approach / dt > 7) return dropBike(approach / dt);
+        }
+      } else if (renderer && !s.car && !route.length && !inShop()) {
+        const [a, b] = passTrunks(x, y, s.foot ? 0.25 : 0.35, hop);
+        if (a !== x || b !== y) {
+          if (free(a, b)) [x, y] = [a, b];
+          else [x, y] = [s.x, s.y];
+          if (!manualFoot) velocity *= Math.min(1, Math.hypot(x - s.x, y - s.y) / step);
         }
       }
       let reached = step === d;
@@ -1666,7 +1685,7 @@
       }
       if (optionsKey(e) || mapKey(e)) return;
       if (s.jail && (k === "f" || k === "g")) return;
-      if (renderer && craftKey(k === "f" ? "g" : k, e)) return;
+      if (renderer && craftKey(k === "f" ? "g" : k === "v" ? "f1" : k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && !mapOpen && (k === "v" || k === "f1")) {
         e.preventDefault();
@@ -1750,6 +1769,7 @@
       if (k === "h") bell();
       if (k === "x") route = [];
 
+      if (k === "e" && atPrisonGate()) return;
       if (k === "e" && atWork()) return startWork();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
@@ -1861,7 +1881,7 @@
     beginMenu();
     let last = 0;
     function frame(ms) {
-      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) vehicleSounds.quiet();
+      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
       if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
@@ -1878,7 +1898,7 @@
       else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
-      else { renderWorld(dt); vehicleSounds.tick(); }
+      else { renderWorld(dt); vehicleSounds.tick(); ambience.tick(); }
       drawOpeningFade(ms);
       requestAnimationFrame(frame);
     }
