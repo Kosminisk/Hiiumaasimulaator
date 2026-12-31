@@ -987,7 +987,8 @@ with sync_playwright() as pw:
                 clearPolice();armed=null
                 // A punch makes a bystander stumble, never the officer.
                 const one=people.find(p=>p!==officer&&!p.off)
-                camYaw=0;one.g.position.set(s.x,0,s.y-1);clock+=1;punch()
+                // They live 65 m away and are only drawn up close, whichever frame came last.
+                camYaw=0;one.g.visible=true;one.g.position.set(s.x,0,s.y-1);clock+=1;punch()
                 if(!one.push||!stars)throw Error('Punch')
                 clearPolice();one.push=null
                 {
@@ -1617,6 +1618,8 @@ with sync_playwright() as pw:
             page.evaluate("""()=>{
                 const saved = {s, keys, route, velocity, yaw, camYaw, hop}, x=754, z=270;
                 const walker = scene.children.find(o=>o.name==='Jalutaja');
+                // The walk of one of them crosses this spot, so only the person under test is there.
+                for(const w of walkers)w.obj.visible=false;
                 for(const g of [officer.g, liida.person.g, walker, rider3.g]){
                   const pos=g.position.clone(), visible=g.visible, off=officer.off;
                   g.position.set(x,ground(x,z),z);
