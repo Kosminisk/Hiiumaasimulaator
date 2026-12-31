@@ -65,12 +65,13 @@ Selveri vastas on nii autode kui rollerite müügiplats. Autopoes kehtivad samad
 
 | Auto | Hind mängus |
 | --- | ---: |
-| Opel Omega | 1200 € |
-| BMW E36 | 2400 € |
-| Volkswagen Passat | 3200 € |
-| BMW E46 | 7500 € |
-| BMW E60 | 12 000 € |
-| BMW E92 | 28 000 € |
+| Obel Omega | 1200 € |
+| WMB E36 | 2400 € |
+| Wolksvagen Passat | 3200 € |
+| WMB E46 | 7500 € |
+| WMB E60 | 12 000 € |
+| WMB E92 | 28 000 € |
+| Ponyche 911 | 52 000 € |
 
 ## Kärdla rolleripood
 
@@ -145,7 +146,7 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Automaatsõit.** Auto ja rolleri spidomeeter näitab kiirust ka automaatsõidu ajal.
 - **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale. Autode omavaheline kokkupõrge arvestab kummagi kere pikkust, laiust ja pöördenurka. Külgriive korral ei kao kogu edasiliikumise hoog.
 - **Hüpped.** Rambi servalt läheb auto õhku ka väiksel kiirusel. Laugelt künkalt hüppamiseks võta hoogu. Rooli ja pidurda uuesti pärast maandumist.
-- **Autod.** Sinu punane BMW E36 seisab Selveri parklas. W on täisgaas ja käigud vahetuvad ise. Gaasi vabastades pidurdab ka mootor. Igal autol on oma võimsus, kaal ja vedu: žiguli jõuab sajani umbes 17 sekundiga, E92 5,5 sekundiga. Kruusal, rohul, liival ja vihmaga on haaret vähem ja pidurdustee pikem. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad ühe tähe eest 80 €, kahe eest 250 € ja kolme eest 600 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
+- **Autod.** Sinu punane WMB E36 seisab Selveri parklas. W on täisgaas ja käigud vahetuvad ise. Gaasi vabastades pidurdab ka mootor. Igal autol on oma võimsus, kaal ja vedu: žiguli jõuab sajani umbes 17 sekundiga, E92 5,5 sekundiga. Kruusal, rohul, liival ja vihmaga on haaret vähem ja pidurdustee pikem. Teiste auto võtmine või avarii toob politsei. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad ühe tähe eest 80 €, kahe eest 250 € ja kolme eest 600 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
 - **Triiv.** Keera kurvi ja tõmba hetkeks Tühikuga käsipidurit, siis tuleb auto taga lahti. Tagaveolise autoga hoiab gaas triivi, esiveoline tõmbab end gaasiga sirgeks. Keera vastu või lase gaas lahti, et auto tagasi saada. Mida kauem libised, seda suurem kordaja. 600 punkti annab 4 €, ühe triivi eest saab kuni 40 €. Rekord on kaardil.
 - **Teised sõidukid.** Saarelt leiab žiguli, väikeauto, kaubiku, pikapi, kolm rollerit ja kolm mootorratast. Kaherattalistel on võti ees ja nende võtmine politseid ei too. Mootorratta tippkiirus on 90 km/h, Shiftiga ligikaudu 125 km/h. Auto mootoritäiustused kaherattalistele ei mõju. Uue mängu alguses naasevad kõik sõidukid oma algsetele kohtadele.
 - **Selver.** Kõnni uksest sisse ja vajuta E. Kohuke ja kohv annavad kiirenduse, kartulid on kartulipüssile ja parkimiskell võtab maha ühe politseitähe.
