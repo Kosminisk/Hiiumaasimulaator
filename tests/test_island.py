@@ -127,6 +127,14 @@ check = """() => {
             }
             const bend = poseOn(driveLines[8], t.at, {}).h - poseOn(driveLines[8], end - 45, {}).h
             if (n >= 1500 || !reversed || Math.abs(turned - bend + pi) > .3 || Math.abs(t.at - end) > 80) stop('No turn at a dead end', n, reversed, turned, t.at)
+            // A GPS ride that is stuck in front of the turning car must not make both wait forever.
+            const {x: gx, y: gy, car: driving} = s, spot = poseOn(driveLines[8], end - 8, {})
+            Object.assign(t, { road: 8, at: end - 45, way: 1, speed: 8, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
+            ;[s.x, s.y, s.car, yaw] = [spot.x, spot.z, true, spot.h + pi]
+            route = [[driveLines[8].x[0], driveLines[8].z[0]]]
+            for (n = 0; n < 2400 && !(t.way < 0 && !t.arc); n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+            if (n >= 2400) stop('Waits for a GPS ride forever', t.at, t.holds, t.waits)
+            ;[s.x, s.y, s.car, route] = [gx, gy, driving, []]
             traffic.push(...one)
         }
         // A car left standing on the lane is overtaken, and a hit driver stops for a while.

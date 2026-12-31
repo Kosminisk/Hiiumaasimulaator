@@ -168,7 +168,8 @@ function crossing(t, arc, px, pz, h, bold) {
     if ((a - px) * sin(h) - (b - pz) * cos(h) < 1 && Math.abs((a - px) * cos(h) + (b - pz) * sin(h)) < 3 && ux * sin(h) - uz * cos(h) > 0.5) return false;
     return (!bold && d < reach) || (speed > 1 && d < reach + speed * (bold ? 1.4 : 3) && (x - a) * ux + (z - b) * uz > 0);
   };
-  if (s.car ? busy(s.x, s.y, yaw, Math.abs(velocity)) : !bold && dist(x, z) < reach - 2) return true;
+  // A GPS ride may be waiting behind this very car, so the player gets a few seconds, not forever.
+  if (t.holds < 2 && (s.car ? busy(s.x, s.y, yaw, route.length ? routeSpeed() : Math.abs(velocity)) : dist(x, z) < reach - 2)) return true;
   for (const o of traffic) if (o !== t && o.car.visible && !o.holds && busy(o.car.position.x, o.car.position.z, o.turn || 0, o.speed)) return true;
   return false;
 }
@@ -287,7 +288,9 @@ function driveTraffic(dt) {
       if (most < want) [want, slow] = [most, person ? "person" : "car"];
     };
     const ahead = velocity * (sin(yaw) * dx - cos(yaw) * dz);
-    meet(s.x, s.y, Math.max(0, s.car ? ahead : 0), !s.car);
+    // A car across the road and a GPS ride that can't steer around it would wait for each other forever.
+    const across = arc && s.car && route.length, nudge = across && t.goes > clock;
+    if (!nudge) meet(s.x, s.y, Math.max(0, s.car ? ahead : 0), !s.car);
     if (!s.car) meet(s.carAt[0], s.carAt[1], 0);
     if (robbed.on) meet(robbed.g.position.x, robbed.g.position.z, 0, true);
     const blockedByPlayer = slow;
@@ -316,7 +319,7 @@ function driveTraffic(dt) {
       if (change) want = Math.min(want, 0.25 + Math.sqrt(3 * (change - t.run)));
     }
     t.waits = slow && t.speed < 0.6 ? (t.waits || 0) + dt : 0;
-    if (!blockedByPlayer && t.waits > 3 + traffic.indexOf(t) * 0.7) t.goes = clock + 3;
+    if (blockedByPlayer ? across && t.waits > 1 : t.waits > 3 + traffic.indexOf(t) * 0.7) t.goes = clock + 3;
     if (blockedByPlayer && t.waits > 1.6) honk(dist(px, pz));
     // Overtake a standing or slow car on a straight stretch, never a person.
     t.behind = slow === "car" && want < cruise * 0.6 ? (t.behind || 0) + dt : 0;
@@ -330,9 +333,9 @@ function driveTraffic(dt) {
     // GPS follows waypoints even with velocity zero. Leave space on the opposite
     // side and keep the choice stable unless we are still nose to nose.
     if (s.car && route.length && dist(px, pz) < 10) {
-      const across = (s.y - z) * dx - (s.x - x) * dz;
+      const beside = (s.y - z) * dx - (s.x - x) * dz;
       // Near the centreline, or once pulled over, keep our side instead of cutting across the player.
-      if (!t.yieldSide || t.waits > .5) t.yieldSide = Math.abs(across) < .25 || (midRoad && !(t.waits > .5)) ? (t.side < 0 ? -3 : 3) : across > 0 ? -3 : 3;
+      if (!t.yieldSide || t.waits > .5) t.yieldSide = Math.abs(beside) < .25 || (midRoad && !(t.waits > .5)) ? (t.side < 0 ? -3 : 3) : beside > 0 ? -3 : 3;
       t.pass = 0;
     } else t.yieldSide = null;
     // Further away, pull over to the verge in good time.
@@ -355,7 +358,7 @@ function driveTraffic(dt) {
     t.speed += (want - t.speed) * Math.min(1, dt * (want < t.speed ? 6 : 0.7));
     const straight = h + gear * Math.atan2(t.slip * Math.min(1, t.speed / 3), Math.max(3, t.speed)), before = t.turn ?? h;
     t.turn = t.turn == null ? h : t.turn + Math.max(-2.2 * dt, Math.min(2.2 * dt, angleGap(straight, t.turn) * Math.min(1, dt * 10)));
-    if (t.speed > 0 && trafficHitsHero(t.car, px, pz, gear < 0 ? t.turn + pi : t.turn, t.speed * dt, t.speed)) t.speed = 0;
+    if (!nudge && t.speed > 0 && trafficHitsHero(t.car, px, pz, gear < 0 ? t.turn + pi : t.turn, t.speed * dt, t.speed)) t.speed = 0;
     const travel = t.speed * dt * gear;
     if (t.speed > 0.3) t.wheel += (Math.max(-0.6, Math.min(0.6, Math.atan((2.7 * (t.turn - before)) / travel))) - t.wheel) * Math.min(1, dt * 8);
     if (arc) {
