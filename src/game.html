@@ -1754,7 +1754,8 @@
         if (k === "z" && (fireGadget() || punch())) return;
       }
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
-      if (phoneKey(k)) return;
+      // A key that chose a job must not go on as a walking key, U would leave the player crouching.
+      if (phoneKey(k)) { keys[k] = false; return; }
       if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
