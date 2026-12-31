@@ -10,7 +10,8 @@ const knob=()=>({value:0,target:0,ramps:0,cancelScheduledValues(){},cancelAndHol
   linearRampToValueAtTime(v){assert(v>0&&v<=.3);this.ramps++;},
   exponentialRampToValueAtTime(v){assert(v>0);}});
 const node=()=>({connect(to){this.to=to;return to;},start(){started.push(this);}});
-const effects=node(), car={userData:{shell:{},lamps:{brake:[{}],back:[{}],left:[{}],right:[{}]}}};
+const lit=()=>({x:0,y:0,set(x,y){this.x=x;this.y=y;return this;},setScalar(v){return this.set(v,v);},copy(o){return this.set(o.x,o.y);}});
+const effects=node(), car={userData:{shell:{},lamps:{red:lit(),white:lit(),amber:lit(),head:lit(),lens:lit()}}};
 const audioCtx={state:"running",currentTime:0,sampleRate:8000,
   createGain(){const n=Object.assign(node(),{gain:knob()});gains.push(n);return n;},
   createBiquadFilter(){const n=Object.assign(node(),{frequency:knob(),Q:knob()});filters.push(n);return n;},
@@ -25,7 +26,7 @@ const c={audioCtx,audioGroups:{effects},armed:false,
   asphaltGap:"asphalt",shoreGap:"shore",wetness:{value:0},
   sample:(field)=>fixture[field],offRoad:()=>fixture.off,onTrack:()=>fixture.track,paved:()=>false,
   smooth:(a,b,x)=>{const u=Math.max(0,Math.min(1,(x-a)/(b-a)));return u*u*(3-2*u);},
-  keys:{},steerNow:0,clock:0,traffic:[],T:{Vector3:class {}},emptyTank:false,outOfFuel:()=>c.emptyTank,
+  keys:{},steerNow:0,clock:0,traffic:[],cops:[],T:{Vector3:class {}},emptyTank:false,outOfFuel:()=>c.emptyTank,
   startAudio:()=>c.armed};
 vm.createContext(c);
 const { sounds, lampTick }=vm.runInContext(classifier+"\n"+read("src/sounds.js")+"\n"+read("src/lamps.js")+"\n({sounds:vehicleSounds,lampTick})",c);
@@ -65,15 +66,15 @@ c.aid.open=false;sounds.tick();c.s.car=false;sounds.tick();assert.equal(mechanic
 sounds.crash(15);assert.equal(impact.ramps,1);
 sounds.indicator(false,8);sounds.indicator(true,8);sounds.indicator(true,8);sounds.indicator(false,80);assert.equal(click.ramps,1);
 c.s.car=true;c.velocity=2;c.steerNow=-.65;c.clock=.3;lampTick(.2);
-assert(!car.userData.lamps.left[0].visible&&!car.userData.lamps.right[0].visible&&playerClick.ramps===0,"Steering alone never signals");
+assert(!car.userData.lamps.amber.x&&!car.userData.lamps.amber.y&&playerClick.ramps===0,"Steering alone never signals");
 c.emptyTank=true;lampTick(.01);
-assert(car.userData.lamps.left[0].visible&&car.userData.lamps.right[0].visible);
+assert(car.userData.lamps.amber.x&&car.userData.lamps.amber.y);
 assert.equal(playerClick.ramps,1,"Player hazard clicks on its visual rising edge");
 lampTick(.01);assert.equal(playerClick.ramps,1,"Same frame phase does not repeat the click");
-c.clock=.6;lampTick(.02);assert(!car.userData.lamps.left[0].visible);
+c.clock=.6;lampTick(.02);assert(!car.userData.lamps.amber.x);
 assert.equal(playerClick.ramps,2,"Visual falling edge clicks without a new control");
 c.clock=.86;lampTick(.01);
-assert(car.userData.lamps.left[0].visible&&car.userData.lamps.right[0].visible);
+assert(car.userData.lamps.amber.x&&car.userData.lamps.amber.y);
 assert.equal(playerClick.ramps,3,"Existing player hazard lights share the player channel");
 assert.equal(click.ramps,1,"Player visual edges do not affect roadside hazards");
 c.aid.open=true;c.clock=1.41;lampTick(.01);assert.equal(playerClick.ramps,3,"Roadside help mutes player indicator");
