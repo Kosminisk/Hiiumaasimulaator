@@ -152,26 +152,21 @@ function steeringWheel(shell, c) {
   compact(rim);
   return rim;
 }
-function carDriver(shell, c, look = 0) {
-  // Head, shoulders and arms on the wheel. Hidden while the car is parked.
-  const coat = [0x33506b, 0x6b3a32, 0x4a5a3c, 0x2b2f36][look % 4], hair = [0x3a2a1e, 0x8a6a3f, 0x1d1a18, 0x9a9590][(look * 3) % 4], tan = 0xd09a78;
-  const g = new T.Group(), lift = Math.max(0, (c.roof - c.belt - 0.4) * 0.5);
+const driverLooks = [
+  { coat: 0x33506b, legs: 0x2b3340, hair: 0x3a2a1e, top: "shirt" },
+  { coat: 0x6b3a32, legs: 0x35507a, hair: 0x4e3020, long: true, slim: true, top: "jacket" },
+  { coat: 0x4a5a3c, legs: 0x3a3630, hair: 0x9a9590, top: "jacket" },
+  { coat: 0x2b2f36, legs: 0x2b3340, hair: 0x1d1a18, beard: 0x1d1a18, top: "tee" },
+  { coat: 0xb9b2a2, legs: 0x4f76a8, hair: 0x2a1c14, long: true, slim: true, top: "tee" },
+];
+function carDriver(shell, seat, look = 0) {
+  // Sits and holds the wheel like the player. Hidden while the car is parked.
+  const g = new T.Group(), rig = makeFigure(driverLooks[look % driverLooks.length], true);
   shell.add(g);
-  g.position.set(-c.w * 0.5, c.belt + lift, c.front - 0.05);
-  const far = c.wheelZ + 0.02 - g.position.z, torso = Math.max(0.16, lift);
-  flesh(g, sculpt("driver" + coat + hair + far.toFixed(2) + ":" + torso.toFixed(2), 0.017, () => [
-    [coat, [-0.16, 0.04, 0], [0.16, 0.04, 0], 0.075, 0.075, 0.05],
-    [coat, [0, 0, 0], [0, -torso, -0.01], 0.15, 0.16, 0.05, 0.8, 1.15],
-    [tan, [0, 0.09, 0], [0, 0.16, -0.01], 0.048, 0.048, 0.03],
-    [tan, [0, 0.21, -0.015], [0, 0.25, -0.01], 0.07, 0.078, 0.03, 1.15],
-    [hair, [0, 0.285, 0.012], [0, 0.235, 0.05], 0.079, 0.072, 0.01, 1.1],
-    [tan, [0, 0.215, -0.09], [0, 0.2, -0.1], 0.014, 0.016, 0.02],
-    ...[-1, 1].flatMap((f) => [
-      [coat, [f * 0.19, 0.02, 0], [f * 0.22, -0.13, far * 0.5], 0.055, 0.045, 0.04],
-      [coat, [f * 0.22, -0.13, far * 0.5], [f * 0.15, 0.03, far * 0.95], 0.043, 0.034, 0.03],
-      [tan, [f * 0.15, 0.03, far * 0.95], [f * 0.145, 0.06, far], 0.032, 0.03, 0.02],
-    ]),
-  ]));
+  g.add(rig.frame);
+  sitPose(rig, seat);
+  // Too small to see through the glass from further away.
+  for (const skin of rig.skins) skin.addLevel(new T.Object3D(), 55);
   g.visible = false;
   return g;
 }

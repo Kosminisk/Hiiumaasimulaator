@@ -4013,10 +4013,10 @@ function wearLook(rig, look) {
   rig.mime = rig.skins[1].levels[0].object.morphTargetInfluences;
   return rig;
 }
-// A dressed figure that stands straight and faces +z.
-function makeFigure(look) {
+// A dressed figure that stands straight and faces +z, or -z with away.
+function makeFigure(look, away = false) {
   const frame = new T.Group(), head = new T.Group(), reach = isWoman(look) ? 0.182 : 0.212;
-  head.position.set(0, 1.66, 0.015);
+  head.position.set(0, 1.66, away ? -0.015 : 0.015);
   frame.add(head);
   const limbs = [-1, 1].map((f) => {
     const leg = new T.Group(), shin = new T.Group(), arm = new T.Group(), fore = new T.Group();
@@ -4029,8 +4029,11 @@ function makeFigure(look) {
     frame.add(leg, arm);
     return { f, leg, shin, arm, fore };
   });
-  headExtras(head, look);
-  return wearLook({ frame, head, limbs }, look);
+  const extras = new T.Group();
+  extras.rotation.y = away ? pi : 0;
+  head.add(extras);
+  headExtras(extras, look);
+  return wearLook({ frame, head, limbs, away }, look);
 }
 // Copies of a figure keep the skin of the original. This gives them their own joints.
 function rebindFigures(map) {
@@ -11647,7 +11650,7 @@ function blenderCar(colour, plate, kind) {
   const seat = { x: mount.position.x, y: room.roof - 0.89, z: front - 0.1, wheel: [mount.position.y, mount.position.z], rim: 0.175, tilt: mount.rotation.x };
   contact(car, W * 2.5, L * 2.2, 0.85);
   const outlet = at.pipe && new T.Vector3(...at.pipe);
-  car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(1) + plate.length) };
+  car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, seat, plate.charCodeAt(1) + plate.length) };
   return car;
 }
 let bikePaint;
@@ -11929,26 +11932,21 @@ function steeringWheel(shell, c) {
   compact(rim);
   return rim;
 }
-function carDriver(shell, c, look = 0) {
-  // Head, shoulders and arms on the wheel. Hidden while the car is parked.
-  const coat = [0x33506b, 0x6b3a32, 0x4a5a3c, 0x2b2f36][look % 4], hair = [0x3a2a1e, 0x8a6a3f, 0x1d1a18, 0x9a9590][(look * 3) % 4], tan = 0xd09a78;
-  const g = new T.Group(), lift = Math.max(0, (c.roof - c.belt - 0.4) * 0.5);
+const driverLooks = [
+  { coat: 0x33506b, legs: 0x2b3340, hair: 0x3a2a1e, top: "shirt" },
+  { coat: 0x6b3a32, legs: 0x35507a, hair: 0x4e3020, long: true, slim: true, top: "jacket" },
+  { coat: 0x4a5a3c, legs: 0x3a3630, hair: 0x9a9590, top: "jacket" },
+  { coat: 0x2b2f36, legs: 0x2b3340, hair: 0x1d1a18, beard: 0x1d1a18, top: "tee" },
+  { coat: 0xb9b2a2, legs: 0x4f76a8, hair: 0x2a1c14, long: true, slim: true, top: "tee" },
+];
+function carDriver(shell, seat, look = 0) {
+  // Sits and holds the wheel like the player. Hidden while the car is parked.
+  const g = new T.Group(), rig = makeFigure(driverLooks[look % driverLooks.length], true);
   shell.add(g);
-  g.position.set(-c.w * 0.5, c.belt + lift, c.front - 0.05);
-  const far = c.wheelZ + 0.02 - g.position.z, torso = Math.max(0.16, lift);
-  flesh(g, sculpt("driver" + coat + hair + far.toFixed(2) + ":" + torso.toFixed(2), 0.017, () => [
-    [coat, [-0.16, 0.04, 0], [0.16, 0.04, 0], 0.075, 0.075, 0.05],
-    [coat, [0, 0, 0], [0, -torso, -0.01], 0.15, 0.16, 0.05, 0.8, 1.15],
-    [tan, [0, 0.09, 0], [0, 0.16, -0.01], 0.048, 0.048, 0.03],
-    [tan, [0, 0.21, -0.015], [0, 0.25, -0.01], 0.07, 0.078, 0.03, 1.15],
-    [hair, [0, 0.285, 0.012], [0, 0.235, 0.05], 0.079, 0.072, 0.01, 1.1],
-    [tan, [0, 0.215, -0.09], [0, 0.2, -0.1], 0.014, 0.016, 0.02],
-    ...[-1, 1].flatMap((f) => [
-      [coat, [f * 0.19, 0.02, 0], [f * 0.22, -0.13, far * 0.5], 0.055, 0.045, 0.04],
-      [coat, [f * 0.22, -0.13, far * 0.5], [f * 0.15, 0.03, far * 0.95], 0.043, 0.034, 0.03],
-      [tan, [f * 0.15, 0.03, far * 0.95], [f * 0.145, 0.06, far], 0.032, 0.03, 0.02],
-    ]),
-  ]));
+  g.add(rig.frame);
+  sitPose(rig, seat);
+  // Too small to see through the glass from further away.
+  for (const skin of rig.skins) skin.addLevel(new T.Object3D(), 55);
   g.visible = false;
   return g;
 }
@@ -14274,22 +14272,22 @@ const wheelTurn = () => -steerNow * 1.4;
 const heroParts = () => (hero.userData.parts ??= [hero, heroHead, ...hero.userData.limbs.flatMap((l) => [l.leg, l.shin, l.arm, l.fore])]);
 const seatSpot = new T.Vector3(), seatScale = new T.Vector3(), seatTurn = new T.Quaternion(), seatFrame = new T.Matrix4();
 
-function sitPose(seat) {
+function sitPose({ frame, head, limbs }, seat, turn = 0, drop = 0) {
   // Hips on the seat, back against it, feet at the pedals and hands on the turning rim.
-  const lean = -0.3, c = cos(lean), n = sin(lean), turn = wheelTurn(), tilt = seat.tilt;
-  hero.rotation.set(-lean, 0, 0);
-  hero.position.set(seat.x, seat.y - (myCar.userData.drop || 0) - 0.94 * c, seat.z + 0.94 * n);
-  heroHead.rotation.set(lean * 0.85, turn * 0.22, 0);
+  const lean = -0.3, c = cos(lean), n = sin(lean), tilt = seat.tilt;
+  frame.rotation.set(-lean, 0, 0);
+  frame.position.set(seat.x, seat.y - drop - 0.94 * c, seat.z + 0.94 * n);
+  head.rotation.set(lean * 0.85, turn * 0.22, 0);
   const own = (x, y, z) => {
-    const u = y - hero.position.y, v = z - hero.position.z;
+    const u = y - frame.position.y, v = z - frame.position.z;
     return [x - seat.x, u * c - v * n, u * n + v * c];
   };
-  for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+  for (const { f, leg, shin, arm, fore } of limbs) {
     const a = (f > 0 ? 0.25 : pi - 0.25) + turn, up = seat.rim * sin(a);
     leg.rotation.set(0, 0, 0);
     arm.rotation.set(0, 0, 0);
     reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, own(seat.x + f * 0.12, seat.y - 0.26, seat.z - 0.66));
-    reachFor([f * 0.212, 1.4, 0], [arm, fore], 0.28, 0.3, 1, own(seat.x + seat.rim * cos(a), seat.wheel[0] + up * cos(tilt), seat.wheel[1] + up * sin(tilt)));
+    reachFor([arm.position.x, 1.4, 0], [arm, fore], 0.28, 0.3, 1, own(seat.x + seat.rim * cos(a), seat.wheel[0] + up * cos(tilt), seat.wheel[1] + up * sin(tilt)));
   }
 }
 function keepPose() {
@@ -14333,7 +14331,7 @@ function heroInCar(seat, dt) {
   const b = boarding;
   if (b.path && ((b.t += dt) >= b.time + sitTime || Math.abs(velocity) > 1)) b.path = null;
   hero.position.set(0, 0, 0);
-  if (!b.path) return sitPose(seat);
+  if (!b.path) return sitPose(heroRig(), seat, wheelTurn(), myCar.userData.drop || 0);
   for (const part of heroParts()) part.rotation.set(0, 0, 0);
   let left = Math.min(1, b.time ? b.t / b.time : 1) * b.long, i = 1, step = 0;
   for (; i < b.path.length; i++) {
@@ -14356,7 +14354,7 @@ function heroInCar(seat, dt) {
     return;
   }
   keepPose();
-  sitPose(seat);
+  sitPose(heroRig(), seat, wheelTurn(), myCar.userData.drop || 0);
   mixPose((b.t - b.time) / sitTime);
 }
 function heroOutOfCar(dt) {
@@ -14366,7 +14364,7 @@ function heroOutOfCar(dt) {
   // The first-person camera sits in this head, so there the body stands up at once.
   if (!seat || useEyeView() || dist(...s.carAt) > 5) return (boarding.out = 0);
   keepPose();
-  sitPose(seat);
+  sitPose(heroRig(), seat, wheelTurn(), myCar.userData.drop || 0);
   avatar.updateMatrixWorld(true);
   myCar.updateMatrixWorld(true);
   seatFrame.copy(avatar.matrixWorld).invert().multiply(myCar.matrixWorld);
