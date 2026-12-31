@@ -108,6 +108,7 @@ function finishTrial() {
   const old = (s.trials ??= {})[route.id] || { time: Infinity, medal: 0 };
   const pay = economy.trial.slice(old.medal, medal).reduce((a, b) => a + b, 0);
   s.trials[route.id] = { time: Math.min(old.time, Math.round(time * 100) / 100), medal: Math.max(old.medal, medal) };
+  if(s.trials[route.id].time<old.time)community.record(route.name,time.toFixed(2)+" s");
   s.money += pay;
   banner = {
     top: ["Finiš", "Pronks", "Hõbe", "Kuld"][medal],
@@ -145,6 +146,7 @@ function stuntLand(x, z) {
   if (far < 8) return;
   const best = (s.jumps ??= {})[i] || 0, first = best < 12 && far >= 12;
   if (far > best) s.jumps[i] = far;
+  if (far >= 12 && far > best) community.record("Hüpe nr "+(i+1),far.toFixed(1)+" m");
   if (first) s.money += economy.jump;
   banner = {
     top: "Hüpe " + far.toFixed(1).replace(".", ",") + " m",

@@ -660,6 +660,14 @@ def test_tour():
         assert ev('carDamage() === 25 && !workPanel && !aid.open && s.money === 0')
         ev('newGame()')
         ev("""() => {
+            community.escape()
+            community.escape()
+            if(s.feed[0].text===s.feed[1].text)throw Error('Repeated escape')
+            const countBefore=s.feed.length
+            damageCar(100,'Avarii')
+            damageCar(5,'Avarii')
+            if(s.feed.length!==countBefore+1||!s.feed[0].text.includes('puruks'))throw Error('Wreck post')
+            newGame()
             Object.assign(s,{chosen:0,garage:[0],scooter:true,foot:false,car:false,ride:false,islandSeconds:0})
             velocity=12
             keys={w:true,u:true}

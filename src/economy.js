@@ -267,7 +267,6 @@ function crashCar(speed, towards = [ride.side, velocity]) {
   struck = towards;
   vehicleSounds.crash(speed);
   const loss = Math.min(55, Math.round((speed - 5) ** 2 * 0.16));
-  if (loss >= 10) return damageCar(loss, "Avarii");
+  if (loss >= 10 || carDamage()+loss >= 100) return damageCar(loss, "Avarii");
   (s.damage ??= {})[myCar.userData.look[1]] = Math.min(100, carDamage() + loss);
-  if (carDamage() === 100) damageCar(0, "Avarii");
 }

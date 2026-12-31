@@ -1,6 +1,6 @@
 // Fictional local feed. Only the current game's save holds posts and reactions.
 const community = (() => {
-  const members = ["Leili Kask","Rein Rand","Mare Kivi","Aadu Kuusk","Piret Lahe","Ene Kallas","Joonas Teller","Sass Saar","Urve Põld","Mart Meri","Kärt Kalda","Volli Tamm"];
+  const members = ["Leili Kask","Rein Rand","Mare Kivi","Aadu Kuusk","Piret Lahe","Ene Kallas","Joonas Teller","Sass Saar","Urve Põld","Mart Meri","Kärt Kalda","Volli Tamm","Liida"];
   const colors = ["#23705f","#74488c","#a54728","#16629b","#915720","#455884"];
   const areas = ["Kärdla Selver","Kärdla kool","Reigi tee","Käina","Kõpu","Tahkuna","Sõru","Heltermaa","Ristna","Käina tee"];
   const pick = list => list[Math.floor(Math.random()*list.length)];
@@ -75,6 +75,7 @@ const community = (() => {
     return row;
   }
   function publish(text,author,when=islandTime().slice(0,5)){
+    if(s.feed[0]?.text===text)return;
     const post={text,author,time:when,likes:Math.floor(Math.random()*28)};
     s.feed.unshift(post);
     s.feed.length=Math.min(32,s.feed.length);
@@ -152,5 +153,23 @@ const community = (() => {
     const kind=Object.keys(updates).find(k=>sideDrives[k].title===title);
     if(kind){init();publish(pick(updates[kind]),6)}
   }
-  return {open,tick,panel,close,job};
+  function story(title){
+    init();
+    publish("„"+title+"“ sai tehtud! Aitäh, et asja lõpuni viisid.",members.indexOf("Liida"));
+  }
+  function escape(){
+    init();
+    const first="Patrull sõitis teist korda mööda. Keda nad taga ajasid? Jälg paistab kadunud olevat.";
+    publish(s.feed[0]?.text===first?"Sireenid jäid vait. Jälle pääses keegi politsei käest minema!":first,1);
+  }
+  function wreck(plate){
+    init();
+    const first=plate+" on täitsa puruks. Kas kellelgi on puksiiri numbrit?";
+    publish(s.feed[0]?.text===first?"Kas keegi saab autole "+plate+" appi minna? Omal jõul see enam ei liigu.":first,3);
+  }
+  function record(name,result){
+    init();
+    publish("Uus rekord! "+name+" · "+result.replace(".",","),9);
+  }
+  return {open,tick,panel,close,job,story,escape,wreck,record};
 })();
