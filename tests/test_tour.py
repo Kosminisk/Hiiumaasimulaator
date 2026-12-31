@@ -633,6 +633,23 @@ def test_tour():
                 if((site=wildlife.crossing()))break
             }
             if(!site)throw Error('No wildlife crossings')
+            const oldVelocity=velocity
+            velocity=0
+            for(let run=0;run<20;run++){
+                wildlife.spawn(site)
+                let appeared=false
+                for(let i=0;i<140;i++){
+                    wildlife.tick(.05)
+                    for(const a of wildlife.animals)if(a.model.visible){
+                        appeared=true
+                        const p=a.model.position
+                        if(blocked(p.x,p.z))throw Error('Wildlife inside obstacle')
+                    }
+                    if(wildlife.animals.every(a=>a.wait===undefined))break
+                }
+                if(!appeared||wildlife.animals.some(a=>a.model.visible))throw Error('Unfinished crossing '+run)
+            }
+            velocity=oldVelocity
             wildlife.spawn(site)
             for(const a of wildlife.animals)a.wait=undefined
             const hit=(a,speed)=>{

@@ -28655,6 +28655,14 @@ const wildlife = (() => {
       smoke.push(puff);
     }
   }
+  // Check the whole animal, including the first stride before it is drawn.
+  const viewVolume=new T.Frustum(), projection=new T.Matrix4(), body=new T.Sphere(new T.Vector3(),2.6);
+  function hidden(x,z){
+    camera.updateMatrixWorld();
+    viewVolume.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    body.center.set(x,ground(x,z)+1,z);
+    return !viewVolume.intersectsSphere(body);
+  }
   function crossing() {
     const sites=[];
     for (const [x,z,u,v,len] of segments) {
@@ -28669,16 +28677,19 @@ const wildlife = (() => {
     }
     while(sites.length) {
       const [x,z,u,v]=sites.splice(Math.floor(Math.random()*sites.length),1)[0];
+      const left=hidden(x-u*12,z-v*12),right=hidden(x+u*12,z+v*12);
+      if(!left&&!right)continue;
       let clear=true;
-      for(let n=-13;n<=13;n++) {
+      for(let n=-15;n<=15;n++) {
         const a=x+u*n,b=z+v*n;
-        if(!dryGround(a,b)||blocked(a,b)||rampHeight(a,b)>0){clear=false;break}
+        if(!dryGround(a,b)||rampHeight(a,b)>0||(s.car&&inShop(a,b))||
+          obstacles.some(([cx,cz,w,d])=>Math.abs(cx-a)<w+1 && Math.abs(cz-b)<d+1)){clear=false;break}
       }
-      if(clear)return [x,z,u,v];
+      if(clear)return [x,z,u,v,left&&right ? 0 : left ? 1 : -1];
     }
   }
   function spawn(site) {
-    const [x,z,u,v]=site, sign=Math.random()<.5?-1:1;
+    const [x,z,u,v,side]=site, sign=side||(Math.random()<.5?-1:1);
     const group=Math.random()<.4 ? [animals[0]] : animals.slice(1,Math.random()<.4 ? 3 : 2);
     const pace=group[0].moose?4.7:6.2;
     for(const [i,a] of group.entries()){
@@ -28704,6 +28715,8 @@ const wildlife = (() => {
     }
     for(const a of animals){
       if(a.wait===undefined || (a.wait-=dt)>0)continue;
+      // A following deer may start after the player has turned the camera.
+      if(a.along===-12&&!hidden(a.x-12*a.u,a.z-12*a.v)){a.wait=undefined;continue}
       a.along+=a.speed*dt;
       const m=a.model, x=a.x+a.u*a.along,z=a.z+a.v*a.along;
       if(a.along>13||dist(x,z)>170){m.visible=false;a.wait=undefined;continue}
