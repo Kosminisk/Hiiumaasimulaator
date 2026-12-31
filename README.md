@@ -67,7 +67,7 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 
 | Klahv | Tegevus | Klahv | Tegevus |
 |---|---|---|---|
-| **W A S D** | Liigu | **M** | Saarekaart |
+| **W A S D** | Liigu | **M** | Saarekaart (otsing **/**, pikad nimed kuvatakse väiksemas kirjas) |
 | **Shift** | Jookse | **P** | Telefon ja tööd |
 | **Tühik** | Hüppa, autos käsipidur | **N** | Alusta lugu |
 | **G** | Sisse ja välja, redelile | **R** | Sõida ise kohale |
