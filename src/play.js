@@ -512,7 +512,7 @@ function sirenSound(level) {
 }
 
 // ---- Missions ----
-let drive = null, beam, rider3, giver;
+let drive = null, beam, rider3, giver, messageBottle;
 const bottles = [];
 const spotOf = (to) => (typeof to === "number" ? places[to].slice(0, 2) : to);
 const giverSpots = {};
@@ -554,6 +554,12 @@ function makeMissions() {
     b.visible = false;
     bottles.push(b);
   }
+  // Liis's message is examined by hand. Keep it out of the automatic returns.
+  messageBottle = bottles[0].clone();
+  model(messageBottle, trunk, 0x1669ac, 0, .225, 0, .112, .16, .112);
+  model(messageBottle, trunk, 0xd1a066, 0, .56, 0, .038, .074, .038);
+  model(messageBottle, cube, 0xf9eccd, 0, .26, .105, .13, .165, .023);
+  scene.add(messageBottle);
   rider3 = person(0, 0, { coat: 0x7b2f45, hair: 0xb98a4a, legs: 0x2b2c33 });
   rider3.off = true;
   officer = person(0, 0, officerLook);
@@ -575,6 +581,11 @@ function nextStep() {
   drive.carry = false;
   const next = drive.steps[drive.step];
   drive.spot = next?.hide ? hidingPlace(spotOf(next.to)) : null;
+  messageBottle.visible = !!next?.letter;
+  if (messageBottle.visible) {
+    const [x,z] = drive.spot || spotOf(next.to);
+    messageBottle.position.set(x, ground(x,z), z);
+  }
   rider3.off = true;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
@@ -636,6 +647,7 @@ function failDrive(reason) {
   drive = null;
   gps = null;
   rider3.off = true;
+  messageBottle.visible = false;
   bottles.forEach((b) => (b.visible = false));
 }
 function driveTarget() {
