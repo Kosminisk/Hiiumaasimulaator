@@ -687,7 +687,8 @@ function inMissionVehicle(step) {
   // A boat or a parked plane may reach a plain meeting point, but nothing counts from the air.
   if (craft) return !craft.air && craft.kind !== "chute" && !step.car && !step.foot && !step.cycle && !step.plate;
   if (step.foot) return s.foot && !s.car && !s.scooter;
-  if (step.plate) return s.car && myCar.userData.look[1] === step.plate;
+  // Loading is done on foot, with the right car waiting beside.
+  if (step.plate) return (s.car || !!step.work && s.foot && dist(s.carAt[0], s.carAt[1]) < 15) && myCar.userData.look[1] === step.plate;
   if (step.cycle) return onBicycle();
   return !step.car || s.car;
 }
