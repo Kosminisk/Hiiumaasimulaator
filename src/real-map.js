@@ -7,10 +7,13 @@ const realIsland = (() => {
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false;
   const canStand=(a,b,r=.38)=>!roads.isWater(a,b) && !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
-  async function load() {
-    const bytes=Uint8Array.from(atob(realMapData), c=>c.charCodeAt(0));
+  async function unpack(payload) {
+    const bytes=Uint8Array.from(atob(payload), c=>c.charCodeAt(0));
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-    const data=await new Response(stream).json();
+    return new Response(stream).json();
+  }
+  async function load() {
+    const [data,roofMeshes]=await Promise.all([unpack(realMapData),unpack(realRoofs)]);
     area=new T.Scene();
     area.background=new T.Color(sky);
     area.fog=new T.FogExp2(sky,.0029);
@@ -27,7 +30,7 @@ const realIsland = (() => {
     realBeacons(area,T,data.names);
     area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.86));
     roads=buildRealRoads(area,T,data.roads,data.water,data.land);
-    houses=buildRealBuildings(area,T,data.buildings);
+    houses=buildRealBuildings(area,T,data.buildings,roofMeshes);
     woods=buildRealWoods(area,T,data.woods,houses,roads);
     square=detailKardla(area,T);
     shops=detailShops(area,T,data.buildings);

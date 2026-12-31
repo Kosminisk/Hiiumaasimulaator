@@ -19,6 +19,22 @@ assert by_id[31299699] == (13, [-23.19, -108.46])
 assert by_id[251781723] == (14, [967.2, 884.17])
 assert by_id[1304839791] == (5, [-16.72, -12.58])
 
+# Check every exported Blender eave against the four original, unrotated
+# corners (the modeller can start on either short side).
+blob = (root / "src/real-roofs.js").read_text().split('"')[1]
+roofs = json.loads(gzip.decompress(base64.b64decode(blob)))
+assert len(roofs) == 13458
+for fid, height, ring, *_ in houses:
+    if str(fid) not in roofs:
+        continue
+    xyz, triangles = roofs[str(fid)]
+    corners = {(round(ring[0] + xyz[i], 2), round(ring[1] + xyz[i+2], 2))
+               for i in range(0, 12, 3)}
+    assert corners == set(zip(ring[::2], ring[1::2])), fid
+    assert 0 < xyz[1] < xyz[13] and abs(xyz[13] - abs(height)) <= .001, fid
+    assert len(triangles) % 4 == 0 and all(0 <= i < len(xyz)//3
+                                          for n, i in enumerate(triangles) if n % 4), fid
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
                                  args=["--enable-unsafe-swiftshader"])

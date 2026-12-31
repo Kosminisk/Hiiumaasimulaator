@@ -38,7 +38,7 @@ Ava **Seaded → Klahvid**, et muuta jalgsi liikumise või auto juhtimise klahve
 Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi. Kui mäng on juba WebView2 aknas avatud, toob järgmine käivitus sama akna esile. Mäng jätab meelde akna suuruse ja asukoha, kui see mahub endiselt ekraanile.
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
-Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil.
+Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi.
 
 Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks vali reisipäevikus (**J**) **Laadi varukoopia alla** ja teises mängus **Taasta failist**.
 

@@ -1,6 +1,6 @@
 // Coordinates are east and south in metres. Polygon holes stay open for courtyards.
 // The square's individually modelled buildings still use these collision outlines.
-function buildRealBuildings(root, T, features) {
+function buildRealBuildings(root, T, features, roofMeshes) {
   const special = new Set([249448393,31299699,251781723,1304839791,709025969,213321292,211207815,213318718]);
   const cells = new Map(), visible = new Map(), size = 240;
   const key = (i,j) => i*4096+j;
@@ -47,6 +47,8 @@ function buildRealBuildings(root, T, features) {
     g.fillStyle="#e9e9ea";
     for(let y=0;y<128;y+=6)g.fillRect(0,y,128,1);
     g.fillStyle="#aaa";g.fillRect(0,121,128,7);
+    g.save();
+    g.translate(64,60);g.scale(.68,.76);g.translate(-64,-60);
     g.fillStyle="#777";g.fillRect(30,26,68,72);
     g.fillStyle="#faf9f2";g.fillRect(30,24,66,71);
     for(let x=34;x<=64;x+=30){
@@ -55,15 +57,26 @@ function buildRealBuildings(root, T, features) {
       g.fillStyle="#eee";g.fillRect(x,40,28,3);
     }
     g.fillStyle="#eee";g.fillRect(26,94,74,4);
+    g.restore();
   });
   texture.wrapS=texture.wrapT=T.RepeatWrapping;
   const walls=new T.MeshLambertMaterial({map:texture,vertexColors:true,side:T.DoubleSide});
+  // The door replaces a window on the lowest floor. Mask the distant
+  // window texture only in that bay, so nothing shows above the door.
+  walls.onBeforeCompile=shader=>{
+    shader.vertexShader="attribute float doorBay; varying float bay;\n"+shader.vertexShader.replace(
+      "#include <uv_vertex>","#include <uv_vertex>\n bay=doorBay;");
+    shader.fragmentShader="varying float bay;\n"+shader.fragmentShader.replace(
+      "#include <map_fragment>","vec2 panelUv=vMapUv; if(bay>=0.0 && floor(panelUv.x)==bay && panelUv.y<1.0)panelUv.x=0.0;\n"+
+      T.ShaderChunk.map_fragment.replaceAll("vMapUv","panelUv"));
+  };
   const roofs=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const palette=[0xffe6bc,0xcacdd0,0xf6efde,0xd7ac79,0xd8ded2,0xdfd7bf,0xc4d2da].map(c=>new T.Color(c));
   const tops=[0x724539,0x535960,0x8a5043,0x6a6d69,0x854237].map(c=>new T.Color(c));
+  const brick=new T.Color(0x865042);
   function chunk(index, list) {
     const group=new T.Group();
-    const sides=[], caps=[], colours=[], tile=[], uv=[];
+    const doors=[], sides=[], caps=[], colours=[], tile=[], uv=[];
     for(const h of list) {
       const [id,measured,...rings]=h.feature;
       if(h.home!==index || special.has(id)) continue;
@@ -71,10 +84,17 @@ function buildRealBuildings(root, T, features) {
       const small=width*depth<60;
       const height=Math.abs(measured);
       const wall=palette[seed%palette.length], roof=tops[seed%tops.length];
-      // A low ridge on rectangular houses. Complex outlines retain their surveyed plan.
-      const contour=rings[0], ridge=rings.length===1 && contour.length===8 && width*depth<800;
-      const eave=ridge?height*.76:height, floors=Math.max(1,Math.round(eave/3.3));
+      const kit=roofMeshes[id];
+      const eave=kit?kit[0][1]:height, floors=Math.max(1,Math.round(eave/3.2));
+      h.facade=small||width*depth>2000?null:{eave,floors};
       const points=[];
+      let longest=2.7,front=-1;
+      const outer=rings[0];
+      for(let i=0,j=outer.length-2;i<outer.length;j=i,i+=2){
+        const w=Math.hypot(outer[i]-outer[j],outer[i+1]-outer[j+1]);
+        if(w>longest){longest=w;front=i;}
+      }
+      if(h.facade)h.facade.front=front;
       for(const path of rings) {
         const shape=[];
         for(let i=0,j=path.length-2;i<path.length;j=i,i+=2){
@@ -82,31 +102,39 @@ function buildRealBuildings(root, T, features) {
           const w=Math.hypot(a-x,b-z);
           sides.push(x,0,z,a,0,b,a,eave,b,x,0,z,a,eave,b,x,eave,z);
           const range=w<2||small||width*depth>2000?0:Math.round(w/3.7);
+          const bay=range&&path===outer&&i===front?Math.floor(range/2):-1;
+          doors.push(bay,bay,bay,bay,bay,bay);
           uv.push(0,0,range,0,range,floors,0,0,range,floors,0,floors);
           for(let n=0;n<6;n++) colours.push(wall.r,wall.g,wall.b);
           shape.push(new T.Vector2(a,b));
         }
         points.push(shape);
       }
-      const start=caps.length;
-      if(ridge){
-        const p=points[0];
-        if(p[0].distanceTo(p[1])>p[1].distanceTo(p[2])) p.push(p.shift());
-        const [a,b,c,d]=p;
-        const u=(a.x+b.x)/2,v=(a.y+b.y)/2,r=(c.x+d.x)/2,s=(c.y+d.y)/2;
-        caps.push(a.x,eave,a.y,b.x,eave,b.y,u,height,v, c.x,eave,c.y,d.x,eave,d.y,r,height,s);
-        for(const [m,n] of [[a,d],[b,c]]) caps.push(m.x,eave,m.y,n.x,eave,n.y,r,height,s,m.x,eave,m.y,r,height,s,u,height,v);
+      if(kit){
+        // Blender positions relative to the first point, not the chunk centre.
+        const [pos,tri]=kit, origin=rings[0];
+        for(let i=0;i<tri.length;i+=4){
+          const c=tri[i]===2?brick:tri[i]===1?roof:wall;
+          for(let n=1;n<4;n++){
+            const t=tri[i+n]*3;
+            caps.push(origin[0]+pos[t],pos[t+1],origin[1]+pos[t+2]);
+            tile.push(c.r,c.g,c.b);
+          }
+        }
       }else{
         const triangles=T.ShapeUtils.triangulateShape(points[0],points.slice(1)), flat=points.flat();
-        for(const tri of triangles)for(const n of tri)caps.push(flat[n].x,height,flat[n].y);
+        for(const tri of triangles)for(const n of tri){
+          caps.push(flat[n].x,height,flat[n].y);
+          tile.push(roof.r,roof.g,roof.b);
+        }
       }
-      for(let k=start;k<caps.length;k+=3)tile.push(roof.r,roof.g,roof.b);
     }
     function batch(pos,col,mat,tex){
       if(!pos.length)return;
       const geo=new T.BufferGeometry();
       geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
       geo.setAttribute("color",new T.Float32BufferAttribute(col,3));
+      if(tex)geo.setAttribute("doorBay",new T.Float32BufferAttribute(doors,1));
       if(tex) geo.setAttribute("uv",new T.Float32BufferAttribute(tex,2));
       geo.computeVertexNormals();
       const mesh=new T.Mesh(geo,mat);
@@ -117,10 +145,66 @@ function buildRealBuildings(root, T, features) {
     batch(caps,tile,roofs);
     return group;
   }
-  let lastI,lastJ;
+  // Share each Blender mesh across the entire island. Refill the instance
+  // buffers only on entering a different 16 m square, independently of roofs.
+  const parts={}, pose=new T.Object3D();
+  for(const [name,[positions,colors]] of Object.entries(realFacades)){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+    geo.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+    geo.computeVertexNormals();
+    const mesh=new T.InstancedMesh(geo,roofs,name==="door"?128:1200);
+    mesh.count=0;
+    mesh.receiveShadow=true;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    root.add(mesh);parts[name]=mesh;
+  }
+  function decorate(h,x,z) {
+    if(!h.facade||h.left>x+74||h.right<x-74||h.top>z+74||h.bottom<z-74)return;
+    const {eave,floors,front}=h.facade, storey=eave/floors, ring=h.feature[2];
+    let area=0;
+    for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+      area+=ring[j]*ring[i+1]-ring[i]*ring[j+1];
+    }
+    const sign=area>0?1:-1;
+    for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+      const dx=ring[i]-ring[j],dz=ring[i+1]-ring[j+1],w=Math.hypot(dx,dz);
+      if(w<2)continue;
+      const bays=Math.round(w/3.7);
+      pose.rotation.y=Math.atan2(sign*dz,-sign*dx);
+      for(let b=0;b<bays;b++){
+        const u=(b+.5)/bays, a=ring[j]+dx*u, c=ring[j+1]+dz*u;
+        if((a-x)**2+(c-z)**2>74*74)continue;
+        for(let level=0;level<floors;level++){
+          const door=i===front&&b===Math.floor(bays/2)&&level===0;
+          const part=door?parts.door:floors>2?parts.modern:parts.wood;
+          if(part.count===part.instanceMatrix.count)continue;
+          pose.position.set(a,door?.03:(level+.245)*storey,c);
+          pose.scale.set(Math.min(1.35,w/bays*.34),door?Math.min(1,storey/2.6):storey*.34,1);
+          pose.updateMatrix();
+          part.setMatrixAt(part.count++,pose.matrix);
+        }
+      }
+    }
+  }
+  let lastI,lastJ,lastX,lastZ;
+  function refreshDetails(x,z){
+    const u=Math.floor(x/16),v=Math.floor(z/16);
+    if(u===lastX&&v===lastZ)return;
+    lastX=u;lastZ=v;
+    for(const name in parts)parts[name].count=0;
+    for(let i=cell(x)-1;i<=cell(x)+1;i++)for(let j=cell(z)-1;j<=cell(z)+1;j++){
+      const id=key(i,j),list=cells.get(id);
+      if(list)for(const h of list)if(h.home===id)decorate(h,x,z);
+    }
+    for(const name in parts){
+      parts[name].instanceMatrix.needsUpdate=true;
+      parts[name].boundingSphere=null;
+    }
+  }
   function update(x,z) {
     const i=cell(x),j=cell(z);
-    if(i===lastI && j===lastJ)return;
+    if(i===lastI && j===lastJ)return refreshDetails(x,z);
     lastI=i;lastJ=j;
     for(const [id,g] of visible)if(Math.abs(g.i-i)>4||Math.abs(g.j-j)>4){
       root.remove(g);
@@ -133,6 +217,7 @@ function buildRealBuildings(root, T, features) {
       const g=chunk(id,cells.get(id));g.i=a;g.j=b;
       root.add(g);visible.set(id,g);
     }
+    refreshDetails(x,z);
   }
   // Inspect the first facade straight ahead. Only trace on an explicit request.
   function inspect(x,z,dx,dz) {

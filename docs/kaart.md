@@ -23,6 +23,17 @@ Keskväljaku paviljon, pritsimaja, sillutis ja haljastus lähtuvad mängija antu
 
 ![Hiiu Konsum ja pink sissepääsu kõrval](pildid/konsum-meetrites.jpg)
 
+### Majad Blenderis
+
+[Majade failis](../mudelid/Hiiumaa-majad.blend) on 13 458 eraldi valitavat hoonemudelit. Otsi nime „Hoone” ja H-klahviga nähtava numbri järgi. Vali objekt ning vajuta numbriklahvistiku punkti, et see vaatesse tuua. [Fassaadide failis](../mudelid/Hiiumaa-fassaadid.blend) on puitaken, kortermaja aken ning uks koos trepi ja varikatusega.
+
+![Blenderis tehtud aknad ja uks](pildid/blender-aknad.png)
+![Lähivaade Kärdla majale 214480112 3D-kaardil](pildid/maja-blender.jpg)
+
+Mäng kasutab Blenderist eksporditud katuseid, viile ja korstnaid. Seinad luuakse samadest kaardikoordinaatidest. Aknad ja uksed lisatakse lähedal, kaugemal on fassaad lihtsustatud. Katuse kuju, korstna olemasolu ja ukse asukoht on hinnangulised. Keerukad põhiplaanid ja siseõued kasutavad endiselt kaardikontuurist loodud lihtsamat mudelit.
+
+Blenderi failid on genereeritud näidised. Uuesti pakkimiseks muuda alltoodud Blenderi skripte. Ainult .blend-faili muutmine mängu ei uuenda. Kaardist tuletatud mudelitele kehtib allpool nimetatud ODbL 1.0.
+
 ### Kaardiandmete uuendamine
 
 [© OpenStreetMapi kaastöölised](https://www.openstreetmap.org/copyright), Protomapsi vektorkaart [SurvKiti Eesti arhiivist](https://github.com/just1984/survkit-maps/releases/download/v6/estonia_20261223.pmtiles). [Tuletatud andmebaas](../src/real-data.js) on saadaval [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) alusel. Faili jutumärkide vahel on Base64-kodeeritud gzip-pakitud JSON. Hoone kirje väljad on tunnus, kõrgus meetrites (miinus tähistab hinnangut), välisring ning valikulised siseõuede ringid. Arvupaarides kasvab x itta ja z lõunasse, alguspunkt on 58,99750° N ja 22,74703° E. Laiuskraadi kohta kasutatakse 111 400 m ja pikkuskraadi kohta 57 470 m. Saare servades tekib seetõttu väike mõõtkava erinevus.
@@ -34,6 +45,9 @@ python3 -m pip install pmtiles==3.8.2 mapbox-vector-tile==2.3.0 shapely==2.2.0 n
 mkdir extract
 (cd extract && python3 ../tools/extract_hiiumaa.py ../estonia_20261223.pmtiles)
 python3 tools/pack_real_map.py extract
+blender -b -t 2 -P tools/make_houses.py -- mudelid/Hiiumaa-majad.blend
+blender -b -t 2 -P tools/make_facades.py
+cp /tmp/Hiiumaa-fassaadid.blend mudelid/
 python3 tools/pack.py
 python3 tests/test_real_map.py
 ```
