@@ -494,7 +494,6 @@ function renderWorld(dt) {
   if (craft && craft.kind !== "boat") scene.fog.density /= 1 + Math.min(lite ? 1 : 1.9, craft.alt / 32);
   reflectSea();
   presentView();
-  engineSound();
   hud();
 }
 const onRoad = new Uint8Array(safe.length);

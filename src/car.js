@@ -525,6 +525,7 @@ function updateCars(dt) {
   showDrivers();
   vehicleTick(dt);
   fuelTick(dt);
+  engineSound();
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
     placeCar(myCar, s.x, s.y, yaw, dt);
