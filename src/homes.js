@@ -124,7 +124,7 @@ function buildHome(kind, one) {
     corners(0x776d60, eave, 0.34);
     for (const f of [-1, 1]) put(cube, 0x776d60, 2, 1.7, f * d / 2, 0.26, 2.5, 0.16);
     put(homeShapes.loft, 0x857a6b, 0, eave - 0.02, 0, w, ridge - eave, d, S.planks);
-    topRoof(0x9c8e78, "plaster", eave, ridge, 0.6, 0.75, "thatch");
+    topRoof(0xa89a82, "thatch", eave, ridge, 0.6, 0.75, "thatch");
     // Crossed sticks hold the ridge down.
     for (let i = 0; i < 15; i++) for (const f of [-1, 1]) {
       const u = -6 + i * 0.86;
@@ -134,7 +134,6 @@ function buildHome(kind, one) {
     for (const u of [-5.3, 4.9]) pane(u, 1.65, d / 2, 1, 1.15, trim, 1);
     pane(-1.45, 1.65, d / 2, 0.5, 1.15, trim, 0);
     doors(d / 2, 1.2, 1.95, 0x7a5d3f, trim);
-    put(homeShapes.lean, 0x7d7263, 0, 2.62, d / 2 + 0.45, 2.3, 0.28, 0.9, S.planks);
     steps(d / 2, 1.9);
     on(2, (v) => { for (const u of [-5, 0.4]) pane(u, 1.9, v, 0.9, 0.5, trim, 1); });
     for (const side of [1, 3]) on(side, (v) => pane(0, 3.75, v, 0.6, 0.75, trim, 1));

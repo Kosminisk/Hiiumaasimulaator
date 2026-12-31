@@ -193,6 +193,14 @@ function makeSurfaces() {
       },
       0.3,
     ],
+    // Bundles of reed: thin stalks down the slope and a faint edge where each layer ends.
+    thatch: [
+      (u, v) => {
+        const stalk = fbm(u * 64, v * 4, 3, 64), layer = (v * 4 + grain(u, v, 8) * 0.25) % 1, patch = grain(u, v, 4);
+        return [(0.42 + stalk * 0.5 + patch * 0.24) * (0.7 + 0.3 * smooth(0, 0.14, layer)), stalk * 0.9 + (1 - layer) * 0.3, 1];
+      },
+      0.42,
+    ],
     stone: [
       (u, v) => {
         const a = grain(u, v, 8),
