@@ -941,7 +941,7 @@
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {}, fuel: {}, builds: {},
+      damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -998,6 +998,7 @@
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);
+      if (![0, 1, 2].includes(game.ending)) game.ending = 0;
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1582,7 +1583,7 @@
       if (openingActive) return skipOpening(e);
       if (e.repeat && openingKey === e.key) { e.preventDefault(); return; }
       if (!e.repeat && openingKey === e.key) openingKey = null;
-      if (workPanel) return;
+      if (workPanel || sagaPage.open) return;
       if (community.panel.open) {
         if (e.key.toLowerCase()==="p" && !e.repeat) community.close();
         return;
@@ -1633,7 +1634,7 @@
         keysOpen = !keysOpen;
       }
       if (intro) {
-        if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
+        introKey(k);
         return;
       }
       if (shopKey(k) || shop.open || aidKey(k)) return;

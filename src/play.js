@@ -568,7 +568,10 @@ function nextStep() {
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
     s.money += drive.pay;
-    if (drive.kind === "story") s.story++;
+    if (drive.kind === "story") {
+      s.story++;
+      sagaStep(true);
+    }
     else { s.jobs++; community.job(drive.title); }
     banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €", until: clock + 5 };
     drive = null;
@@ -577,6 +580,7 @@ function nextStep() {
     save();
     return;
   }
+  sagaStep();
   const step = drive.steps[drive.step];
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
   drive.left = stepTime(step, before);
@@ -803,6 +807,7 @@ function setWaypoint(x, z) {
 }
 function phoneKey(k) {
   if (!phone) return false;
+  if (k === "9") { phone = false; openSaga(); return true; }
   if (k === "0") { phone=false; community.open(); return true; }
   if (k === "m") phone = false;
   if (k === "1") {
@@ -811,6 +816,9 @@ function phoneKey(k) {
     else if (spot) {
       setWaypoint(...spot);
       say("Kaardil !  •  " + storyDrives[s.story].title);
+    } else if (voteOpen()) {
+      setWaypoint(...squareStop);
+      say("Kaardil !  •  Hääletus Keskväljakul");
     }
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
@@ -848,7 +856,7 @@ function driveSave(g) {
     jail: count(Math.floor(g.jail), 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
-    story: savedStory(g.story),
+    story: savedStory(g.story), ending: count(g.ending, 0, 2),
     jobs: count(g.jobs, 0, 1e6),
     car: false,
     foot: false,

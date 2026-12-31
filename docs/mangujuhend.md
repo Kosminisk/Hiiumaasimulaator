@@ -133,7 +133,7 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Läänetuule järel.** Seitsmendas loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
-- **Lood.** Kõik 67 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
+- **Lood.** Kõik 67 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen: **E** näitab järgmist repliiki, **Tühik** jätab kogu stseeni vahele. Lood moodustavad kaheksa peatükki. Telefonis avab **9** lehe „Minu lugu“, kus on kirjas senised sündmused ja praegune eesmärk. Pärast viimast lugu mine jalgsi Keskväljakule ja anna oma hääl **1** või **2**-ga. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
 - **Kadunud paat.** 28. loos roni Kõpu tuletorni rõdule ja ava E-ga binokkel. Otsi punast Meretähte ning hoia paati vaate keskel, kuni märkamine kinnitatakse. Tule alla ja teata leiust majakavahile.
 - **Peatükid 29–67.** Pärast „Kadunud paati“ alusta Kõpust lugu „Meretähe hommik“. Peatu uue töölaua juures ja vajuta **E**. Sorteeri esemeid siltide järgi, vali kaalu ja veonimekirja põhjal koorem või sea tööd vihjete abil järjekorda. **Esc** sulgeb töölaua lugu edasi viimata. Vana salvestus, kus 28 lugu on tehtud, avaneb uue loo juures.
 - **Kohvikutepäevad ja kalapüük.** 22. loos avad Keskväljakul kohviku. Järgmises loos mine Lehtma kai algusse jalgsi ja vajuta E. Haagi kala kahe täpse vajutusega, kui liikuv joon on rohelises alas. Kalale saad minna ka kohe telefonist.

@@ -406,6 +406,28 @@ with sync_playwright() as pw:
                 // Every later story is spoken from the offer to the ending.
                 for(const {title,offer,steps} of storyDrives.slice(28))for(const line of [offer,steps.at(-1).say])
                     if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+title)
+                // The plot: every mission belongs to a chapter, has a conversation, and every line is spoken.
+                saga.forEach((one,i)=>{if(!one.title||!one.goal||!one.story||one.open.length<1||(i<saga.length-1&&!one.close))throw Error('Chapter '+i)})
+                storyDrives.forEach((plan,i)=>{if(sagaLines(plan).length<3)throw Error('No conversation: '+plan.title)})
+                for(const [i,steps] of Object.entries(sagaRide))for(const step in steps)if(!storyDrives[i]?.steps[step])throw Error('Ride talk '+i)
+                for(const line of [...saga.flatMap(one=>[...one.open,...(one.close||[])]),...Object.values(sagaTalk).flat(),...Object.values(sagaRide).flatMap(o=>Object.values(o).flat()),...sagaVote,...sagaEnds.flatMap(end=>end[1])])
+                    if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+line)
+                {
+                    // The vote opens on the square, cannot be skipped, and both answers end the story once.
+                    const before=s
+                    for(const n of [1,2]){
+                        s={...before,story:67,ending:0,car:false,foot:true,money:5};[s.x,s.y]=squareStop
+                        updateSaga()
+                        if(!intro?.vote)throw Error('Vote')
+                        introCamera(1);introKey(' ');introKey(' ')
+                        if(!intro?.vote||s.ending)throw Error('Vote skipped')
+                        introKey(String(n));introCamera(1);introKey(' ')
+                        if(intro||s.ending!==n||s.money!==(n===2?5+economy.share:5)||voteOpen())throw Error('Ending '+n)
+                        updateSaga()
+                        if(intro)throw Error('Second vote')
+                    }
+                    s=before;save()
+                }
                 if(storyDrives[27].title!=='Kadunud paat'||storyDrives[28].title!=='Meretähe hommik')throw Error('Original chapter order changed')
                 const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
                 if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')

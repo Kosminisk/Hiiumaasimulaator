@@ -65,7 +65,7 @@ function phoneApps() {
     : [["v", "Teeabi", "spanner", "#e08a2c"], ["j", "Töökoda", "cog", "#5a6b75"]];
   if (drive) return [["1", "Loobu tööst", "cross", "#c9393f"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb];
   return [
-    ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "star", next ? "#d9a024" : "#4b5a5e"],
+    ["1", next ? "Lugu " + (s.story + 1) : voteOpen() ? "Hääletus" : "Lood tehtud", "star", next || voteOpen() ? "#d9a024" : "#4b5a5e"],
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
     ["8", "Joonas · Aku", "bolt", "#3c9869"],
@@ -120,6 +120,8 @@ function drawPhone(W, H) {
   ctx.clip();
   txt(note[1], x + 28, y + 177, 13, "rgba(255,255,255,.9)", "left", 500);
   ctx.restore();
+  box(x + w - 34, y + 135, 20, 19, "#fff9ed", 6);
+  txt("9", x + w - 24, y + 149.5, 13, ui.solid, "center", 900);
   phoneApps().forEach(([key, name, icon, tone], i) => {
     const [u, v, size] = appSpot(i);
     box(u, v, size, size, tone, 17);
@@ -147,6 +149,7 @@ function phoneClick(px, py) {
     phone = false;
     return true;
   }
+  if (py > y + 134 && py < y + 188) return phoneKey("9");
   const at = phoneApps().findIndex((_, i) => {
     const [u, v, size] = appSpot(i);
     return px > u - 8 && px < u + size + 8 && py > v - 8 && py < v + size + 22;

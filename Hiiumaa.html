@@ -1286,7 +1286,7 @@ function widerSave(game) {
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {}, fuel: {}, builds: {},
+      damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -1343,6 +1343,7 @@ function widerSave(game) {
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);
+      if (![0, 1, 2].includes(game.ending)) game.ending = 0;
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1927,7 +1928,7 @@ function widerSave(game) {
       if (openingActive) return skipOpening(e);
       if (e.repeat && openingKey === e.key) { e.preventDefault(); return; }
       if (!e.repeat && openingKey === e.key) openingKey = null;
-      if (workPanel) return;
+      if (workPanel || sagaPage.open) return;
       if (community.panel.open) {
         if (e.key.toLowerCase()==="p" && !e.repeat) community.close();
         return;
@@ -1978,7 +1979,7 @@ function widerSave(game) {
         keysOpen = !keysOpen;
       }
       if (intro) {
-        if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
+        introKey(k);
         return;
       }
       if (shopKey(k) || shop.open || aidKey(k)) return;
@@ -2089,6 +2090,7 @@ function widerSave(game) {
     };
     // Every price, wage and fine in one place, plus fuel, petrol stations, repairs and towing.
 const economy = {
+  share: 20000, // Raivo's last offer for the boat house.
   story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
   courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
   jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
@@ -2760,7 +2762,7 @@ function hudClick(x, y, mouse = true) {
     if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
     return;
   }
-  if (intro) return skipIntro();
+  if (intro) return introClick(px, py);
   if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
@@ -3071,7 +3073,7 @@ function useOrbitView() {
 }
 function lookInputMode() {
   if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open || aid.open ||
-      optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
+      optionsPanel.open || workPanel || community.panel.open || sagaPage.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
 function isMouseLookLocked() {
@@ -10679,6 +10681,296 @@ function showLostBoat(active) {
 // Every story is in the list now.
 for (const job of storyDrives) job.pay = economy.story(job.pay);
 
+// The main plot that ties the story missions together. storyDrives keeps its order and count; this file adds
+// chapters, conversations and phone calls by mission index, so old saves simply continue in the right chapter.
+//
+// Plot: you come for one weekend to sell your grandfather Arno's share of the Lehtma boat house to Raivo.
+// Arno was the radio man of the rescue boat and left the island after one stormy night, sure that he had let his
+// crew down. The missions find out what really happened, and the harbours have to show by spring that they are needed.
+//
+// from: first mission of the chapter. open: said before its offer. close: phone call after its last mission.
+// goal: shown on the screen. story: what the player knows afterwards, for the phone page "Minu lugu".
+const saga = [
+  {
+    from: 0, title: "Üks nädalavahetus", goal: "Aja aega parajaks, kuni Raivo tuleb",
+    open: [
+      "Joonas • Sa oled Arno lapselaps! Samasugused kõrvad.",
+      "Sina • Vanaisa jättis mulle osa Lehtma paadikuurist. Kirjutan paberid alla ja sõidan õhtul tagasi.",
+      "Joonas • Raivole või? Tema ostab siin kokku kõik, mis vee ääres seisab.",
+      "Sina • Ta maksab hästi. Mina pole seda kuuri näinudki.",
+      "Joonas • Ta jõuab alles õhtul. Seni on sinul aega ja minul mure.",
+    ],
+    close: [
+      "Raivo • Ootasin sind kail. Paberid on mul kaasas.",
+      "Sina • Ma jään mõneks päevaks. Tahan teada, miks vanaisa siit ära läks.",
+      "Raivo • Vanad lood ei maksa midagi. Minu pakkumine maksab viisteist tuhat.",
+    ],
+    story: "Tulin Hiiumaale, et müüa vanaisa Arno osa Lehtma paadikuurist. Ostja on Raivo, kes tahab endale kõiki sadamaid. Viimane praam läks ilma minuta.",
+  },
+  {
+    from: 7, title: "Kutsung", goal: "Uuri välja, kes igal õhtul raadios kutsub",
+    open: ["Liis • Kuule, Arno lapselaps! Sa pead seda nägema."],
+    close: [
+      "Rein • Kõik paadid on sees. Sinu hoiatus jõudis kohale.",
+      "Sina • Aga vanaisa oma ei jõudnud?",
+      "Rein • Nii räägitakse. Mina pole seda kunagi uskunud.",
+    ],
+    story: "Merest tuli kiri, mille majakavahi isa kirjutas Arnole. Arno oli päästepaadi raadiomees. Ühel tormiööl jäi ta vait ja lahkus pärast saarelt. Nüüd kostab eetris jälle tema kutsung.",
+  },
+  {
+    from: 13, title: "Torm", goal: "Too vool tagasi ja leia kutsungi allikas",
+    open: [
+      "Rein • Lõunarannik on pime. Raivo helistas juba kõik talud läbi.",
+      "Sina • Mida ta tahab?",
+      "Rein • Ta annab generaatori, kui saab vastu sadamakai paberid. Käina ütles ei.",
+    ],
+    close: [
+      "Majakavaht • Lugesin isa kirja lõpuni. Lambi all tuli tint nähtavale.",
+      "Majakavaht • Seal seisab: Arno, me kuulsime sind terve öö. Sinu sõnade järgi süütasin tule. Sina tõid nad koju.",
+      "Sina • Ta ei saanud seda kunagi teada.",
+      "Majakavaht • Isal polnud aadressi. Seepärast andis ta kirja merele.",
+    ],
+    story: "Arno ei jäänud tol ööl vait. Torm murdis tema masti ja paat ei kuulnud teda, aga Kõpu kuulis. Majakavahi isa süütas tule Arno juhiste järgi ja mehed jõudsid koju. Arno lahkus, teadmata, et ta nad päästis.",
+  },
+  {
+    from: 19, title: "Laternad", goal: "Süüta Arno mälestuseks kogu saare tuled",
+    open: [
+      "Majakavaht • See ongi latern, mida Arno tol ööl juhatas. Ta seisis kuuris nelikümmend aastat.",
+      "Sina • Süütame selle uuesti. Nii, et terve saar näeb.",
+      "Majakavaht • Siis läheb vaja rohkem kui ühte tuld.",
+    ],
+    close: [
+      "Raivo • Ilus tulevärk. Kevadel hääletab sadamaühistu müügi üle.",
+      "Raivo • Kui sadamates tööd ei ole, lähevad need mulle. Sinu osaga või ilma.",
+      "Sina • Siis on meil pool aastat aega seda tööd näidata.",
+    ],
+    story: "Saar süütas tuled Arno mälestuseks. Raivo teatas, et kevadel hääletab ühistu sadamate müügi üle. Ainult päris töö saab näidata, et neid on vaja.",
+  },
+  {
+    from: 28, title: "Kaubaring", goal: "Pane sadamad tööle ja kirjuta kõik üles",
+    open: [
+      "Majakavaht • Kalana mehed küsisid, keda paadi leidmise eest tänada.",
+      "Sina • Pane see logiraamatusse. Kevadel läheb iga sissekannet vaja.",
+      "Majakavaht • Hea mõte. Kirjutame üles kõik, mida sadamad päriselt teevad.",
+    ],
+    close: [
+      "Raivo • Kuulsin, et te peate raamatut. Paberit ma ei karda.",
+      "Raivo • Kakskümmend tuhat. Kirjuta oma osa alla ja sõida koju.",
+      "Sina • Täna mõtlesin esimest korda, et ma juba olengi kodus.",
+    ],
+    story: "Sadamate vahel käib jälle kaup ja iga sõit on logiraamatus kirjas. Raivo tõstis pakkumise kahekümne tuhandeni.",
+  },
+  {
+    from: 36, title: "Sügislaat", goal: "Näita ühistu esimehele, mida saar oskab",
+    open: [
+      "Aadu • Laadale tuleb rahvast üle saare. Ühistu esimees ka.",
+      "Sina • Siis näitame, et siin tehakse asju, mitte ei oodata ostjat.",
+    ],
+    close: [
+      "Uudo • Esimees käis kuuris. Vaatas kaua su vanaisa raadiot.",
+      "Sina • Mis ta ütles?",
+      "Uudo • Et suvel on igaüks tubli. Ta tuleb talvel uuesti.",
+    ],
+    story: "Laadal müüsid talud, töökojad ja lapsed oma tööd. Ühistu esimees nägi seda, aga tahab teada, kas saar peab ka talvel vastu.",
+  },
+  {
+    from: 45, title: "Pikk talv", goal: "Hoia saar talvel töös",
+    open: [
+      "Aadu • Raivo mehed läksid esimese külmaga mandrile.",
+      "Sina • Ja meie jääme.",
+      "Aadu • Meie jääme. Talvel on näha, kellele seda saart tarvis on.",
+    ],
+    close: [
+      "Raivo • Viisin Leidale kindad tagasi. Raha ta ei võtnud.",
+      "Raivo • Ma ei saa sellest saarest aru.",
+      "Sina • Tule kevadel näitusele. Äkki saad.",
+    ],
+    story: "Talvel jäi Raivo furgoon kraavi ja saar tõmbas ta välja, küsimata midagi vastu. Teed on lahti, tuled põlevad ja hääletus on ukse ees.",
+  },
+  {
+    from: 55, title: "Saar, mis jäi koju", goal: "Pane näitus kokku enne hääletust",
+    open: [
+      "Joonas • Kolme nädala pärast on hääletus. Keskväljakul, näituse avamisel.",
+      "Sina • Siis peab seal väljas olema kõik, mis me kirja panime.",
+      "Joonas • Teeme saarele veel ühe ringi.",
+    ],
+    story: "Näitus on valmis ja hääled loetud. Need jäid võrdselt. Puudu on ainult Arno hääl, mis kuulub nüüd mulle.",
+  },
+];
+// Said after the offer: the first line is yours, the second explains why the job matters.
+const sagaTalk = {
+  1: ["Sina • Kas sina tundsid Arnot?", "Vello • Raadiomees Arno? Läks ühel hommikul praamile ega tulnudki tagasi."],
+  2: ["Sina • Ma lähen ju täna ära.", "Volli • Arno oleks enne ära käinud. Kõpus oodati alati tema häält."],
+  3: ["Sina • Raivo kirjutas, et ta jääb hiljaks.", "Sass • Väga hea. Siis saad proovida, kas sinus on natuke hiidlast ka."],
+  4: ["Sina • Kelle auto see tegelikult on?", "Rein • Minu, minu. Raivo mehed pargivad kõik kohad täis, läheb segamini."],
+  5: ["Sina • Selle praamiga pidin mina ka minema.", "Leida • Siis on meil ühine mure. Sõida!"],
+  6: ["Sina • Praam läks eile ära. Ilma minuta.", "Liis • Nägin. Pooled siin on kunagi kogemata jäänud."],
+  7: ["Sina • Kellele see kiri on?", "Liis • Nimi on märg. Näha on ainult A-täht ja poi number."],
+  8: ["Sina • Su isa kirjutas Arnole?", "Majakavaht • Nad olid ühes meeskonnas. Isa hoidis tuld, Arno kuulas raadiot."],
+  9: ["Sina • Kes sellel sagedusel üldse veel räägib?", "Sass • Seda tahangi teada. Igal õhtul samal ajal tuleb sama kutsung."],
+  10: ["Sina • Kas raamatus on ka vanaisa nimi?", "Mari • Kui ta päästeraadio taga istus, siis kindlasti. Vaatame järele."],
+  11: ["Sina • Sina sõitsid selle paadiga. Kus Arno oli?", "Uudo • Kaldal, raadio taga. Ühel tormiööl jäi ta vait. Nii me arvasime."],
+  12: ["Sina • Kas see on samasugune torm nagu toona?", "Majakavaht • Samast suunast. Seekord ei tohi keegi vastuseta jääda."],
+  14: ["Sina • Raivo pakkus sulle ju uut talli.", "Aadu • Pakkus küll. Hobust ta paberis ei maininud."],
+  15: ["Sina • Miks Arno pärast tormi ära läks?", "Leida • Häbi pärast. Ta arvas, et jättis oma mehed üksi."],
+  16: ["Sina • Kas siin sai vanasti raadioga läbi?", "Metsaülem • Arno mast seisis mäe peal. Torm murdis selle samal ööl."],
+  17: ["Sina • Mast kukkus! Ta ei vaikinud, teda lihtsalt ei kuuldud.", "Sass • Siis paneme uue antenni üles ja kuulame, kes seal kutsub."],
+  18: ["Sina • Kas see on Arno kutsung?", "Liis • Keegi jättis tema vana saatja tööle. Leiame selle, enne kui aku tühjaks saab."],
+  20: ["Sina • Kas lapsed teavad, miks me seda teeme?", "Mari • Rääkisin neile Arnost. Igaüks kirjutab laternale ühe nime."],
+  21: ["Sina • Raivo istub nurgas ja loeb külalisi.", "Joonas • Las loeb. Teeme nii, et tal saavad sõrmed otsa."],
+  22: ["Sina • Majakavahi isa kirjutas, et Arno rääkis terve öö.", "Uudo • Meie nägime ainult tuld. Nelikümmend aastat mõtlesin ma temast valesti."],
+  23: ["Sina • Kakskümmend viis, täpselt nagu laternaid?", "Joonas • Iga laternakandja saab ühe. Õiglane värk."],
+  24: ["Sina • Kas pillimehed teavad Arno laulu?", "Leida • Teavad. Ta vilistas seda raadiosse, kui öö oli pikk."],
+  25: ["Sina • Kas Liida teab, et see on õppus?", "Rein • Teab. Ta ütles ainult, et alla ta sulle ei anna."],
+  26: ["Sina • Mis siis, kui kõik korraga ei sütti?", "Majakavaht • Süütame ühekaupa. Nii nad tookord koju tulidki."],
+  27: ["Sina • Jälle üks paat sellel merel?", "Majakavaht • Jälle. Aga seekord on mastid püsti ja meid on rohkem."],
+  29: ["Sina • Kas see läheb ka logiraamatusse?", "Uudo • Läheb. Iga kast on üks põhjus kuuri mitte maha müüa."],
+  30: ["Sina • Raivo tahab Ristnasse hotelli ehitada.", "Liis • Tean. Ta küsis, kas tuult saab õhtuti välja lülitada."],
+  31: ["Sina • Mitu pakki me sel nädalal viisime?", "Rein • Rohkem kui Raivo terve suvega. Pane kirja."],
+  32: ["Sina • Kuidas linnud meid hääletusel aitavad?", "Aadu • Kui laht on hoitud, ei kaeva keegi sinna jahisadamat."],
+  33: ["Sina • Kellel seda poid tarvis on?", "Leida • Sellel, kes udus koju tuleb. Arno oleks sama vastanud."],
+  34: ["Sina • Kas Arno on ka piltidel?", "Leida • Ühel on. Seisab kõige taga ja vaatab merele, mitte kaamerasse."],
+  35: ["Sina • Ring töötab. Nüüd peaks keegi seda nägema.", "Rein • Selleks on laat. Seal näevad kõik kõike."],
+  37: ["Sina • Miks just see pilt?", "Mari • Seda mustrit kandis Arno ema. Pool saart tunneb selle ära."],
+  38: ["Sina • Raivo pakkus laadale tasuta purke.", "Mari • Tema purkidel oli tema nimi peal. Jääme vanade juurde."],
+  39: ["Sina • Kas lapsed tulevad laadale ka?", "Mari • Rattaga ja ise. Selleks peavad sildid paigas olema."],
+  40: ["Sina • Kelle leti kõrval me oleme?", "Joonas • Raivo oma. Temal on läikivad voldikud, meil on kohuke."],
+  41: ["Sina • Kas keegi keeras poldid meelega lahti?", "Sass • Ei, tavaline kruus. Kõiges ei ole Raivo süüdi, kuigi tahaks."],
+  42: ["Sina • Raivo võttis siin eile mõõtu.", "Aadu • Nägin. Luiged vaatasid teda ja keegi ei liikunud paigast."],
+  43: ["Sina • Ametikool tuleb ka laadale?", "Rein • Tuleb. Noored tahavad siin kuure ehitada, mitte maha kiskuda."],
+  44: ["Sina • Kas esimees ütles midagi?", "Joonas • Ostis kolm purki mett ja küsis, kus Arno kuur on."],
+  46: ["Sina • Kui torm kuuri viib, pole enam, mille üle hääletada.", "Uudo • Ta on hullemat näinud. Kahekesi hoiab ust paremini kinni."],
+  47: ["Sina • Sõrus pole teist päeva voolu.", "Rein • Praam ei sõida ja Raivo telefon ei vasta. Jääd sina."],
+  48: ["Sina • Kas sa oled terve talve siin üksi?", "Liis • Keegi peab tuult kirja panema. Arno tegi seda kakskümmend aastat."],
+  49: ["Sina • Kelle furgoon seal kraavis on?", "Metsaülem • Raivo oma. Tuli mõõtma ega küsinud, kas tee kannab."],
+  50: ["Sina • Kas me tõmbame ta välja?", "Leida • Muidugi. Siin ei jäeta kedagi tee äärde, teda ka mitte."],
+  51: ["Sina • Raivo sai sooja supi ja kuivad kindad.", "Aadu • Leida kindad. Need peab ta ise tagasi viima, see on hullem kui trahv."],
+  52: ["Sina • Kas buss käib lumega ka?", "Mari • Käib, kui sina märgid üles paned. Kaks last ootavad Paladel."],
+  53: ["Sina • Kas tuli on siin kunagi kustunud?", "Majakavaht • Üks kord, samal ööl. Kõpus süüdati latern käsitsi ja Arno luges suunda."],
+  54: ["Sina • Varsti on hääletus.", "Metsaülem • Siis olgu tee lahti. Muidu ei jõua keegi kohale."],
+  56: ["Sina • Kas isa kiri tuleb ka näitusele?", "Majakavaht • Tuleb. Ta on küllalt kaua oodanud, et keegi seda loeks."],
+  57: ["Sina • Kas vabrik hääletab meiega?", "Aadu • Kui kuur jääb, siis jah. Lõng tahab samuti üle mere saada."],
+  58: ["Sina • Kui palju kalureid hääletab?", "Uudo • Kõik seitse. Kaheksas hääl oli Arno. See on nüüd sinu."],
+  59: ["Sina • Kas Arno istus siin pingil?", "Rein • Viimasel hommikul. Ootas praami ja vaatas kogu aja tagasi."],
+  60: ["Sina • Kas see on see pilt, kus ta merele vaatab?", "Leida • Jah. Panen selle ukse juurde, siis näeb ta, kes sisse tuleb."],
+  61: ["Sina • Raivo küsis, kas tohib linde vaatama tulla.", "Aadu • Ütlesin, et tohib. Vaikselt."],
+  62: ["Sina • Palju meil hääli on?", "Mari • Umbes pooled. Kõik oleneb sellest, kes kohale tuleb."],
+  63: ["Sina • Mis selles viimases kastis on?", "Rein • Arno raadiopäevik. Su ema saatis selle mandrilt."],
+  64: ["Sina • Kas sa paned ranna päriselt kinni?", "Liis • Üheks õhtuks. Tuul saab ilma minuta ka hakkama."],
+  65: ["Sina • Kas sa oled närvis?", "Joonas • Viimati siis, kui külmikud seisid. Siis ilmusid sina ja kõik läks tööle."],
+  66: ["Sina • Kas see on viimane pilt?", "Mari • Viimane. Pärast seda on sinu kord otsustada."],
+};
+// Said on the way: { mission: { step: lines } }.
+const sagaRide = {
+  0: { 1: ["Joonas • See auto on vana, aga aus. Umbes nagu Vello."] },
+  2: { 0: ["Volli • Enne sadat sõitu ei usu ma ühtegi autot. Ega juhti."] },
+  5: { 1: ["Leida • Kui praam läheb, kas siis lähed sina ka?", "Sina • Selline oli plaan."] },
+  6: { 2: ["Liis • Arno parandas mu esimese laua. Raadiolaki ja võrguniidiga."] },
+  10: { 1: ["Mari • Raivo tahtis teada, kui palju lapsi siin kümne aasta pärast on.", "Sina • Mis sa vastasid?", "Mari • Et see ei ole tema otsustada."] },
+  13: { 2: ["Rein • Kõik majad vasakul on pimedad. Sõida, aga ära generaatorit kraavi vii."] },
+  17: { 3: ["Sass • Kui antenn püsti saab, kuuleme kutsungit puhtalt. Hoia seda nagu muna!"] },
+  26: { 1: ["Majakavaht • Tahkuna põleb! Näen seda siit rõdult."], 3: ["Leida • Sõru põleb! Rahvas laulab kai peal."] },
+  35: { 2: ["Rein • Kui sa ükskord ära lähed, siis kes need kastid viib?", "Sina • Ma pole veel otsustanud, et lähen."] },
+  47: { 2: ["Rein • Sõru mehed panid sulle supi tulele. Sõida rahulikult."] },
+  63: { 2: ["Rein • Päeviku viimasel lehel seisab: kuulan veel ühe öö. Vahest keegi vastab."] },
+};
+const sagaVote = [
+  "Mari • Hääled on loetud ja jäid võrdselt. Puudu on ainult Arno oma.",
+  "Raivo • Minu paber on siin. Kakskümmend tuhat, ja kuur jääb püsti, luban.",
+  "Uudo • See on nüüd sinu hääl. Keegi ei pahanda, kumba pidi sa otsustad.",
+  "Sina • Ma tulin siia üheks nädalavahetuseks.",
+];
+const sagaEnds = [
+  ["Jäta kuur saarele", [
+    "Sina • Arno hääletab müügi vastu. Mina ka. Kuur jääb saarele.",
+    "Uudo • Ta oleks sama öelnud. Raadio on soe. Proovi!",
+    "Sina • Lehtma kuulab. Kas keegi on eetris?",
+    "Raivo • Siin Raivo. Seisan Tahkunas auto kõrval. Kas see tee kannab?",
+  ]],
+  ["Müü oma osa Raivole", [
+    "Sina • Ma kirjutan alla. Aga raadio jääb Uudole.",
+    "Raivo • Kokku lepitud. Kuur jääb püsti, annan sõna.",
+    "Uudo • Raha saab otsa. Tule ikka tagasi, tuli põleb sulle ka.",
+  ]],
+];
+
+const chapterOf = (story) => saga.findLastIndex((one) => story >= one.from);
+const roman = (i) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i];
+const voteOpen = () => s.story >= storyDrives.length && !s.ending;
+function sagaLines(plan) {
+  // The whole conversation at the start of a story mission.
+  const i = storyDrives.indexOf(plan);
+  return [...(saga.find((one) => one.from === i)?.open || []), plan.offer, ...(sagaTalk[i] || [])];
+}
+// Lines said during play wait here until nobody else is talking.
+let sagaQueue = [], sagaWait = 0;
+function sagaSay(lines, wait) {
+  sagaQueue = lines.slice();
+  sagaWait = clock + wait;
+}
+function sagaStep(done) {
+  // Called by nextStep: `done` right after a story mission, otherwise at the start of a step.
+  if (!done) return sagaSay((drive.kind === "story" && sagaRide[s.story]?.[drive.step]) || [], 5);
+  const next = saga.findIndex((one) => one.from === s.story);
+  if (next > 0) sagaSay(saga[next - 1].close, 7);
+}
+function updateSaga() {
+  if (intro) return;
+  if (voteOpen() && !drive && !race && !craft && !stars && !s.jail && s.foot && !s.car && dist(...squareStop) < 14) return openVote();
+  if (!sagaQueue.length || clock < sagaWait || clock < until || voiceNow) return;
+  const line = sagaQueue.shift();
+  say(line);
+  until = clock + Math.max(3, line.length * 0.075);
+}
+function openVote() {
+  openMission(clearSpot(...squareStop, 4), { title: "Lõpp", offer: sagaVote[0] }, sagaVote);
+  intro.vote = true;
+}
+function endSaga(n) {
+  // The player's answer. Both endings are saved and the island stays open.
+  s.ending = n;
+  if (n === 2) s.money += economy.share;
+  save();
+  intro.vote = false;
+  intro.lines = sagaEnds[n - 1][1];
+  intro.line = -1;
+  nextLine();
+}
+
+// ---- The page behind the note at the top of the phone ----
+const sagaPage = document.createElement("dialog");
+sagaPage.id = "hiiu-saga";
+sagaPage.setAttribute("aria-label", "Minu lugu");
+sagaPage.innerHTML = `<style>
+  #hiiu-saga{width:min(620px,94vw);max-height:88vh;padding:28px 34px;border:0;border-radius:14px;background:#10222c;color:#fff9ed;font:17px/1.5 system-ui;overflow-y:auto}
+  #hiiu-saga::backdrop{background:#03101999}
+  #hiiu-saga h2{margin:0 0 6px;font-size:30px}
+  #hiiu-saga h3{margin:22px 0 4px;font-size:19px;color:#f2c14e}
+  #hiiu-saga p{margin:0}
+  #hiiu-saga button{float:right;font:600 15px system-ui;padding:8px 14px;border:0;border-radius:8px;background:#fff9ed;color:#10222c;cursor:pointer}
+</style><button>Sulge · Esc</button><h2>Minu lugu</h2><div></div>`;
+document.body.append(sagaPage);
+sagaPage.querySelector("button").onclick = () => sagaPage.close();
+function openSaga() {
+  const now = chapterOf(s.story), over = s.story >= storyDrives.length;
+  const rows = saga.slice(0, now + 1).flatMap((one, i) => {
+    const done = i < now || over;
+    const head = document.createElement("h3"), text = document.createElement("p");
+    head.textContent = roman(i) + "  ·  " + one.title;
+    text.textContent = done ? one.story : "Praegu: " + one.goal + ".";
+    return [head, text];
+  });
+  if (over) {
+    const text = document.createElement("p");
+    text.style.marginTop = "16px";
+    text.textContent = s.ending ? ["Hääletasin müügi vastu. Paadikuur jäi saarele ja mina ka.", "Müüsin oma osa Raivole. Kuur seisab ja raadio jäi Uudole."][s.ending - 1] : "Praegu: mine jalgsi Keskväljakule ja anna oma hääl.";
+    rows.push(text);
+  }
+  sagaPage.querySelector("div").replaceChildren(...rows);
+  keys = {};
+  sagaPage.showModal();
+}
+
 // Story props are decorative. Keep their meshes outside the collision and pickup lists.
 const updateStoryProps = (() => {
   const cache = new Map();
@@ -12251,7 +12543,10 @@ function nextStep() {
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
     s.money += drive.pay;
-    if (drive.kind === "story") s.story++;
+    if (drive.kind === "story") {
+      s.story++;
+      sagaStep(true);
+    }
     else { s.jobs++; community.job(drive.title); }
     banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €", until: clock + 5 };
     drive = null;
@@ -12260,6 +12555,7 @@ function nextStep() {
     save();
     return;
   }
+  sagaStep();
   const step = drive.steps[drive.step];
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
   drive.left = stepTime(step, before);
@@ -12486,6 +12782,7 @@ function setWaypoint(x, z) {
 }
 function phoneKey(k) {
   if (!phone) return false;
+  if (k === "9") { phone = false; openSaga(); return true; }
   if (k === "0") { phone=false; community.open(); return true; }
   if (k === "m") phone = false;
   if (k === "1") {
@@ -12494,6 +12791,9 @@ function phoneKey(k) {
     else if (spot) {
       setWaypoint(...spot);
       say("Kaardil !  •  " + storyDrives[s.story].title);
+    } else if (voteOpen()) {
+      setWaypoint(...squareStop);
+      say("Kaardil !  •  Hääletus Keskväljakul");
     }
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
@@ -12531,7 +12831,7 @@ function driveSave(g) {
     jail: count(Math.floor(g.jail), 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
-    story: savedStory(g.story),
+    story: savedStory(g.story), ending: count(g.ending, 0, 2),
     jobs: count(g.jobs, 0, 1e6),
     car: false,
     foot: false,
@@ -13516,6 +13816,7 @@ const giverLooks = {
   Metsaülem: { coat: 0x476841, cap: 0x46532f, beard: 0x6e4a2c, legs: 0x433d2e },
   Aadu: { coat: 0x9c5e33, cap: 0x6b5b40, beard: 0x9c9385, hair: 0x9c9385, legs: 0x35507a },
   Majakavaht: { coat: 0xe0a12d, cap: 0x20303c, beard: 0xb7b0a4, hair: 0xb7b0a4, legs: 0x20303c },
+  Raivo: { coat: 0x2a3038, hair: 0x2b2420, slim: true, legs: 0x20242b, glasses: true },
   Uudo: { ...beggars.find((b) => b.name === "Uudo").look, bottle: false },
 };
 function placeGiver() {
@@ -13544,16 +13845,15 @@ function showGiver(name, spot) {
   [giverMan.x, giverMan.z] = spot;
   giverMan.g.position.set(spot[0], ground(...spot), spot[1]);
 }
-function openMission(spot, plan) {
-  // Stand face to face, then cut between three cameras while the giver talks.
+function openMission(spot, plan, lines = sagaLines(plan)) {
+  // Stand face to face, then cut between cameras while the two talk. A new chapter starts with its title.
   s.car && leaveCar();
-  const [name, line] = plan.offer.split(" • ");
+  const name = plan.offer.split(" • ")[0];
   // A retry can start before placeGiver has run since the last mission.
   showGiver(name, spot);
   giverMan.g.visible = true;
   giverMan.push = null;
   giverMan.g.rotation.x = 0;
-  const parts = line.match(/[^.!?…]+[.!?…]+/g) || [line];
   let angle = Math.atan2(s.x - spot[0], s.y - spot[1]);
   for (const turn of [0, 0.6, -0.6, 1.3, -1.3, 2.2, 3.1]) {
     const x = spot[0] + sin(angle + turn) * 1.7, z = spot[1] + cos(angle + turn) * 1.7;
@@ -13571,13 +13871,40 @@ function openMission(spot, plan) {
   phone = false;
   armed = null;
   yaw = camYaw = Math.atan2(spot[0] - s.x, s.y - spot[1]);
-  intro = { at: 0, spot, angle, name, parts, title: plan.title, pay: plan.pay, long: 3.2 + parts.length * 1.7 };
+  const chapter = saga.findIndex((one) => storyDrives[one.from] === plan);
+  intro = { at: 0, spot, angle, name, lines, line: -1, since: 0, card: chapter < 0 ? 0 : 3.4, chapter, title: plan.title, pay: plan.pay };
   until = 0;
-  speak(plan.offer, false, giverMan);
+  hushVoice();
+  sagaQueue = [];
+  if (!intro.card) nextLine();
+}
+function nextLine() {
+  // The next line of the conversation, then the title of the mission.
+  intro.card = 0;
+  intro.line++;
+  intro.since = 0;
+  const text = intro.lines[intro.line];
+  if (!text) return hushVoice();
+  const name = text.split(" • ")[0];
+  if (giverLooks[name]) showGiver(name, intro.spot);
+  intro.speaker = name;
+  speak(text, false, name === "Sina" ? null : giverMan);
+}
+function introChoice(n) {
+  if (intro?.vote && intro.line >= intro.lines.length - 1 && sagaEnds[n - 1]) endSaga(n);
 }
 function skipIntro() {
   if (!intro || intro.at < 0.5) return !!intro;
+  if (intro.vote) {
+    // The decision itself cannot be skipped.
+    if (intro.line < intro.lines.length - 1) {
+      intro.line = intro.lines.length - 2;
+      nextLine();
+    }
+    return true;
+  }
   intro = null;
+  hushVoice();
   cameraHeight = null;
   banner = null;
   say(drive?.steps[drive.step].text || "");
@@ -13586,7 +13913,8 @@ function skipIntro() {
 function introCamera(dt) {
   if (!intro) return;
   intro.at += dt;
-  const { at, spot, angle, long } = intro, base = ground(...spot), slow = at * 0.05;
+  intro.since += dt;
+  const { at, spot, angle, since, line, lines } = intro, text = lines[line], base = ground(...spot), slow = since * 0.05;
   const from = (turn, far, high, x, z, look) => {
     let r = far;
     while (r > 1.2 && blocked(x + sin(turn) * r, z + cos(turn) * r)) r -= 0.3;
@@ -13594,37 +13922,81 @@ function introCamera(dt) {
     camera.position.set(u, Math.max(base + high, ground(u, v) + 0.4), v);
     camera.lookAt(x, base + look, z);
   };
-  const mid = [(spot[0] + s.x) / 2, (spot[1] + s.y) / 2], cutAt = (long - 1.6) / 2;
-  if (at < cutAt) from(angle + 0.5 - slow, 2.1, 1.65, ...spot, 1.55); // Over the shoulder.
-  else if (at < cutAt * 2) from(angle + pi / 2 + slow, 3.6, 1.5, ...mid, 1.25); // Both from the side.
-  else from(angle + 0.9 + slow * 2, 6.5 + (at - cutAt * 2), 2.6, ...mid, 1.3); // Pull back for the title.
+  const mid = [(spot[0] + s.x) / 2, (spot[1] + s.y) / 2], mine = intro.speaker === "Sina";
+  if (intro.card || !text) from(angle + 0.9 + slow * 2, 6.5 + since * 0.6, 2.6, ...mid, 1.3); // Pull back for the title.
+  else if (line % 4 === 3) from(angle + pi / 2 + slow, 3.6, 1.5, ...mid, 1.25); // Both from the side.
+  else if (mine) from(angle + pi - 0.5 + slow, 2.1, 1.65, s.x, s.y, 1.55); // Over the other's shoulder.
+  else from(angle + 0.5 - slow, 2.1, 1.65, ...spot, 1.55); // Over your shoulder.
   if (giverMan) {
     giverMan.g.rotation.y = angle;
     feel(giverMan, "glad");
     giverMan.arms[1].arm.rotation.z = 0;
-    giverMan.arms[1].arm.rotation.x = -0.5 - Math.max(0, sin(at * 3.2)) * 0.5;
-    giverMan.arms[1].fore.rotation.x = -0.8;
-    giverMan.head.rotation.x = sin(at * 6) * 0.05;
+    giverMan.arms[1].arm.rotation.x = mine ? -0.1 : -0.5 - Math.max(0, sin(at * 3.2)) * 0.5;
+    giverMan.arms[1].fore.rotation.x = mine ? -0.2 : -0.8;
+    giverMan.head.rotation.x = mine ? 0 : sin(at * 6) * 0.05;
   }
-  if (at > long) skipIntro();
+  if (intro.card) {
+    if (since > intro.card) nextLine();
+  } else if (text) {
+    // Stay on the line until it has been said, or read when voices are off.
+    if (since > 1 + text.length * 0.06 && !voiceNow && !(intro.vote && line === lines.length - 1)) nextLine();
+  } else if (since > 2.4) skipIntro();
 }
 function drawIntro(W, H) {
-  const { at, parts, name, title, pay, long } = intro, bar = H * 0.115 * Math.min(1, at * 3);
+  const { at, lines, line, since, title, pay, card, chapter, vote } = intro, bar = H * 0.115 * Math.min(1, at * 3);
   ctx.fillStyle = "#050708";
+  if (card) {
+    ctx.globalAlpha = Math.min(1, (card - since) * 1.6);
+    ctx.fillRect(0, 0, W, H);
+    shade(roman(chapter) + " PEATÜKK", W / 2, H / 2 - 34, 22, ui.gold, "center");
+    shade(saga[chapter].title, W / 2, H / 2 + 26, Math.min(64, W / 11), ui.cream, "center", 900);
+    ctx.globalAlpha = 1;
+    return;
+  }
   ctx.fillRect(0, 0, W, bar);
   ctx.fillRect(0, H - bar, W, bar);
-  const talk = long - 1.6;
-  if (at < talk) {
-    const line = parts[Math.min(parts.length - 1, Math.floor((at / talk) * parts.length))].trim();
-    shade(name, W / 2, H - bar - 58, 18, ui.gold, "center");
-    shade(line, W / 2, H - bar - 26, 27, ui.cream, "center", 700);
+  const text = lines[line];
+  if (text) {
+    const [name, words] = text.split(" • ");
+    // Two rows at most, broken between words.
+    ctx.font = "700 27px " + uiFont;
+    const rows = [""];
+    for (const word of words.split(" ")) {
+      if (rows.at(-1) && ctx.measureText(rows.at(-1) + " " + word).width > W * 0.78) rows.push("");
+      rows[rows.length - 1] += (rows.at(-1) && " ") + word;
+    }
+    shade(name, W / 2, H - bar - 26 - rows.length * 34, 18, ui.gold, "center");
+    rows.forEach((row, i) => shade(row, W / 2, H - bar - 26 - (rows.length - 1 - i) * 34, 27, ui.cream, "center", 700));
+    if (vote && line === lines.length - 1) sagaEnds.forEach(([name], i) => {
+      const [x, y, w, h] = voteButton(i, W, H);
+      box(x, y, w, h, "rgba(8,18,24,.86)", 12);
+      keycap(String(i + 1), x + 16, y + 34);
+      txt(name + (i ? "  ·  +" + economy.share + " €" : ""), x + 54, y + 35, 20, "#fff9ed", "left", 700);
+    });
   } else {
-    ctx.globalAlpha = Math.min(1, (at - talk) * 3);
+    ctx.globalAlpha = Math.min(1, since * 3);
     shade(title.toUpperCase(), W - 60, H - bar - 66, 58, ui.cream, "right", 900);
-    shade("Tasu " + pay + " €", W - 60, H - bar - 28, 24, ui.gold, "right");
+    shade(pay ? "Tasu " + pay + " €" : "Aitäh, et tulid. Saar jääb sulle lahti.", W - 60, H - bar - 28, 24, ui.gold, "right");
     ctx.globalAlpha = 1;
   }
-  shade("Tühik   Jäta vahele", W - 40, bar / 2 + 6, 16, ui.soft, "right");
+  shade(vote ? "E   Edasi" : "E   Edasi     Tühik   Jäta vahele", W - 40, bar / 2 + 6, 16, ui.soft, "right");
+}
+const voteButton = (i, W, H) => [W / 2 - 230, H * 0.42 + i * 68, 460, 54];
+function introClick(x, y) {
+  if (intro.vote && intro.line === intro.lines.length - 1) {
+    const at = sagaEnds.findIndex((_, i) => {
+      const [u, v, w, h] = voteButton(i, hudWidth, hudHeight);
+      return x > u && x < u + w && y > v && y < v + h;
+    });
+    introChoice(at + 1);
+  } else if (intro.at > 0.5) introKey("e");
+  return true;
+}
+function introKey(k) {
+  if (k === "1" || k === "2") introChoice(+k);
+  else if (k === "e") {
+    if (intro.at > 0.5 && !(intro.vote && intro.line === intro.lines.length - 1)) intro.card || intro.lines[intro.line] ? nextLine() : skipIntro();
+  } else if ([" ", "enter", "escape"].includes(k)) skipIntro();
 }
 function updateAction(dt) {
   for (const p of people) {
@@ -13641,6 +14013,7 @@ function updateAction(dt) {
   updateGadgets(dt);
   updateSights(dt);
   placeGiver();
+  updateSaga();
 }
 
 // The phone: a model in the player's hand and its screen in the corner.
@@ -13710,7 +14083,7 @@ function phoneApps() {
     : [["v", "Teeabi", "spanner", "#e08a2c"], ["j", "Töökoda", "cog", "#5a6b75"]];
   if (drive) return [["1", "Loobu tööst", "cross", "#c9393f"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb];
   return [
-    ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "star", next ? "#d9a024" : "#4b5a5e"],
+    ["1", next ? "Lugu " + (s.story + 1) : voteOpen() ? "Hääletus" : "Lood tehtud", "star", next || voteOpen() ? "#d9a024" : "#4b5a5e"],
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
     ["8", "Joonas · Aku", "bolt", "#3c9869"],
@@ -13765,6 +14138,8 @@ function drawPhone(W, H) {
   ctx.clip();
   txt(note[1], x + 28, y + 177, 13, "rgba(255,255,255,.9)", "left", 500);
   ctx.restore();
+  box(x + w - 34, y + 135, 20, 19, "#fff9ed", 6);
+  txt("9", x + w - 24, y + 149.5, 13, ui.solid, "center", 900);
   phoneApps().forEach(([key, name, icon, tone], i) => {
     const [u, v, size] = appSpot(i);
     box(u, v, size, size, tone, 17);
@@ -13792,6 +14167,7 @@ function phoneClick(px, py) {
     phone = false;
     return true;
   }
+  if (py > y + 134 && py < y + 188) return phoneKey("9");
   const at = phoneApps().findIndex((_, i) => {
     const [u, v, size] = appSpot(i);
     return px > u - 8 && px < u + size + 8 && py > v - 8 && py < v + size + 22;
@@ -14825,7 +15201,8 @@ function taskLines() {
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
   if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   E   Paranda mootor"];
   if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
-  if (!classicMode && giverSpot()) return ["Järgmine lugu",storyDrives[s.story].title,"P → 1   Märgi algus kaardile"];
+  if (!classicMode && giverSpot()) return [roman(chapterOf(s.story)) + " peatükk  •  " + saga[chapterOf(s.story)].title, saga[chapterOf(s.story)].goal, "P → 1   Järgmine: " + storyDrives[s.story].title];
+  if (!classicMode && voteOpen()) return ["Viimane otsus", "Mine jalgsi Keskväljakule ja anna oma hääl", "P → 1   Märgi kaardile"];
   return null;
 }
 function clockText(t) {

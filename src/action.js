@@ -669,6 +669,7 @@ const giverLooks = {
   Metsaülem: { coat: 0x476841, cap: 0x46532f, beard: 0x6e4a2c, legs: 0x433d2e },
   Aadu: { coat: 0x9c5e33, cap: 0x6b5b40, beard: 0x9c9385, hair: 0x9c9385, legs: 0x35507a },
   Majakavaht: { coat: 0xe0a12d, cap: 0x20303c, beard: 0xb7b0a4, hair: 0xb7b0a4, legs: 0x20303c },
+  Raivo: { coat: 0x2a3038, hair: 0x2b2420, slim: true, legs: 0x20242b, glasses: true },
   Uudo: { ...beggars.find((b) => b.name === "Uudo").look, bottle: false },
 };
 function placeGiver() {
@@ -697,16 +698,15 @@ function showGiver(name, spot) {
   [giverMan.x, giverMan.z] = spot;
   giverMan.g.position.set(spot[0], ground(...spot), spot[1]);
 }
-function openMission(spot, plan) {
-  // Stand face to face, then cut between three cameras while the giver talks.
+function openMission(spot, plan, lines = sagaLines(plan)) {
+  // Stand face to face, then cut between cameras while the two talk. A new chapter starts with its title.
   s.car && leaveCar();
-  const [name, line] = plan.offer.split(" • ");
+  const name = plan.offer.split(" • ")[0];
   // A retry can start before placeGiver has run since the last mission.
   showGiver(name, spot);
   giverMan.g.visible = true;
   giverMan.push = null;
   giverMan.g.rotation.x = 0;
-  const parts = line.match(/[^.!?…]+[.!?…]+/g) || [line];
   let angle = Math.atan2(s.x - spot[0], s.y - spot[1]);
   for (const turn of [0, 0.6, -0.6, 1.3, -1.3, 2.2, 3.1]) {
     const x = spot[0] + sin(angle + turn) * 1.7, z = spot[1] + cos(angle + turn) * 1.7;
@@ -724,13 +724,40 @@ function openMission(spot, plan) {
   phone = false;
   armed = null;
   yaw = camYaw = Math.atan2(spot[0] - s.x, s.y - spot[1]);
-  intro = { at: 0, spot, angle, name, parts, title: plan.title, pay: plan.pay, long: 3.2 + parts.length * 1.7 };
+  const chapter = saga.findIndex((one) => storyDrives[one.from] === plan);
+  intro = { at: 0, spot, angle, name, lines, line: -1, since: 0, card: chapter < 0 ? 0 : 3.4, chapter, title: plan.title, pay: plan.pay };
   until = 0;
-  speak(plan.offer, false, giverMan);
+  hushVoice();
+  sagaQueue = [];
+  if (!intro.card) nextLine();
+}
+function nextLine() {
+  // The next line of the conversation, then the title of the mission.
+  intro.card = 0;
+  intro.line++;
+  intro.since = 0;
+  const text = intro.lines[intro.line];
+  if (!text) return hushVoice();
+  const name = text.split(" • ")[0];
+  if (giverLooks[name]) showGiver(name, intro.spot);
+  intro.speaker = name;
+  speak(text, false, name === "Sina" ? null : giverMan);
+}
+function introChoice(n) {
+  if (intro?.vote && intro.line >= intro.lines.length - 1 && sagaEnds[n - 1]) endSaga(n);
 }
 function skipIntro() {
   if (!intro || intro.at < 0.5) return !!intro;
+  if (intro.vote) {
+    // The decision itself cannot be skipped.
+    if (intro.line < intro.lines.length - 1) {
+      intro.line = intro.lines.length - 2;
+      nextLine();
+    }
+    return true;
+  }
   intro = null;
+  hushVoice();
   cameraHeight = null;
   banner = null;
   say(drive?.steps[drive.step].text || "");
@@ -739,7 +766,8 @@ function skipIntro() {
 function introCamera(dt) {
   if (!intro) return;
   intro.at += dt;
-  const { at, spot, angle, long } = intro, base = ground(...spot), slow = at * 0.05;
+  intro.since += dt;
+  const { at, spot, angle, since, line, lines } = intro, text = lines[line], base = ground(...spot), slow = since * 0.05;
   const from = (turn, far, high, x, z, look) => {
     let r = far;
     while (r > 1.2 && blocked(x + sin(turn) * r, z + cos(turn) * r)) r -= 0.3;
@@ -747,37 +775,81 @@ function introCamera(dt) {
     camera.position.set(u, Math.max(base + high, ground(u, v) + 0.4), v);
     camera.lookAt(x, base + look, z);
   };
-  const mid = [(spot[0] + s.x) / 2, (spot[1] + s.y) / 2], cutAt = (long - 1.6) / 2;
-  if (at < cutAt) from(angle + 0.5 - slow, 2.1, 1.65, ...spot, 1.55); // Over the shoulder.
-  else if (at < cutAt * 2) from(angle + pi / 2 + slow, 3.6, 1.5, ...mid, 1.25); // Both from the side.
-  else from(angle + 0.9 + slow * 2, 6.5 + (at - cutAt * 2), 2.6, ...mid, 1.3); // Pull back for the title.
+  const mid = [(spot[0] + s.x) / 2, (spot[1] + s.y) / 2], mine = intro.speaker === "Sina";
+  if (intro.card || !text) from(angle + 0.9 + slow * 2, 6.5 + since * 0.6, 2.6, ...mid, 1.3); // Pull back for the title.
+  else if (line % 4 === 3) from(angle + pi / 2 + slow, 3.6, 1.5, ...mid, 1.25); // Both from the side.
+  else if (mine) from(angle + pi - 0.5 + slow, 2.1, 1.65, s.x, s.y, 1.55); // Over the other's shoulder.
+  else from(angle + 0.5 - slow, 2.1, 1.65, ...spot, 1.55); // Over your shoulder.
   if (giverMan) {
     giverMan.g.rotation.y = angle;
     feel(giverMan, "glad");
     giverMan.arms[1].arm.rotation.z = 0;
-    giverMan.arms[1].arm.rotation.x = -0.5 - Math.max(0, sin(at * 3.2)) * 0.5;
-    giverMan.arms[1].fore.rotation.x = -0.8;
-    giverMan.head.rotation.x = sin(at * 6) * 0.05;
+    giverMan.arms[1].arm.rotation.x = mine ? -0.1 : -0.5 - Math.max(0, sin(at * 3.2)) * 0.5;
+    giverMan.arms[1].fore.rotation.x = mine ? -0.2 : -0.8;
+    giverMan.head.rotation.x = mine ? 0 : sin(at * 6) * 0.05;
   }
-  if (at > long) skipIntro();
+  if (intro.card) {
+    if (since > intro.card) nextLine();
+  } else if (text) {
+    // Stay on the line until it has been said, or read when voices are off.
+    if (since > 1 + text.length * 0.06 && !voiceNow && !(intro.vote && line === lines.length - 1)) nextLine();
+  } else if (since > 2.4) skipIntro();
 }
 function drawIntro(W, H) {
-  const { at, parts, name, title, pay, long } = intro, bar = H * 0.115 * Math.min(1, at * 3);
+  const { at, lines, line, since, title, pay, card, chapter, vote } = intro, bar = H * 0.115 * Math.min(1, at * 3);
   ctx.fillStyle = "#050708";
+  if (card) {
+    ctx.globalAlpha = Math.min(1, (card - since) * 1.6);
+    ctx.fillRect(0, 0, W, H);
+    shade(roman(chapter) + " PEATÜKK", W / 2, H / 2 - 34, 22, ui.gold, "center");
+    shade(saga[chapter].title, W / 2, H / 2 + 26, Math.min(64, W / 11), ui.cream, "center", 900);
+    ctx.globalAlpha = 1;
+    return;
+  }
   ctx.fillRect(0, 0, W, bar);
   ctx.fillRect(0, H - bar, W, bar);
-  const talk = long - 1.6;
-  if (at < talk) {
-    const line = parts[Math.min(parts.length - 1, Math.floor((at / talk) * parts.length))].trim();
-    shade(name, W / 2, H - bar - 58, 18, ui.gold, "center");
-    shade(line, W / 2, H - bar - 26, 27, ui.cream, "center", 700);
+  const text = lines[line];
+  if (text) {
+    const [name, words] = text.split(" • ");
+    // Two rows at most, broken between words.
+    ctx.font = "700 27px " + uiFont;
+    const rows = [""];
+    for (const word of words.split(" ")) {
+      if (rows.at(-1) && ctx.measureText(rows.at(-1) + " " + word).width > W * 0.78) rows.push("");
+      rows[rows.length - 1] += (rows.at(-1) && " ") + word;
+    }
+    shade(name, W / 2, H - bar - 26 - rows.length * 34, 18, ui.gold, "center");
+    rows.forEach((row, i) => shade(row, W / 2, H - bar - 26 - (rows.length - 1 - i) * 34, 27, ui.cream, "center", 700));
+    if (vote && line === lines.length - 1) sagaEnds.forEach(([name], i) => {
+      const [x, y, w, h] = voteButton(i, W, H);
+      box(x, y, w, h, "rgba(8,18,24,.86)", 12);
+      keycap(String(i + 1), x + 16, y + 34);
+      txt(name + (i ? "  ·  +" + economy.share + " €" : ""), x + 54, y + 35, 20, "#fff9ed", "left", 700);
+    });
   } else {
-    ctx.globalAlpha = Math.min(1, (at - talk) * 3);
+    ctx.globalAlpha = Math.min(1, since * 3);
     shade(title.toUpperCase(), W - 60, H - bar - 66, 58, ui.cream, "right", 900);
-    shade("Tasu " + pay + " €", W - 60, H - bar - 28, 24, ui.gold, "right");
+    shade(pay ? "Tasu " + pay + " €" : "Aitäh, et tulid. Saar jääb sulle lahti.", W - 60, H - bar - 28, 24, ui.gold, "right");
     ctx.globalAlpha = 1;
   }
-  shade("Tühik   Jäta vahele", W - 40, bar / 2 + 6, 16, ui.soft, "right");
+  shade(vote ? "E   Edasi" : "E   Edasi     Tühik   Jäta vahele", W - 40, bar / 2 + 6, 16, ui.soft, "right");
+}
+const voteButton = (i, W, H) => [W / 2 - 230, H * 0.42 + i * 68, 460, 54];
+function introClick(x, y) {
+  if (intro.vote && intro.line === intro.lines.length - 1) {
+    const at = sagaEnds.findIndex((_, i) => {
+      const [u, v, w, h] = voteButton(i, hudWidth, hudHeight);
+      return x > u && x < u + w && y > v && y < v + h;
+    });
+    introChoice(at + 1);
+  } else if (intro.at > 0.5) introKey("e");
+  return true;
+}
+function introKey(k) {
+  if (k === "1" || k === "2") introChoice(+k);
+  else if (k === "e") {
+    if (intro.at > 0.5 && !(intro.vote && intro.line === intro.lines.length - 1)) intro.card || intro.lines[intro.line] ? nextLine() : skipIntro();
+  } else if ([" ", "enter", "escape"].includes(k)) skipIntro();
 }
 function updateAction(dt) {
   for (const p of people) {
@@ -794,4 +866,5 @@ function updateAction(dt) {
   updateGadgets(dt);
   updateSights(dt);
   placeGiver();
+  updateSaga();
 }

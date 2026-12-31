@@ -34,7 +34,7 @@ function useOrbitView() {
 }
 function lookInputMode() {
   if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open || aid.open ||
-      optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
+      optionsPanel.open || workPanel || community.panel.open || sagaPage.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
 function isMouseLookLocked() {
