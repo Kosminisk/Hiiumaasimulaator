@@ -13,6 +13,7 @@
 //   prop    3D marker from cargo.js. dog and fish enable Pitsu and the rod
 //   charge  count bicycle travel. full requires a charged battery to finish work
 //   time    seconds for this step; running out fails the mission
+//   letter  a single hidden message bottle, examined by hand
 //   bottles collect this many bottles around `to`
 //   stars   start the step with this many police stars
 //   lose    true: shake off the police
@@ -97,7 +98,7 @@ const sideDrives = {
       steps: [
         { text: "Võta Pitsu Selveri eest kaasa", to: 0, dog: true, foot: true, work: 1, say: "Joonas • Pitsu tahab iga kord kooli juurest läbi minna." },
         { text: "Jaluta Pitsuga kooli juurde", to: 1, dog: true, foot: true, say: "Mari • Pitsu, kuhu sa selle palli peitsid?" },
-        { text: "Otsi Pitsuga Keskväljakult palli", to: squareStop, dog: true, foot: true, prop: "ball", work: 2 },
+        { text: "Otsi Pitsuga Keskväljakult palli", to: squareStop, dog: true, foot: true, hide: true, prop: "ball", work: 2 },
         { text: "Vii Pitsu Joonase juurde tagasi", to: 0, dog: true, foot: true, work: 1, say: "Joonas • Pall käes ja käpad puhtad. Kuidas sul see õnnestus?" },
       ],
     }),
@@ -109,7 +110,7 @@ const sideDrives = {
       steps: [
         { text: "Kontrolli Selveri kassaterminali", to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Kassad töötavad, aga ühendus kaob ära. Uuri tugijaama!" },
         { text: "Mõõda signaali Tubalas", to: worldAt(720,338), prop: "radio", work: 3, say: "Sass • Viga on kaablis. Mul on töökojas uus olemas." },
-        { text: "Võta Sassilt võrgukaabel", to: 2, prop: "box", work: 2 },
+        { text: "Võta Sassilt võrgukaabel", to: 2, hide: true, prop: "box", work: 2 },
         { text: "Ühenda Keskväljaku võrgusõlm", to: squareStop, prop: "terminal", work: 3 },
         { text: "Tee Selveris proovimakse", payment: true, to: [shop.x, shop.z], shop: true, foot: true, prop: "terminal", work: 2, say: "Joonas • Piiks! Esimene kohuke läks läbi." },
       ],

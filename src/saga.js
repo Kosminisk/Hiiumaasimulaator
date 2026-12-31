@@ -265,9 +265,10 @@ sagaPage.innerHTML = `<style>
   #hiiu-saga h3{margin:22px 0 4px;font-size:19px;color:#f2c14e}
   #hiiu-saga p{margin:0}
   #hiiu-saga button{float:right;font:600 15px system-ui;padding:8px 14px;border:0;border-radius:8px;background:#fff9ed;color:#10222c;cursor:pointer}
-</style><button>Sulge · Esc</button><h2>Minu lugu</h2><div></div>`;
+</style><button>Sulge · Esc</button><h2>Minu lugu</h2><div></div><p style="margin-top:22px"><button>Varukoopia</button></p>`;
 document.body.append(sagaPage);
 sagaPage.querySelector("button").onclick = () => sagaPage.close();
+sagaPage.querySelector("p button").onclick = () => { sagaPage.close(); backupHome(); };
 function openSaga() {
   const now = chapterOf(s.story), over = s.story >= storyDrives.length;
   const rows = saga.slice(0, now + 1).flatMap((one, i) => {

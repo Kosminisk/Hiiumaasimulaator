@@ -511,7 +511,7 @@ function sirenSound(level) {
 }
 
 // ---- Missions ----
-let drive = null, beam, rider3, giver;
+let drive = null, beam, rider3, giver, messageBottle;
 const bottles = [];
 const spotOf = (to) => (typeof to === "number" ? places[to].slice(0, 2) : to);
 const giverSpots = {};
@@ -553,6 +553,12 @@ function makeMissions() {
     b.visible = false;
     bottles.push(b);
   }
+  // Liis's message is examined by hand. Keep it out of the automatic returns.
+  messageBottle = bottles[0].clone();
+  model(messageBottle, trunk, 0x1669ac, 0, .225, 0, .112, .16, .112);
+  model(messageBottle, trunk, 0xd1a066, 0, .56, 0, .038, .074, .038);
+  model(messageBottle, cube, 0xf9eccd, 0, .26, .105, .13, .165, .023);
+  scene.add(messageBottle);
   rider3 = person(0, 0, { coat: 0x7b2f45, hair: 0xb98a4a, legs: 0x2b2c33 });
   rider3.off = true;
   officer = person(0, 0, officerLook);
@@ -570,6 +576,14 @@ function startDrive(plan, kind) {
 function nextStep() {
   drive.step++;
   drive.work = 0;
+  drive.ring = null;
+  const next = drive.steps[drive.step];
+  drive.spot = next?.hide ? hidingPlace(spotOf(next.to)) : null;
+  messageBottle.visible = !!next?.letter;
+  if (messageBottle.visible) {
+    const [x,z] = drive.spot || spotOf(next.to);
+    messageBottle.position.set(x, ground(x,z), z);
+  }
   rider3.off = true;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
@@ -631,6 +645,7 @@ function failDrive(reason) {
   drive = null;
   gps = null;
   rider3.off = true;
+  messageBottle.visible = false;
   bottles.forEach((b) => (b.visible = false));
 }
 function driveTarget() {
@@ -682,7 +697,7 @@ function startStory() {
 }
 function atWork() {
   const step = drive?.steps[drive.step];
-  return !!step?.work && (!step.shop || inShop()) && dist(...spotOf(step.to)) < 6;
+  return !!step?.work && (!step.shop || inShop()) && dist(...workSpot(step)) < (drive.spot ? 2.5 : 6); // closer, or a hidden object could be taken through a wall
 }
 function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
@@ -691,7 +706,8 @@ function inMissionVehicle(step) {
   // A boat or a parked plane may reach a plain meeting point, but nothing counts from the air.
   if (craft) return !craft.air && craft.kind !== "chute" && !step.car && !step.foot && !step.cycle && !step.plate;
   if (step.foot) return s.foot && !s.car && !s.scooter;
-  if (step.plate) return s.car && myCar.userData.look[1] === step.plate;
+  // Loading is done on foot, with the right car waiting beside.
+  if (step.plate) return (s.car || !!step.work && s.foot && dist(s.carAt[0], s.carAt[1]) < 15) && myCar.userData.look[1] === step.plate;
   if (step.cycle) return onBicycle();
   return !step.car || s.car;
 }
@@ -713,7 +729,7 @@ function updateMissions(dt) {
   showLostBoat(step?.scopeBoat || step?.reportBoat);
   if (!step) return;
   const goal = driveTarget();
-  if (goal && !step.bottles && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
+  if (goal && !step.bottles && !(drive.spot && dist(...goal) < searchRange) && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }
@@ -749,8 +765,9 @@ function updateMissions(dt) {
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else if (step.work) {
-    if (step.fish && drive.work) {
-      drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+    if (drive.work) {
+      if (step.fish) drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+      else handWork(dt);
       done = drive.work >= step.work;
     }
   } else {
