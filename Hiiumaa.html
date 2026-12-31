@@ -1155,7 +1155,7 @@ function makeKardla() {
     for (const [, ...path] of townStreets) roads.push(widePath(path,true,true));
     // Causeways carry the Kassari road over shallow water, 7 units to each side.
     const dams = new Path2D();
-    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]])
+    for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 543]])
       for (let i = 1; i < roads[15].length; i++) {
         const p = roads[15][i - 1], q = roads[15][i], near = ([u, v]) => {
           const t = Math.max(0, Math.min(1, ((u - x) * (a - x) + (v - z) * (b - z)) / ((a - x) ** 2 + (b - z) ** 2)));
