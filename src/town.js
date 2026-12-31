@@ -490,39 +490,17 @@ function person(x, z, look) {
   const g = new T.Group();
   scene.add(g);
   g.position.set(x, ground(x, z), z);
-  // Workers' shoes are dark unless the look says otherwise.
-  look = { shoes: look.worn ? 0x3a2f27 : 0x4a3a2c, ...look };
-  const still = new T.Group(), head = new T.Group(), figure = new T.Group(), frame = new T.Group(), limbs = [];
+  const rig = makeFigure(look), { frame, head, limbs } = rig, still = new T.Group();
   g.add(frame);
-  frame.add(still, head, figure);
-  head.position.set(0, 1.66, 0.015);
-  flesh(figure, bodyGeo("torso", look));
-  for (const f of [-1, 1]) {
-    const thigh = new T.Group(), shin = new T.Group();
-    figure.add(thigh);
-    limbs.push({ f, leg: thigh, shin });
-    thigh.position.set(f * 0.093, 0.94, 0);
-    thigh.rotation.set(-0.03, f * 0.14, f * 0.045);
-    thigh.add(shin);
-    shin.position.y = -0.42;
+  frame.add(still);
+  for (const { f, leg, shin, arm, fore } of limbs) {
+    leg.rotation.set(-0.03, f * 0.14, f * 0.045);
     shin.rotation.x = 0.05;
-    flesh(thigh, bodyGeo("thigh", look));
-    flesh(shin, bodyGeo("shin", look));
-  }
-  headExtras(head, look, false);
-  if (look.badge) model(still, cube, 0xf2efe6, 0.09, 1.31, 0.128, 0.08, 0.035, 0.012);
-  const arms = [-1, 1].map((f) => {
-    const arm = new T.Group(), fore = new T.Group();
-    arm.position.set(f * (look.slim ? 0.19 : 0.212), 1.4, 0);
     arm.rotation.z = f * 0.09;
-    frame.add(arm);
-    arm.add(fore);
-    fore.position.set(0, -0.28, 0);
     fore.rotation.x = -0.12;
-    flesh(arm, bodyGeo("arm", look));
-    flesh(fore, bodyGeo("fore", look));
-    return { arm, fore };
-  });
+  }
+  if (look.badge) model(still, cube, 0xf2efe6, 0.09, 1.31, 0.128, 0.08, 0.035, 0.012);
+  const arms = limbs.map(({ arm, fore }) => ({ arm, fore }));
   let bottle = null;
   if (look.bottle) {
     // The hand holds it at the origin, with the neck along +y.
@@ -536,21 +514,14 @@ function person(x, z, look) {
     compact(bottle);
   }
   if (look.vest) {
-    // High-visibility patrol vest, radio and a low bun under the cap.
-    model(still, round, 0xd7ee2f, 0, 1.23, 0, 0.222, 0.27, 0.142);
-    model(still, trunk, 0xe9eef0, 0, 1.25, 0, 0.224, 0.035, 0.145);
-    model(still, trunk, 0xe9eef0, 0, 1.12, 0, 0.205, 0.035, 0.135);
+    // The vest itself is painted on the jacket. Radio and the band of the cap.
     model(still, cube, 0x15181b, -0.12, 1.36, 0.13, 0.05, 0.09, 0.035);
-    model(still, trunk, 0x15181b, 0, 0.99, 0, 0.196, 0.05, 0.15);
-    model(head, trunk, 0xf2efe6, 0, 0.055, 0, 0.114, 0.012, 0.119);
+    model(head, trunk, 0xf2efe6, 0, 0.052, 0.005, 0.0925, 0.012, 0.1145);
   }
   compact(still);
   compact(head);
-  flesh(head, bodyGeo("head", look));
-  const face = addLids(head, look);
   contact(g, 0.95, 0.8, 0.6);
-  arms.forEach((pair, i) => Object.assign(limbs[i], pair));
-  const one = { g, frame, limbs, head, ...face, arms, bottle, x, z, look, phase: lrnd() * 6 };
+  const one = Object.assign(rig, { g, arms, bottle, x, z, phase: lrnd() * 6 });
   people.push(one);
   return one;
 }
@@ -563,7 +534,7 @@ function local(x, z, coat, i) {
     { cap: 0x20303c, hair: 0x7d7468 },
     { cap: 0x20303c, beard: 0xb7b0a4, hair: 0xb7b0a4 },
     { cap: 0xe8e4d8, hair: 0xa8783f, top: "print", legs: 0xb8a888 },
-    { cap: 0x1c2b3a, beard: 0x6e5b47 },
+    { cap: 0x1c2b3a, beard: 0x6e5b47, top: "overalls", legs: 0x4a6a92 },
     { hair: 0xd0a85c, tone: 0xb97f58, long: true, slim: true, top: "tank", shorts: true, legs: 0x4f76a8, glasses: true },
     { cap: 0x46532f, beard: 0x6e4a2c },
   ];

@@ -17,6 +17,10 @@ Mäng kasutab Poly Haveni [CC0-litsentsiga](https://polyhaven.com/license) mater
 
 Detailvaates kasutab mäng sügavuskaarti kontaktvarjude ja liikumishägu jaoks. Päikese varjukaart määrab, kui palju valgust läbi udu paistab. Lehtedest läbikumav valgus on ligikaudne. Merel peegeldub ranniku lähedal teine kaameravaade kuni 24 korda sekundis. Säästlik vaade jätab need lisaarvutused ära ja vähendab vihmapiiskade hulka.
 
+## Inimesed
+
+Tegelaste kehad, näod, juuksed ja riided on [MakeHumani](https://static.makehumancommunity.org/) põhivarad litsentsiga CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier). `tools/make_people.py` seab need mängu liigestele, arvutab ilmed ja paneb kõik pildid ühte tekstuuri. Tulemus on failis `figures.js`, riietab `figure.js`.
+
 ## Kaart
 
 Hiiumaa rannajoon pärineb Wesseli ja Smithi [GSHHG andmestikust](https://www.soest.hawaii.edu/pwessel/gshhg/) (basemap-data-hires 2.0.0, gshhs_f, polügoon 312). Muudetud koordinaadid on HTML-faili massiivis coast. Pikkuskraadist lahutati 22 ja tulemus korrutati 1000-ga, laiuskraad lahutati 59,12-st ja tulemus korrutati 1930-ga. Kontuur ümardati ja lihtsustati tolerantsiga 1,7. Rannajoone andmetele kehtib GNU LGPL v3, vt [COPYING.LESSER](../COPYING.LESSER) ja [COPYING](../COPYING).
