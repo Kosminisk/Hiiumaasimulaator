@@ -264,6 +264,17 @@ function homeLot(kind, cx, cz) {
     return one;
   }
 }
+function stoneWall(one, u, v, p, q) {
+  homeShapes.stone ??= new T.IcosahedronGeometry(0.5, 0);
+  const L = Math.hypot(p - u, q - v), n = Math.round(L / 0.5);
+  for (let i = 0; i <= n; i++)
+    for (let k = 0; k < 3; k++) {
+      const j = Math.min(n, i + (k % 2) / 2), [x, z] = one.at(u + ((p - u) * j) / n, v + ((q - v) * j) / n);
+      const a = lattice[(i * 37 + k * 101 + Math.floor(Math.abs(x) * 7)) % 60000], b = lattice[(i * 53 + k * 17 + Math.floor(Math.abs(z) * 11)) % 60000], g = 0.3 + a * 0.28;
+      fixed(homeShapes.stone, new T.Color(g, g * (0.93 + b * 0.05), g * (0.84 + b * 0.1)), x + (a - 0.5) * 0.14, 0.15 + k * 0.29, z + (b - 0.5) * 0.14, 0.62 + a * 0.28, 0.4 + b * 0.16, 0.56 + b * 0.2, a * 40, surfaces.stone);
+    }
+  obstacles.push(planBox(one, (u + p) / 2, (v + q) / 2, Math.abs(p - u) / 2 + 0.35, Math.abs(q - v) / 2 + 0.35));
+}
 function makeLot(one) {
   const { kind, front, back, road } = one, { w, d, gate } = homeKinds[kind], side = gate < 0 ? -1 : 1, start = d / 2 + 1.4;
   driveway(one, gate, start, road, kind === "shed" ? 2.1 : 1.7);
@@ -276,17 +287,7 @@ function makeLot(one) {
   }
   buildHome(kind, one);
   // Stone wall by the road and on one side, boards on the other, bushes at the back.
-  homeShapes.stone ??= new T.IcosahedronGeometry(0.5, 0);
-  const wall = (u, v, p, q) => {
-    const L = Math.hypot(p - u, q - v), n = Math.round(L / 0.5);
-    for (let i = 0; i <= n; i++)
-      for (let k = 0; k < 3; k++) {
-        const j = Math.min(n, i + (k % 2) / 2), [x, z] = one.at(u + ((p - u) * j) / n, v + ((q - v) * j) / n);
-        const a = lattice[(i * 37 + k * 101 + Math.floor(Math.abs(x) * 7)) % 60000], b = lattice[(i * 53 + k * 17 + Math.floor(Math.abs(z) * 11)) % 60000], g = 0.3 + a * 0.28;
-        fixed(homeShapes.stone, new T.Color(g, g * (0.93 + b * 0.05), g * (0.84 + b * 0.1)), x + (a - 0.5) * 0.14, 0.15 + k * 0.29, z + (b - 0.5) * 0.14, 0.62 + a * 0.28, 0.4 + b * 0.16, 0.56 + b * 0.2, a * 40, surfaces.stone);
-      }
-    obstacles.push(planBox(one, (u + p) / 2, (v + q) / 2, Math.abs(p - u) / 2 + 0.35, Math.abs(q - v) / 2 + 0.35));
-  };
+  const wall = (...ends) => stoneWall(one, ...ends);
   const gap = 2.9;
   wall(-lotHalf, front, gate - gap, front);
   wall(gate + gap, front, lotHalf, front);
@@ -320,6 +321,7 @@ function makeLot(one) {
 function makeLots() {
   makeHomeShapes();
   questSpots = [...places, ...busStops.map(([, x, z]) => worldAt(x, z)), ...[...sights, ...stations, ...jobSpots].map((one) => one.at), ...fleetSpots.map((one) => one.slice(3, 5)), ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
+  buildDealer();
   const order = ["yellow", "log", "white", "dark"];
   villages.forEach(([, x, z], n) => {
     for (const kind of [order[n % 4], order[(n + 1) % 4], "shed", order[(n + 2) % 4]]) {
