@@ -29,13 +29,22 @@ Kõik pildid on tehtud mängus.
 
 ## Alusta siit
 
-1. **Windows:** laadi alla `Hiiumaa.exe` ja ava see. **Brauser:** tee lingil paremklõps, vali **Salvesta link nimega…** ja ava salvestatud `Hiiumaa.html`.
+1. **Windows:** laadi ülalt alla `Hiiumaa.exe` ja ava see või mängi brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
 
 Ava **Seaded → Klahvid**, et muuta jalgsi liikumise või auto juhtimise klahve. Sama juhtimisviisi puhul peab igal tegevusel olema eri klahv. **Taasta vaikeseaded** lähtestab kõik seaded, sealhulgas klahvid. Autos annab vaikimisi **W** täisgaasi ja **Shift** ei tee midagi. Tab näitab valitud klahve jalgsi ja autos eraldi. Liikumisreas tähistab ⇧ tõstuklahvi ja ␣ tühikut. Nooleklahvid töötavad edasi. **Seaded → Juhtimine** all saad pöörata hiire Y-telje ümber ning muuta 3D-vaatevälja ja vaatekaugust. Seaded salvestatakse selles seadmes mänguseisust eraldi.
 
 Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi. Kui mäng on juba WebView2 aknas avatud, toob järgmine käivitus sama akna esile. Mäng jätab meelde akna suuruse ja asukoha, kui see mahub endiselt ekraanile.
+
+Windowsi EXE avab mängu oma WebView2 aknas. Kui WebView2 puudub, avaneb mäng vaikimisi brauseris. Brauseris salvestatud mänguseisu saab oma aknasse üle tuua varukoopiaga.
+
+Kui väljalaske juures on ZIP-pakk, leiad sealt Windowsi ja brauseri failid koos kontrollsummadega.
+
+### Kui fail ei avane
+
+- **Brauser:** tee ülal lingil **Laadi alla brauserimäng** paremklõps ja vali **Salvesta link nimega…**. Salvesta fail nimega `Hiiumaa.html`, mitte `Hiiumaa.html.txt`. Ava allalaaditud fail brauseris (`Ctrl+O` või lohista see brauseriaknasse). GitHubi koodivaade ei käivita mängu.
+- **Windowsi hoiatus:** laadi EXE ainult selle hoidla lingilt või [väljalasete lehelt](https://github.com/maidla63/Hiiumaasimulaator/releases). Väljalaske failil saad kontrollida kontrollsummat: kui juures on `SHA256SUMS.txt`, käivita EXE kaustas PowerShellis `Get-FileHash .\Hiiumaa.exe -Algorithm SHA256` ja võrdle tulemust sama väljalaske `Hiiumaa.exe` reaga. Kui summa ei klapi või Windows blokeerib faili, ära ava seda. Kasuta selle asemel HTML-i. [Microsofti juhend Windowsi hoiatuste kohta](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app).
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Kärdlas proovi otsingus „Rookopli”, „idapeatus” või „läänepeatus”. **Home** toob tagasi Keskväljaku vaatesse. Mujal proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”.
