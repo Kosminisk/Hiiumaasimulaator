@@ -1,4 +1,4 @@
-// Shared car details: interior, driver, panel gaps, bumpers and wheels. The bodies are in car.js and fleet.js.
+// Shared car details: bodies from Blender, interior, driver and wheel arches. blenderCar in fleet.js puts them together.
 let clearGlass, cabinTone;
 function detailMaterials() {
   // Tinted but see-through, so that seats and driver show behind the reflections.
@@ -9,8 +9,8 @@ const bodyShapes = new Map();
 function modelledBody(shell, kind, paint) {
   // A body from Blender (tools/make_cars.py). Cars of one kind share their geometry.
   if (!bodyShapes.has(kind)) {
-    const parts = {};
-    for (const [name, [verts, count, text]] of Object.entries(carBodies[kind])) {
+    const parts = {}, { at, ...pieces } = carBodies[kind];
+    for (const [name, [verts, count, text]] of Object.entries(pieces)) {
       const raw = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer, geo = new T.BufferGeometry();
       geo.setAttribute("position", new T.BufferAttribute(Float32Array.from(new Int16Array(raw, 0, verts * 3), (n) => n / 8000), 3));
       geo.setAttribute("normal", new T.BufferAttribute(Float32Array.from(new Int8Array(raw, verts * 6, verts * 3), (n) => n / 120), 3));
@@ -82,43 +82,9 @@ function showDrivers() {
   for (const cop of cops) show(cop.car, cop.on);
   if (myCar) show(myCar, s.car);
 }
-function seam(shell, points, wide = 0.009, material = carParts.dark, up = 0.004) {
-  // A thin dark gap between two panels, laid along the surface.
-  patchMesh(shell, material, 1, points.length - 1, (u, v) => {
-    const i = Math.round(v * (points.length - 1)), [x, y, z] = points[i], a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
-    const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, o = (u - 0.5) * wide;
-    return [x + (dz / L) * o, y + up, z - (dx / L) * o];
-  });
-}
 function wheelArch(shell, x, R, z, arch) {
   // Dark liner, so the wheel sits in a real hollow.
   const g = new T.CylinderGeometry(arch, arch, 0.3, 20, 1, true, 0, pi);
   const m = model(shell, g, carParts.dark, x, R, z);
   m.rotation.set(0, 0, pi / 2);
-}
-function alloyWheel(parent, R, f, wide = 0.105, spokes = 7, tone) {
-  // Deep rim, tapered spokes, ventilated disc with a caliper, and a tyre with grooves.
-  const P = carParts, wheel = new T.Group(), alloy = tone || P.alloy;
-  parent.add(wheel);
-  const lathe = (list, material, n = 36) => (model(wheel, new T.LatheGeometry(list.map(([r, y]) => new T.Vector2(r * R, y * wide)), n), material, 0, 0, 0).rotation.z = pi / 2);
-  lathe([[0.66, -0.95], [0.72, -1.04], [0.9, -1.06], [0.965, -0.9], [0.99, -0.72], [0.99, -0.42], [0.965, -0.4], [0.965, -0.34], [0.995, -0.32], [1, 0], [0.995, 0.32], [0.965, 0.34], [0.965, 0.4], [0.99, 0.42], [0.99, 0.72], [0.965, 0.9], [0.9, 1.06], [0.72, 1.04], [0.66, 0.95]], P.tyre);
-  lathe([[0.56, -0.7], [0.6, 0.3], [0.67, 0.92], [0.705, 0.98], [0.69, 1.02], [0.655, 0.99], [0.63, 0.6]].map(([r, y]) => [r, -y * f]), alloy);
-  const plate = (r, x, d, material) => (model(wheel, trunk, material, f * x, 0, 0, r * R, d, r * R).rotation.z = pi / 2);
-  plate(0.57, -0.03, 0.02, P.dark);
-  plate(0.46, 0.012, 0.018, P.chrome);
-  plate(0.2, 0.03, 0.03, P.dark);
-  for (let k = 0; k < spokes; k++) {
-    const a = (k / spokes) * pi * 2, geo = new T.CylinderGeometry(0.036 * R * 3, 0.052 * R * 3, R * 0.52, 5, 1);
-    const spoke = model(wheel, geo, alloy, f * wide * 0.74, cos(a) * R * 0.4, sin(a) * R * 0.4, 0.4, 1, 1);
-    spoke.rotation.x = a;
-  }
-  plate(0.17, wide * 0.74, 0.035, alloy);
-  plate(0.09, wide * 0.93, 0.012, P.trim);
-  for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * pi * 2 + 0.3;
-    model(wheel, trunk, P.dark, f * wide * 0.9, cos(a) * R * 0.13, sin(a) * R * 0.13, 0.008, 0.012, 0.008).rotation.z = pi / 2;
-  }
-  compact(wheel);
-  wheel.children.forEach((m) => m.isMesh && (m.material.side = T.DoubleSide));
-  return wheel;
 }

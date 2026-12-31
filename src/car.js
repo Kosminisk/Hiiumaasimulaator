@@ -1,4 +1,4 @@
-// The BMW E36 coupé: model, driving, parked cars and light traffic.
+// Driving of two-wheelers, parked cars, light traffic and engine sound.
 function compact(group) {
   // Merge parts that share a material, so one model needs only a few draw calls.
   group.updateMatrixWorld(true);
@@ -104,73 +104,6 @@ function carMaterials() {
     blue: make(0x2a6fb5, 0.4),
   };
 }
-const AXLES = [-1.36, 1.34];
-function e36(colour, plate) {
-  // Real proportions: 4.43 m long, 1.71 m wide, 1.37 m high, 2.70 m wheelbase.
-  const car = new T.Group(),
-    shell = new T.Group();
-  car.add(shell);
-  const P = carParts;
-  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.36, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1 });
-  detailMaterials();
-  const room = { belt: 0.9, roof: 1.33, dash: -0.52, front: 0.2, rear: 0.78, back: 1.3, w: 0.64 };
-  carInterior(shell, room);
-  model(shell, cube, P.dark, 0, 0.45, 0, 1.12, 0.46, 4.0);
-  model(shell, cube, P.dark, 0, 0.24, 0, 1.5, 0.08, 1.9);
-  for (const f of [-1, 1]) for (const z of AXLES) wheelArch(shell, f * 0.68, 0.31, z, 0.372);
-  const badge = (x, y, z, tilt) => {
-    const b = new T.Group();
-    b.position.set(x, y, z);
-    b.rotation.x = tilt;
-    shell.add(b);
-    model(b, trunk, P.chrome, 0, 0, 0, 0.041, 0.008, 0.041);
-    model(b, trunk, P.trim, 0, 0.002, 0, 0.037, 0.008, 0.037);
-    for (let k = 0; k < 4; k++) {
-      const g = new T.CylinderGeometry(0.024, 0.024, 0.008, 8, 1, false, (k * pi) / 2, pi / 2);
-      model(b, g, k % 2 ? P.white : P.blue, 0, 0.004, 0);
-    }
-  };
-  badge(0, 0.722, -2.13, -0.5);
-  badge(0, 0.865, 2.222, pi / 2 - 0.1);
-  rod(shell, P.trim, [0.42, 0.94, 1.72], [0.46, 1.4, 1.98], 0.005);
-  compact(shell);
-  modelledBody(shell, "e36", paint);
-  const plateMap = canvasTexture(256, 56, (g) => {
-    g.fillStyle = "#f4f3ec";
-    g.fillRect(0, 0, 256, 56);
-    g.fillStyle = "#1f4f9c";
-    g.fillRect(0, 0, 26, 56);
-    g.fillStyle = "#fff";
-    g.font = "700 15px Arial";
-    g.fillText("EST", 1, 48, 24);
-    g.fillStyle = "#17181a";
-    g.font = "700 46px Arial";
-    g.textAlign = "center";
-    g.fillText(plate, 143, 45, 215);
-  });
-  const plateMaterial = new T.MeshStandardMaterial({ map: plateMap, roughness: 0.5 });
-  const flat = new T.PlaneGeometry(0.52, 0.112);
-  model(shell, flat, plateMaterial, 0, 0.385, -2.262).rotation.y = pi;
-  model(shell, flat, plateMaterial, 0, 0.655, 2.2);
-
-  // Five double-spoke alloy wheels.
-  const wheelSet = AXLES.flatMap((z) =>
-    [-1, 1].map((f) => {
-      const steer = new T.Group(),
-        wheel = new T.Group();
-      steer.position.set(f * 0.735, 0.31, z);
-      car.add(steer);
-      steer.add(wheel);
-      modelledBody(wheel, "double", null);
-      if (f < 0) wheel.children.forEach((m) => (m.rotation.y = pi));
-      return { steer: z < 0 ? steer : null, wheel };
-    }),
-  );
-  contact(car, 2.15, 4.9, 0.85);
-  car.userData = { wheels: wheelSet, shell, look: [colour, plate], driver: carDriver(shell, room, plate.charCodeAt(0) + plate.length) };
-  scene.add(car);
-  return car;
-}
 const carStart = [773.6, 247.8, pi]; // Nose towards the road, not the sea.
 let myCar,
   engine,
@@ -208,7 +141,7 @@ function placeCars(byPlate = new Map()) {
     [0x0b4a45, "325 KRD", 767.5, 247.9, pi],
     [0xb4b9bd, "320 HEL", ...clearSpot(...worldAt(980, 484), 6, 2.5), 1.9],
   ]) {
-    if (mine !== plate) parkCar(byPlate.get(plate) || e36(colour, plate), x, z, a);
+    if (mine !== plate) parkCar(byPlate.get(plate) || blenderCar(colour, plate, "e36"), x, z, a);
   }
   placeFleet(mine, byPlate);
   // A few cars keep to the right-hand lane of the main road.

@@ -17,28 +17,28 @@ const { lampTick, setLamps } = (() => {
   }
   const middle = new T.Vector3();
   function lampsOf(car, material, front) {
-    // The middle and the outer face of the glass on the left and on the right.
-    const spots = [-1, 1].map(() => ({ x: 0, y: 0, z: 0, n: 0, end: 0 })), turn = car.matrixWorld.clone().invert();
+    // The middle of the glass on the left and on the right, a little in front of it.
+    const spots = [-1, 1].map(() => ({ x: 0, y: 0, z: 0, n: 0 })), turn = car.matrixWorld.clone().invert(), ends = car.userData.size?.axles || [-1.2, 1.2];
     car.traverse((m) => {
       if (!m.isMesh || m.material !== material) return;
       const at = m.geometry.attributes.position, here = turn.clone().multiply(m.matrixWorld);
       for (let i = 0; i < at.count; i++) {
         middle.fromBufferAttribute(at, i).applyMatrix4(here);
-        if (Math.abs(middle.x) < 0.3 || (front ? middle.z > -1.2 : middle.z < 1.2)) continue;
+        if (Math.abs(middle.x) < 0.3 || (front ? middle.z > ends[0] : middle.z < ends[1])) continue;
         const one = spots[+(middle.x > 0)];
         one.x += middle.x;
         one.y += middle.y;
         one.n++;
-        if (Math.abs(middle.z) > Math.abs(one.end)) one.end = middle.z;
+        one.z += middle.z;
       }
     });
-    return spots.map(({ x, y, n, end }) => (n ? [x / n, y / n, end + Math.sign(end) * 0.012] : null));
+    return spots.map(({ x, y, z, n }) => (n ? [x / n, y / n, z / n + (front ? -0.1 : 0.1)] : null));
   }
   function build(car) {
     if (!paints) setup();
     car.updateMatrixWorld(true);
     const set = { brake: [], back: [], left: [], right: [] }, shell = car.userData.shell;
-    const red = lampsOf(car, carParts.red, false), amber = lampsOf(car, carParts.amber, false), nose = lampsOf(car, carParts.amber, true);
+    const red = lampsOf(car, carParts.red, false), amber = lampsOf(car, carParts.amber, false), nose = lampsOf(car, carParts.amber, true), head = lampsOf(car, cabinTone.lens, true);
     const add = (list, paint, [x, y, z], w, h) => {
       const m = model(shell, plane, paints[paint], x, y, z, w, h);
       m.visible = m.castShadow = false;
@@ -51,7 +51,7 @@ const { lampTick, setLamps } = (() => {
       add(set.brake, "brake", red[i], 0.5, 0.36);
       add(set.back, "back", [x - f * 0.13, y - 0.03, z + 0.01], 0.24, 0.2);
       add(side, "turn", amber[i] || [x + f * 0.09, y + 0.03, z + 0.012], 0.34, 0.26);
-      add(side, "turn", nose[i] || [x * 1.12, y - 0.04, -Math.abs(z) + 0.04], 0.32, 0.26);
+      add(side, "turn", nose[i] || head[i], 0.32, 0.26);
     }
     return set;
   }
