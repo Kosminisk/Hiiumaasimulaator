@@ -1578,42 +1578,52 @@ with sync_playwright() as pw:
                     setPose(rig,movePose('sit',1));rig.g.updateMatrixWorld(true)
                     if(neck().sub(rig.bottle.getWorldPosition(new T.Vector3())).normalize().y<.95)stop('bottle spills')
                 }
-                // Eyes reach out of the skin.
-                {
-                    const skin=new T.Mesh(bodyGeo('head',beggars[1].look)),face=new T.Group(),ray=new T.Raycaster(new T.Vector3(.034,.0165,.3),new T.Vector3(0,0,-1))
-                    headExtras(face,beggars[1].look);face.updateMatrixWorld(true)
-                    const depth=o=>ray.intersectObject(o,true)[0].distance
-                    if(depth(face)>depth(skin)-.001)stop('eyes inside the head')
+                // The skin follows the joints: hands hang from the forearms, shoes stand on the ground, eyes look out of the face.
+                for(const p of [beggars[1].body,people.find(q=>isWoman(q.look))]){
+                    const [body,head]=p.skins.map(l=>l.levels[0].object),v=new T.Vector3(),was=[p.frame,p.head,...p.limbs.flatMap(l=>[l.leg,l.shin,l.arm,l.fore])].map(o=>[o,o.position.clone(),o.quaternion.clone()])
+                    const spread=mesh=>{p.g.updateMatrixWorld(true);mesh.skeleton.update();const b=new T.Box3();for(let i=0;i<mesh.geometry.attributes.position.count;i++)b.expandByPoint(p.g.worldToLocal(mesh.localToWorld(mesh.getVertexPosition(i,v))));return b}
+                    for(const [o] of was)o.quaternion.identity()
+                    p.frame.position.set(0,0,0)
+                    const stand=spread(body),face=spread(head)
+                    if(Math.abs(stand.min.y)>.05||face.max.y<1.7||face.max.y>1.95||stand.max.x-stand.min.x>.75)stop('figure size '+JSON.stringify([stand,face]))
+                    for(const l of p.limbs)l.arm.rotation.z=l.f*pi/2
+                    const wide=spread(body)
+                    if(wide.max.x-wide.min.x<1.4)stop('arms do not carry the skin '+JSON.stringify(wide))
+                    p.g.updateMatrixWorld(true);head.skeleton.update()
+                    const from=p.head.localToWorld(new T.Vector3(.032,0,.4)),seen=new T.Raycaster(from,p.head.localToWorld(new T.Vector3(.032,0,0)).sub(from).normalize()).intersectObject(head)[0]
+                    if(!seen||head.geometry.attributes.slot.getX(seen.face.a)!==7)stop('eyes inside the head')
+                    for(const [o,at,turn] of was){o.position.copy(at);o.quaternion.copy(turn)}
                 }
                 // People blink and turn their heads to the player, and a sleeper keeps the eyes shut.
                 {
                     const p=people.find(q=>!q.look.bottle&&!q.off&&!q.still),keep=[s.x,s.y,p.g.rotation.y,p.move];let shut=0
                     ;[s.x,s.y]=[p.g.position.x+4,p.g.position.z]
-                    for(let i=0;i<600;i++){clock+=1/30;p.g.rotation.y=pi/2-.7;p.head.rotation.set(0,0,0);liveFace(p,4,1/30);shut+=p.lids.visible}
+                    for(let i=0;i<600;i++){clock+=1/30;p.g.rotation.y=pi/2-.7;p.head.rotation.set(0,0,0);liveFace(p,4,1/30);shut+=p.mime[0]}
                     if(shut<8||shut>90)stop('blinks '+shut)
                     if(Math.abs(p.glance-.7)>.05)stop('looks past the player by '+p.glance)
                     // Only the speaker's mouth opens, and it closes when the voice stops.
                     const meter=voiceLevel,other=people.find(q=>q!==p&&!q.off)
                     voiceLevel=()=>.8;voiceWho=p;voiceNow={stop(){}}
                     for(let i=0;i<10;i++){liveFace(p,4,1/30);liveFace(other,30,1/30)}
-                    if(!p.mouth.visible||p.mouth.scale.y<.008||other.mouth.visible)stop('mouth')
+                    if(p.mime[1]<.4||other.mime[1])stop('mouth')
                     voiceWho=other
-                    liveFace(p,4,1/30);if(p.mouth.visible)stop('two mouths after a change of speaker')
+                    liveFace(p,4,1/30);if(p.mime[1])stop('two mouths after a change of speaker')
                     for(let i=0;i<5;i++)liveFace(other,30,1/30)
-                    if(!other.mouth.visible)stop('second speaker')
+                    if(!other.mime[1])stop('second speaker')
                     voiceNow=null;liveFace(other,30,1/30)
-                    if(other.mouth.visible)stop('mouth stays open')
+                    if(other.mime[1])stop('mouth stays open')
                     voiceLevel=meter;voiceWho=null
                     // Expressions come and go.
-                    const shown=mood=>{feel(p,mood,9);for(let i=0;i<40;i++)liveFace(p,4,1/30);return [p.brows[1].position.y,p.brows[1].rotation.z,p.smile.visible&&p.smile.scale.y,p.mouth.visible]}
+                    const shown=mood=>{feel(p,mood,9);for(let i=0;i<40;i++)liveFace(p,4,1/30);return [...p.mime]}
                     const glad=shown('glad'),angry=shown('angry'),shock=shown('shock')
-                    if(!(glad[2]>.8&&angry[2]<-.6&&angry[1]>.3&&shock[3]&&shock[0]>glad[0]&&glad[0]>angry[0]))stop('moods '+JSON.stringify([glad,angry,shock]))
+                    // blink, talk, smile, frown, lift, scowl
+                    if(!(glad[2]>.8&&glad[3]<.1&&angry[3]>.7&&angry[5]>.9&&angry[2]<.1&&shock[1]&&shock[4]>glad[4]&&glad[4]>angry[4]))stop('moods '+JSON.stringify([glad,angry,shock]))
                     clock+=10;for(let i=0;i<60;i++)liveFace(p,4,1/30)
-                    if(p.smile.visible||p.mouth.visible||Math.abs(p.brows[1].rotation.z)>.01)stop('mood stays')
+                    if(Math.max(...p.mime.slice(1))>.01)stop('mood stays')
                     // Pedestrians have eyes of their own and look at someone beside them.
                     const w=walkers[0],there=w.obj.position;let blinks=0
                     ;[s.x,s.y]=[there.x+2,there.z+2]
-                    for(let i=0;i<400;i++){clock+=1/30;w.head.rotation.set(0,0,0);w.obj.rotation.y=pi+.4;liveFace(w,2.8,1/30);blinks+=w.lids.visible}
+                    for(let i=0;i<400;i++){clock+=1/30;w.head.rotation.set(0,0,0);w.obj.rotation.y=pi+.4;liveFace(w,2.8,1/30);blinks+=w.mime[0]}
                     if(blinks<4||blinks>70)stop('pedestrian blinks '+blinks)
                     const nose=new T.Vector3()
                     w.obj.updateMatrixWorld(true);nose.set(0,0,1).transformDirection(w.head.children.find(c=>!c.isMesh).matrixWorld)
@@ -1660,7 +1670,7 @@ with sync_playwright() as pw:
                         for(const o of walkers)o.ready=0
                         ;[s.foot,s.ride,s.car,stars,bubble,velocity,yaw,s.x,s.y,ride.air,craft]=was
                     }
-                    p.move='sleep';liveFace(p,4,1/30);if(!p.lids.visible)stop('sleeps with open eyes')
+                    p.move='sleep';liveFace(p,4,1/30);if(!p.mime[0])stop('sleeps with open eyes')
                     ;[s.x,s.y,p.g.rotation.y,p.move]=keep
                 }
                 // The men wait, drink with the bottle hand near the mouth, stagger to the player and ask.

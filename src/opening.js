@@ -66,7 +66,9 @@ function drawOpeningFade(ms) {
 
 // Clone render objects only. Never pose a live actor or call a game update.
 function openingClone(source, map = new Map(), recolour) {
-  const local = source.isMesh ? new T.Mesh(source.geometry, recolour ? recolour(source.material) : source.material) : new T.Group();
+  // The detailed version of a figure is enough.
+  if (source.isLOD) return openingClone(source.levels[0].object, map, recolour);
+  const whole = !map.size, local = source.isMesh ? new T[source.isSkinnedMesh ? "SkinnedMesh" : "Mesh"](source.geometry, recolour ? recolour(source.material) : source.material) : new T.Group();
   local.name = source.name;
   local.position.copy(source.position);
   local.quaternion.copy(source.quaternion);
@@ -76,6 +78,7 @@ function openingClone(source, map = new Map(), recolour) {
   local.receiveShadow = source.receiveShadow;
   map.set(source, local);
   for (const child of source.children) local.add(openingClone(child, map, recolour));
+  if (whole) rebindFigures(map);
   return local;
 }
 function buildOpeningActors() {

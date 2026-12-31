@@ -449,18 +449,18 @@ def test_tour():
             newGame()
             s.foot = true
             ;[s.x, s.y] = clothingStop
-            window.shirt = () => hero.children.find(m => m.userData.part === "torso").geometry
+            window.shirt = () => heroRig().skins[0].levels[0].object.material
         }""")
-        assert ev("shirt() === fittingGeometry('torso', 0)")
+        assert ev("shirt() === figureMaterial(fittingLooks[0])")
         press("e")
         press("ArrowRight")
         assert ev("wardrobeOpen && fitting.index === 1 && s.outfit === 0")
         press("Escape")
-        assert ev("!wardrobeOpen && shirt() === fittingGeometry('torso', 0)")
+        assert ev("!wardrobeOpen && shirt() === figureMaterial(fittingLooks[0])")
         press("8")
         press("ArrowRight")
         press("Enter")
-        assert ev("s.outfit === 1 && s.money === 1 && shirt() === fittingGeometry('torso', 1)")
+        assert ev("s.outfit === 1 && s.money === 1 && shirt() === figureMaterial(fittingLooks[1])")
         press("e")
         press("ArrowRight")
         press("Enter")
@@ -521,7 +521,7 @@ def test_tour():
         assert ev("scene.children.filter(m => bmwShop.some(a => a.plate === m.userData.look?.[1])).length") == 1
         ev("newGame()")
         assert ev("""!s.bmws.length && !s.outfit && s.outfits.length === 1 &&
-                     shirt() === fittingGeometry('torso', 0) && myCar.userData.look[1] === '036 HIU' &&
+                     shirt() === figureMaterial(fittingLooks[0]) && myCar.userData.look[1] === '036 HIU' &&
                      !bmwShop.some(a => findPlate(a.plate)) &&
                      !scene.children.some(m => bmwShop.some(a => a.plate === m.userData.look?.[1]))""")
         assert ev("JSON.parse(localStorage.hiiu1).bmws.length === 0")

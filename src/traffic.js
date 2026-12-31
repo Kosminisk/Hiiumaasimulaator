@@ -106,12 +106,12 @@ function setupTraffic() {
     function copy(part) {
       const clone = part.clone(false);
       copies.set(part, clone);
-      for (const child of part.children) clone.add(copy(child));
+      for (const child of part.children) if (!child.isLOD) clone.add(copy(child));
       return clone;
     }
     const frame = new T.Group();
     obj.add(frame);
-    for (const part of hero.children) frame.add(copy(part));
+    for (const part of hero.children) if (!part.isLOD) frame.add(copy(part));
     const limbs = hero.userData.limbs.map(({ f, leg, arm, shin, fore }) => ({
       f,
       leg: copies.get(leg),
@@ -122,17 +122,14 @@ function setupTraffic() {
     const i = walkers.length;
     obj.name = "Jalutaja";
     obj.scale.setScalar(0.91 + 0.04 * (i % 4));
-    obj.traverse((m) => {
-      if (m.userData.part) m.geometry = bodyGeo(m.userData.part, walkerLooks[i % walkerLooks.length]);
-    });
     obj.position.set(x, ground(x, z), z);
     scene.add(obj);
     // Their own eyes, instead of a copy of the player's sunglasses and hat.
     const hello = hellos[i % hellos.length], look = walkerLooks[i % walkerLooks.length], extras = copies.get(heroHead.children.find((part) => !part.isMesh));
     extras.clear();
-    headExtras(extras, look, false);
+    headExtras(extras, look);
     compact(extras);
-    walkers.push({ hello, said: 0, ready: 0, helloEnd: 0, wave: 0, g: obj, blink: i * 1.3, ...addLids(extras, look), obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 });
+    walkers.push(wearLook({ hello, said: 0, ready: 0, helloEnd: 0, wave: 0, g: obj, blink: i * 1.3, obj, frame, limbs, head: copies.get(heroHead), away: true, scale: obj.scale.x, x, z, dx, dz, phase: i * 1.3 }, look));
   }
 
   // Keep the entire walk beside the asphalt and clear of local characters,
