@@ -176,8 +176,7 @@ function bmwKey(e) {
   if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
   else if (!nearBMW()) {
     setWaypoint(...dealer);
-    go(...dealer);
-    if (route.length) say("Kärdla autopood  •  Kohal vajuta Ä");
+    if (waypoint) say("Kärdla autopood  •  Kohal vajuta Ä");
   } else {
     Object.assign(s, bmwSave(s));
     keysOpen = false;

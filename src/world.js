@@ -363,9 +363,8 @@ function navigate() {
   if (drive?.kind === "trial") return say("Ajavõtul tuleb ise sõita.");
   const mark = renderer && wayGoal();
   if (mark) {
-    go(...mark);
-    if (route.length && mapOpen) toggleMap();
-    return;
+    if (mapOpen) toggleMap();
+    return say("Järgi kaardil joont sihini.");
   }
   let goal = target();
   if (mission() && goal === nearest()) { brief(); return; }
@@ -380,8 +379,10 @@ function navigate() {
     say("Kõik templid on käes!");
     return;
   }
-  go(...places[goal]);
-  if (route.length) {
+  // The player drives alone. Only the flat map of the 2D game still travels by itself.
+  if (renderer) setWaypoint(...places[goal]);
+  else go(...places[goal]);
+  if (route.length || waypoint) {
     if (renderer && mapOpen) toggleMap();
     say("Sihtkoht  •  " + places[goal][2]);
   }
@@ -572,7 +573,7 @@ function raceKey() {
     return;
   }
   if (dist(...places[0]) >= 16) {
-    go(...places[0]);
+    setWaypoint(...places[0]);
     say("Stardiks vajuta Selveri juures T");
     return;
   }

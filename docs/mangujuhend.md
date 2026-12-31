@@ -29,7 +29,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
 | P | Ava telefon ja vali lugu või töö klahvidega 1–8. 9 avab telefonis rajad |
 | M | Ava saarekaart. Klõps kohal avab selle kaardi, klõps tühjal kohal märgib sihi. Kaldkriips / avab otsingu. Rull suumib, lohistamine liigutab kaarti. |
-| R ja X | R käivitab automaatsõidu sihini, X katkestab automaatsõidu |
+| R | Näita teed järgmise sihini. Sõidad ise mööda joont. |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
 | Y | Vaheta 3D-vaates ilma. Iga vajutus valib järgmise ilma (automaatne → vihmane → selge → automaatne). Pärast sadu kuivab tee umbes 20 sekundit. |
 | Esc | Peata mäng ja ava seaded. Avatud kaardi, telefoni või poe sulgemiseks vajuta kõigepealt Esc. |
@@ -140,10 +140,9 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Hiiumaa heaks.** Vajuta P ja seejärel 0 või klõpsa Facebooki ikoonil. Uusi teateid tuleb ka lugemise ajal. Kerimiseks kasuta hiireratast või nooleklahve. Esc sulgeb grupi. Kell 22–06 häirib rollerimüra magajaid. Mäng salvestab kuni 32 postitust koos sinu meeldimistega.
 - **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata. **9** telefonis avab rajad.
 - **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (80 €). 6 kutsub parandama Selveri kassade võrguühendust (120 €). 7 viib Uudo kalakohta ahvenat püüdma (95 €). 8 alustab külmaringi (130 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ja vajuta E. IT-töö algab ja lõpeb Selveri sees kassa juures. Ühenda kassas sama märgiga pesad ja sisesta proovimakse sentides. Esc sulgeb kassa, E lubab uuesti proovida.
-- **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 80 € trahvi. Loo, töö, võistluse ja automaatsõidu ajal radar trahvi ei tee. Patrullautod on Skooda Superb Combi ja Mertsedees Vito.
+- **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 80 € trahvi. Loo, töö ja võistluse ajal radar trahvi ei tee. Patrullautod on Skooda Superb Combi ja Mertsedees Vito.
 - **Tupikteed.** Sinine T-märk hoiatab tee lõpu eest. Punavalgete tõkete ja vilkurite juures pööra tagasi. Rambi peale sõida madalast otsast.
 - **Trahv missiooni ajal.** Saad jätkata samast kohast ja sama sõidukiga. Aeg jookseb edasi. Kui ülesanne nõuab politsei eest põgenemist, algab tagaajamine üheksa sekundi pärast uuesti.
-- **Automaatsõit.** Auto ja rolleri spidomeeter näitab kiirust ka automaatsõidu ajal.
 - **Takistused.** Kui auto jääb vastu seina seisma, tagurda S-iga või hoia gaasi all ja pööra A või D abil kõrvale. Autode omavaheline kokkupõrge arvestab kummagi kere pikkust, laiust ja pöördenurka. Külgriive korral ei kao kogu edasiliikumise hoog.
 - **Hüpped.** Rambi servalt läheb auto õhku ka väiksel kiirusel. Laugelt künkalt hüppamiseks võta hoogu. Rooli ja pidurda uuesti pärast maandumist.
 - **Autod.** Sinu punane WMB E36 seisab Selveri parklas. W on täisgaas ja käigud vahetuvad ise. Gaasi vabastades pidurdab ka mootor. Igal autol on oma võimsus, kaal ja vedu: žiguli jõuab sajani umbes 17 sekundiga, E92 5,5 sekundiga. Kruusal, rohul, liival ja vihmaga on haaret vähem ja pidurdustee pikem. Võõra auto võtmine võib tuua politsei, välja arvatud siis, kui ülesanne seda nõuab. Politsei võib tulla ka pärast tugevat kokkupõrget liikluses. Sõida eest ära ja oota, kuni tähed kaovad. Kui jääd vahele, astub autost välja politseinik Liida ja sa maksad ühe tähe eest 80 €, kahe eest 250 € ja kolme eest 600 € trahvi. Kui rahast ei piisa, läheb saldo miinusesse. Järgmised tulud vähendavad võlga.
@@ -165,7 +164,7 @@ Kaardil ja minikaardil on neil oma märgid. Sõida autoga märgi värvilisele r�
 
 - **Takso (T, telefonis 3).** Võta klient peale ja vii kohale. Sõidutasu sõltub vahemaast. Kiire ja sujuv sõit toob jootraha, kõvad põrutused vähendavad seda. Pärast sõitu võtab **E** kohe järgmise kliendi.
 - **Kuller (K, telefonis 2).** Õrn kaup kahte või kolme kohta. Põrked ja rasked maandumised rikuvad kaupa ning tasu väheneb koos sellega.
-- **Ajavõtud (⚑, telefonis 9).** Kõpu maantee, Emmaste metsatee ja Heltermaa lõpp. Kell käivitub, kui liikuma hakkad. Iga medali eest saad tasu üks kord. Parim aeg jääb meelde. Automaatsõit (**R**) siin ei loe.
+- **Ajavõtud (⚑, telefonis 9).** Kõpu maantee, Emmaste metsatee ja Heltermaa lõpp. Kell käivitub, kui liikuma hakkad. Iga medali eest saad tasu üks kord. Parim aeg jääb meelde.
 - **Hüpped (↗, telefonis 9 → 4).** Kiiruta üle puidust rambi. Vähemalt 12 meetri pikkune õhulend toob esimesel korral 60 €, parim pikkus salvestub. Telefon märgib kaardile hoovõtukoha.
 
 ## Album 2D-kaardil
@@ -176,7 +175,7 @@ Madalal laiekraanil kohandub kalapüügi, ratsutamise, purjetamise ja linnuvaatl
 
 ## Reisipäevik
 
-Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** viib järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Teekonna leiad mängu minikaardilt.
+Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** näitab teed järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Teekonna leiad mängu minikaardilt.
 
 Aita Maril korraldada Kärdla Põhikoolis Hiiumaa näitus. Kümnes peatükis ootab kokku 60 ülesannet. Igas ülesandes on neli vooru, kolmandas proovid teist tegevust. Ülesannete seas on rannalindude pildistamine, kohviku tellimused, praamikauba sortimine, takistussõit, kalapüük, purjetamine, mustri kudumine, vooluringid, märgutuled, kaardipusle ja pildipaarid. Peatüki lõpetamisel saad albumisse mälestuse ja 3D-vaatesse uue kiivrivärvi.
 

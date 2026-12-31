@@ -749,7 +749,7 @@ with sync_playwright() as pw:
                         if(step.take){
                             // Drive to the green BMW, then switch without re-entering our car.
                             if(step.take==='325 KRD')s.car=true
-                            navigate()
+                            go(...wayGoal())
                             if(!route.length)throw Error('No route to '+step.take)
                             for(let i=0;route.length&&i<5000;i++)update(.03)
                             if(s.car)toggleCar()
@@ -1363,10 +1363,12 @@ with sync_playwright() as pw:
                 if(intro||!drive)throw Error('Opening')
                 newGame()
                 if(s.tune||s.repairs||s.arms.length||s.ammo)throw Error('Reset')
-                // Auto-driving to the dealer leaves the car in front of the shop camera.
+                // Driving to the dealer leaves the car in front of the shop camera.
                 ;[s.x,s.y]=s.carAt
                 toggleCar()
                 scooterKey('o')
+                if(route.length||!waypoint)throw Error('Dealer key must show the way, not drive')
+                go(...dealer)
                 for(let n=0;route.length&&n<500;n++)update(.03)
                 if(!s.car||dist(...dealer)>.01)throw Error('Drive to dealer')
                 toggleCar()
@@ -1378,7 +1380,8 @@ with sync_playwright() as pw:
                 if(!myCar.visible||nearCar()?.car!==myCar)throw Error('Missing car after shopping')
                 newGame()
                 scooterKey('o')
-                if(!route.length)throw Error('Dealer GPS')
+                if(!waypoint||!gps?.path.length)throw Error('Dealer GPS')
+                go(...dealer)
                 for(let n=0;route.length&&n<500;n++)update(.03)
                 scooterKey('o')
                 if(!shopping)throw Error('Dealer unreachable')

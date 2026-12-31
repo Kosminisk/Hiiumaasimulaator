@@ -119,7 +119,7 @@ function taskLines() {
   if (drive) {
     const step = drive.steps[drive.step];
     const title = drive.kind === "story" ? (s.story + 1) + "/" + storyDrives.length + "  •  " + drive.title : drive.title;
-    let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
+    let hint = driveTarget() ? "Järgi kaardil joont" : "Hoia politseist eemale";
     if (craft) hint = craft.kind === "ladder" ? "Tule tornist alla" : craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
     else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
     else if (drive.carry) hint = "Vii kast auto pakiruumi juurde";
@@ -129,7 +129,7 @@ function taskLines() {
       else if (step.cycle) hint = s.car ? "G   Välju autost, siis B rattale" : "B   Võta jalgratas";
       else if (s.car || s.scooter) hint = "G   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
-      else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
+      else hint = "Mine auto juurde, seejärel G";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
     else if (drive.spot && dist(...driveTarget()) < searchRange) hint = searchHint();
     if (step.speed && s.foot && !craft) hint = "G   Istu autosse, ratas ei jõua nii kiiresti";
@@ -139,10 +139,10 @@ function taskLines() {
     const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : jobStatus();
     return [title + status, step.text, hint];
   }
-  if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
+  if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], nearest() === target() ? "E   Alusta ülesannet" : "R   Näita teed"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
   if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   E   Paranda mootor"];
-  if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
+  if (quest) return ["Külmikute päästmine", quest, "R   Näita teed"];
   if (!classicMode && giverSpot()) return [roman(chapterOf(s.story)) + " peatükk  •  " + saga[chapterOf(s.story)].title, saga[chapterOf(s.story)].goal, "P → 1   Järgmine: " + storyDrives[s.story].title];
   if (!classicMode && voteOpen()) return ["Viimane otsus", "Mine jalgsi Keskväljakule ja anna oma hääl", "P → 1   Märgi kaardile"];
   return null;

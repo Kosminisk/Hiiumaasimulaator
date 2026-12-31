@@ -359,6 +359,14 @@ function driveTraffic(dt) {
     const straight = h + gear * Math.atan2(t.slip * Math.min(1, t.speed / 3), Math.max(3, t.speed)), before = t.turn ?? h;
     t.turn = t.turn == null ? h : t.turn + Math.max(-2.2 * dt, Math.min(2.2 * dt, angleGap(straight, t.turn) * Math.min(1, dt * 10)));
     if (!nudge && t.speed > 0 && trafficHitsHero(t.car, px, pz, gear < 0 ? t.turn + pi : t.turn, t.speed * dt, t.speed)) t.speed = 0;
+    if (t.speed > 0 && carAhead(t, px, pz, gear)) t.speed = t.slip = 0;
+    // A knot of cars that doesn't come undone: once nobody looks, this one starts again somewhere else.
+    t.still = t.speed < 0.2 && !blockedByPlayer && !(t.stall > clock) ? (t.still || 0) + dt : 0;
+    if (t.still > 20 && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
+      Object.assign(t, { at: dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : t.total - 30, turn: null, pass: 0, still: 0 });
+      if (t.roams) t.total = 0;
+      continue;
+    }
     const travel = t.speed * dt * gear;
     if (t.speed > 0.3) t.wheel += (Math.max(-0.6, Math.min(0.6, Math.atan((2.7 * (t.turn - before)) / travel))) - t.wheel) * Math.min(1, dt * 8);
     if (arc) {
@@ -381,6 +389,17 @@ function driveTraffic(dt) {
     turnWheels(t.car, travel, t.wheel);
   }
   updateRobbed(dt);
+}
+
+// Is there another car right in front of the bumper? Whatever the drivers above decided, two cars never share a place.
+function carAhead(t, x, z, gear) {
+  const a = sin(t.turn) * gear, b = -cos(t.turn) * gear, body = vehicleFootprint(t.car, x + a * 0.35, z + b * 0.35, t.turn);
+  const near = (car) => {
+    if (car === t.car || !car.visible || Math.abs(car.position.x - x) > 6 || Math.abs(car.position.z - z) > 6) return false;
+    const hit = vehicleContact(body, vehicleFootprint(car));
+    return !!hit && hit.nx * a + hit.nz * b < 0;
+  };
+  return (s.car && near(myCar)) || traffic.some((o) => near(o.car)) || parked.some(near) || cops.some((cop) => cop.on && near(cop.car));
 }
 
 // The driver of a stolen car: one figure for all of them, built at the first theft and kept out of `people`.

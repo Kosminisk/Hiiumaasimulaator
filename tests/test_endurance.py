@@ -77,7 +77,7 @@ def test_endurance():
 
         def travel(x, ticks, draw=False):
             ev("x => setWaypoint(x, runway[1])", x)
-            press("r")
+            ev("go(...waypoint)")
             assert ev("route.length > 0"), (x, ev("[s.x, s.y, message]"))
             ev("advanceTrip", [ticks, draw])
             assert ev("x => !route.length && dist(x,runway[1]) < 1", x), (
