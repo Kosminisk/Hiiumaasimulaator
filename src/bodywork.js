@@ -85,7 +85,11 @@ function carDriver(shell, c, look = 0) {
   return g;
 }
 function showDrivers() {
-  const show = (car, on) => car.userData.driver && (car.userData.driver.visible = on);
+  const show = (car, on) => {
+    if (car.userData.driver) car.userData.driver.visible = on;
+    // New game, a restored backup and a purchase all change the saved build, never the car itself.
+    if (car.userData.dressed !== buildOf(car)) dressCar(car, buildOf(car));
+  };
   for (const car of parked) show(car, false);
   for (const t of traffic) show(t.car, true);
   for (const cop of cops) show(cop.car, cop.on);

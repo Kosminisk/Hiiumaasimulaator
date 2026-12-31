@@ -10,7 +10,7 @@ function sitPose(seat) {
   // Hips on the seat, back against it, feet at the pedals and hands on the turning rim.
   const lean = -0.3, c = cos(lean), n = sin(lean), turn = wheelTurn(), tilt = seat.tilt;
   hero.rotation.set(-lean, 0, 0);
-  hero.position.set(seat.x, seat.y - 0.94 * c, seat.z + 0.94 * n);
+  hero.position.set(seat.x, seat.y - (myCar.userData.drop || 0) - 0.94 * c, seat.z + 0.94 * n);
   heroHead.rotation.set(lean * 0.85, turn * 0.22, 0);
   const own = (x, y, z) => {
     const u = y - hero.position.y, v = z - hero.position.z;
@@ -95,7 +95,8 @@ function heroOutOfCar(dt) {
   // Called after the walking pose: the seat fades out of it.
   boarding.out = Math.max(0, boarding.out - dt);
   const seat = myCar.userData.seat;
-  if (!seat || dist(...s.carAt) > 5) return (boarding.out = 0);
+  // The first-person camera sits in this head, so there the body stands up at once.
+  if (!seat || useEyeView() || dist(...s.carAt) > 5) return (boarding.out = 0);
   keepPose();
   sitPose(seat);
   avatar.updateMatrixWorld(true);

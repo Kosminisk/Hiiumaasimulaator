@@ -692,10 +692,39 @@ with sync_playwright() as pw:
                 ;[s.x,s.y]=bay.at;velocity=3
                 islandKey('j');velocity=0
                 if(s.tune||s.money!==helped)throw Error('Tuned while moving')
-                s.money=20000;shopApp()
-                if(s.tune!==1||s.money!==20000-economy.tune[0])throw Error('Workshop app in garage')
-                for(let i=0;i<4;i++)islandKey('j')
-                if(s.tune!==4||s.money!==20000-economy.tune.reduce((a,b)=>a+b))throw Error('Upgrade limit')
+                s.money=90000;shopApp()
+                if(!workshop.open||!bmwOpen||s.money!==90000)throw Error('Workshop app in garage')
+                for(let i=0;i<5;i++)bmwAction('enter')
+                if(s.tune!==4||s.money!==90000-economy.tune.reduce((a,b)=>a+b))throw Error('Upgrade limit')
+                {
+                    // Every part can be bought once, only for this car, and changes how it drives.
+                    let cash=s.money
+                    const before={...tuning},plate=myCar.userData.look[1],sum=a=>a.reduce((x,y)=>x+y)
+                    for(const row of workshopRows.slice(1)){
+                        bmwAction('arrowdown')
+                        if(row.levels){for(let i=0;i<5;i++)bmwAction('enter');cash-=sum(economy.parts[row.id])}
+                        else{
+                            bmwAction('arrowright')
+                            if(s.money!==cash)throw Error('Paid for trying '+row.id)
+                            bmwAction('enter');bmwAction('enter');cash-=economy.parts[row.id]
+                        }
+                        drawBMW()
+                        if(s.money!==cash||!s.builds[plate][row.id])throw Error('Part '+row.id+' '+s.money+' '+cash)
+                    }
+                    // An unpaid choice is gone after closing.
+                    bmwAction('arrowleft');bmwAction('escape')
+                    if(workshop.open||bmwOpen||s.builds[plate].paint!==1)throw Error('Workshop close')
+                    showDrivers();fitParts()
+                    const u=myCar.userData
+                    if(!u.drop||!u.wing||u.rims!=='five'||u.paint.color.getHex()!==paints[1][1]||u.panes[0].material===clearGlass)throw Error('Look of the car')
+                    if(parked.some(c=>c.userData.wing))throw Error('Parts on another car')
+                    if(!(tuning.grip>1&&tuning.brake>1&&tuning.mass<1&&tuning.soft<1&&tuning.power>1))throw Error('Parts do nothing')
+                    if(JSON.stringify(savedBuilds(JSON.parse(JSON.stringify(s.builds))))!==JSON.stringify(s.builds))throw Error('Saved parts')
+                    if(JSON.stringify(savedBuilds({a:{tyres:9,wing:'x',low:2},b:3}))!=='{"a":{"low":2}}'||JSON.stringify(savedBuilds())!=='{}')throw Error('Broken parts')
+                    s.builds={};showDrivers();fitParts()
+                    if(u.drop||u.wing||u.panes[0].material!==clearGlass||tuning.grip!==1)throw Error('Factory car')
+                    s.money=20000
+                }
                 s.car=false
                 // Vehicle bodies use oriented outlines, not a circle around the centre.
                 const ownHull=vehicleFootprint(myCar,754,270,0)
