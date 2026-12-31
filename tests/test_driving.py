@@ -84,6 +84,9 @@ tree_contacts = """() => {
     };
     try {
         treeCells.clear();
+        // Board fences stop the whole car, also at speed.
+        const pickets = [...stoneCells.values()].flat().filter(t => t.r === .1);
+        check(pickets.length > 1000 && pickets.every(t => trunkHit(t.x, t.z + 4, t.x, t.z, 0, .9, 2)), 'board fence');
         // Sweep across a 24 m grid boundary; neither segment endpoint overlaps.
         plant(480, 480);
         const fast = trunkHit(480, 487, 480, 473, 0, .9, 2);

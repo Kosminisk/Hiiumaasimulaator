@@ -8,7 +8,7 @@ To avoid conflicts, Claude makes models, movement, looks and new systems, Codex 
 
 1. Run `git fetch origin` and start a new branch from the latest `origin/main`. The first word says whose agent it is: `pleo-claude/<topic>`, `pleo-codex/<topic>` (Pleo's Codex), `kosmi-codex/<topic>` (Kosmi's Codex), `okkerveski-codex/<topic>` (Okkerveski's Codex) and `gemini/<topic>`. Older `codex/` branches keep their names. If your tool already gave you a branch, use that one.
 2. If you can see GitHub, check the open pull requests. If one changes the same section (see "Where things are"), tell your user before you start.
-3. Your task list is in `docs/ulesanded/` (`pleo-codex.md`, `kosmi.md`, `okkerveski.md`). Take tasks from there and write the report in the pull request. Discord only gets one or two lines about what is finished, never prompts or task lists.
+3. Your task list is in `docs/ulesanded/` (`pleo-codex.md`, `kosmi.md`, `okkerveski.md`). Take tasks from there and write the report in the pull request. Discord only gets one or two lines about what is finished, never prompts or task lists. How to post there: `docs/discord.md`.
 4. Do one thing per branch and keep the diff small. Leave unrelated code alone.
 5. Run the test. If you can't run it, say so in the pull request.
 6. Update `README.md` when players will notice the change, and this file when files, names or rules change.
@@ -60,7 +60,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama (small for light, sharp `skyPhoto` for the eye) and scanned coastal rocks with two levels of detail |
 | `soil.js` | CC0 photographs of the ground, the asphalt and pine bark, unpacked by `photoTexture` in `look.js` and blended in `makeTerrain` and `makeAsphalt` |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
-| `tree-contact.js` | Trunks, stone walls (`stoneCells`) and boulders: `trunkHit` stops cars and motorcycles, `passTrunks` leads walkers and riders around. The automatic ride ignores them |
+| `tree-contact.js` | Trunks, stone walls (`stoneCells`) and boulders: `trunkHit` stops cars and motorcycles, `passTrunks` leads walkers and riders around. `solidStone` and `solidFence` add more: use them with `obstacles` for anything thinner than a car. The automatic ride ignores them |
 | `byways.js` | Gravel roads (`gravelRoads`), forest `tracks`, `fields`, bus stops, signposts, the ferry queue and Sääretirp. All boards share one picture |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
 | `car.js` | Source: `driveCar` for two-wheelers, traffic, engine sound |
@@ -86,6 +86,9 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `prison.js` | Source: the prison, serving time, bail and escape: guards on patrol, their stun gun, the gate lock and the alarm outside |
 | `hud.js` | Source: screen texts, driving dashboard and minimap |
 | `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
+| `real-map.js`, `real-data.js`, `real-buildings.js`, `real-roads.js`, `real-woods.js`, `real-square.js`, `real-shops.js` | Metre-scale 3D layer on M then 1. Refresh with tools/extract_hiiumaa.py and tools/pack_real_map.py as in docs/kaart.md. Check with tests/test_real_map.py. |
+| `real-quays.js`, `real-harbours.js`, `real-marinas.js`, `real-kaina.js`, `real-posti.js` | Metre-scale piers, ferry terminals, small craft and Käina. Refresh dock polygons with tools/make_quays.py. |
+| `real-roofs.js`, `real-facades.js` | Blender exports from tools/make_houses.py and tools/make_facades.py. Generate editable files locally as in docs/kaart.md. |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
 | `ladder.js` | Source: ladder and gallery of Kõpu lighthouse: model, climbing, camera |
 | `story.js`, `journal.js`, `journal.html` | Source: journal campaign, the main story after the first quest |
