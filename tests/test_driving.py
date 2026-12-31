@@ -232,6 +232,67 @@ rider_rules = """() => {
     }
 }"""
 
+# Resource retention during traversal alone, separate from the gameplay endurance test.
+traverse_island = """() => {
+    const check = (ok, message) => { if (!ok) throw Error(message); };
+    check(renderer && lite, 'Expected a real WebGL context in economical graphics mode');
+    const info = renderer.info, autoReset = info.autoReset;
+    // Northern/eastern/southern/western approaches in the compressed game world.
+    const stops = [[621,170],[919,340],[889,510],[680,642],[531,738],
+                   [488,452],[210,391],[404,354],[621,170]].map(p => worldAt(...p));
+    // Place the car once. Every subsequent metre is covered by the game's
+    // automatic driving update, with its normal road and obstacle checks.
+    const start = stops[0];
+    Object.assign(s, {x:start[0], y:start[1], foot:false, car:true});
+    resetCarMotion();
+    keys = {};
+    let baseline, warmed;
+    try {
+        info.autoReset = false;
+        for (let lap = 0; lap < 4; lap++) {
+            const counts = [], originDistance = s.distance;
+            for (const [i, goal] of stops.slice(1).entries()) {
+                go(...goal);
+                check(route.length, `Lap ${lap+1} stop ${i+1}: GPS did not find a road: ${message}`);
+                let ticks = 0;
+                while (route.length && ticks++ < 2500) {
+                    update(1/15);
+                    if (ticks % 12 === 0) updateLook();
+                }
+                check(!route.length && dist(...goal) < 11,
+                      `Lap ${lap+1} stop ${i+1}: stopped at ${s.x},${s.y}, expected near ${goal}: ${message}`);
+                // Snap only the camera heading, not the player position.
+                camYaw = yaw;
+                info.reset();
+                renderWorld(0);
+                check(info.render.calls > 0 && !renderer.getContext().isContextLost(),
+                      'WebGL did not draw a frame');
+                let objects = 0;
+                scene.traverse(() => objects++);
+                const {geometries, textures} = info.memory;
+                check(geometries > 0 && textures > 0 && objects > 0, 'Empty scene resource counts');
+                counts.push({position:[s.x,s.y,yaw], geometries, textures, objects, calls:info.render.calls});
+            }
+            check(s.distance - originDistance > 3500, 'Did not cover an island-length lap');
+            if (lap === 0) continue;
+            if (lap === 1) { baseline = counts; warmed = []; }
+            else {
+                for (const [i, count] of counts.entries()) {
+                    const before = baseline[i];
+                    check(count.position.every((v,n) => Math.abs(v-before.position[n]) < .001),
+                          `Lap ${lap+1} stop ${i+1}: changed sample position or heading`);
+                    for (const key of ['geometries','textures','objects'])
+                        check(count[key] <= before[key],
+                              `Lap ${lap+1} stop ${i+1}: ${key} grew from ${before[key]} to ${count[key]}`);
+                }
+                warmed.push(counts);
+            }
+        }
+        return {baseline, measured:warmed};
+    } finally { info.autoReset = autoReset; }
+}"""
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 360})
@@ -244,6 +305,19 @@ with sync_playwright() as p:
     page.evaluate(tree_contacts)
     page.evaluate(rider_rules)
     result = page.evaluate(measure)
+
+    # The physics page disables both update() and renderWorld(). Use a clean page.
+    page.close()
+    traversal = browser.new_page(viewport={"width": 640, "height": 360})
+    traversal_errors = []
+    traversal.on("pageerror", lambda e: traversal_errors.append(str(e)))
+    traversal.add_init_script("localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})")
+    url = "http://localhost/Hiiumaa.html"
+    traversal.route(url, lambda route: route.fulfill(path=root / "Hiiumaa.html", content_type="text/html"))
+    traversal.goto(url, timeout=120000)
+    traversal.wait_for_function("!!renderer && !!myCar && !!roadGap", timeout=120000)
+    print("island traversal resources:", traversal.evaluate(traverse_island), flush=True)
+    assert not traversal_errors, traversal_errors
     browser.close()
 
 # Seconds to 100 km/h, top speed in km/h and metres from 100 km/h to rest on dry asphalt.
