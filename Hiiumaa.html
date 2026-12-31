@@ -2095,7 +2095,7 @@ function makeKardla() {
       );
       box(1125, 714, 290, 1, "#57787c");
       [
-        "WASD   Liigu      Esc   Seaded",
+        movementLabel(controlProfile()) + "   Liigu      Esc   Seaded",
         "Klõps kaardil   Sõida kohale",
         "E   Suhtle     B   Ratas / ratsu",
       ].forEach((a, i) => txt(a, 1127, 754 + i * 33, 17, paper));
@@ -18048,7 +18048,7 @@ function sheet(x, y, w, h) {
 }
 function drawKeys(W, H) {
   const groups = [
-    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse"], ["Tühik", "Hüppa, autos käsipidur"], ["U", "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
+    ["Liikumine", [movementLabel("walk"), "Liigu jalgsi"], [movementLabel("car"), "Juhi autot"], [bindingLabel(prefs.bindings.walk.sprint), "Jookse"], [bindingLabel(prefs.bindings.walk.jump), "Hüppa"], [bindingLabel(prefs.bindings.car.handbrake), "Käsipidur"], [bindingLabel(prefs.bindings.walk.crouch), "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
     ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
@@ -27575,6 +27575,12 @@ function boundGameKey(mode, physical) {
 }
 function bindingLabel(key) {
   return key === " " ? "Tühik" : key === "shift" ? "Shift" : key.toUpperCase();
+}
+function shortBinding(k) { return k === "shift" ? "⇧" : k === " " ? "␣" : bindingLabel(k); }
+function movementLabel(mode) {
+  if (!mode) return "W A S D";
+  const b = prefs.bindings[mode];
+  return shortBinding(b.forward ?? b.accelerate) + " " + shortBinding(b.left) + " " + shortBinding(b.back ?? b.reverse) + " " + shortBinding(b.right);
 }
 const optionsPanel = document.getElementById("options");
 let pausedMillis = 0;

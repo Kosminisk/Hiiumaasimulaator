@@ -169,6 +169,12 @@ with sync_playwright() as pw:
         page.keyboard.press("u")
         assert page.evaluate("""() => {
             const saved = JSON.parse(localStorage.hiiuSettings);
+            const labels = [], original = keycap;
+            try {
+                keycap = (key, ...args) => { labels.push(key); return original(key, ...args) };
+                drawKeys(1440,900);
+            } finally { keycap = original }
+            if (!labels.includes(". A S D") || !labels.includes("/ A S D") || !labels.includes("U")) return false;
             return saved.bindings.walk.forward === "." && saved.bindings.car.accelerate === "/" && saved.bindings.car.handbrake === "u" &&
                 loadBindings({walk:{forward:".",back:"."}}).walk.forward === "w" &&
                 loadBindings().car.handbrake === " ";
