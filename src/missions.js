@@ -178,6 +178,24 @@ const sideDrives = {
       })),
     }),
   },
+  firewood: {
+    title: "Küttepuud",
+    note: "Võta pikap, laadi metsas puud peale ja vii need kahe maja juurde.",
+    build: () => {
+      const plate="880 MAA", forest=worldAt(610,477);
+      const gates=lots.filter(h=>h.kind!=="shed").map(h=>h.at(homeKinds[h.kind].gate,h.road))
+        .filter(([x,z])=>inside(x,z)&&!blocked(x,z));
+      const distance=([x,z])=>Math.hypot(x-forest[0],z-forest[1]);
+      gates.sort((a,b)=>distance(a)-distance(b));
+      const first=gates[0], second=gates.find(([x,z])=>Math.hypot(x-first[0],z-first[1])>60);
+      return {pay:economy.jobs.firewood,steps:[
+        {text:"Võta pikap 880 MAA",take:plate,from:[...worldAt(520,420),2.2]},
+        {text:"Laadi küttepuud pikapisse",to:forest,plate,prop:"box",work:2,load:true},
+        {text:"Peatu esimese maja väravas",to:first,plate,stop:true,say:"Aitäh! Täna saab sauna kütta."},
+        {text:"Vii ülejäänud puud teise majja",to:second,plate,stop:true,say:"Ahi saab jälle soojaks!"},
+      ]};
+    },
+  },
 };
 
 // Move the positions of the stories onto the real island. Runs once, at startup.
