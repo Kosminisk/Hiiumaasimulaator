@@ -188,7 +188,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 ## Easy to break
 
 - Code refers to `places` by index. Add new places at the end and never reorder them. The total of 10 is also written out in `draw`, `hud` and the test.
-- Players have saved games in `localStorage.hiiu1`. New fields need a default, and the meaning of old fields must not change.
+- Players have saved games in `localStorage.hiiu1`. New fields need a default, and the meaning of old fields must not change. The save is read before the packed scripts run, so functions that check it (`savedBuilds`, `savedTrials`) can't use a top-level `const`: the error would silently start a new game.
 - Scenery comes from the seeded `rnd()`, shared by all files. An extra `rnd()` call shifts everything placed after it.
 - A car or building placed on a mission spot blocks the path finder. `go` then refuses the trip.
 - `validateAlbum` in `journal.js` copies only the fields it knows. Add a new saved field there or in `driveSave`, or restoring a backup loses it.

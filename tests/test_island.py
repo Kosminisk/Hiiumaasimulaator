@@ -1,25 +1,28 @@
 """Check the stretched island: dry roads and places, old saves, routes and ground pieces."""
 import json
 import os
-import threading
+import sys
+import traceback
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
+def annotate_failure(error_type, error, tb):
+    # The public workflow view hides logs, but it does show failure annotations.
+    detail = "".join(traceback.format_exception(error_type, error, tb))[-6000:]
+    detail = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error title=Island save regression::{detail}", flush=True)
+    sys.__excepthook__(error_type, error, tb)
+
+
+if os.environ.get("GITHUB_ACTIONS") == "true":
+    sys.excepthook = annotate_failure
+
+
 root = Path(__file__).resolve().parents[1]
-
-
-class Quiet(SimpleHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-
-# Under load Chromium can show a reloaded file:// page an empty localStorage for a moment.
-server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=root))
-threading.Thread(target=server.serve_forever, daemon=True).start()
-url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
 old_save = {"x": 210, "y": 398, "stage": 5, "money": 77, "distance": 100, "best": 41, "story": 3, "gems": [10, 11],
             "carAt": [488, 452, 1.5], "spots": [1], "foot": True}
 check = """() => {
@@ -213,7 +216,16 @@ save_checks = """() => {
     return cases.length;
 }"""
 
-with sync_playwright() as p:
+class QuietGameHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+# Stable HTTP origin for storage, rather than Chromium's unspecified file:// storage.
+handler = partial(QuietGameHandler, directory=root)
+with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 400})
     errors = []
@@ -226,14 +238,11 @@ with sync_playwright() as p:
     assert page.evaluate(save_checks) == 18
 
     # Reload the real 3D game for each saved vehicle, not just its JSON validator.
-    page.add_init_script("""if (sessionStorage.nextDealerSave != null) {
-        localStorage.hiiu1 = sessionStorage.nextDealerSave;
-        delete sessionStorage.nextDealerSave;
-    }""")
     modern_dealer = page.evaluate("bmwShop.map(({kind, plate, colour}) => [kind, plate, colour])")
     assert {car[0] for car in modern_dealer} == {car[0] for car in old_dealer} | {"ponyche"}
     modern_spawn = page.evaluate("worldAt(210, 398)")
     modern_parked = page.evaluate("worldAt(214, 397)")
+    page.close()
     for modern, catalogue in ((False, old_dealer), (True, modern_dealer)):
         for kind, plate, colour in catalogue:
             spawn = modern_spawn if modern else [210, 398]
@@ -246,22 +255,63 @@ with sync_playwright() as p:
             }
             if modern:
                 # Later synthetic fixture; no released v1.1.0 is available.
-                fixture.update(map=2, fuel={plate: 28})
+                fixture.update(map=2, fuel={plate: 28}, builds={
+                    plate: {"tyres": 2, "brakes": 4, "low": 1, "rims": 2, "unknown": 1},
+                    "036 HIU": {"low": 2},
+                })
             raw = " " + json.dumps(fixture) + " "
-            page.evaluate("(raw) => sessionStorage.nextDealerSave = raw", raw)
-            page.reload(timeout=120000)
-            page.wait_for_function("""({kind, plate, parked}) =>
-                typeof myCar !== 'undefined' && myCar?.visible &&
-                myCar.userData.look[1] === plate && myCar.userData.look[2] === kind &&
-                Math.hypot(myCar.position.x - parked[0], myCar.position.z - parked[1]) < 0.05""",
-                arg={"kind": kind, "plate": plate, "parked": modern_parked}, timeout=30000)
+            page = browser.new_page(viewport={"width": 640, "height": 400})
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            # Seed before game scripts on this fresh, private origin context, not on reload.
+            page.add_init_script("""if (location.search === '?fixture') {
+                localStorage.hiiuSettings = JSON.stringify({opening:false,menu:false,quality:2});
+                localStorage.hiiu1 = """ + json.dumps(raw) + ";}")
+            page.goto(url + "?fixture", timeout=120000)
+            try:
+                page.wait_for_function("""({kind, plate, parked, modern}) =>
+                    typeof myCar !== 'undefined' && myCar?.visible &&
+                    myCar.userData.look[1] === plate && myCar.userData.look[2] === kind &&
+                    myCar.userData.size === carBodies[kind].at && myCar.userData.kit === dealerFleet[kind] &&
+                    (!modern || (myCar.userData.dressed === s.builds[plate] &&
+                        myCar.userData.drop === 0.025 && myCar.userData.rims === "double")) &&
+                    Math.hypot(myCar.position.x - parked[0], myCar.position.z - parked[1]) < 0.05""",
+                    arg={"kind": kind, "plate": plate, "parked": modern_parked, "modern": modern}, timeout=30000)
+            except Exception:
+                detail = page.evaluate("""() => {
+                    const u = myCar?.userData;
+                    return {look: u?.look, visible: myCar?.visible,
+                        position: myCar?.position?.toArray(),
+                        kind: u?.look?.[2], kit: u?.kit === dealerFleet[u?.look?.[2]],
+                        body: u?.size === carBodies[u?.look?.[2]]?.at,
+                        expectedBuild: s.builds?.[u?.look?.[1]], dressed: u?.dressed,
+                        drop: u?.drop, rims: u?.rims};
+                }""")
+                raise AssertionError(f"Parked car {kind}/{plate}, modern={modern}, expected {modern_parked}: {detail}; page errors: {errors[-3:]}") from None
             assert page.evaluate("""({kind, plate, tune, parked, modern, raw}) =>
                 s.map === 2 && s.bmws.includes(kind) && s.carLook[1] === plate &&
                 s.tune === tune && Math.hypot(s.carAt[0] - parked[0], s.carAt[1] - parked[1]) < 0.01 &&
                 s.carAt[2] === 0.6 && s.story === 6 &&
-                (!modern ? localStorage.hiiu1backup === raw : s.fuel[plate] === 28)""",
+                (!modern ? localStorage.hiiu1backup === raw && !Object.keys(s.builds).length :
+                    s.fuel[plate] === 28 && s.builds[plate]?.tyres === 2 &&
+                    s.builds[plate]?.low === 1 && s.builds[plate]?.rims === 2 &&
+                    Object.keys(s.builds[plate]).length === 3 && s.builds["036 HIU"]?.low === 2)""",
                 {"kind": kind, "plate": plate, "tune": tune, "parked": modern_parked,
                  "modern": modern, "raw": raw}), (modern, kind, plate)
+            if not (modern and kind == "ponyche"):
+                page.close()
+
+    # Reload the last modern car again from the game's own autosave.
+    assert page.evaluate("""() => {
+        if (!save()) return false;
+        history.replaceState(null, "", location.pathname);
+        return true;
+    }""")
+    page.reload(timeout=120000)
+    page.wait_for_function("""typeof myCar !== 'undefined' && myCar?.visible &&
+        myCar.userData.look[1] === '911 HII' && myCar.userData.size === carBodies.ponyche.at &&
+        s.fuel['911 HII'] === 28 && s.builds['911 HII']?.tyres === 2 &&
+        myCar.userData.dressed === s.builds['911 HII'] && myCar.userData.rims === "double" """,
+        timeout=30000)
 
     invalid = browser.new_page(viewport={"width": 640, "height": 400})
     invalid.on("pageerror", lambda e: errors.append(str(e)))

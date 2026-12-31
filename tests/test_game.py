@@ -859,6 +859,8 @@ with sync_playwright() as pw:
                     if(parked.some(c=>c.userData.wing))throw Error('Parts on another car')
                     if(!(tuning.grip>1&&tuning.brake>1&&tuning.mass<1&&tuning.soft<1&&tuning.power>1))throw Error('Parts do nothing')
                     if(JSON.stringify(savedBuilds(JSON.parse(JSON.stringify(s.builds))))!==JSON.stringify(s.builds))throw Error('Saved parts')
+                    const best=Object.fromEntries(workshopRows.slice(1).map(({id,levels,choices})=>[id,levels||choices.length-1])), more=Object.fromEntries(Object.entries(best).map(([id,v])=>[id,v+1]));
+                    if(JSON.stringify(savedBuilds({best,more}))!==JSON.stringify({best,more:{}}))throw Error('Part levels in saves');
                     if(JSON.stringify(savedBuilds({a:{tyres:9,wing:'x',low:2},b:3}))!=='{"a":{"low":2}}'||JSON.stringify(savedBuilds())!=='{}')throw Error('Broken parts')
                     s.builds={};showDrivers();fitParts()
                     if(u.drop||u.wing||u.panes[0].material!==clearGlass||tuning.grip!==1)throw Error('Factory car')
