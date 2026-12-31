@@ -18,8 +18,9 @@ const workshopRows = [
 ];
 const workshop = { open: false, row: 0, tried: null, note: "", car: null, was: null };
 function savedBuilds(data) {
-  const clean = (b) => Object.fromEntries(workshopRows.slice(1).map(({ id, levels, choices }) => [id, b?.[id], levels || choices.length - 1])
-    .filter(([, v, most]) => Number.isInteger(v) && v > 0 && v <= most).map(([id, v]) => [id, v]));
+  // The save is read before workshopRows exists, so the highest levels are written out here.
+  const most = { tyres: 3, brakes: 3, weight: 3, springs: 3, low: 2, rims: 4, tint: 3, wing: 1, paint: 10 };
+  const clean = (b) => Object.fromEntries(Object.keys(most).filter((id) => Number.isInteger(b[id]) && b[id] > 0 && b[id] <= most[id]).map((id) => [id, b[id]]));
   return Object.fromEntries(Object.entries(data && typeof data === "object" ? data : {})
     .filter(([plate, b]) => plate.length <= 24 && b && typeof b === "object").slice(-60).map(([plate, b]) => [plate, clean(b)]));
 }
