@@ -22,17 +22,34 @@ jobs:
         env:
           CHROMIUM: /usr/bin/google-chrome
         run: |
-          node tests/test_vehicle_sounds.cjs
-          node tests/test_engine_revs.cjs
-          python3 tests/test_vehicle_sounds.py
-          python3 tests/test_game.py
-          python3 tests/test_tour.py
-          python3 tests/test_driving.py
-          python3 tests/test_economy.py
-          python3 tests/test_island.py
-          python3 tests/test_puzzles.py
-          python3 tests/test_arcade.py
-          python3 tests/test_campaign.py
+          set -o pipefail
+          run_suite() {
+            local log status report
+            log=$(mktemp)
+            if "$@" 2>&1 | tee "$log"; then
+              rm -f "$log"
+            else
+              status=$?
+              report=$(tail -n 10 "$log" | cut -c 1-240)
+              rm -f "$log"
+              report=${report//%/%25}
+              report=${report//$'\r'/%0D}
+              report=${report//$'\n'/%0A}
+              printf '::error title=%s::%s\n' "$2" "$report"
+              return "$status"
+            fi
+          }
+          run_suite node tests/test_vehicle_sounds.cjs
+          run_suite node tests/test_engine_revs.cjs
+          run_suite python3 tests/test_vehicle_sounds.py
+          run_suite python3 tests/test_game.py
+          run_suite python3 tests/test_tour.py
+          run_suite python3 tests/test_driving.py
+          run_suite python3 tests/test_economy.py
+          run_suite python3 tests/test_island.py
+          run_suite python3 tests/test_puzzles.py
+          run_suite python3 tests/test_arcade.py
+          run_suite python3 tests/test_campaign.py
       - name: Build the Windows EXE
         run: ZIG="python -m ziglang" sh tools/build.sh
       - uses: actions/upload-artifact@v4
