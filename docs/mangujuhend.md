@@ -52,7 +52,7 @@ Jalgsi kolmanda isiku vaade annab sprindil veidi rohkem ruumi ette näha. Sein t
 Vajuta mängus **Esc** või **,**. Seadetes seisavad ka missiooni, vangla ja sprindi kellad. Vali hiire või klahvidega **1**, **2**, **3** graafika, heli või juhtimine. Üles ja alla liikudes valid rea, vasakule ja paremale vajutades muudad väärtust. Naasmiseks vajuta **Esc** või vali **Jätka mängu**. Hiirega ringivaatamise kiirust muuda **Juhtimine → Hiire tundlikkus**.
 
 - Graafika all saad muuta kvaliteeti, heledust ja ilma. Detailvaates saad eraldi sisse või välja lülitada peegeldused, ruumilise udu, valguskuma ja liikumishägu.
-- Heli all saad valida üldise helitugevuse ning mootori, heliefektide ja kõne tugevuse. Heliseaded toimivad ka 2D-vaates.
+- Heli all saad valida üldise helitugevuse ning mootori, heliefektide, looduse ja kõne tugevuse. „Loodus“ on tuul, meri, vihm, loomad ja külahelid. Sammud, jalgratas ja mööduvad autod kuuluvad heliefektide alla. Heliseaded toimivad ka 2D-vaates.
 - Juhtimise all saad muuta rooli tundlikkust, vahetada pööramissuundi ning valida kaamera kauguse ja jälgimiskiiruse.
 
 Seaded jäävad selle brauseri mällu ka uut mängu alustades. Algseadete taastamine küsib kinnitust ja jätab mänguseisu alles.

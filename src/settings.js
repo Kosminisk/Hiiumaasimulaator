@@ -70,7 +70,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ], [
       ["master", "Üldhelitugevus", 1, "Muuda kõigi mänguhelide tugevust korraga.", 0, 1],
       ["engine", "Mootor", 1, "Reguleeri mootori häält sõidu ajal.", 0, 1],
-      ["effects", "Heliefektid", 1, "Kell, sireen ja muud tegevuste helid.", 0, 1],
+      ["effects", "Heliefektid", 1, "Kell, sireen, sammud, mööduvad autod ja muud tegevuste helid.", 0, 1],
+      ["nature", "Loodus", .7, "Muuda tuule, mere, vihma, lindude ja külahelide tugevust.", 0, 1],
       ["speech", "Kõne tugevus", 1, "Muuda tegelaste kõne helitugevust. Subtiitrid jäävad nähtavale.", 0, 1],
       ["voices", "Tegelaste hääled", true, "Lülita tegelaste kõne sisse või välja. Mängus teeb sama klahv K."],
     ], [
@@ -127,7 +128,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (renderer) resize();
   }
   function mixSound() {
-    applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech);
+    applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech, prefs.nature);
   }
   function setupOptions() {
     prefs.voices = !voiceOff;

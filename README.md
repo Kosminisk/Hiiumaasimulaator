@@ -60,6 +60,8 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
 
+Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade elu ja sinu sammud muutuvad koha, kellaaja ja ilmaga. Looduse tugevust muudad seadetes valikust „Loodus“.
+
 ## Klahvid
 
 | Klahv | Tegevus | Klahv | Tegevus |

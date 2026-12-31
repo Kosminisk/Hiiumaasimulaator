@@ -129,6 +129,7 @@ with sync_playwright() as pw:
         page.keyboard.press("2")
         page.locator('[data-option="engine"] input').press("ArrowLeft")
         assert page.evaluate("prefs.engine===.95 && audioLevels.engine===.95 && prefs.master===1")
+        assert page.evaluate("prefs.nature===.7 && audioLevels.nature===.7") # Missing in settings saved before.
         assert page.evaluate("[clock,s.x,s.y,s.money]") == paused
         assert page.evaluate("JSON.parse(localStorage.hiiuSettings).engine===.95")
         page.locator("#options .reset").click()
