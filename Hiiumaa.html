@@ -9704,13 +9704,14 @@ function updatePrison(dt) {
       prison.saw += dt;
       if (Math.floor(prison.saw * 4) > before) gadgetSound("water");
     } else prison.saw = Math.max(0, prison.saw - dt * 0.4);
-    if (prison.saw > 6) {
+    if (!s.jail) leaveJail("Valvur • Vaba! Ära enam tagasi tule.");
+    else if (prison.saw > 6) {
       s.escape = Math.max(1, Math.ceil(s.jail));
       s.jail = prison.saw = 0;
       shutCage(false);
       crime(2, "Trellid on läbi! Hiili valvurite selja taga väravani.");
       save();
-    } else if (!s.jail) leaveJail("Valvur • Vaba! Ära enam tagasi tule.");
+    }
   }
   if (!renderer) return;
   trackEscape();

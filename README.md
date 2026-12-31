@@ -138,7 +138,7 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdu
 
 Mopeedil või mootorrattal hoia sõidu ajal **W + U**, et tõsta esiratas üles. **Shift** tõstab ratast kõrgemale. U vabastamisel või pidurdamisel laskub ratas teele.
 
-Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Seejärel tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
+Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Kui karistusaeg lõpeb saagimisega samal hetkel, saad vabaks. Põgenemiseks tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 
