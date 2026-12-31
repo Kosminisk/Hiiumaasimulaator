@@ -201,6 +201,7 @@ check = """() => {
 
     // Follow the road to all five boxes, starting the shared clock at the first one.
     s.gems = tokens.map((_,i) => i) // Road crystals would add money unrelated to the job.
+    traffic.length = 0 // This ride can't steer, so nose to nose with an oncoming car both would wait forever.
     for (let run = 0; run < 10; run++) {
         sit(places[0]); phone = true; window.onkeydown(new KeyboardEvent('keydown', {key: 'u', code: 'KeyU'}))
         if (keys.u) stop('Phone key keeps the player crouching')
