@@ -52,7 +52,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `saarelood.js`, `cargo.js`, `coastlife.js` | Stories 8 onward, 3D objectives, fishing and Pitsu |
 | `scooter.js`, `scooter-model.js` | Kärdla shop (`buildDealer`, placed and turned by `shopPlan`), garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and `classicMode` (journal and minigames, only on the 2D map; tests set it by hand) |
-| `traffic.js` | Pedestrians, their greetings (`hellos`) and ferries |
+| `traffic.js` | Pedestrians, their greetings (`hellos`), how the player's vehicle knocks them over (`walkerFalls`, unhurt every time) and ferries |
 | `atmosphere.js` | Island clock, weather and night lighting |
 | `vehicle.js` | Surf wagon and Liis's driving mission, loaded after missions.js |
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |

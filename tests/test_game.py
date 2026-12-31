@@ -1510,6 +1510,29 @@ with sync_playwright() as pw:
                         for(const o of walkers)o.ready=0
                         ;[s.foot,s.ride,s.car,stars,bubble]=was
                     }
+                    // A slow car makes a walker stagger, a faster one rolls them aside. They get up, scold and walk on.
+                    {
+                        const was=[s.foot,s.ride,s.car,stars,bubble,velocity,yaw,s.x,s.y,ride.air,craft],at=w.obj.position
+                        for(const o of walkers)o.ready=1e9
+                        for(const [speed,kind] of [[1,''],[3,'stumble>back'],[8,'tumble>rise>back']]){
+                            ;[s.foot,s.ride,s.car,stars,yaw,ride.air,craft]=[true,false,false,0,0,0,null];w.fall=w.dodge=null
+                            ;[s.x,s.y]=[w.x+20,w.z];trafficTick(.001)
+                            ;[s.foot,s.car,s.x,s.y,velocity]=[false,true,at.x-.5,at.z+2.4,speed]
+                            const seen=[],from=at.clone();let far=0,scold=0
+                            for(let i=0;i<900;i++){
+                                clock+=1/30;s.y-=velocity/30;velocity=Math.max(0,velocity-.3);bubble=null;trafficTick(1/30)
+                                if(!w.fall)break
+                                if(seen.at(-1)!==w.fall.phase)seen.push(w.fall.phase)
+                                far=Math.max(far,at.distanceTo(from));scold+=!!bubble
+                                if(blocked(at.x,at.z)||!dryGround(at.x,at.z))stop('fell into a wall')
+                                if(['tumble','rise'].includes(w.fall.phase)&&Math.abs(at.x-s.x)<.7&&Math.abs(at.z-s.y)<1.8&&velocity>1.5)stop('under the car')
+                            }
+                            if(seen.join('>')!==kind||w.fall||far>5||(kind&&!scold)||stars!==(speed===8?1:0))stop('knocked over '+[speed,seen,far,scold,stars])
+                        }
+                        for(const t of scolds)if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
+                        for(const o of walkers)o.ready=0
+                        ;[s.foot,s.ride,s.car,stars,bubble,velocity,yaw,s.x,s.y,ride.air,craft]=was
+                    }
                     p.move='sleep';liveFace(p,4,1/30);if(!p.lids.visible)stop('sleeps with open eyes')
                     ;[s.x,s.y,p.g.rotation.y,p.move]=keep
                 }
