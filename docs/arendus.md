@@ -13,7 +13,7 @@ Kampaania kontrollimiseks käivita pärast pakkimist `python3 tests/test_arcade.
 
 ## Taevas ja rannakivid
 
-Mäng kasutab Poly Haveni [CC0-litsentsiga](https://polyhaven.com/license) materjale. Maapinna fotod on [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) ja [Gravelly Sand](https://polyhaven.com/a/gravelly_sand). [Kloofendal 48d Partly Cloudy PureSky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) annab taevavärvid ja ümbritseva valguse. Ülemine poolkera on failis `sky.js` mõõdus 512 × 128. [Coast Rocks 01](https://polyhaven.com/a/coast_rocks_01) on lihtsustatud kaheks mudeliks, mida näeb Ristna ja Tahkuna lähedal. Mõlemad on failis `shore.js`.
+Mäng kasutab Poly Haveni [CC0-litsentsiga](https://polyhaven.com/license) materjale. Maapinna fotod on [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) ja [Gravelly Sand](https://polyhaven.com/a/gravelly_sand), asfaldi foto on [Asphalt 02](https://polyhaven.com/a/asphalt_02). [Kloofendal 48d Partly Cloudy PureSky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) annab taevavärvid ja ümbritseva valguse. Ülemine poolkera on failis `sky.js` mõõdus 512 × 128. [Coast Rocks 01](https://polyhaven.com/a/coast_rocks_01) on lihtsustatud kaheks mudeliks, mida näeb Ristna ja Tahkuna lähedal. Mõlemad on failis `shore.js`.
 
 Detailvaates kasutab mäng sügavuskaarti kontaktvarjude ja liikumishägu jaoks. Päikese varjukaart määrab, kui palju valgust läbi udu paistab. Lehtedest läbikumav valgus on ligikaudne. Merel peegeldub ranniku lähedal teine kaameravaade kuni 24 korda sekundis. Säästlik vaade jätab need lisaarvutused ära ja vähendab vihmapiiskade hulka.
 

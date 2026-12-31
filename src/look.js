@@ -452,6 +452,7 @@ function makeSky() {
 // ---- Terrain ----
 const chunks = [];
 let tintMap, heightMap, grainMap;
+const sandMap = { value: null };
 function makeTerrain() {
   const tint = new Uint8Array(GW * GH * 4);
   const mix3 = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -503,7 +504,8 @@ function makeTerrain() {
       stone = smooth(0.61, 0.82, grain);
     return [grain + stone * 0.12, grain + stone * 0.38, 0.98 - stone * 0.3];
   }, 0.85);
-  const material = new T.MeshStandardMaterial(), turfMap = { value: photoTexture(turfPhoto) }, sandMap = { value: photoTexture(sandPhoto) };
+  const material = new T.MeshStandardMaterial(), turfMap = { value: photoTexture(turfPhoto) };
+  sandMap.value = photoTexture(sandPhoto);
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { turfMap, sandMap });
     sh.uniforms.tintMap = { value: tintMap };
@@ -877,7 +879,9 @@ function makeAsphalt() {
     roughness: 0.82,
     map: cracks,
   });
+  const roadMap = { value: photoTexture(asphaltPhoto) };
   material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { roadMap, sandMap });
     sh.uniforms.grainMap = { value: grainMap };
     sh.uniforms.wetness = wetness;
     sh.vertexShader = sh.vertexShader
@@ -889,14 +893,20 @@ function makeAsphalt() {
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform sampler2D grainMap;uniform float wetness;varying vec3 vLand;",
+        "#include <common>\nuniform sampler2D grainMap,roadMap,sandMap;uniform float wetness;varying vec3 vLand;",
       )
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
         float a1=texture2D(grainMap,vLand.xz*.9).b,a2=texture2D(grainMap,vLand.xz*.05).g;
         float lane=.5+.25*(smoothstep(.02,.09,abs(abs(vMapUv.x-.5)-.13))+smoothstep(.02,.09,abs(abs(vMapUv.x-.5)-.36)));
-        diffuseColor.rgb*=(.5+a1*.75)*(.62+a2*.6)*mix(1.,lane,.5);
+        // Cracks run along the road, but only in worn stretches. Elsewhere the same picture gives the grain.
+        float worn=smoothstep(.42,.6,texture2D(grainMap,vLand.xz*.017).g);
+        vec3 tar=2.*mix(max(texture2D(roadMap,vLand.xz*.53+.31).rgb,vec3(.43)),texture2D(roadMap,vMapUv*vec2(1.7,1.9)).rgb,worn);
+        diffuseColor.rgb*=tar*sqrt(tar)*(.72+a2*.6)*mix(1.,lane,.5);
+        // Gravel eats into the edges.
+        float rim=smoothstep(.462,.492,abs(vMapUv.x-.5)+(a1-.5)*.07+(a2-.5)*.05);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.27,.23,.17)*1.7*texture2D(sandMap,vLand.xz*.45).rgb,rim);
         float pool=wetness*smoothstep(.44,.62,a2+.09*(a1-.5));
         diffuseColor.rgb*=1.-wetness*.31-pool*.28;`,
       )
@@ -991,6 +1001,26 @@ function makeRoads() {
       }
       left -= L;
       if (left < 0) left = 0;
+    }
+    // Edge lines, open wherever another road joins.
+    const side = road.map(([x, z], i) => {
+      const [a, b] = road[Math.max(0, i - 1)], [p, q] = road[Math.min(road.length - 1, i + 1)], L = Math.hypot(p - a, q - b) || 1;
+      return [x, z, -(q - b) / L, (p - a) / L];
+    });
+    for (let i = 1; i < side.length; i++) {
+      const [a, b] = [side[i - 1], side[i]], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, room = Math.hypot(a[0] - b[0], a[1] - b[1]) / 2 + 6;
+      if (smoothRoads.some((other, o) => o !== r && other.some(([u, v]) => Math.hypot(u - mx, v - mz) < room))) continue;
+      const n = Math.ceil(room - 6);
+      for (const f of [-2.86, 2.74])
+        for (let t = 0; t <= n; t++)
+          for (const off of [f, f + 0.12]) {
+            const at = (k) => a[k] + ((b[k] - a[k]) * t) / n, u = at(0) + at(2) * off, v = at(1) + at(3) * off;
+            dash.push(u, ground(u, v) + 0.07 + r * 0.004, v);
+            if (t && off > f) {
+              const k = dash.length / 3 - 4;
+              index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+            }
+          }
     }
   });
   const geo = new T.BufferGeometry();
