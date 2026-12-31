@@ -941,7 +941,7 @@
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {}, fuel: {},
+      damage: {}, fuel: {}, builds: {},
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -997,6 +997,7 @@
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
+      game.builds = savedBuilds(game.builds);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;

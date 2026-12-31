@@ -491,20 +491,20 @@ function engineSound() {
 function settleBody(car) {
   const shell = car.userData.shell;
   shell.rotation.x = shell.rotation.z = 0;
-  if (!car.userData.kit?.bike) shell.position.y = 0;
+  if (!car.userData.kit?.bike) shell.position.y = -(car.userData.drop || 0);
 }
 function suspendBody(shell, dt) {
   // Signed lateral acceleration also rolls the body correctly in reverse.
   // Route following supplies no tyre forces. Let the body settle on autopilot.
   const loaded = !route.length && ride.air < 0.1;
   const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
-  const soft = carSpec()?.soft || 1, pitch = loaded ? ride.push * 0.0042 * soft : 0;
+  const soft = (carSpec()?.soft || 1) * tuning.soft, pitch = loaded ? ride.push * 0.0042 * soft : 0;
   shell.rotation.z += (lateral * 0.006 * soft - shell.rotation.z) * (1 - Math.exp(-dt * 7));
   shell.rotation.x += (pitch - shell.rotation.x) * (1 - Math.exp(-dt * 9));
   // Damped impulse on the sprung mass only. Wheel contact and the ramp
   // trajectory stay independent of frame rate and suspension travel.
   const t = ride.rebound;
-  shell.position.y = t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0;
+  shell.position.y = (t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0) - (myCar.userData.drop || 0);
 }
 let lastSpot = null;
 function updateCars(dt) {

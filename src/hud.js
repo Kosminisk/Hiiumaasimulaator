@@ -399,8 +399,8 @@ function prompts(W, H) {
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? ["S", "Tagurda või pööra kõrvale"] : ["W", "Sõida edasi või pööra kõrvale"]);
-  if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay() && (s.tune || 0) < 4)
-    rows.push(["J", "Tuuni mootorit • " + economy.tune[s.tune || 0] + " €"]);
+  if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay())
+    rows.push(["J", "Töökoda • osad, veljed ja värv"]);
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);

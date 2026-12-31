@@ -1286,7 +1286,7 @@ function widerSave(game) {
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {}, fuel: {},
+      damage: {}, fuel: {}, builds: {},
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -1342,6 +1342,7 @@ function widerSave(game) {
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
+      game.builds = savedBuilds(game.builds);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -2095,6 +2096,7 @@ const economy = {
   sight: 25, drift: { points: 600, most: 40 },
   fines: [80, 250, 600], schoolFine: 80, bail: 250, planeRepair: 150,
   tune: [300, 900, 2400, 6000],
+  parts: { tyres: [250, 700, 1800], brakes: [200, 600, 1500], weight: [400, 1200, 3000], springs: [300, 800, 2000], low: 250, rims: 400, tint: 150, wing: 350, paint: 200 },
   fuel: 1.8, canister: { litres: 10, price: 40 }, tow: 150,
   burn: 8, // Fuel goes this many times faster than in a real car, because the island is small.
   // price: at the dealer, tank: litres, value: cost of repairing a complete wreck.
@@ -8688,20 +8690,20 @@ function engineSound() {
 function settleBody(car) {
   const shell = car.userData.shell;
   shell.rotation.x = shell.rotation.z = 0;
-  if (!car.userData.kit?.bike) shell.position.y = 0;
+  if (!car.userData.kit?.bike) shell.position.y = -(car.userData.drop || 0);
 }
 function suspendBody(shell, dt) {
   // Signed lateral acceleration also rolls the body correctly in reverse.
   // Route following supplies no tyre forces. Let the body settle on autopilot.
   const loaded = !route.length && ride.air < 0.1;
   const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
-  const soft = carSpec()?.soft || 1, pitch = loaded ? ride.push * 0.0042 * soft : 0;
+  const soft = (carSpec()?.soft || 1) * tuning.soft, pitch = loaded ? ride.push * 0.0042 * soft : 0;
   shell.rotation.z += (lateral * 0.006 * soft - shell.rotation.z) * (1 - Math.exp(-dt * 7));
   shell.rotation.x += (pitch - shell.rotation.x) * (1 - Math.exp(-dt * 9));
   // Damped impulse on the sprung mass only. Wheel contact and the ramp
   // trajectory stay independent of frame rate and suspension travel.
   const t = ride.rebound;
-  shell.position.y = t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0;
+  shell.position.y = (t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0) - (myCar.userData.drop || 0);
 }
 let lastSpot = null;
 function updateCars(dt) {
@@ -8792,7 +8794,7 @@ const carSpecs = {
   ponyche: { power: 239, mass: 1500, front: 0.47, drive: "r", gears: 6, first: 66, top: 280, stop: 35, hold: 12.6, redline: 7300, soft: 0.75 },
 };
 // Multipliers for parts from the workshop. 1 is the factory car.
-const tuning = { power: 1, mass: 1, grip: 1, brake: 1 };
+const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1 };
 const motor = { gear: 0, rev: 0, pedal: 0, change: 0, car: null };
 // The latest state of the driven car for sounds and dials. speed is km/h, gear -1 is reverse, slipAngle is in radians.
 const telemetry = { speed: 0, rpm: 0, maxRpm: 0, gear: 1, throttle: 0, brake: 0, handbrake: false, surface: "asphalt", slipAngle: 0 };
@@ -8884,7 +8886,7 @@ const tyre = (slip) => Math.sin(1.4 * Math.atan(13 * slip));
 function driveFourWheels(q, turn, gas, dt) {
   if (velocity * gas >= 0 && outOfFuel()) gas = 0; // The brakes still work with an empty tank.
   const kit = myCar.userData.kit, base = kit?.base || 2.7, handbrake = !!keys[" "], ground = getSurfaceAt(s.x, s.y);
-  tuning.power = 1 + 0.08 * (s.tune || 0);
+  fitParts();
   // All-terrain tyres bite better on loose ground.
   const grip = ground.grip * (1 + ((kit?.grip || 1) - 1) * ground.loose);
   // Distances from the centre of mass to the front and rear axle.
@@ -9497,7 +9499,11 @@ function carDriver(shell, c, look = 0) {
   return g;
 }
 function showDrivers() {
-  const show = (car, on) => car.userData.driver && (car.userData.driver.visible = on);
+  const show = (car, on) => {
+    if (car.userData.driver) car.userData.driver.visible = on;
+    // New game, a restored backup and a purchase all change the saved build, never the car itself.
+    if (car.userData.dressed !== buildOf(car)) dressCar(car, buildOf(car));
+  };
   for (const car of parked) show(car, false);
   for (const t of traffic) show(t.car, true);
   for (const cop of cops) show(cop.car, cop.on);
@@ -11434,7 +11440,7 @@ function sitPose(seat) {
   // Hips on the seat, back against it, feet at the pedals and hands on the turning rim.
   const lean = -0.3, c = cos(lean), n = sin(lean), turn = wheelTurn(), tilt = seat.tilt;
   hero.rotation.set(-lean, 0, 0);
-  hero.position.set(seat.x, seat.y - 0.94 * c, seat.z + 0.94 * n);
+  hero.position.set(seat.x, seat.y - (myCar.userData.drop || 0) - 0.94 * c, seat.z + 0.94 * n);
   heroHead.rotation.set(lean * 0.85, turn * 0.22, 0);
   const own = (x, y, z) => {
     const u = y - hero.position.y, v = z - hero.position.z;
@@ -12345,7 +12351,7 @@ function driveSave(g) {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
     damage: savedDamage(g.damage), fuel: savedFuel(g.fuel),
-    tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
+    tune: count(g.tune, 0, 4), builds: savedBuilds(g.builds), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
     given: count(g.given, 0, 1e6),
@@ -13651,15 +13657,9 @@ function islandKey(k) {
   }
   if (k !== "j") return;
   if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
-  if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et tellida mootori täiustus.");
-  if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne mootori tuunimist.");
-  if (s.tune >= 4) return say("Mootor on juba neljandal tasemel.");
-  const price = economy.tune[s.tune || 0];
-  if (s.money < price) return say("Mootori järgmine tase maksab " + price + " €.");
-  s.money -= price;
-  s.tune = (s.tune || 0) + 1;
-  save();
-  say("Mootori tase " + s.tune + " / 4   −" + price + " €");
+  if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et töökotta minna.");
+  if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne töökotta minekut.");
+  openWorkshop();
 }
 
 // A call takes place even if the player never opens the phone. The marker is
@@ -14070,6 +14070,7 @@ function resetBMW() {
     const car = findPlate(plate);
     if (car) scene.remove(car);
   }
+  if (workshop.open) closeWorkshop();
   bmwOpen = false;
 }
 function bmwRoom() {
@@ -14176,7 +14177,8 @@ function bmwCollect() {
   say(spec.name + "   •   " + plate + "   •   G välju");
 }
 function bmwAction(k) {
-  if (k === "arrowleft" || k === "arrowup") bmwSelect(bmwStudio.at - 1);
+  if (workshop.open) workshopAction(k);
+  else if (k === "arrowleft" || k === "arrowup") bmwSelect(bmwStudio.at - 1);
   else if (k === "arrowright" || k === "arrowdown") bmwSelect(bmwStudio.at + 1);
   else if (k === "a" || k === "d") bmwStudio.turn += k === "a" ? -0.38 : 0.38;
   else if (k === "enter") bmwCollect();
@@ -14234,8 +14236,9 @@ function bmwKey(e) {
   }
   return true;
 }
-function drawBMW() {
-  const { room, at, turn, cars, note } = bmwStudio,
+function studioFrame(sign, name, plate, car) {
+  // The turning car on the left with its title. Returns the measures for the panel on the right.
+  const { room, turn } = bmwStudio,
     { stage, lens, plinth } = room;
   const scale = Math.min(hudWidth / 1280, hudHeight / 850),
     w = hudWidth / scale,
@@ -14248,10 +14251,7 @@ function drawBMW() {
   lens.bottom = -lens.top;
   lens.updateProjectionMatrix();
   plinth.position.x = ((split - w) * px) / 2;
-  const spec = bmwShop[at],
-    owned = s.bmws.includes(spec.kind),
-    kit = cars.get(spec.plate).car.userData.kit;
-  cars.get(spec.plate).preview.rotation.y = pi - turn + 0.06 * sin(clock);
+  car.rotation.y = pi - turn + 0.06 * sin(clock);
   renderer.setRenderTarget(null);
   renderer.render(stage, lens);
   ctx.setTransform(2880 / w, 0, 0, 1880 / h, 0, 0);
@@ -14268,11 +14268,11 @@ function drawBMW() {
   }
   box(0, 0, split, y + 102, dark);
   box(0, y + 100, split, 3, sky);
-  txt("K Ä R D L A    /    A U T O P O O D", 48, y + 21, 18, sky);
-  txt(spec.name, 46, y + 74, 45, white, "left", 900);
+  txt("K Ä R D L A    /    " + sign, 48, y + 21, 18, sky);
+  txt(name, 46, y + 74, 45, white, "left", 900);
   box(split - 196, y + 16, 146, 52, white, 6);
   box(split - 196, y + 16, 19, 52, "#174d9d", 4);
-  txt(spec.plate, split - 114, y + 51, 26, dark, "center", 900);
+  txt(plate, split - 114, y + 51, 26, dark, "center", 900);
   box(split / 2 - 186, y + 665, 372, 57, dark, 14);
   txt("‹     A  /  D      Pööra autot     ›", split / 2, y + 702, 22, white, "center");
   button(split / 2 - 186, y + 665, 186, 57, "a");
@@ -14280,6 +14280,14 @@ function drawBMW() {
   box(split, 0, w - split, h, dark);
   txt("MU GARAAŽ", x, y + 27, 20, sky);
   txt(s.money + " €", x + 406, y + 28, 28, white, "right");
+  return { x, y, split, sky, white, muted, dark, button };
+}
+function drawBMW() {
+  if (workshop.open) return drawWorkshop();
+  const { at, cars, note } = bmwStudio, spec = bmwShop[at], { car, preview } = cars.get(spec.plate),
+    owned = s.bmws.includes(spec.kind),
+    kit = car.userData.kit,
+    { x, y, sky, white, muted, dark, button } = studioFrame("A U T O P O O D", spec.name, spec.plate, preview);
   bmwShop.forEach(({ name, plate, kind, colour, price, paint }, i) => {
     const b = y + 50 + i * 65,
       sel = at === i;
@@ -14319,13 +14327,192 @@ canvas.addEventListener(
     const r = canvas.getBoundingClientRect(),
       x = (e.clientX - r.left) / r.width,
       y = (e.clientY - r.top) / r.height;
-    const hit = bmwStudio.hit.find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const hit = bmwStudio.hit.findLast((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     if (!hit) return;
-    if (typeof hit.key === "number") bmwSelect(hit.key);
+    if (typeof hit.key === "number" && !workshop.open) bmwSelect(hit.key);
     else bmwAction(hit.key);
   },
   true,
 );
+
+// Pompsu garage: performance parts and looks for each car, kept by number plate in s.builds.
+// The engine level stays in s.tune, as in older saves, and helps every car.
+const rimStyles = [["Tehase veljed", null], ["Viis kodarat", "five"], ["Topeltkodarad", "double"], ["Mitu kodarat", "multi"], ["Terasveljed", "steel"]];
+const paints = [["Tehase värv", null], ["Süsimust", 0x121417], ["Lumivalge", 0xe9edf0], ["Tulipunane", 0xb3141b], ["Merisinine", 0x0d4f9e], ["Metsaroheline", 0x14532d],
+  ["Päikesekollane", 0xe9b417], ["Oranž", 0xd9560f], ["Sirel", 0x6b3fa0], ["Türkiis", 0x0b8a8f], ["Hõbe", 0xa9b0b6]];
+// Levels are bought one after another. Choices are tried on with ← → and paid once.
+const workshopRows = [
+  { id: "engine", name: "Mootor", levels: 4 },
+  { id: "tyres", name: "Rehvid", levels: 3 },
+  { id: "brakes", name: "Pidurid", levels: 3 },
+  { id: "weight", name: "Kergendus", levels: 3 },
+  { id: "springs", name: "Vedrustus", levels: 3 },
+  { id: "low", name: "Madaldus", choices: ["Tehase kõrgus", "−25 mm", "−50 mm"] },
+  { id: "rims", name: "Veljed", choices: rimStyles.map(([name]) => name) },
+  { id: "tint", name: "Klaasid", choices: ["Heledad", "Toonitud", "Tumedad", "Limusiin"] },
+  { id: "wing", name: "Tagatiib", choices: ["Ilma tiivata", "Tiib"] },
+  { id: "paint", name: "Värv", choices: paints.map(([name]) => name) },
+];
+const workshop = { open: false, row: 0, tried: null, note: "", car: null, was: null };
+function savedBuilds(data) {
+  const clean = (b) => Object.fromEntries(workshopRows.slice(1).map(({ id, levels, choices }) => [id, b?.[id], levels || choices.length - 1])
+    .filter(([, v, most]) => Number.isInteger(v) && v > 0 && v <= most).map(([id, v]) => [id, v]));
+  return Object.fromEntries(Object.entries(data && typeof data === "object" ? data : {})
+    .filter(([plate, b]) => plate.length <= 24 && b && typeof b === "object").slice(-60).map(([plate, b]) => [plate, clean(b)]));
+}
+const buildOf = (car) => s.builds?.[car.userData.look?.[1]];
+const partLevel = (id) => (id === "engine" ? s.tune : buildOf(myCar)?.[id]) || 0;
+function fitParts(b = buildOf(myCar) || {}, engine = s.tune || 0) {
+  // Read by driveFourWheels before every step.
+  tuning.power = 1 + 0.08 * engine;
+  tuning.grip = 1 + 0.035 * (b.tyres || 0) + 0.01 * (b.springs || 0);
+  tuning.brake = 1 + 0.07 * (b.brakes || 0);
+  tuning.mass = 1 - 0.035 * (b.weight || 0);
+  tuning.soft = 1 - 0.17 * (b.springs || 0);
+}
+const darkGlass = [];
+function dressCar(car, build = {}) {
+  // Puts the bought look on a car from blenderCar. Without a build it is the factory car again.
+  const u = car.userData;
+  u.dressed = build;
+  if (!u.rim) return;
+  const { at } = carBodies[u.look[2] in carBodies ? u.look[2] : "e36"], paint = (u.paint ??= u.shell.children.map((m) => m.material).find((m) => m?.clearcoat === 1 && !m.transparent));
+  u.drop = (build.low || 0) * 0.025;
+  u.shell.position.y = -u.drop;
+  u.colour ??= paint.color.getHex();
+  paint.color.setHex(paints[build.paint || 0][1] ?? u.colour);
+  if (build.tint && !darkGlass[build.tint]) {
+    const glass = (darkGlass[build.tint] = clearGlass.clone());
+    glass.opacity = [0, 0.7, 0.86, 0.96][build.tint];
+    glass.color.setHex(0x07090a);
+  }
+  u.panes ??= u.shell.children.filter((m) => m.material === clearGlass);
+  for (const pane of u.panes) pane.material = darkGlass[build.tint] || clearGlass;
+  const rim = rimStyles[build.rims || 0][1] || at.rim;
+  if ((u.rims || at.rim) !== rim) for (const { wheel } of u.wheels) {
+    wheel.clear();
+    modelledBody(wheel, rim, paint);
+    if (wheel.parent.position.x < 0) wheel.children.forEach((m) => (m.rotation.y = pi));
+  }
+  u.rims = rim;
+  if (u.wing) u.shell.remove(u.wing);
+  u.wing = null;
+  if (build.wing) {
+    // On the roof of a hatchback, on the boot of anything else.
+    const hatch = at.glass[3] > at.L - 0.45, wing = (u.wing = new T.Group());
+    const y = hatch ? at.roof - 0.02 : at.belt + 0.2, z = hatch ? at.glass[2] + 0.1 : at.L - 0.22, w = at.W * (hatch ? 1.35 : 1.55);
+    model(wing, rounded(w, 0.03, 0.24, 0.012), paint, 0, y, z).rotation.x = 0.1;
+    for (const f of [-1, 1]) {
+      if (!hatch) model(wing, cube, carParts.dark, f * w * 0.32, y - 0.12, z - 0.02, 0.03, 0.24, 0.1);
+      model(wing, cube, paint, f * w * 0.5, y + 0.01, z, 0.02, 0.1, 0.25);
+    }
+    u.shell.add(wing);
+  }
+}
+function openWorkshop() {
+  const w = workshop;
+  if (!myCar.userData.rim) return say("Selle auto jaoks siin osi pole.");
+  Object.assign(w, { open: bmwOpen = true, row: 0, tried: { ...buildOf(myCar) }, note: "" });
+  bmwStudio.room ??= bmwRoom();
+  bmwStudio.turn = 0.86;
+  for (const { preview } of bmwStudio.cars.values()) preview.visible = false;
+  // A twin of the car on the stand, so the real one keeps its place and state.
+  w.car = vehicle(myCar.userData.look);
+  scene.remove(w.car);
+  w.car.position.set(0, 0, 0);
+  w.car.rotation.set(0, 0, 0);
+  w.car.userData.driver.visible = false;
+  bmwStudio.room.plinth.add(w.car);
+  dressCar(w.car, w.tried);
+  keysOpen = false;
+  keys = {};
+  quiet();
+}
+function closeWorkshop() {
+  bmwStudio.room.plinth.remove(workshop.car);
+  Object.assign(workshop, { open: false, car: null, tried: null });
+}
+function workshopPrice(row = workshopRows[workshop.row]) {
+  // Null: nothing to buy in this row.
+  const own = partLevel(row.id);
+  if (row.levels) return own >= row.levels ? null : row.id === "engine" ? economy.tune[own] : economy.parts[row.id][own];
+  const want = workshop.tried[row.id] || 0;
+  return want === own ? null : want ? economy.parts[row.id] : 0;
+}
+function buyPart() {
+  const w = workshop, row = workshopRows[w.row], price = workshopPrice(row);
+  if (price === null) return (w.note = row.levels ? "Kõrgeim tase on olemas" : "Vali ← → teine variant");
+  if (s.money < price) return (w.note = "Puudub " + (price - s.money) + " €");
+  s.money -= price;
+  if (row.id === "engine") s.tune = (s.tune || 0) + 1;
+  else {
+    const plate = myCar.userData.look[1], next = row.levels ? partLevel(row.id) + 1 : w.tried[row.id] || 0;
+    s.builds = { ...s.builds, [plate]: { ...s.builds?.[plate], [row.id]: next } };
+    w.tried[row.id] = next;
+  }
+  w.note = "";
+  bell();
+  save();
+}
+function pickRow(i) {
+  // An unpaid choice goes back when another row is picked.
+  const w = workshop, left = workshopRows[w.row];
+  if (left.choices) w.tried[left.id] = partLevel(left.id);
+  w.row = (i + workshopRows.length) % workshopRows.length;
+  w.note = "";
+  dressCar(w.car, w.tried);
+}
+function workshopAction(k) {
+  const w = workshop, row = workshopRows[w.row];
+  if (typeof k === "number") return pickRow(k);
+  if (k === "arrowup" || k === "arrowdown") pickRow(w.row + (k === "arrowup" ? -1 : 1));
+  else if ((k === "arrowleft" || k === "arrowright") && row.choices) {
+    w.tried[row.id] = ((w.tried[row.id] || 0) + (k === "arrowleft" ? row.choices.length - 1 : 1)) % row.choices.length;
+    w.note = "";
+    dressCar(w.car, w.tried);
+  } else if (k === "a" || k === "d") bmwStudio.turn += k === "a" ? -0.38 : 0.38;
+  else if (k === "enter") buyPart();
+  else if (k === "escape" || k === "j") {
+    closeWorkshop();
+    bmwOpen = false;
+  }
+}
+function drawWorkshop() {
+  const w = workshop, { x, y, sky, white, muted, dark, button } = studioFrame("T Ö Ö K O D A", myCar.userData.kit?.name || carSpec().title || "WMB E36", myCar.userData.look[1], w.car);
+  workshopRows.forEach((row, i) => {
+    const b = y + 46 + i * 47, sel = w.row === i, own = partLevel(row.id), price = workshopPrice(row);
+    box(x, b, 406, 42, sel ? white : "#1b3148", 11);
+    txt(row.name, x + 16, b + 28, 19, sel ? dark : white);
+    if (row.levels) for (let n = 0; n < row.levels; n++) box(x + 150 + n * 26, b + 16, 21, 10, n < own ? "#2fa36b" : sel ? "#c3d0dc" : "#35506b", 4);
+    else txt((sel ? "‹ " : "") + row.choices[(sel ? w.tried[row.id] : own) || 0] + (sel ? " ›" : ""), x + 150, b + 28, 17, sel ? dark : muted);
+    if (row.levels || sel) txt(price === null ? (row.levels ? "Valmis" : "Peal") : price ? price + " €" : "Tasuta", x + 392, b + 28, 17, sel ? dark : sky, "right");
+    button(x, b, 406, 42, i);
+  });
+  // What the picked part does, before and after.
+  const spec = carSpec(), row = workshopRows[w.row], own = buildOf(myCar) || {}, up = row.levels && partLevel(row.id) < row.levels ? 1 : 0;
+  const read = (b, engine) => {
+    fitParts(b, engine);
+    return [Math.round(spec.power * tuning.power), Math.round(spec.mass * tuning.mass), Math.round((spec.hold * tuning.grip / 9.81) * 100) / 100, Math.round(spec.stop / tuning.brake)];
+  };
+  const now = read(own, s.tune || 0), then = read(row.id === "engine" ? own : { ...own, [row.id]: partLevel(row.id) + up }, (s.tune || 0) + (row.id === "engine" ? up : 0));
+  fitParts();
+  [["Võimsus", " kW"], ["Kaal", " kg"], ["Külgpidamine", " g"], ["Pidurdus 100–0", " m"]].forEach(([name, unit], i) => {
+    const c = x + (i % 2) * 208, r = y + 540 + Math.floor(i / 2) * 25, changed = up && now[i] !== then[i];
+    txt(name, c, r, 15, muted);
+    txt(changed ? now[i] + " › " + then[i] + unit : now[i] + unit, c + 198, r, 15, changed ? "#7ff0b0" : white, "right");
+  });
+  const price = workshopPrice(), text = w.note || (price === null ? "Olemas" : price ? "Osta  ·  " + price + " €" : "Pane tagasi  ·  tasuta");
+  box(x, y + 590, 406, 60, w.note ? "#ffb58a" : sky, 13);
+  txt("Enter    " + text, x + 203, y + 628, 21, dark, "center", 900);
+  button(x, y + 590, 406, 60, "enter");
+  txt("↑ ↓ Osa    ← → Variant", x, y + 709, 19, white);
+  txt("Esc    Valmis", x + 406, y + 709, 19, white, "right");
+  button(x + 246, y + 666, 160, 63, "escape");
+  if (row.choices) {
+    button(x + 120, y + 46 + w.row * 47, 90, 42, "arrowleft");
+    button(x + 210, y + 46 + w.row * 47, 110, 42, "arrowright");
+  }
+}
 
 // Screen texts and minimap. The full-screen map is in maps.js.
 // Colours and lettering follow the settings menu.
@@ -14728,8 +14915,8 @@ function prompts(W, H) {
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? ["S", "Tagurda või pööra kõrvale"] : ["W", "Sõida edasi või pööra kõrvale"]);
-  if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay() && (s.tune || 0) < 4)
-    rows.push(["J", "Tuuni mootorit • " + economy.tune[s.tune || 0] + " €"]);
+  if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay())
+    rows.push(["J", "Töökoda • osad, veljed ja värv"]);
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
@@ -14917,7 +15104,7 @@ function atlas() {
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "WMB, Obel, Wolksvagen ja Ponyche • Ä", "#264bb0", "Ä");
-    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J tuunib, 9 parandab", "#2f5a4e", "J");
+    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J töökoda, 9 parandab", "#2f5a4e", "J");
     for (const one of stations) add(one.name, one.at, "Teenus", "Sõida tankuri kõrvale ja vajuta 9 • " + economy.fuel.toFixed(2).replace(".", ",") + " €/l", "#1f6f8b", "+");
     add("Rolleripood", dealer, "Poed", "Viis rolleri mudelit ja oma garaaž", "#25a58f", "O");
     add("Kärdla vangla", [jailhouse[0], jailhouse[1] + 20], "Teenus", "Siia satub, kes politsei eest liiga kaugele jookseb", "#4b5960", "V", { eye: [...jailhouse, 40, 15] });
