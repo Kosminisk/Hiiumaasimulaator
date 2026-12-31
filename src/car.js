@@ -217,6 +217,7 @@ function leaveCar() {
   s.carAt = [s.x, s.y, yaw];
   velocity = 0;
   route = [];
+  getOut();
   for (const side of [-1.9, 1.9, 3]) {
     const x = s.x + cos(yaw) * side,
       z = s.y + sin(yaw) * side;

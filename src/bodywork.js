@@ -36,11 +36,6 @@ function carInterior(shell, c) {
   model(shell, rounded(0.32, 0.09, 0.16, 0.035), plastic, -c.w * 0.5, c.belt + 0.1, c.dash + 0.1);
   model(shell, rounded(0.2, 0.07, 0.03, 0.015), carParts.dark, 0, c.belt + 0.09, c.dash + 0.2);
   c.wheelZ = Math.min(c.dash + 0.36, c.front - 0.32);
-  const wheel = model(shell, new T.TorusGeometry(0.175, 0.016, 8, 26), carParts.dark, -c.w * 0.5, at + 0.045, c.wheelZ);
-  wheel.rotation.x = -0.45;
-  model(wheel, cube, plastic, 0, 0, 0, 0.35, 0.032, 0.025);
-  model(wheel, cube, plastic, 0, -0.09, 0, 0.04, 0.17, 0.025);
-  model(wheel, round, carParts.dark, 0, 0, 0, 0.078, 0.052, 0.035);
   bone(shell, plastic, [-c.w * 0.5, at + 0.045, c.wheelZ], [-c.w * 0.5, c.belt + 0.055, c.dash + 0.12], 0.03);
   for (const z of c.rear ? [c.front, c.rear] : [c.front])
     for (const f of [-1, 1]) {
@@ -51,6 +46,20 @@ function carInterior(shell, c) {
       for (const e of [-0.05, 0.05]) bone(shell, carParts.chrome, [f * c.w * 0.5 + e, at + 0.2, z + 0.1], [f * c.w * 0.5 + e, at + 0.27, z + 0.11], 0.006);
     }
   if (c.roof - c.belt < 0.75) model(shell, rounded(0.2, 0.05, 0.025, 0.02), plastic, 0, c.roof - 0.1, c.dash + 0.52);
+}
+function steeringWheel(shell, c) {
+  // Apart from the merged interior, because it turns.
+  const mount = new T.Group(), rim = new T.Group(), { plastic } = cabinTone;
+  shell.add(mount);
+  mount.add(rim);
+  mount.position.set(-c.w * 0.5, c.belt + Math.max(0, (c.roof - c.belt - 0.4) * 0.5) + 0.045, c.wheelZ);
+  mount.rotation.x = -0.45;
+  model(rim, new T.TorusGeometry(0.175, 0.016, 8, 26), plastic, 0, 0, 0);
+  model(rim, cube, plastic, 0, 0, 0, 0.35, 0.032, 0.025);
+  model(rim, cube, plastic, 0, -0.09, 0, 0.04, 0.17, 0.025);
+  model(rim, round, plastic, 0, 0, 0, 0.078, 0.052, 0.035);
+  compact(rim);
+  return rim;
 }
 function carDriver(shell, c, look = 0) {
   // Head, shoulders and arms on the wheel. Hidden while the car is parked.
@@ -81,7 +90,16 @@ function showDrivers() {
   for (const t of traffic) show(t.car, true);
   for (const cop of cops) show(cop.car, cop.on);
   if (myCar) show(myCar, s.car);
+  // In the player's own car the figure of the player sits at the wheel instead of the plain driver.
+  for (const car of showDrivers.swapped) car.userData.driver.children[0].visible = true;
+  showDrivers.swapped.length = 0;
+  if (myCar && carSeat() && myCar.userData.driver) {
+    myCar.userData.driver.children[0].visible = false;
+    showDrivers.swapped.push(myCar);
+    myCar.userData.rim.rotation.z = wheelTurn();
+  }
 }
+showDrivers.swapped = [];
 function wheelArch(shell, x, R, z, arch) {
   // Dark liner, so the wheel sits in a real hollow.
   const g = new T.CylinderGeometry(arch, arch, 0.3, 20, 1, true, 0, pi);
