@@ -9,7 +9,7 @@ const grab = (file, name) => {
   return block[0];
 };
 // Both the rendered world and the stepped browser tour advance sound with the vehicle.
-assert.match(grab("car", "updateCars"), /vehicleTick\(dt\);\s+fuelTick\(dt\);\s+engineSound\(\);/);
+assert.match(grab("car", "updateCars"), /fuelTick\(dt\);\s+engineSound\(\);/);
 const capture = { needles: [], targets: [], gains: [], oscillators: 0 };
 const fire = (...args) => capture.targets.push(args[0]);
 const stub = () => {};

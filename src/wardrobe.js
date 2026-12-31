@@ -237,7 +237,7 @@ function drawWardrobe() {
   figure.rotation.y = fitting.angle + 0.09 * sin(clock * 0.9);
   renderer.setRenderTarget(null);
   renderer.render(stage, lens);
-  ctx.setTransform(2880 / w, 0, 0, 1880 / h, 0, 0);
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
   const navy = "#112f36",
     sea = "#35615c",

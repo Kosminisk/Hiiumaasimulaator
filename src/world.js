@@ -436,6 +436,23 @@ function resize() {
   resizePost(renderer.domElement.width, renderer.domElement.height);
   hudWidth = Math.max(1280, 850 * aspect) / prefs.hud;
   hudHeight = hudWidth / aspect;
+  // One canvas dot per dot of the screen. Setting the size also clears it, so only when it changes.
+  const wide = Math.round(Math.min(2880, innerWidth * devicePixelRatio)), high = Math.round(wide / aspect);
+  if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
+}
+// Send every model, texture and shader to the graphics card before play, not when it first comes into view.
+function warmUp() {
+  const before = [], lit = new Set();
+  scene.traverseVisible((o) => o.isLight && lit.add(o));
+  scene.traverse((o) => before.push([o, o.visible, o.frustumCulled]));
+  // The number of lights is part of a shader, so hidden lights stay out.
+  for (const [o] of before) Object.assign(o, { visible: !o.isLight || lit.has(o), frustumCulled: false });
+  const spot = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });
+  renderer.setRenderTarget(spot);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  spot.dispose();
+  for (const [o, visible, frustumCulled] of before) Object.assign(o, { visible, frustumCulled });
 }
 function quality(low) {
   lite = low;
@@ -448,9 +465,13 @@ function quality(low) {
 function renderWorld(dt) {
   if (bmwOpen) return drawBMW();
   if (wardrobeOpen) return drawWardrobe();
-  if (dt > 0.055 && slowFrames >= 0 && ++slowFrames === 12) {
-    quality(true);
-    slowFrames = -1;
+  // Steady slowness lowers the graphics. Single hitches fade from the count.
+  if (slowFrames >= 0) {
+    slowFrames = Math.max(0, slowFrames + (dt > 0.055 ? 1 : -0.2));
+    if (slowFrames >= 12) {
+      quality(true);
+      slowFrames = -1;
+    }
   }
   raceUpdate();
   // Move the shadow area in whole steps so shadow edges do not shimmer.
