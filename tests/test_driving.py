@@ -247,7 +247,8 @@ traverse_island = """() => {
     resetCarMotion();
     keys = {};
     let baseline;
-    const laps = [], failures = [];
+    const laps = [], failures = [], identities = [];
+    const baselineIds = [], firstSeen = new Map();
     try {
         info.autoReset = false;
         for (let lap = 0; lap < 4; lap++) {
@@ -270,11 +271,33 @@ traverse_island = """() => {
                       'WebGL did not draw a frame');
                 let objects = 0;
                 const attached = new Set();
+                const terrainMeshes = new Map();
+                for (const [slot, c] of chunks.entries()) {
+                    if (c.fine) terrainMeshes.set(c.fine, `fine:${slot}`);
+                    if (c.coarse) terrainMeshes.set(c.coarse, `coarse:${slot}`);
+                }
                 scene.traverse(object => {
                     objects++;
-                    if (object.geometry) attached.add(object.geometry.uuid);
+                    if (object.geometry) {
+                        const id = object.geometry.uuid;
+                        attached.add(id);
+                        if (!firstSeen.has(id))
+                            firstSeen.set(id, [object.name || object.type, object.parent?.name || object.parent?.type,
+                                               object.geometry.type, terrainMeshes.get(object) || null]);
+                    }
                 });
-                const terrain = chunks.reduce((n, c) => n + Number(!!c.fine) + Number(!!c.coarse), 0);
+                const terrain = terrainMeshes.size;
+                if (lap === 1) baselineIds[i] = attached;
+                if (lap >= 2) {
+                    const previous = baselineIds[i];
+                    const added = [...attached].filter(id => !previous.has(id));
+                    const removed = [...previous].filter(id => !attached.has(id));
+                    identities.push({
+                        lap:lap+1, stop:i+1, retained:attached.size-added.length,
+                        added:added.map(id => [id, ...firstSeen.get(id)]),
+                        removed:removed.map(id => [id, ...firstSeen.get(id)])
+                    });
+                }
                 const cameraPose = [
                     useEyeView() ? 'eye' : useOrbitView() ? 'orbit' : 'follow',
                     ...camera.position.toArray(), ...camera.getWorldDirection(new T.Vector3()).toArray()
@@ -294,13 +317,16 @@ traverse_island = """() => {
                     check(count.position.every((v,n) => Math.abs(v-before.position[n]) < .001),
                           `Lap ${lap+1} stop ${i+1}: changed sample position or heading`);
                     for (const key of ['geometries','textures','objects']) {
-                        if (count[key] > before[key])
-                            failures.push(`Lap ${lap+1} stop ${i+1}: ${key} ${before[key]}→${count[key]}; attached ${before.attached}→${count.attached}; terrain ${before.terrain}→${count.terrain}; camY ${before.camera[2]}→${count.camera[2]}`);
+                        if (count[key] > before[key]) {
+                            const diff = identities.at(-counts.length+i);
+                            const group = diff.added[0]?.slice(1).join('/') || 'none';
+                            failures.push(`Lap ${lap+1} stop ${i+1}: ${key} ${before[key]}→${count[key]}; attached ${before.attached}→${count.attached}; terrain ${before.terrain}→${count.terrain}; camY ${before.camera[2]}→${count.camera[2]}; UUID +${diff.added.length}/-${diff.removed.length} ${group}`);
+                        }
                     }
                 }
             }
         }
-        return {laps, failures};
+        return {laps, failures, identities};
     } finally { info.autoReset = autoReset; }
 }"""
 
@@ -331,6 +357,8 @@ with sync_playwright() as p:
     samples = traversal.evaluate(traverse_island)
     for i, lap in enumerate(samples["laps"], 1):
         print(f"island traversal lap {i}:", json.dumps(lap, separators=(",", ":")), flush=True)
+    for identities in samples["identities"]:
+        print("island traversal UUID diff:", json.dumps(identities, separators=(",", ":")), flush=True)
     assert not samples["failures"], samples["failures"][0]
     assert not traversal_errors, traversal_errors
     browser.close()
