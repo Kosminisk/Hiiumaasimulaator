@@ -73,6 +73,95 @@ measure = """() => {
     return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet}
 }"""
 
+tree_contacts = """() => {
+    const cells = new Map(treeCells);
+    const saved = {s, keys, route, yaw, velocity, clock, crashAt, driveCar, ride: {...ride}};
+    const check = (pass, label) => { if (!pass) throw Error('Tree contact: ' + label) };
+    const plant = (x, z) => {
+        const key = Math.floor(x / 24) + ':' + Math.floor(z / 24);
+        if (!treeCells.has(key)) treeCells.set(key, []);
+        treeCells.get(key).push({x, z, y: ground(x, z), type: 0, h: 10, turn: 0});
+    };
+    try {
+        treeCells.clear();
+        // Sweep across a 24 m grid boundary; neither segment endpoint overlaps.
+        plant(480, 480);
+        const fast = trunkHit(480, 487, 480, 473, 0, .9, 2);
+        check(fast && fast.t > 0 && fast.t < .5 && fast.approach > 0, 'thin trunk tunneled');
+        check(!trunkHit(481.7, 487, 481.7, 473, 0, .9, 2), 'clear road-edge pass blocked');
+        check(trunkHit(481, 487, 481, 473, 0, .9, 2), 'edge of car missed trunk');
+        check(trunkHit(480, 473, 480, 487, 0, .9, 2), 'reverse approach skipped trunk');
+        const overlap = trunkHit(480, 482.1, 480, 477, 0, .9, 2);
+        check(overlap && overlap.t === 0 && overlap.approach === 0, 'shallow overlap drove through trunk');
+        check(!trunkHit(480, 482.1, 480, 486, 0, .9, 2), 'shallow overlap trapped reverse');
+        const flank = trunkHit(481, 480, 478, 480, 0, .9, 2);
+        check(flank && flank.sideways && flank.t === 0 && flank.approach === 0, 'flank overlap drove through trunk');
+        check(!trunkHit(481, 480, 484, 480, 0, .9, 2), 'flank overlap trapped escape');
+        plant(482.4, 480);
+        check(!trunkHit(480, 482.24, 480, 486, 0, .9, 2), 'paired trunks trap reversing car');
+        check(!trunkHit(480, 482.24, 479, 486, .18, .9, 2), 'paired trunks trap angled escape');
+
+        // Drive the real movement/damage update with controlled inputs and a private tree fixture.
+        // Substituting only powertrain acceleration makes exact impact speeds independent of gear or surface.
+        treeCells.clear();
+        const spot = roads.flat().find(([x, z]) =>
+            [-3, 0, 3].every(dx => [-7, -4, 0, 4, 9].every(dz =>
+                inside(x+dx,z+dz) && dryGround(x+dx,z+dz) && !blocked(x+dx,z+dz) &&
+                !z3Blocks(x+dx,z+dz) && !rampHeight(x+dx,z+dz))));
+        check(spot, 'no clear fixture lane');
+        const [x,z] = spot;
+        plant(x,z);
+        driveCar = (_turn, gas, dt) => { velocity += gas * 8 * dt; };
+        const frame = dt => { clock += dt; update(dt); };
+        const begin = speed => {
+            s = {...saved.s, car:true, foot:false, ride:false, scooter:false, x, y:z+6, damage:{},
+                gems:[...(saved.s.gems || [])]};
+            resetCarMotion();
+            yaw = 0;
+            velocity = speed;
+            route = [];
+            keys = {};
+            clock = 50;
+            crashAt = -10;
+        };
+        const hit = (speed, hz) => {
+            begin(speed);
+            for (let n=0; n<4*hz && velocity; n++) frame(1/hz);
+            check(!velocity && s.y > z && s.y < z+6, 'did not stop before tree center at '+hz+' fps');
+        };
+        hit(3,60);
+        check(carDamage()===0, 'parking bump added damage');
+        const hits = [];
+        for (const hz of [30,60,144]) {
+            hit(20,hz);
+            hits.push([s.y,carDamage()]);
+        }
+        check(hits[0][1]>0 && hits.every(([y,d]) => Math.abs(y-hits[0][0])<.08 && d===hits[0][1]),
+            'contact point or damage depends on frame rate');
+        const damage = carDamage(), stop = s.y;
+        keys = {w:true};
+        for (let n=0; n<120; n++) frame(1/60);
+        check(carDamage()===damage && Math.abs(s.y-stop)<.05, 'held throttle repeated contact damage');
+        keys = {s:true};
+        for (let n=0; n<48; n++) frame(1/60);
+        check(s.y > stop+1.5, 'cannot reverse from tree contact');
+        keys = {};
+        velocity = 20;
+        for (let n=0; n<60 && velocity; n++) frame(1/60);
+        check(carDamage()>damage && s.y>z, 'fresh contact after backing off was not detected');
+        // GPS keeps moving on the existing route; it never consults trunk contacts.
+        begin(0);
+        route = [[x, z-4]];
+        for (let n=0; n<120 && route.length; n++) frame(1/60);
+        check(!route.length && Math.abs(s.y-z+4)<.05 && carDamage()===0, 'GPS route changed');
+    } finally {
+        treeCells.clear();
+        for (const [k,v] of cells) treeCells.set(k,v);
+        Object.assign(ride,saved.ride);
+        ({s, keys, route, yaw, velocity, clock, crashAt, driveCar} = saved);
+    }
+}"""
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 360})
@@ -82,6 +171,7 @@ with sync_playwright() as p:
     page.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
     page.wait_for_function("typeof myCar !== 'undefined' && !!myCar && !!roadGap", timeout=120000)
     page.wait_for_timeout(1000)
+    page.evaluate(tree_contacts)
     result = page.evaluate(measure)
     browser.close()
 
