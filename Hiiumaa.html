@@ -19540,12 +19540,13 @@ function detailKardla(group, T) {
     return map;
   }
   function sign(text,bg,fg,x,y,z,w,h) {
-    const map=paint(768,128,g=>{
-      g.fillStyle=bg; g.fillRect(0,0,768,128);
+    const width=Math.round(128*w/h);
+    const map=paint(width,128,g=>{
+      g.fillStyle=bg; g.fillRect(0,0,width,128);
       g.fillStyle=fg; g.font="bold 80px Arial"; g.textAlign="center"; g.textBaseline="middle";
-      g.fillText(text,384,68,722);
+      g.fillText(text,width/2,68,width-24);
     });
-    mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}),x,y,z);
+    mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,toneMapped:false}),x,y,z);
   }
 
   // Stone courses run the length of the plaza, up to the path beside Rookopli.
@@ -19622,13 +19623,116 @@ function detailKardla(group, T) {
   }
   for(const z of [1,11,26,34]) bench(6.6,z,pi/2);
   for(const z of [10,18,44,55]) bench(-7,z,-pi/2);
-  for(const z of [30,36]) {
-    pole(iron,-21.2,z,3.2,.047);
-    frame(-21.2,z,pi/2);
-    sign("KESKVÄLJAK","#255c97","#fff",0,2.84,.06,1.8,.4);
-    frame();
+  // Roadside faces have distinct fronts and backs. Rotating a second face
+  // keeps letters readable from either direction without mirrored text.
+  function boardFace(w,h,draw) {
+    const map=paint(384,Math.round(384*h/w),draw);
+    return new T.MeshBasicMaterial({map,toneMapped:false});
   }
-
+  const crossing=boardFace(.8,.8,g=>{
+    g.fillStyle="#fff";g.fillRect(0,0,384,384);
+    g.fillStyle="#0954a0";g.fillRect(10,10,364,364);
+    g.fillStyle="#fff";g.beginPath();g.moveTo(192,35);g.lineTo(351,323);g.lineTo(33,323);g.fill();
+    g.fillStyle="#172128";
+    for(let i=0;i<5;i++)g.fillRect(62+54*i,293,39,19);
+    g.beginPath();g.arc(176,132,19,0,2*pi);g.fill();
+    g.strokeStyle="#172128";g.lineWidth=22;g.lineJoin=g.lineCap="round";
+    for(const line of [[[177,163],[197,223],[169,246],[141,280]],[[196,217],[236,280]],
+      [[133,211],[178,166],[226,201],[235,226]]]){
+      g.beginPath();for(const [x,y] of line)g.lineTo(x,y);g.stroke();
+    }
+  });
+  const bus=boardFace(.75,1,g=>{
+    g.fillStyle="#fff";g.fillRect(0,0,384,512);
+    g.fillStyle="#0954a0";g.fillRect(8,8,368,496);
+    g.fillStyle="#fff";g.fillRect(40,38,304,300);
+    g.fillStyle="#101922";g.beginPath();g.roundRect(57,144,270,99,15);g.fill();
+    for(const x of [112,271]){g.beginPath();g.arc(x,248,20,0,pi*2);g.fill();}
+    g.fillStyle="#fff";for(let i=0;i<5;i++)g.fillRect(71+i*50,157,41,43);
+    g.font="bold 49px Arial";g.textAlign="center";g.fillText("Keskväljak",192,432,340);
+  });
+  const faces=new Map();
+  function panel(mat,x,y,z,w,h) {
+    box(iron,x,y,z,w+.024,h+.024,.106);
+    for(const side of [-1,1]){
+      dummy.position.set(x,y,z+.065*side);
+      dummy.rotation.set(0,side===1?0:pi,0);
+      dummy.scale.set(w,h,1);
+      dummy.updateMatrix();
+      if(!faces.has(mat))faces.set(mat,[]);
+      faces.get(mat).push(new T.Matrix4().multiplyMatrices(basis,dummy.matrix));
+    }
+  }
+  // OSM crossing nodes. The local z axis follows each street.
+  for(const [x,z,yaw] of [[-28.59,-88.45,0],[-29.38,-55.4,-.026],
+    [-29.82,7.74,-.011],[-30.13,62.37,-.068],[-19,-80.1,1.597],
+    [12,-87.8,1.94],[27.06,-57.82,.87],[-45.39,74.38,.88]]){
+    frame(x,z,yaw);
+    for(let i=-2;i<=2;i++)box(snow,i*.97,.067,0,.5,.009,3.3);
+    for(const f of [-1,1]){
+      pole(iron,3.44*f,1.96*f,2.77,.048);
+      panel(crossing,3.44*f,2.43,1.96*f,.8,.8);
+    }
+  }
+  for(const [x,z,f] of [[-21.3,33.6,1],[-39.8,31.9,-1]]){
+    frame(x,z);
+    box(0xbab6ac,0,.046,0,3.25,.04,10.4);
+    pole(iron,0,0,2.97,.055);
+    panel(bus,0,2.54,0,.75,1);
+    // Timetable case facing the bus bay.
+    box(iron,-f*.08,1.42,0,.1,.76,.49);
+    box(light,-f*.14,1.42,0,.03,.69,.43);
+    for(let i=0;i<9;i++)box(i%3?iron:0x266699,-f*.161,1.69-i*.066,0,.013,.022,.35);
+  }
+  for(const [material,items] of faces){
+    const panels=new T.InstancedMesh(new T.PlaneGeometry(),material,items.length);
+    items.forEach((m,i)=>panels.setMatrixAt(i,m));
+    panels.name=material===bus?"Keskväljak · peatused":"Kärdla · ülekäigurajad";
+    group.add(panels);
+  }
+  for(const [x,z,a,b,turn] of [[-24.8,-75.9,"Rookopli","Keskväljak",0],
+    [14.5,-93.3,"Uus","Keskväljak",-.36],[-36.9,85.6,"Tiigi","Hiiu",-.64]]){
+    frame();
+    pole(steel,x,z,3.41,.054);
+    for(const [name,y,angle] of [[a,3.2,turn+pi/2],[b,2.74,turn]]){
+      frame(x,z,angle);
+      box(steel,0,y,0,1.94,.434,.119);
+      for(const side of [0,pi]){
+        frame(x,z,angle+side);
+        sign(name,"#164f82","#fff",0,y,.072,1.89,.39);
+      }
+    }
+  }
+  frame();
+  // Paved approaches between the zebra crossings and the square.
+  for(const [z,len] of [[7.74,5.9],[62.37,6.1]])box(0xbcb8ae,-24.4,.048,z,len,.032,3.33);
+  for(const z of [-18,-11,-4,15,22,45,52,70]){
+    box(0x675342,-23.28,.071,z,1.55,.064,3.65);
+    pole(teak,-23.28,z,3.54,.065);
+    for(const f of [-1,1]){
+      pole(ash,-23.28,z+f*.42,1.98,.039);
+      bar(ash,[-23.28,1.86,z+f*.42],[-23.28,1.86,z],.04);
+    }
+  }
+  // Share the campaign's birch geometry and leaf atlas instead of new models.
+  if(nearTrees[2]){
+    const [wood,leaves]=nearTrees[2];
+    const avenue=[-18,-11,-4,15,22,45,52,70].map(z=>[-23.28,z,5.6]);
+    for(const z of [-24,-14,-4,6,16,48,57,68])avenue.push([-39,z,13+2*cos(z)]);
+    for(const source of [wood,leaves]){
+      const mat=new T.MeshLambertMaterial({map:source.material.map,vertexColors:true,
+        alphaTest:source===leaves?.42:0,side:T.DoubleSide});
+      const trees=new T.InstancedMesh(source.geometry,mat,avenue.length);
+      avenue.forEach(([x,z,h],i)=>{
+        dummy.position.set(x,0,z);dummy.scale.setScalar(h);dummy.rotation.set(0,i*2.39,0);
+        dummy.updateMatrix();trees.setMatrixAt(i,dummy.matrix);
+        if(source===wood && x===-39)obstacle(x,z,.27);
+      });
+      trees.customDepthMaterial=source.customDepthMaterial;
+      trees.castShadow=trees.receiveShadow=true;
+      group.add(trees);
+    }
+  }
   // Fan of steel ribs with crossing streams in a shallow granite basin.
   const glint=(a,b,r)=>bar(silver,a,b,r,rail,metal);
   obstacle(0,0,3.54);
@@ -19926,7 +20030,7 @@ function detailKardla(group, T) {
     drops.instanceMatrix.needsUpdate=true;
   }
   tick.blocked=(x,z,r=.38)=>{
-    if(x < -25 || x > 12 || z < -24 || z > 88) return false;
+    if(x < -53 || x > 34 || z < -98 || z > 91) return false;
     for(let i=0;i<solids.length;i++) {
       const p=solids[i];
       if((x-p[0])**2+(z-p[1])**2<(r+p[2])**2) return true;
@@ -20957,10 +21061,12 @@ function detailPosti(root,T,names,views,roads) {
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set(), sky=0xb6d5e4;
-  let x=-10.7,z=-5.8,angle=Math.PI,zoom=22,last=0,speed=0,driving=false;
+  let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
-  const views={"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
+  const views={"Kärdla Keskväljak":[x,z,angle,zoom],
+    "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
+    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0],"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
@@ -20999,7 +21105,9 @@ const realIsland = (() => {
     addMarinas(area,T,data,roads,isDeck,views,canStand);
     car=openingClone(myCar);
     area.add(car);
-    delete data.names["Kärdla keskväljak"]; // bus stop with the same name
+    delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
+    for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
+      data.names[key]=views[key].slice(0,2);
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
     // Keep the villages searchable even when a short search picks the ferry.
@@ -21145,11 +21253,14 @@ const realIsland = (() => {
       sun.position.set(x-80,125,z+62);
       sun.shadow.needsUpdate=true;
     }
-    const distance=zoom*(zoom>45?.6:1);
-    const y=1.69+zoom*(zoom>45?1:.59);
+    const overhead=T.MathUtils.smoothstep(zoom,30,80);
+    const distance=zoom*(1-.4*overhead);
+    const y=1.69+zoom*(.59+.41*overhead);
     eye.position.set(x-dx*distance,y,z-dz*distance);
-    if(beaconView&&zoom>10)eye.lookAt(x+dx*32,19,z+dz*32);
-    else eye.lookAt(x+dx*(zoom?18:10),zoom?0:1.55,z+dz*(zoom?18:10));
+    const raised=T.MathUtils.smoothstep(zoom,0,6);
+    const beacon=beaconView?T.MathUtils.smoothstep(zoom,6,16):0;
+    const ahead=10+8*raised+14*beacon;
+    eye.lookAt(x+dx*ahead,1.55*(1-raised)+19*beacon,z+dz*ahead);
     if(eye.aspect!==w/h){eye.aspect=w/h;eye.updateProjectionMatrix();}
     car.visible=driving&&zoom>1;
     car.position.set(x,.12,z);car.rotation.set(0,-angle,0);

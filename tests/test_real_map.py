@@ -68,6 +68,29 @@ with sync_playwright() as pw:
 
     draw("Kärdla Keskväljak", "keskvaljak")
     assert page.evaluate("""() => {
+      const area=new T.Group(), square=detailKardla(area,T);
+      const bus=area.getObjectByName("Keskväljak · peatused");
+      const zebra=area.getObjectByName("Kärdla · ülekäigurajad");
+      if(!bus || bus.count!==4 || !zebra || zebra.count!==32)return false;
+      const front=new T.Matrix4(),back=new T.Matrix4();
+      for(const signs of [bus,zebra]) for(let i=0;i<signs.count;i+=2){
+        signs.getMatrixAt(i,front); signs.getMatrixAt(i+1,back);
+        const a=new T.Vector3(0,0,1).transformDirection(front);
+        const b=new T.Vector3(0,0,1).transformDirection(back);
+        if(a.dot(b)>-.999 || front.determinant()<=0 || back.determinant()<=0)return false;
+      }
+      return square.blocked(-21.3,33.6) && square.blocked(-39.8,31.9) &&
+        !square.blocked(-29.82,7.74,1.18) && !square.blocked(-30.13,62.37,1.18);
+    }""")
+    for term, expected in [("rookopli", "Rookopli"), ("idapeatus", "Keskväljak · idapeatus"),
+                           ("laanepeatus", "Keskväljak · läänepeatus")]:
+        press("/")
+        page.keyboard.type(term)
+        press("Enter")
+        draw("1:1   /   " + expected, term)
+    press("Home")
+    draw("1:1   /   Kärdla Keskväljak")
+    assert page.evaluate("""() => {
       const t=postiSlot*120+35;
       return z3Route.parked && !!z3Route.clerk &&
         postiWalkTime(t,postiSlot,true)===35 && postiWalkTime(t,postiSlot,false)===-1 &&
