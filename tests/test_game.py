@@ -739,11 +739,66 @@ with sync_playwright() as pw:
                 for(let n=0;n<80&&s.jail;n++)updatePrison(.1)
                 keys={}
                 if(s.jail||stars!==2)throw Error('Escape from prison')
-                // Walk out through the cage and the gate, which slide open.
-                clearPolice();s.foot=true;s.car=false;yaw=camYaw=Math.PI;keys={w:true}
+                // Guards that look elsewhere from a far corner do not notice anyone.
+                const away=()=>prison.guards.forEach(g=>{
+                    resetGuard(g);g.wait=99
+                    g.p.g.position.set(jailhouse[0]-20,g.p.g.position.y,jailhouse[1]-5);g.p.g.rotation.y=-Math.PI/2
+                })
+                // Walk out through the cage and the gate, whose lock has to be picked first.
+                clearPolice();s.foot=true;s.car=false;yaw=camYaw=Math.PI;keys={w:true};away()
+                for(let n=0;n<600&&s.y<openGate[1];n++)update(.02)
+                if(s.y>jailhouse[1]+17||!atPrisonGate())throw Error('Locked gate '+s.y)
+                keys={e:true};velocity=0
+                for(let n=0;n<30;n++)updatePrison(.1)
+                keys={w:true}
+                if(!s.escape||s.jail||prison.alarm>clock)throw Error('Unseen player was noticed')
                 for(let n=0;n<1500&&s.y<openGate[1];n++)update(.02)
                 keys={};velocity=0
                 if(s.y<openGate[1])throw Error('Stuck in the yard '+s.x+','+s.y)
+                // Outside the alarm calls the patrols, and hiding does not count at first.
+                updatePrison(.02)
+                if(stars!==3||!s.escape)throw Error('No alarm outside the prison')
+                calm=99;updatePrison(.02);updatePolice(.02)
+                if(stars!==3)throw Error('Escape forgiven at once')
+                // The rest of the sentence survives a backup, and a loaded fugitive is still wanted.
+                for(const [escape,kept] of [[41,41],[undefined,0],['x',0],[-3,0],[400,0]])
+                    if(validateAlbum({version:1,game:{...s,escape}}).escape!==kept)throw Error('Escape backup '+escape)
+                clearPolice();restorePrison();updatePrison(.02)
+                if(stars!==3)throw Error('Loading a save ends the chase')
+                clearPolice();updatePrison(.02)
+                if(s.escape||stars)throw Error('The chase never ends')
+                // A guard who sees the fugitive raises the alarm, locks the gate and brings him back for longer.
+                const breakOut=()=>{sendToJail(2);prison.saw=6;keys={e:true};updatePrison(.05);keys={}}
+                breakOut();away()
+                const [watch]=prison.guards,left=s.escape
+                ;[s.x,s.y]=[jailhouse[0],jailhouse[1]+12];velocity=0
+                watch.p.g.position.set(s.x+6,watch.p.g.position.y,s.y);watch.p.g.rotation.y=Math.PI/2
+                updatePrison(.05)
+                if(watch.wary)throw Error('A guard sees behind his back')
+                watch.p.g.rotation.y=-Math.PI/2
+                let warned=0,fell=false
+                for(let n=0;n<200&&!s.jail;n++){
+                    clock+=.05;updatePrison(.05);stepHeroFall(.05)
+                    if(watch.aim)warned++
+                    if(heroControlsLocked())fell=true
+                    if(!s.jail&&prison.alarm>clock&&prison.gate[2]<0)throw Error('Gate open during the alarm')
+                }
+                if(warned<18||!fell)throw Error('Stun gun '+warned+' '+fell)
+                if(s.jail!==left+15||s.escape||stars||dist(...myCell)>1||heroControlsLocked())throw Error('Not caught '+s.jail)
+                // Crates between them hide the player.
+                breakOut();away()
+                ;[s.x,s.y]=[jailhouse[0]+6.5,jailhouse[1]+5.5]
+                watch.p.g.position.set(s.x,watch.p.g.position.y,jailhouse[1]);watch.p.g.rotation.y=0
+                for(let n=0;n<20;n++){watch.p.g.rotation.y=0;updatePrison(.05)}
+                if(watch.wary||prison.alarm>clock||s.jail)throw Error('Seen through the crates')
+                // Someone who served the time or paid may walk away, also past the guards.
+                for(const free of [()=>{s.jail=.01;updatePrison(.05)},()=>{s.money=bail;jailKey('1',{})}]){
+                    clearPolice();sendToJail(2);free();updatePrison(.05)
+                    ;[s.x,s.y]=[watch.p.g.position.x+2,watch.p.g.position.z]
+                    for(let n=0;n<40;n++)updatePrison(.05)
+                    if(s.jail||stars||s.escape||watch.wary||prison.alarm>clock)throw Error('Released player hunted')
+                }
+                ;[s.x,s.y]=openGate
                 // Older backups may be on the new church site or the dry coastal road.
                 for(const [x,y] of [[925,432],[376,357.6]]){
                     const restored=validateAlbum({version:1,game:{...s,map:undefined,x,y,money:147,story:3,gems:[10,11]}})

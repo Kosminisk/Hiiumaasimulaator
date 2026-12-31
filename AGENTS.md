@@ -79,7 +79,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `play.js` | Source: walking, taking cars, police, mission logic, GPS, phone |
 | `bodywork.js` | Source: details shared by all cars: `modelledBody` (unpacks a Blender body), interior, driver, glass, wheel arches |
 | `atlas.js` | Source: villages, landmarks, airport, road numbers. Positions are real coordinates |
-| `prison.js` | Source: the prison, serving time, bail and escape |
+| `prison.js` | Source: the prison, serving time, bail and escape: guards on patrol, their stun gun, the gate lock and the alarm outside |
 | `hud.js` | Source: screen texts, driving dashboard and minimap |
 | `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
@@ -137,7 +137,7 @@ Search for these names, since line numbers move.
 | Villages, landmarks | `villages`, `landmarks`, `makeVillages`, `plot` in `atlas.js` |
 | Plane, boats, parachute | `craft`, `craftRules`, `flyPlane`, `sailBoat`, `glide`, `errand`, `makeCrafts` in `craft.js` |
 | Kõpu ladder | `tower`, `makeLadder`, `climbLadder`, `ladderHero`, `ladderCamera` in `ladder.js`. Climbing is a `craft` of the kind `ladder` |
-| Prison | `makePrison`, `sendToJail`, `jailKey`, `updatePrison` in `prison.js` |
+| Prison | `makePrison`, `sendToJail`, `jailKey`, `updatePrison` in `prison.js`; the escape is `updateGuards`, `trackEscape`, `catchFugitive`. `s.escape` holds the seconds left when the bars gave way, 0 when nobody is escaping |
 
 All files are packed into one script, so they share one set of names. Search all of them before you add a new top-level name.
 

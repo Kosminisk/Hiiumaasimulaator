@@ -72,6 +72,7 @@ function scooterKey(k) {
     }
     if (s.chosen==null) return say("O   Sõida Kärdla rolleripoodi.");
     if (s.car) return say("G   Välju esmalt autost.");
+    if (breakingOut()) return say("Vangla hoovist pead jalgsi välja saama.");
   }
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};

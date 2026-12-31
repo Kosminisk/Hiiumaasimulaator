@@ -139,6 +139,7 @@ check = """() => {
         // An obstacle course is not what is measured here: parked cars may be passed.
         const walls = obstacles.splice(0)
         money = s.money
+        economy.drift.most = 0 // Pay for sliding is not part of the medal.
         const time = race(route, 7)
         obstacles.push(...walls)
         times[route.id] = time

@@ -949,7 +949,7 @@
       bmws: [], outfits: [0], outfit: 0,
       arms: [],
       ammo: 0,
-      jail: 0,
+      jail: 0, escape: 0,
       drift: 0,
       spots: [],
       jobs: 0,
@@ -1756,6 +1756,7 @@
       if (k === "h") bell();
       if (k === "x") route = [];
 
+      if (k === "e" && atPrisonGate()) return;
       if (k === "e" && atWork()) return startWork();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;

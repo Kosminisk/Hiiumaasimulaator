@@ -123,7 +123,7 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdu
 <details>
 <summary><b>Kaart, politsei, ilm ja inimesed</b></summary>
 
-**M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
+**M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Seejärel tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 
