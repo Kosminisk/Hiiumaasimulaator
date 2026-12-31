@@ -191,7 +191,7 @@ const { setupSquare, updateSquare } = (() => {
     let elapsed=0;
     return dt=>{
       elapsed+=dt;
-      const finale=s.story>=storyDrives.length;
+      const finale=s.story>=voteAfter;
       lights.visible=strings.visible=finale;
       if(finale) bulbs.forEach((m,i)=>m.color.set([0xffad48,0x40b8ff,0xff5572,0xffeda2][i]).multiplyScalar(5+3*sin(elapsed*3+i*pi/2)));
     };

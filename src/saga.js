@@ -7,6 +7,8 @@
 //
 // from: first mission of the chapter. open: said before its offer. close: phone call after its last mission.
 // goal: shown on the screen. story: what the player knows afterwards, for the phone page "Minu lugu".
+// Save files count completed jobs. Further chapters follow the original vote.
+const voteAfter = 67;
 const saga = [
   {
     from: 0, title: "Üks nädalavahetus", goal: "Aja aega parajaks, kuni Raivo tuleb",
@@ -111,7 +113,17 @@ const saga = [
       "Sina • Siis peab seal väljas olema kõik, mis me kirja panime.",
       "Joonas • Teeme saarele veel ühe ringi.",
     ],
+    close: ["Mari • Tule Keskväljakule. Ootame veel sinu häält."],
     story: "Näitus on valmis ja hääled loetud. Need jäid võrdselt. Puudu on ainult Arno hääl, mis kuulub nüüd mulle.",
+  },
+  {
+    from: voteAfter, title: "Saare mälu", goal: "Otsi koos Mariga koolinäituse jaoks saare jälgi",
+    open: [
+      "Mari • Pärast hääletust tulid lapsed mu juurde ühe küsimusega.",
+      "Sina • Mida nad teada tahtsid?",
+      "Mari • Kuidas näidata näitusel midagi, mis on maa all?",
+    ],
+    story: "Tõin Marile puursüdamiku. Lapsed saavad nüüd koolinäitusel näha, milline on maa Kärdla all.",
   },
 ];
 // Said after the offer: the first line is yours, the second explains why the job matters.
@@ -176,6 +188,7 @@ const sagaTalk = {
   64: ["Sina • Kas sa paned ranna päriselt kinni?", "Liis • Üheks õhtuks. Tuul saab ilma minuta ka hakkama."],
   65: ["Sina • Kas sa oled närvis?", "Joonas • Viimati siis, kui külmikud seisid. Siis ilmusid sina ja kõik läks tööle."],
   66: ["Sina • Kas see on viimane pilt?", "Mari • Viimane. Pärast seda on sinu kord otsustada."],
+  67: ["Sina • Kas ma toon kasti otse kooli?", "Mari • Jah, lapsed jätsid selle jaoks aknalaua vabaks."],
 };
 // Said on the way: { mission: { step: lines } }.
 const sagaRide = {
@@ -212,8 +225,9 @@ const sagaEnds = [
 ];
 
 const chapterOf = (story) => saga.findLastIndex((one) => story >= one.from);
-const roman = (i) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"][i];
-const voteOpen = () => s.story >= storyDrives.length && !s.ending;
+const roman = (i) => ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][i];
+const voteOpen = () => s.story >= voteAfter && !s.ending;
+const nextStoryPlan = () => voteOpen() ? null : storyDrives[s.story];
 function sagaLines(plan) {
   // The whole conversation at the start of a story mission.
   const i = storyDrives.indexOf(plan);
@@ -240,7 +254,7 @@ function updateSaga() {
   until = clock + Math.max(3, line.length * 0.075);
 }
 function openVote() {
-  openMission(clearSpot(...squareStop, 4), { title: "Lõpp", offer: sagaVote[0] }, sagaVote);
+  openMission(clearSpot(...squareStop, 4), { title: "Hääletus", offer: sagaVote[0] }, sagaVote);
   intro.vote = true;
 }
 function endSaga(n) {
@@ -270,20 +284,19 @@ document.body.append(sagaPage);
 sagaPage.querySelector("button").onclick = () => sagaPage.close();
 sagaPage.querySelector("p button").onclick = () => { sagaPage.close(); backupHome(); };
 function openSaga() {
-  const now = chapterOf(s.story), over = s.story >= storyDrives.length;
+  const voting = voteOpen(), voteChapter = chapterOf(voteAfter - 1);
+  const now = voting ? voteChapter : chapterOf(s.story), over = voting || s.story >= storyDrives.length;
   const rows = saga.slice(0, now + 1).flatMap((one, i) => {
     const done = i < now || over;
     const head = document.createElement("h3"), text = document.createElement("p");
     head.textContent = roman(i) + "  ·  " + one.title;
     text.textContent = done ? one.story : "Praegu: " + one.goal + ".";
-    return [head, text];
+    if (i !== voteChapter || s.story < voteAfter) return [head, text];
+    const decision = document.createElement("p");
+    decision.style.marginTop = "16px";
+    decision.textContent = s.ending ? ["Hääletasin müügi vastu. Paadikuur jäi saarele ja mina ka.", "Müüsin oma osa Raivole. Kuur seisab ja raadio jäi Uudole."][s.ending - 1] : "Praegu: mine jalgsi Keskväljakule ja anna oma hääl.";
+    return [head, text, decision];
   });
-  if (over) {
-    const text = document.createElement("p");
-    text.style.marginTop = "16px";
-    text.textContent = s.ending ? ["Hääletasin müügi vastu. Paadikuur jäi saarele ja mina ka.", "Müüsin oma osa Raivole. Kuur seisab ja raadio jäi Uudole."][s.ending - 1] : "Praegu: mine jalgsi Keskväljakule ja anna oma hääl.";
-    rows.push(text);
-  }
   sagaPage.querySelector("div").replaceChildren(...rows);
   keys = {};
   sagaPage.showModal();

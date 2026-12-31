@@ -517,7 +517,7 @@ const spotOf = (to) => (typeof to === "number" ? places[to].slice(0, 2) : to);
 const giverSpots = {};
 function giverSpot() {
   // Where the next story mission starts: on the grass opposite the building.
-  const next = storyDrives[s.story];
+  const next = nextStoryPlan();
   if (!next) return null;
   if (Array.isArray(next.at)) return next.at;
   const [x, z] = places[next.at];

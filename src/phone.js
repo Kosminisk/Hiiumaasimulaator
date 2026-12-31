@@ -59,7 +59,7 @@ function drawIcon(name, x, y, size) {
   ctx.restore();
 }
 function phoneApps() {
-  const next = storyDrives[s.story];
+  const next = nextStoryPlan();
   const fb = ["0","Facebook","f","#176ae6"];
   const extra = classicMode
     ? [["v", "Tegevused", "grid", "#7a5bd6"], ["j", "Päevik", "pen", "#c4603a"]]
@@ -113,8 +113,9 @@ function drawPhone(W, H) {
   txt(time, x + w / 2, y + 98, 56, "#fff", "center", 300);
   txt(rest.join(" · ") || "Hiiumaa", x + w / 2, y + 126, 15, "rgba(255,255,255,.85)", "center", 500);
   // One notification with what matters now.
-  const next = storyDrives[s.story];
-  const note = drive ? [drive.title, drive.steps[drive.step].text] : next ? [next.offer.split(" • ")[0], next.title + "  ·  " + next.pay + " €"] : ["Hiiumaa", "Kõik lood on läbi"];
+  const next = nextStoryPlan();
+  const note = drive ? [drive.title, drive.steps[drive.step].text] : next ? [next.offer.split(" • ")[0], next.title + "  ·  " + next.pay + " €"]
+    : voteOpen() ? ["Hääletus", "Mine jalgsi Keskväljakule"] : ["Hiiumaa", "Kõik lood on läbi"];
   box(x + 14, y + 140, w - 28, 46, "rgba(255,255,255,.24)", 14);
   txt(note[0], x + 28, y + 159, 13, "#fff", "left", 800);
   ctx.save();
