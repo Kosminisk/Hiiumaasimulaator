@@ -147,6 +147,7 @@ Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Hiiu Konsumi 
 <tr>
 <td align="center" width="50%"><a href="https://github.com/nfinity2"><img src="https://github.com/nfinity2.png?size=120" width="80" alt="nfinity2"><br><b>nfinity2</b></a><br>pleo</td>
 <td align="center" width="50%"><a href="https://github.com/maidla63"><img src="https://github.com/maidla63.png?size=120" width="80" alt="Kosminisk"><br><b>Kosminisk</b></a><br>maidla</td>
+  <td align="center" width="50%"><a href="https://github.com/joonasteller"><img src="https://github.com/joonasteller.png?size=120" width="80" alt="Kosminisk"><br><b>Joonas Teller</b></a><br></td>
 </tr>
 </table>
 
