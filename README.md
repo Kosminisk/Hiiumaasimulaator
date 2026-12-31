@@ -21,7 +21,7 @@
 </tr>
 <tr>
 <td width="50%"><img src="docs/pildid/kaina.jpg" alt="Ratsanik Käina talli ees"><br><b>Ratsuta Käinast läbi</b></td>
-<td width="50%"><img src="docs/pildid/selver.jpg" alt="Vello ja Kalju Kärdla Selveri ees"><br><b>Kohtu Vello ja Kaljuga</b></td>
+<td width="50%"><img src="docs/pildid/konsum.jpg" alt="Vello, Kalju ja Uudo Hiiu Konsumi ees"><br><b>Kohtu Vello, Kalju ja Uudoga</b></td>
 </tr>
 </table>
 

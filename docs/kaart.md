@@ -1,5 +1,8 @@
 # Kärdla ja Hiiumaa mängukaart
 
+
+![Kärdla Keskväljak mängus](pildid/keskvaljak.jpg)
+
 Mängus jäävad Keskväljak ja Kärdla Põhikool Selverist loodesse. Kool on väljakust ida pool. Bussijaamast põhja poole liikudes jõuad Vabrikuväljaku ja sadamani. Kirik ning laululava on linnapargi ääres. Kaardiotsingus saab valida ka näiteks Pika maja, Kärdla turu ja Rannapaargu.
 
 ## Mõõtkava ja allikad
