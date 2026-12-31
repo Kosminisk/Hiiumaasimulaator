@@ -56,6 +56,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama and scanned coastal rocks with two levels of detail |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
+| `tree-contact.js` | Swept manual car contact against nearby tree trunks from the existing scenery bins |
 | `byways.js` | Gravel roads (`gravelRoads`), forest `tracks`, `fields`, bus stops, signposts, the ferry queue and Sääretirp. All boards share one picture |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
 | `car.js` | Source: `driveCar` for two-wheelers, traffic, engine sound |
