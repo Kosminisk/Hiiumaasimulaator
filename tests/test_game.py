@@ -573,6 +573,7 @@ with sync_playwright() as pw:
                 if(!startStory()||drive.title!=='Meretähe hommik')throw Error('Old story save did not open chapter 29')
                 failDrive()
                 s=fresh
+                let loaded=0
                 for(const plan of storyDrives){
                     if(s.car)leaveCar()
                     const spot=giverSpot(),before=s.money
@@ -688,6 +689,14 @@ with sync_playwright() as pw:
                                 clock+=.05
                                 if(drive.ring&&ringReady())startWork()
                                 updateMissions(.1)
+                                if(drive?.carry){
+                                    // The box stays in the hands until the boot, and is back at its place when left far away.
+                                    loaded++
+                                    if(!step.load||drive.steps[drive.step]!==step)throw Error('Carry: '+step.text)
+                                    const [a,b,h]=s.carAt,back=heroTrafficRoom(myCar)[1]+.6
+                                    ;[s.x,s.y]=[a-sin(h)*back,b+cos(h)*back]
+                                    updateMissions(.1)
+                                }
                             }
                             keys.e=false
                             if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
@@ -696,7 +705,7 @@ with sync_playwright() as pw:
                     if(drive||s.money!==before+plan.pay)throw Error('Unfinished: '+plan.title)
                     clearPolice()
                 }
-                if(s.story!==storyDrives.length||giverSpot())throw Error('Story end')
+                if(s.story!==storyDrives.length||giverSpot()||loaded!==storyDrives.flatMap(p=>p.steps).filter(p=>p.load).length)throw Error('Story end '+loaded)
                 // A journal backup keeps the money and the stories.
                 progress()
                 const copy=validateAlbum({version:1,game:{...s}})
