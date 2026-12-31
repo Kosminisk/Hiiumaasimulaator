@@ -5,10 +5,10 @@ storyDrives.push(
   // 8–13. A message washed ashore leads to an old coastal radio network.
   {
     title: "Pudelipost", at: 8, pay: 70,
-    offer: "Liis • Lained tõid kaldale pudelid. Ühes on kiri!",
+    offer: "Liis • Ristna randa uhuti pudel kirjaga. Ümber on sama sinine kalev nagu Vello fotol!",
     steps: [
-      { text: "Korja Ristnas kuus pudelit", to: 8, bottles: 6, say: "Liis • Paberil on Kalana poi number." },
-      { text: "Loe Kalana poi tähist", to: [92,383], hide: true, prop: "buoy", work: 2, say: "Liis • Sama märk on Kõpu majaka uksel." },
+      { text: "Leia Ristna rannast pudelikiri", to: [75,350], foot: true, hide: true, letter: true, work: 2, say: "Liis • Siin on Ristna tuletorn veel raudsõrestikuga, nagu ta ehitati aastal 1874. All on Kalana poi number." },
+      { text: "Võrdle Kalana poi tähist kirjaga", to: [86,383], hide: true, foot: true, prop: "buoy", work: 2, say: "Liis • Sama märk on Kõpu majaka uksel." },
       { text: "Näita kirja majakavahile", to: 4, stop: true, say: "Majakavaht • See on mu isa käekiri!" },
     ],
   },
@@ -115,8 +115,8 @@ storyDrives.push(
     title: "Päästepaadi tuli", at: 8, pay: 170,
     offer: "Liis • Kuulsid? Kutsung tuleb vanast päästepaadist. Vaatame sadama üle.",
     steps: [
-      { text: "Korja Kalana rannast viis pudelit", to: [110,381], bottles: 5 },
-      { text: "Lülita poi saatja välja", to: [92,383], hide: true, prop: "buoy", work: 3, say: "Liis • Siin see ongi. Paat on kuivale tõmmatud." },
+      { text: "Püüa Kalana kaldal raadiokutsung kinni", to: [105,374], foot: true, prop: "radio", work: 3, say: "Liis • Sain numbri kätte! Sama poi, mis oli märgitud Kõpu majakavahi kirjas." },
+      { text: "Lülita poi saatja välja", to: [86,383], hide: true, prop: "buoy", foot: true, work: 3, time: 40, say: "Liis • Siin see ongi. Paat on kuivale tõmmatud." },
       { text: "Vii vana latern Kõppu", to: 4, prop: "lamp", work: 2, say: "Majakavaht • Teeme laterna korda ja süütame selle saare peol." },
     ],
   },

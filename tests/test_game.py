@@ -537,6 +537,16 @@ with sync_playwright() as pw:
                 s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
                 if(storyDrives.length!==67||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
+                if(storyDrives.some(plan=>plan.steps.some(step=>step.bottles)))throw Error('Mandatory bottle collection')
+                const letter=storyDrives[7].steps[0]
+                if(!letter.hide||!letter.letter||letter.work!==2)throw Error('Missing hidden message')
+                for(const [i,pay] of [[1,10],[7,70],[18,170]]){
+                    const plan=storyDrives[i]
+                    if(plan.pay!==economy.story(pay))throw Error('Reward '+plan.title)
+                    for(const step of plan.steps)if(step.foot && offRoad(...spotOf(step.to))<4.8)throw Error('Roadside clue '+step.text)
+                    for(const line of [plan.offer,...plan.steps.map(step=>step.say)].filter(Boolean))
+                        if(line.includes(" • ") && !Object.hasOwn(voiceClips,line.split(" • ")[1]))throw Error('Missing recording '+line)
+                }
                 // Every later story is spoken from the offer to the ending.
                 for(const {title,offer,steps} of storyDrives.slice(28))for(const line of [offer,steps.at(-1).say])
                     if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+title)
@@ -582,6 +592,8 @@ with sync_playwright() as pw:
                     if(!startStory())throw Error('No start '+plan.title)
                     for(let n=0;drive&&n<60;n++){
                         const step=drive.steps[drive.step],goal=driveTarget()
+                        if(messageBottle.visible!==!!step.letter)throw Error('Message visible at the wrong step')
+                        if(step.letter&&(!drive.spot||Math.hypot(messageBottle.position.x-drive.spot[0],messageBottle.position.z-drive.spot[1])>.01))throw Error('Message outside hiding place')
                         if(step.take){
                             // Drive to the green BMW, then switch without re-entering our car.
                             if(step.take==='325 KRD')s.car=true
@@ -934,17 +946,24 @@ with sync_playwright() as pw:
                 }
                 s.foot=true
                 const funds=s.money
+                let verge
                 const helped=funds+10*economy.jobs.roadside
                 for(let i=0;i<10;i++){
                     islandKey('v')
                     const [x,z]=waypoint
                     go(x,z)
+                    if(i===3)verge=[x,z]
                     if(!route.length)throw Error('No route to repair '+i)
                     route=[];s.x=x;s.y=z;keys.e=true;roadside.fix();solveBench()
                     for(let j=0;j<30;j++)roadside.tick(.1)
                     if(s.repairs!==i+1||s.money!==funds+economy.jobs.roadside*(i+1))throw Error('Repair '+i)
                     keys={};roadside.tick(9)
                 }
+                ;[s.x,s.y]=verge
+                roadside.tick(.02)
+                if(!roadside.nearStray())throw Error('Missing sheep')
+                roadside.reportStray()
+                if(roadside.nearStray()||workPanel||s.money!==helped||banner.top!=='Kadunud lammas leitud')throw Error('Sheep call')
                 s.foot=false;s.car=true
                 // Both the J key and phone workshop must use the marked garage bays.
                 const shopApp=()=>{
@@ -1262,7 +1281,9 @@ with sync_playwright() as pw:
                 let seed=3481316843
                 try {
                     Math.random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)
-                    startDrive(storyDrives[7],'story')
+                    // The reusable bottle mechanic remains in the phone jobs.
+                    // Preserve the original six-item regression fixture at Ristna.
+                    startDrive({title:'Ristna',steps:[{to:8,bottles:6}]},'side')
                 } finally { Math.random=random }
                 const placed=bottles.filter(b=>b.visible)
                 if(placed.length!==6||placed.some(b=>!routePart(spotOf(8),[b.position.x,b.position.z],false)))stop('Ristna bottle route')

@@ -1781,6 +1781,7 @@
 
       if (k === "e" && atPrisonGate()) return;
       if (k === "e" && atWork()) return startWork();
+      if (k === "e" && roadside.nearStray()) return roadside.reportStray();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
       if (k === "e" && jobKey()) return;

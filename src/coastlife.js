@@ -86,9 +86,10 @@ function makeDog(){
   rod(tail,fur,[0,0,0],[0,.225,-.27],.045);
   rod(tail,cream,[0,.225,-.27],[0,.31,-.34],.043);
   dog.visible=false;
-  return {dog,tail,paws,stride:0};
+  return {dog,tail,paws,stride:0,detour:0};
 }
 
+const dogTurns = [0,.8,-.8,1.5,-1.5];
 function updateCompanions(dt) {
   const step = drive?.steps[drive.step];
   fishFromShore(step);
@@ -98,22 +99,28 @@ function updateCompanions(dt) {
   }
   pitsu ??= makeDog();
   const {dog,tail,paws}=pitsu, p=dog.position;
-  if(!dog.visible) p.set(755,0,259);
+  if(!dog.visible) { p.set(755,0,259); pitsu.detour=0; }
   dog.visible=true;
   const d=dist(p.x,p.z);
   const travel=drive.step && !craft && s.foot ? Math.min(dt*10.4, Math.max(0,d-1.24)) : 0;
   if(d>.1) dog.rotation.y=Math.atan2(s.x-p.x,s.y-p.z);
   if(travel){
     // Follow at heel and try either side of a corner before catching up.
-    for(const turn of [0,.8,-.8,1.5,-1.5]){
+    pitsu.detour+=dt;
+    for(const turn of dogTurns){
       const x=p.x+travel*sin(dog.rotation.y+turn),z=p.z+travel*cos(dog.rotation.y+turn);
       if(!dryGround(x,z)||blocked(x,z)) continue;
+      if(!turn) pitsu.detour=0;
       p.x=x;p.z=z;
       break;
     }
-    if(d>10) p.set(s.x,0,s.y);
+    // Also catch up when a short wall keeps Pitsu turning in place.
+    if(d>10 || pitsu.detour>2.5){
+      p.set(s.x,0,s.y);
+      pitsu.detour=0;
+    }
     pitsu.stride+=travel*6;
-  }
+  } else pitsu.detour=0;
   p.y=ground(p.x,p.z)+.09;
   tail.rotation.z=.81*sin(clock*10);
   for(const [paw,side] of paws) paw.rotation.x=travel ? side*.63*sin(pitsu.stride) : 0;
