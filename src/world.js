@@ -260,6 +260,7 @@ function animatePlayer(dt) {
   mount.visible = s.ride && !s.foot && !s.car;
   poseWheelie(kit, dt);
   animateHero(dt);
+  poseHands();
   poseHeroFall(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;

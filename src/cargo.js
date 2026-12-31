@@ -1,7 +1,7 @@
 // Story props are decorative. Keep their meshes outside the collision and pickup lists.
-const updateStoryProps = (() => {
+const { updateStoryProps, storyProp } = (() => {
   const cache = new Map();
-  let active, lastX, lastZ;
+  let active, lastX, lastZ, flame;
   const ink = 0x182b39, cream = 0xfff0cc, red = 0xc53528, gold = 0xf9af27;
   const steel = 0xa2b4bc, pine = 0xb7773e, teal = 0x24766d;
   function build(kind) {
@@ -62,7 +62,7 @@ const updateStoryProps = (() => {
         block(steel,.42*f,.39,0,.065,.785,.96);
       }
     } else if (kind === "lamp") {
-      const glow=new T.MeshStandardMaterial({color:cream,emissive:0xff9a18,emissiveIntensity:2});
+      const glow=flame=new T.MeshStandardMaterial({color:cream,emissive:0xff9a18,emissiveIntensity:2});
       tube(teal,0,.093,0,.281,.186);
       tube(gold,0,.19,0,.23,.04);
       model(group,round,glow,0,.432,0,.21,.277,.21);
@@ -137,23 +137,27 @@ const updateStoryProps = (() => {
     cache.set(kind,group);
     return group;
   }
-  return function updateStoryProps(){
+  const storyProp = () => active?.visible ? active.position : null;
+  return { storyProp, updateStoryProps };
+  function updateStoryProps(){
     const step = drive?.steps[drive.step];
     const kind = !intro && !step?.shop && step?.prop;
-    const target = kind && driveTarget();
+    const target = kind && (drive.spot || driveTarget());
     if (!target || dist(...target)>110) {
       if(active)active.visible=false;
       return;
     }
     const [x,z]=target;
     const obj=cache.get(kind)||build(kind);
+    // The flame grows with every well-timed press.
+    if(kind==="lamp")flame.emissiveIntensity=.7*(drive.ring?.hits||0);
     if(active!==obj || !obj?.visible || lastX!==x || lastZ!==z){
       if(active)active.visible=false;
       active=obj;
       if(!obj)return;
       lastX=x;lastZ=z;
       // Try both sides of the goal before the diagonals at the shore.
-      for(const radius of [2,3.5,5]) for(const angle of [-pi/2,0,pi,pi/2,pi/4,-pi/4,3*pi/4,-3*pi/4]){
+      for(const radius of drive.spot ? [0,2] : [2,3.5,5]) for(const angle of [-pi/2,0,pi,pi/2,pi/4,-pi/4,3*pi/4,-3*pi/4]){
         const a=x+radius*cos(angle),b=z+radius*sin(angle);
         if ((kind==="terminal" || kind==="cafe") && offRoad(a,b)<4.5) continue;
         if(!inside(a,b)||blocked(a,b))continue;
@@ -163,5 +167,5 @@ const updateStoryProps = (() => {
         return;
       }
     }
-  };
+  }
 })();
