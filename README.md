@@ -99,7 +99,7 @@ Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib va
 
 **W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
-3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
+3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot ja jätab kerele mõlgi sinna, kuhu see tabas; remont teeb kere sirgeks; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
 
 Teised juhid pööravad ristmikel, annavad teed ja keeravad tee lõpus kolme võttega ümber. Kui võtad neilt auto, tuleb juht välja, vehib rusikaga ja helistab politseisse.
 

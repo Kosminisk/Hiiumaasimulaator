@@ -271,7 +271,7 @@ function carBumps() {
     const lateral = nx * body.side[0] + nz * body.side[1];
     const closing = -(velocity * forward + ride.side * lateral);
     if (closing <= 0) return;
-    crashCar(closing);
+    crashCar(closing, [-lateral, -forward]);
     const impulse = closing * (moving && closing > 6 ? 1.16 : 1);
     velocity += impulse * forward;
     ride.side += impulse * lateral;
