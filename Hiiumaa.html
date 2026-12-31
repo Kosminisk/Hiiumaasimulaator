@@ -2040,12 +2040,6 @@ function widerSave(game) {
         if (!e.repeat) scooterKey(k);
         return;
       }
-      if (!e.repeat && k === "f9" && renderer && !drive && !race) {
-        classicMode = !classicMode;
-        phone = false;
-        say(classicMode ? "Album • J päevik, V minimängud" : "Vaba saar • N lugu, P telefon");
-        return;
-      }
       if (!classicMode && renderer && (k === "v" || k === "j")) {
         if (!e.repeat) islandKey(k);
         return;
@@ -12365,9 +12359,10 @@ sagaPage.innerHTML = `<style>
   #hiiu-saga h3{margin:22px 0 4px;font-size:19px;color:#f2c14e}
   #hiiu-saga p{margin:0}
   #hiiu-saga button{float:right;font:600 15px system-ui;padding:8px 14px;border:0;border-radius:8px;background:#fff9ed;color:#10222c;cursor:pointer}
-</style><button>Sulge · Esc</button><h2>Minu lugu</h2><div></div>`;
+</style><button>Sulge · Esc</button><h2>Minu lugu</h2><div></div><p style="margin-top:22px"><button>Varukoopia</button></p>`;
 document.body.append(sagaPage);
 sagaPage.querySelector("button").onclick = () => sagaPage.close();
+sagaPage.querySelector("p button").onclick = () => { sagaPage.close(); backupHome(); };
 function openSaga() {
   const now = chapterOf(s.story), over = s.story >= storyDrives.length;
   const rows = saga.slice(0, now + 1).flatMap((one, i) => {
@@ -22909,6 +22904,12 @@ function validateAlbum(data) {
     journal: { task, round, seconds, finished, paint: savedPaint(p), pins: task },
   };
 }
+// The open world has no journal, but its saves still need a way to another computer.
+function backupHome() {
+  if (!renderer || classicMode) return journal();
+  panel("VARUKOOPIA", "<h1>Mängu varukoopia</h1><p>Salvesta mänguseis faili või too see teisest arvutist.</p><footer></footer>")
+    .querySelector("footer").append(action("Laadi varukoopia alla", exportAlbum), action("Taasta failist", importAlbum));
+}
 function importAlbum() {
   const input = document.createElement("input");
   input.type = "file";
@@ -22922,10 +22923,10 @@ function importAlbum() {
       if (!book.open) return;
       const main = panel(
         "VARUKOOPIA",
-        `<h1>Asenda praegune mänguseis?</h1><p>Failis on tehtud ${candidate.journal.task} ülesannet. Praeguses mängus on tehtud ${progress().task} ülesannet.</p><footer></footer>`,
+        `<h1>Asenda praegune mänguseis?</h1><p>Failis on tehtud ${candidate.story} saarelugu ja ${candidate.journal.task} päeviku ülesannet. Praeguses mängus on tehtud ${s.story} saarelugu ja ${progress().task} päeviku ülesannet.</p><footer></footer>`,
       );
       main.querySelector("footer").append(
-        action("Loobu", () => journal()),
+        action("Loobu", () => backupHome()),
         action(
           "Taasta failist",
           () => {
@@ -22938,7 +22939,7 @@ function importAlbum() {
             until = 0;
             applyHelmet();
             save();
-            journal();
+            backupHome();
           },
           true,
         ),
@@ -22948,7 +22949,7 @@ function importAlbum() {
         panel(
           "VARUKOOPIA",
           "<h1>See fail ei sobi.</h1><p>Mänguseis jäi alles.</p>",
-        ).append(action("Tagasi", () => journal()));
+        ).append(action("Tagasi", () => backupHome()));
     }
   };
   input.click();

@@ -1693,12 +1693,6 @@
         if (!e.repeat) scooterKey(k);
         return;
       }
-      if (!e.repeat && k === "f9" && renderer && !drive && !race) {
-        classicMode = !classicMode;
-        phone = false;
-        say(classicMode ? "Album • J päevik, V minimängud" : "Vaba saar • N lugu, P telefon");
-        return;
-      }
       if (!classicMode && renderer && (k === "v" || k === "j")) {
         if (!e.repeat) islandKey(k);
         return;

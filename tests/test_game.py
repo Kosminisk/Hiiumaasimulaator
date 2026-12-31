@@ -261,6 +261,20 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")
+            assert page.evaluate("!classicMode"), "The album opened in the open world"
+            # Its save still travels between computers.
+            page.evaluate("openSaga()")
+            page.get_by_text("Varukoopia", exact=True).click()
+            with page.expect_download() as saved:
+                page.get_by_text("Laadi varukoopia alla", exact=True).click()
+            with page.expect_file_chooser() as chooser:
+                page.get_by_text("Taasta failist", exact=True).click()
+            chooser.value.set_files(saved.value.path())
+            page.get_by_text("Asenda praegune mänguseis?").wait_for()
+            page.locator("#book footer").get_by_text("Taasta failist", exact=True).click()
+            page.get_by_text("Mängu varukoopia", exact=True).wait_for()
+            page.keyboard.press("Escape")
+            page.evaluate("classicMode = true")
         # Free play must be available on a clean save, before the first quest.
         page.keyboard.press("v")
         assert page.locator("#trips button").count() == 11
@@ -288,8 +302,7 @@ with sync_playwright() as pw:
         page.keyboard.press("Escape")
         assert page.evaluate("!book.open && s.stage===0 && progress().task===0")
         if "disable" not in mode:
-            page.keyboard.press("F9")
-            assert page.evaluate("!classicMode")
+            page.evaluate("classicMode = false")
             page.wait_for_function("renderer.info.render.frame > 1")
             print("Draw stats", page.evaluate("renderer.info.render"))
             # Manual weather must leave wet roads, then return to the forecast.
