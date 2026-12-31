@@ -435,6 +435,12 @@ function validateAlbum(data) {
     journal: { task, round, seconds, finished, paint: savedPaint(p), pins: task },
   };
 }
+// The open world has no journal, but its saves still need a way to another computer.
+function backupHome() {
+  if (!renderer || classicMode) return journal();
+  panel("VARUKOOPIA", "<h1>Mängu varukoopia</h1><p>Salvesta mänguseis faili või too see teisest arvutist.</p><footer></footer>")
+    .querySelector("footer").append(action("Laadi varukoopia alla", exportAlbum), action("Taasta failist", importAlbum));
+}
 function importAlbum() {
   const input = document.createElement("input");
   input.type = "file";
@@ -448,10 +454,10 @@ function importAlbum() {
       if (!book.open) return;
       const main = panel(
         "VARUKOOPIA",
-        `<h1>Asenda praegune mänguseis?</h1><p>Failis on tehtud ${candidate.journal.task} ülesannet. Praeguses mängus on tehtud ${progress().task} ülesannet.</p><footer></footer>`,
+        `<h1>Asenda praegune mänguseis?</h1><p>Failis on tehtud ${candidate.story} saarelugu ja ${candidate.journal.task} päeviku ülesannet. Praeguses mängus on tehtud ${s.story} saarelugu ja ${progress().task} päeviku ülesannet.</p><footer></footer>`,
       );
       main.querySelector("footer").append(
-        action("Loobu", () => journal()),
+        action("Loobu", () => backupHome()),
         action(
           "Taasta failist",
           () => {
@@ -464,7 +470,7 @@ function importAlbum() {
             until = 0;
             applyHelmet();
             save();
-            journal();
+            backupHome();
           },
           true,
         ),
@@ -474,7 +480,7 @@ function importAlbum() {
         panel(
           "VARUKOOPIA",
           "<h1>See fail ei sobi.</h1><p>Mänguseis jäi alles.</p>",
-        ).append(action("Tagasi", () => journal()));
+        ).append(action("Tagasi", () => backupHome()));
     }
   };
   input.click();

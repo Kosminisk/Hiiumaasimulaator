@@ -10,7 +10,7 @@ const ambience = (() => {
   let graph, settlements, due = 0, gust = 0.5, gustGoal = 0.5, gustDue = 0, lastHour = -1, bellLeft = 0, bellDue = 0;
   let tractorDue = 0, tractorOn = false, wasUp = false, fall = 0, crept = 0, stepSide = 0, stepX = 0, stepZ = 0;
   const footDown = [true, true];
-  const paused = () => !renderer || document.hidden || openingActive || menuOpen() || mapOpen || book.open || optionsPanel.open || workPanel || aid.open;
+  const paused = () => !renderer || document.hidden || openingActive || menuOpen() || mapOpen || book.open || optionsPanel.open || aid.open;
 
   // ---- Notes of the animals. Each schedules one call on a voice and returns when it ends ----
   function note(v, t, length, from, to, level, attack = 0.012) {

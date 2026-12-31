@@ -39,7 +39,7 @@ Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windows
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 
-Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks vali reisipäevikus (**J**) **Laadi varukoopia alla** ja teises mängus **Taasta failist**.
+Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks ava telefonis (**P**) klahviga **N** „Minu lugu“, vali **Varukoopia** ja **Laadi varukoopia alla**, teises mängus **Taasta failist**. 2D-kaardil on samad nupud reisipäevikus (**J**).
 
 Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada menüüs **Esc → Graafika → Näita introt**. Säästlikus ja 2D-vaates kuvatakse ainult tiitel.
 
@@ -82,9 +82,9 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 
 **Põhilugu.** Tuled saarele üheks nädalavahetuseks, et müüa vanaisa Arno osa Lehtma paadikuurist. Kaheksa peatüki jooksul selgub, miks Arno lahkus, ja lõpus otsustad ise, kellele kuur jääb. Senist lugu näeb telefonis: **P**, siis **N**.
 
-**67 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Peatükid 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Uutes minimängudes sorteerid kaupa, komplekteerid koorma ja sead tööd järjekorda. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
+**67 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Peatükid 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus ja tuleb „külm–soe“ vihje järgi üles otsida. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
 
-**Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.
+**Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, paranda Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb kassa ilma etappide vahelejätmiseta.
 
 **Sõidutööd.** Takso (jootraha sõltub kiirusest ja sujuvusest), õrna kauba kuller, kolm ajavõttu medalitega ja kuus puidust hüpet. Sõida autoga kaardimärgi rõngale ja vajuta **E**, või ava telefon: **2** kuller, **3** takso, **9** rajad.
 
@@ -147,6 +147,7 @@ Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Hiiu Konsumi 
 <tr>
 <td align="center" width="50%"><a href="https://github.com/nfinity2"><img src="https://github.com/nfinity2.png?size=120" width="80" alt="nfinity2"><br><b>nfinity2</b></a><br>pleo</td>
 <td align="center" width="50%"><a href="https://github.com/maidla63"><img src="https://github.com/maidla63.png?size=120" width="80" alt="Kosminisk"><br><b>Kosminisk</b></a><br>maidla</td>
+  <td align="center" width="50%"><a href="https://github.com/joonasteller"><img src="https://github.com/joonasteller.png?size=120" width="80" alt="Kosminisk"><br><b>Joonas Teller</b></a><br></td>
 </tr>
 </table>
 

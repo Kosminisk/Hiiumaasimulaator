@@ -261,6 +261,20 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")
+            assert page.evaluate("!classicMode"), "The album opened in the open world"
+            # Its save still travels between computers.
+            page.evaluate("openSaga()")
+            page.get_by_text("Varukoopia", exact=True).click()
+            with page.expect_download() as saved:
+                page.get_by_text("Laadi varukoopia alla", exact=True).click()
+            with page.expect_file_chooser() as chooser:
+                page.get_by_text("Taasta failist", exact=True).click()
+            chooser.value.set_files(saved.value.path())
+            page.get_by_text("Asenda praegune mänguseis?").wait_for()
+            page.locator("#book footer").get_by_text("Taasta failist", exact=True).click()
+            page.get_by_text("Mängu varukoopia", exact=True).wait_for()
+            page.keyboard.press("Escape")
+            page.evaluate("classicMode = true")
         # Free play must be available on a clean save, before the first quest.
         page.keyboard.press("v")
         assert page.locator("#trips button").count() == 11
@@ -288,8 +302,7 @@ with sync_playwright() as pw:
         page.keyboard.press("Escape")
         assert page.evaluate("!book.open && s.stage===0 && progress().task===0")
         if "disable" not in mode:
-            page.keyboard.press("F9")
-            assert page.evaluate("!classicMode")
+            page.evaluate("classicMode = false")
             page.wait_for_function("renderer.info.render.frame > 1")
             print("Draw stats", page.evaluate("renderer.info.render"))
             # Manual weather must leave wet roads, then return to the forecast.
@@ -549,8 +562,6 @@ with sync_playwright() as pw:
                     s=before;save()
                 }
                 if(storyDrives[27].title!=='Kadunud paat'||storyDrives[28].title!=='Meretähe hommik')throw Error('Original chapter order changed')
-                const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
-                if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
                 const fresh=s
                 progress()
                 const old=validateAlbum({version:1,game:{...s,story:28,money:491,stage:5}})
@@ -585,6 +596,16 @@ with sync_playwright() as pw:
                             route=[]
                             ;[s.x,s.y]=goal
                         }
+                        if(step.hide){
+                            // Out of reach at the mark, but close by, open and on dry land.
+                            if(!drive.spot||atWork()||dist(...drive.spot)>24||!open(...drive.spot))throw Error('Badly hidden: '+step.text)
+                            go(...drive.spot)
+                            if(!route.length)throw Error('No way to the hidden object: '+step.text)
+                            route=[]
+                            ;[s.x,s.y]=[drive.spot[0]+3,drive.spot[1]]
+                            if(atWork())throw Error('Taken from afar: '+step.text)
+                            ;[s.x,s.y]=drive.spot
+                        }
                         if(step.car&&!s.car){
                             s.carAt=[s.x,s.y,0]
                             takeCar({car:myCar,x:s.x,z:s.y,kind:'own'})
@@ -601,6 +622,8 @@ with sync_playwright() as pw:
                             if(s.car)leaveCar()
                             s.scooter=s.ride=false;s.foot=true
                         }
+                        // The hero got out to work, so the same car is waiting beside.
+                        if(step.plate&&!s.car)takeCar({car:myCar,x:s.x,z:s.y,kind:'own'})
                         if(step.plate&&(!s.car||myCar.userData.look[1]!==step.plate))throw Error('Wrong car '+step.text)
                         if(step.speed){
                             velocity=0;updateMissions(.02)
@@ -637,8 +660,34 @@ with sync_playwright() as pw:
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
                             keys.e=true;updateMissions(10)
                             if(drive?.steps[drive.step]!==step)throw Error('Holding E skipped task')
-                            startWork();solveBench()
-                            for(let t=0;t<step.work*10+2&&drive?.steps[drive.step]===step;t++)updateMissions(.1)
+                            startWork()
+                            if(!workPanel!==!(step.shop||step.fish))throw Error('Window or hands: '+step.text)
+                            if(workPanel)solveBench()
+                            else {
+                                // Moving away stops the work; starting again finishes it.
+                                updateMissions(.1);velocity=5;updateMissions(.1)
+                                if(drive.work)throw Error('Worked while moving: '+step.text)
+                                velocity=0;startWork();updateMissions(.1)
+                                if(s.car||drive.steps[drive.step]!==step)throw Error('Instant work: '+step.text)
+                            }
+                            if(drive?.ring){
+                                // The lamp or the radio waits for well-timed presses; a miss costs nothing.
+                                for(let t=0;t<100;t++)updateMissions(.1)
+                                while(ringReady())clock+=.05
+                                startWork()
+                                if(drive?.steps[drive.step]!==step||drive.ring.hits)throw Error('Ring: '+step.text)
+                                while(!ringReady())clock+=.05
+                                startWork()
+                                const first=drive.ring.hits
+                                while(ringReady())clock+=.05
+                                startWork()
+                                if(first!==1||drive.ring.hits)throw Error('A miss is free: '+step.text)
+                            }
+                            for(let t=0;t<step.work*10+150&&drive?.steps[drive.step]===step;t++){
+                                clock+=.05
+                                if(drive.ring&&ringReady())startWork()
+                                updateMissions(.1)
+                            }
                             keys.e=false
                             if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
                         }else updateMissions(.02)
@@ -1460,6 +1509,29 @@ with sync_playwright() as pw:
                         for(const t of hellos.flat())if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
                         for(const o of walkers)o.ready=0
                         ;[s.foot,s.ride,s.car,stars,bubble]=was
+                    }
+                    // A slow car makes a walker stagger, a faster one rolls them aside. They get up, scold and walk on.
+                    {
+                        const was=[s.foot,s.ride,s.car,stars,bubble,velocity,yaw,s.x,s.y,ride.air,craft],at=w.obj.position
+                        for(const o of walkers)o.ready=1e9
+                        for(const [speed,kind] of [[1,''],[3,'stumble>back'],[8,'tumble>rise>back']]){
+                            ;[s.foot,s.ride,s.car,stars,yaw,ride.air,craft]=[true,false,false,0,0,0,null];w.fall=w.dodge=null
+                            ;[s.x,s.y]=[w.x+20,w.z];trafficTick(.001)
+                            ;[s.foot,s.car,s.x,s.y,velocity]=[false,true,at.x-.5,at.z+2.4,speed]
+                            const seen=[],from=at.clone();let far=0,scold=0
+                            for(let i=0;i<900;i++){
+                                clock+=1/30;s.y-=velocity/30;velocity=Math.max(0,velocity-.3);bubble=null;trafficTick(1/30)
+                                if(!w.fall)break
+                                if(seen.at(-1)!==w.fall.phase)seen.push(w.fall.phase)
+                                far=Math.max(far,at.distanceTo(from));scold+=!!bubble
+                                if(blocked(at.x,at.z)||!dryGround(at.x,at.z))stop('fell into a wall')
+                                if(['tumble','rise'].includes(w.fall.phase)&&Math.abs(at.x-s.x)<.7&&Math.abs(at.z-s.y)<1.8&&velocity>1.5)stop('under the car')
+                            }
+                            if(seen.join('>')!==kind||w.fall||far>5||(kind&&!scold)||stars!==(speed===8?1:0))stop('knocked over '+[speed,seen,far,scold,stars])
+                        }
+                        for(const t of scolds)if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
+                        for(const o of walkers)o.ready=0
+                        ;[s.foot,s.ride,s.car,stars,bubble,velocity,yaw,s.x,s.y,ride.air,craft]=was
                     }
                     p.move='sleep';liveFace(p,4,1/30);if(!p.lids.visible)stop('sleeps with open eyes')
                     ;[s.x,s.y,p.g.rotation.y,p.move]=keep
