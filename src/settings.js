@@ -1,4 +1,40 @@
 // Device preferences are separate from save files and journal backups.
+// Actions map device preferences to the existing held-input slots. Fixed
+// shortcuts and the alternate arrow controls are not claimed by a binding.
+const keyProfiles = [
+  ["walk", "Jalgsi", [
+    ["forward","Edasi","w"], ["left","Vasakule","a"], ["back","Tagasi","s"],
+    ["right","Paremale","d"], ["sprint","Jookse","shift"], ["jump","Hüppa"," "],
+    ["crouch","Kükita","u"],
+  ]],
+  ["car", "Autoga", [
+    ["accelerate","Gaas","w"], ["left","Pööra vasakule","a"], ["reverse","Pidur / tagurda","s"],
+    ["right","Pööra paremale","d"], ["handbrake","Käsipidur"," "],
+  ]],
+];
+const keyActions = Object.fromEntries(keyProfiles.map(([mode,,actions]) => [mode,actions]));
+const takenKeys = new Set("bcefghijklmnopqrtvxyz0123456789,ä");
+function assignableKey(key) {
+  return typeof key === "string" && !takenKeys.has(key) &&
+    (key === "shift" || /^[a-zõöü ;./\[\]\\=\-]$/.test(key));
+}
+function loadBindings(saved) {
+  return Object.fromEntries(keyProfiles.map(([mode,,actions]) => {
+    const read = actions.map(([name,,slot]) => [name, assignableKey(saved?.[mode]?.[name]) ? saved[mode][name] : slot]);
+    return [mode, Object.fromEntries(new Set(read.map(([,key]) => key)).size === actions.length
+      ? read : actions.map(([name,,slot]) => [name,slot]))];
+  }));
+}
+function boundGameKey(mode, physical) {
+  if (!mode) return physical;
+  const actions = keyActions[mode], bindings = prefs.bindings[mode];
+  const active = actions.find(([name]) => bindings[name] === physical);
+  if (active) return active[2];
+  return actions.some(([, ,slot]) => slot === physical) ? null : physical;
+}
+function bindingLabel(key) {
+  return key === " " ? "Tühik" : key === "shift" ? "Shift" : key.toUpperCase();
+}
 const optionsPanel = document.getElementById("options");
 let pausedMillis = 0;
 const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoice } = (() => {
@@ -13,6 +49,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ["Juhtimine", '<path d="M8 6h8c4 0 5 4 6 11q0 5-6-1H8q-6 6-6 1C3 10 4 6 8 6Z M6 11h4m-2-2v4m7-2h.3m2-2h.3"/>'],
     ["Liides", '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M5 8h6M5 11h4M13 16h6v-4h-6z"/>'],
   ];
+  sections.push(["Klahvid", '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 13h.1m4 0h.1m4 0h.1m4 0h.1M8 16h8"/>']);
   const tabs = sections.map(([name, icon]) => {
     const button = document.createElement("button");
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + "</svg>" + name;
@@ -42,6 +79,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["distance", "Kaamera kaugus", 1, "Muuda selja tagant vaate kaugust. Seina ees liigub kaamera ise lähemale. F1 vahetab vaadet.", .8, 1.35],
       ["follow", "Kaamera jälgimiskiirus", 1, "Suurem väärtus pöörab kaamera kiiremini liikumise suunda.", .65, 1.5],
       ["mouseLook", "Hiire tundlikkus", 1, "Muuda hiirega ringivaatamise kiirust nii esimese kui kolmanda isiku vaates.", .5, 1.8],
+      ["invertY", "Pööra hiire Y-telg ümber", false, "Hiire alla liigutamine pöörab vaate üles, nii lohistades kui ka lukustatud hiirega."],
+      ["fov", "Vaateväli", 57, "Muuda 3D-kaamera vaatevälja. Kiirus ja esimese isiku vaade võivad seda laiendada (kuni 100°).", 55, 100],
+      ["viewDistance", "Vaatekaugus", 620, "Määra, kui kaugele 3D-kaamera joonistab. See ei muuda kaamera kaugust tegelasest.", 160, 1000],
     ], [
       ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
       ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
@@ -49,7 +89,14 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["counters", "Kogumise loendur", true, "Näita minikaardi kõrval leitud kristalle ja külastatud paiku."],
     ],
   ];
-  const prefs = {}, all = groups.flat();
+  const bindRows = Object.fromEntries(keyProfiles.flatMap(([mode, group, actions]) => actions.map(([name, title]) =>
+    [mode + "." + name, {mode, name, title: group + ": " + title}])));
+  const bindingTab = groups.length;
+  groups.push(Object.entries(bindRows).map(([id,{title}]) => [id, title, null,
+    "Vali klahv, seejärel vajuta uut klahvi. Esc katkestab muutmise. Nooleklahvid töötavad edasi."]));
+  const prefs = {}, all = groups.slice(0, bindingTab).flat();
+  const rangeSteps = {fov: 1, viewDistance: 1};
+  const rangeLabels = {fov: n => n + "°", viewDistance: n => n + " m"};
   let stored;
   try { stored = JSON.parse(localStorage.hiiuSettings); } catch {}
   for (const [id,,initial,,min,max] of all) {
@@ -58,7 +105,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     else if (Array.isArray(min)) prefs[id] = Number.isInteger(value) && min[value] ? value : initial;
     else prefs[id] = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : initial;
   }
-  let tab = 0, selected = 0, began = 0, autoLite = false, confirming = false;
+  prefs.bindings = loadBindings(stored?.bindings);
+  let tab = 0, selected = 0, began = 0, autoLite = false, confirming = false, capturing = null;
   let afterResume = null;
   function savePrefs() {
     try {
@@ -89,6 +137,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     setQualityChoice(prefs.quality);
     mixSound();
     layout();
+    if (renderer) applyCameraPrefs();
   }
   function preview(id) {
     if (!renderer) return;
@@ -102,12 +151,13 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       animatePlayer(0);
       scene.userData.sky?.position.copy(camera.position);
     }
+    applyCameraPrefs();
     updateLook();
     reflectSea();
     presentView();
   }
   function enabled(id) {
-    if (tab === 1 || id === "opening" || id === "menu") return true;
+    if (tab === 1 || tab === bindingTab || id === "opening" || id === "menu") return true;
     return !!renderer && (!lite || !["reflections","fog","bloom","blur"].includes(id));
   }
   function select(index, scroll = false) {
@@ -122,20 +172,55 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   const reset = panel.querySelector(".reset");
   function cancelReset() {
     confirming = false;
-    reset.textContent = "↺  Taasta algseaded";
+    reset.textContent = "↺  Taasta vaikeseaded";
+  }
+  function endCapture(text) {
+    if (!capturing) return;
+    capturing = null;
+    note.textContent = text;
+    refresh();
+  }
+  function startCapture(id) {
+    const row = list.querySelector('[data-option="' + id + '"]');
+    cancelReset();
+    capturing = id;
+    note.textContent = "Vajuta uut klahvi…";
+    refresh();
+    row.querySelector("button").focus({preventScroll:true});
+  }
+  function captureKey(e) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (e.key === "Escape") return endCapture("Klahvi muutmine katkestatud");
+    const {mode, name} = bindRows[capturing], key = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey || e.altKey || !assignableKey(key)) {
+      note.textContent = "See klahv on mängu või süsteemi jaoks varutud.";
+      return;
+    }
+    const bindings = prefs.bindings[mode];
+    const used = keyActions[mode].find(([action]) => action !== name && bindings[action] === key);
+    if (used) {
+      note.textContent = bindingLabel(key) + " on juba kasutusel: " + used[1] + ".";
+      return;
+    }
+    bindings[name] = key;
+    endCapture("");
+    savePrefs();
   }
   function change(index, direction, value) {
     const [id,,,,min,max] = groups[tab][index];
     if (!enabled(id)) return;
+    if (bindRows[id]) return startCapture(id);
     cancelReset();
     if (Array.isArray(min)) prefs[id] = (prefs[id] + direction + min.length) % min.length;
     else if (typeof prefs[id] === "boolean") prefs[id] = !prefs[id];
-    else prefs[id] = value ?? Math.min(max, Math.max(min, Math.round(prefs[id]*100 + direction*5)/100));
+    else prefs[id] = value ?? Math.min(max, Math.max(min,
+      Math.round((prefs[id] + direction * (rangeSteps[id] || .05)) * 100) / 100));
     if (id === "quality") setQualityChoice(prefs.quality);
     if (id === "voices" && prefs.voices === voiceOff) toggleVoice();
     if (tab === 1) mixSound();
     else if (tab === 3) layout();
-    else if (tab === 0 || id === "distance") preview(id);
+    else if (tab === 0 || ["distance","fov","viewDistance"].includes(id)) preview(id);
     savePrefs();
     refresh();
   }
@@ -144,7 +229,12 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       const row = list.children[i], value = prefs[id], disabled = !enabled(id);
       row.classList.toggle("locked",disabled);
       row.querySelectorAll("input,button").forEach(el => el.disabled = disabled);
-      if (Array.isArray(min)) {
+      if (bindRows[id]) {
+        const {mode, name, title} = bindRows[id], button = row.querySelector(".binding");
+        const label = capturing === id ? "Vajuta uut klahvi…" : bindingLabel(prefs.bindings[mode][name]);
+        button.textContent = label;
+        button.setAttribute("aria-label", title + ", " + label);
+      } else if (Array.isArray(min)) {
         const button = row.querySelector(".value");
         button.textContent = min[value];
         button.setAttribute("aria-label", groups[tab][i][1] + ", " + min[value]);
@@ -153,14 +243,15 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         const input = row.querySelector("input");
         input.value = value;
         input.style.setProperty("--fill", (value - min) / (input.max - min) * 100 + "%");
-        row.querySelector("output").textContent = Math.round(value * 100) + "%";
+        row.querySelector("output").textContent = rangeLabels[id]?.(value) ?? Math.round(value * 100) + "%";
       }
     });
     select(selected);
   }
   function showTab(i) {
+    endCapture("");
     tab = i;
-    if (!renderer) note.textContent = i === 1 ? "" : "Vajab 3D-vaadet";
+    if (!renderer) note.textContent = i === 1 || i === bindingTab ? "" : "Vajab 3D-vaadet";
     selected = 0;
     cancelReset();
     tabs.forEach((button,j) => button.setAttribute("aria-pressed", String(j === tab)));
@@ -182,7 +273,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         controls.append(b);
         return b;
       };
-      if (Array.isArray(min)) {
+      if (bindRows[id]) {
+        button("",title,"binding",1);
+      } else if (Array.isArray(min)) {
         button("‹",title + ", eelmine","prev",-1);
         button("",title,"value",1);
         button("›",title + ", järgmine","next",1);
@@ -190,7 +283,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button("",title,"switch",1).setAttribute("role","switch");
       } else {
         const range = document.createElement("input");
-        Object.assign(range,{type:"range",min,max,step:.05});
+        Object.assign(range,{type:"range",min,max,step:rangeSteps[id] || .05});
         range.setAttribute("aria-label",title);
         range.oninput = () => change(index,0,range.valueAsNumber);
         controls.append(range,document.createElement("output"));
@@ -223,6 +316,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   }
   function resume() {
     if (!panel.open) return;
+    endCapture("");
     const delta = performance.now() - began;
     pausedMillis += delta;
     if (race) race.start += delta;
@@ -236,6 +330,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   }
   function optionsKey(e) {
     if (panel.open) {
+      if (capturing) { captureKey(e); return true; }
       const k = e.key;
       if (k === "Tab") return true;
       if (k === "Enter" && e.target === panel) {
@@ -250,7 +345,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         list.children[selected].querySelector("input,button:not(.prev)")?.focus({preventScroll:true});
       } else if (k === "ArrowLeft" || k === "ArrowRight") {
         e.preventDefault();
-        change(selected,k === "ArrowLeft" ? -1 : 1);
+        if (tab !== bindingTab) change(selected,k === "ArrowLeft" ? -1 : 1);
       } else if (tabs[k - 1]) showTab(k - 1);
       return true;
     }
@@ -266,18 +361,20 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     return true;
   }
   tabs.forEach((button,i) => button.onclick = () => showTab(i));
-  panel.oncancel = e => { e.preventDefault(); resume(); };
+  panel.oncancel = e => { e.preventDefault(); if (capturing) endCapture("Klahvi muutmine katkestatud"); else resume(); };
   panel.addEventListener("pointerdown", e => {
     if (e.target === panel) panel.focus({preventScroll:true});
   });
   panel.querySelector(".resume").onclick = resume;
   reset.onclick = () => {
+    endCapture("");
     if (!confirming) {
       confirming = true;
       reset.textContent = "Taasta kõik seaded?";
       return;
     }
     for (const [id,,initial] of all) prefs[id] = initial;
+    prefs.bindings = loadBindings();
     if (voiceOff) toggleVoice();
     setQualityChoice(0);
     mixSound();

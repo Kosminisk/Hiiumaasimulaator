@@ -34,7 +34,7 @@ function useOrbitView() {
 }
 function lookInputMode() {
   if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open || aid.open ||
-      optionsPanel.open || workPanel || community.panel.open || s.jail || heroControlsLocked()) return null;
+      optionsPanel.open || workPanel || community.panel.open || sagaPage.open || s.jail || heroControlsLocked()) return null;
   return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
 }
 function isMouseLookLocked() {
@@ -107,7 +107,21 @@ document.addEventListener("pointerlockchange", () => {
 document.addEventListener("pointerlockerror", () => mouseLookDenied(mouseLookRequest));
 document.addEventListener("visibilitychange", () => { if (document.hidden) releaseMouseLook(); });
 
+// Keep the game's animated lens and apply the chosen base angle as zoom.
+// The startup and menu use separate cameras, while binoculars own their lens.
+function applyCameraPrefs() {
+  const ordinary = !intro && !craft?.scope;
+  const far = ordinary ? prefs.viewDistance : 620;
+  const nativeFov = camera.fov, radians = Math.PI / 360;
+  const target = Math.max(55, Math.min(100, Math.max(57, nativeFov) + prefs.fov - 57));
+  const zoom = ordinary && prefs.fov !== 57 && target !== nativeFov ? Math.tan(nativeFov * radians) / Math.tan(target * radians) : 1;
+  if (camera.far === far && camera.zoom === zoom) return;
+  camera.far = far;
+  camera.zoom = zoom;
+  camera.updateProjectionMatrix();
+}
 function updateCameraOrbit(dt) {
+  applyCameraPrefs();
   if (eyeLook.id !== null && lookInputMode() !== eyeLook.mode) stopLookDrag();
   const blend = 1 - Math.exp(-dt * (isMouseLookLocked() ? 30 : 19));
   orbitLook.azimuth += (orbitLook.toAzimuth - orbitLook.azimuth) * blend;
@@ -122,7 +136,7 @@ function updateCameraOrbit(dt) {
 function moveLook(mode, dx, dy, locked) {
   const sensitivity = prefs.mouseLook ?? 1;
   dx *= sensitivity;
-  dy *= sensitivity;
+  dy *= sensitivity * (prefs.invertY ? -1 : 1);
   if (mode === "orbit") {
     orbitLook.toAzimuth += dx * .006;
     orbitLook.toPitch = T.MathUtils.clamp(orbitLook.toPitch + dy * .0045, -.28, .64);
@@ -259,6 +273,7 @@ function positionEyes(dt) {
 // and the horse's neck remain in the scene. The map and cutscenes share the
 // same player models, so never leak visibility changes across frames.
 function presentView() {
+  applyCameraPrefs();
   if (!useEyeView()) return present();
   const car = s.car && !myCar.userData.kit?.bike;
   const hidden = car ? myCar : heroHead;

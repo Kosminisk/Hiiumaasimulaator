@@ -23,6 +23,8 @@ here = Path(__file__).resolve().parents[1] / "src"
 # speaker: (espeak variant, pitch 0-99, words per minute, TartuNLP speaker, TartuNLP speed)
 cast = {
     "Joonas": ("m3", 58, 165, "tambet", 1.0),
+    "Sina": ("m3", 50, 160, "meelis", 1.0),
+    "Raivo": ("m2", 44, 150, "luukas", 1.0),
     "Valvur": ("m7", 22, 140, "kalev", 0.95),
     "Mari": ("f2", 62, 150, "mari", 1.0),
     "Sass": ("m7", 38, 160, "kalev", 1.0),
@@ -62,7 +64,7 @@ def collect():
     lines = {}
     game, town = read("game.html"), read("town.js")
     places = re.findall(r'\[\d+, \d+, "([^"]+)", "[^"]+", "[^"]+"\]', game)
-    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("saarelood.js"), read("liida.js"), read("play.js"), read("action.js"), read("prison.js"), read("traffic.js")])
+    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("saarelood.js"), read("saga.js"), read("jobs.js"), read("liida.js"), read("play.js"), read("action.js"), read("prison.js"), read("traffic.js")])
     for text, speaker in unnamed.items():
         if text in sources:
             lines[text] = speaker
@@ -81,7 +83,7 @@ def collect():
         lines[ending] = speaker
     # "Name • text", also when the text contains the name of a place.
     for speaker, text, rest in re.findall(r'"(\w+) • ([^"]*)"(?: \+ pick\.name \+ "([^"]*)")?', sources):
-        if speaker == "Album":
+        if speaker in ("Album", "Takso", "Kuller"):
             continue  # a menu label, not a person
         if speaker not in cast:
             sys.exit(f"{speaker} has no voice yet. Add a row to `cast`.")

@@ -118,6 +118,9 @@ with sync_playwright() as pw:
         page.add_init_script(path=os.path.join(root,"tests","solve_bench.js"))
         page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        # On the enlarged island, old settings without a view override keep the stock lens.
+        assert page.evaluate("""WORLD_SCALE > 1 && prefs.viewDistance === 620 && (!renderer ||
+            (camera.far === 620 && camera.zoom === 1 && Math.abs(camera.getEffectiveFOV()-camera.fov)<1e-6))""")
         # The pause dialog owns the keyboard and leaves movement and game time alone.
         page.keyboard.press("Escape")
         assert page.evaluate("optionsPanel.open")
@@ -145,6 +148,115 @@ with sync_playwright() as pw:
             assert page.evaluate("prefs.hud===1 && mini.w===282 && hudWidth") == wide
         page.keyboard.press("Escape")
         assert page.evaluate("!optionsPanel.open && !keys.w")
+        page.keyboard.press("Escape")
+        # Rebinding is modal, detects conflicts within each set, and is shared by the packed game.
+        page.keyboard.press("5")
+        bind = lambda name: page.locator(f'[data-option="{name}"] .binding')
+        bind("walk.forward").click()
+        assert "Vajuta uut klahvi" in bind("walk.forward").inner_text()
+        page.keyboard.press("a")
+        assert "juba kasutusel" in page.locator("#options .note").inner_text()
+        page.keyboard.press("F1")
+        assert "varutud" in page.locator("#options .note").inner_text()
+        page.keyboard.press("Escape")
+        assert page.evaluate("optionsPanel.open && prefs.bindings.walk.forward==='w'")
+        bind("walk.forward").click()
+        page.keyboard.press(".")
+        bind("car.accelerate").click()
+        page.keyboard.press("/")
+        bind("car.handbrake").click()
+        page.keyboard.press("u")
+        assert page.evaluate("""() => {
+            const saved = JSON.parse(localStorage.hiiuSettings);
+            return saved.bindings.walk.forward === "." && saved.bindings.car.accelerate === "/" && saved.bindings.car.handbrake === "u" &&
+                loadBindings({walk:{forward:".",back:"."}}).walk.forward === "w" &&
+                loadBindings().car.handbrake === " ";
+        }""")
+        if "disable" not in mode:
+            page.keyboard.press("3")
+            page.locator('[data-option="fov"] input').press("Home")
+            page.locator('[data-option="invertY"] .switch').click()
+            page.locator('[data-option="viewDistance"] input').press("Home")
+            assert page.evaluate("""() => {
+                const fov = camera.fov, oldCraft = craft;
+                const view = [...Object.values(orbitLook), eyeLook.azimuth, eyeLook.pitch];
+                try {
+                    camera.fov = 57;
+                    applyCameraPrefs();
+                    if (Math.abs(camera.getEffectiveFOV() - 55) > 1e-6 || camera.far !== 160) return false;
+                    orbitLook.toPitch = eyeLook.pitch = 0;
+                    moveLook("orbit",0,10,true);
+                    moveLook("eyes",0,10,false);
+                    if (orbitLook.toPitch >= 0 || eyeLook.pitch <= 0) return false;
+                    craft = {scope:{}};
+                    camera.fov = 14;
+                    applyCameraPrefs();
+                    return Math.abs(camera.getEffectiveFOV() - 14) < 1e-6 && camera.far === 620;
+                } finally {
+                    craft = oldCraft;
+                    camera.fov = fov;
+                    [orbitLook.azimuth, orbitLook.pitch, orbitLook.toAzimuth, orbitLook.toPitch,
+                       eyeLook.azimuth, eyeLook.pitch] = view;
+                    camera.updateProjectionMatrix();
+                    applyCameraPrefs();
+                }
+            }""")
+            page.locator('[data-option="fov"] input').press("End")
+            assert page.evaluate("prefs.fov===100 && Math.abs(camera.getEffectiveFOV()-100)<1e-6")
+            page.locator('[data-option="viewDistance"] input').press("End")
+            assert page.evaluate("prefs.viewDistance===1000 && camera.far===1000")
+        page.keyboard.press("Escape")
+        if "disable" not in mode:
+            assert page.evaluate("""() => {
+                const previous = {...s}, oldMap = mapOpen, oldRace = race;
+                const key = (type,key,code,repeat=false) => window.dispatchEvent(new KeyboardEvent(type,{key,code,repeat}));
+                try {
+                    Object.assign(s,{foot:true,car:false,scooter:false,ride:false});
+                    mapOpen = false;
+                    key("keydown","w","KeyW");
+                    if (keys.w) return false;
+                    key("keyup","w","KeyW");
+                    key("keydown",".","Period");
+                    if (!keys.w) return false;
+                    key("keyup",">","Period"); // Shift/case changed before release.
+                    if (keys.w) return false;
+                    key("keydown","ArrowUp","ArrowUp");
+                    if (!keys.arrowup) return false;
+                    key("keyup","ArrowUp","ArrowUp");
+                    key("keydown",".","Period");
+                    s.car = true;
+                    syncHeldGameKeys();
+                    if (keys.w) return false;
+                    key("keydown",".","Period",true);
+                    if (keys.w) return false;
+                    race = {start:performance.now()};
+                    key("keydown","/","Slash");
+                    if (!keys.w) return false;
+                    key("keyup","/","Slash");
+                    if (keys.w) return false;
+                    key("keydown"," ","Space");
+                    if (keys[" "]) return false;
+                    key("keyup"," ","Space");
+                    key("keydown","u","KeyU");
+                    if (!keys[" "]) return false;
+                    key("keyup","U","KeyU");
+                    return !keys[" "];
+                } finally {
+                    Object.assign(s,previous);
+                    mapOpen = oldMap;
+                    race = oldRace;
+                    keys = {};
+                    syncHeldGameKeys();
+                }
+            }""")
+        page.keyboard.press("Escape")
+        assert page.evaluate("optionsPanel.open")
+        page.locator("#options .reset").click()
+        page.locator("#options .reset").click()
+        assert page.evaluate("""prefs.bindings.walk.forward==='w' && prefs.bindings.car.accelerate==='w' &&
+            prefs.fov===57 && prefs.viewDistance===620 && !prefs.invertY &&
+            (!renderer || (camera.far===620 && camera.zoom===1))""")
+        page.keyboard.press("Escape")
         if "disable" not in mode:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")
@@ -406,6 +518,28 @@ with sync_playwright() as pw:
                 // Every later story is spoken from the offer to the ending.
                 for(const {title,offer,steps} of storyDrives.slice(28))for(const line of [offer,steps.at(-1).say])
                     if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+title)
+                // The plot: every mission belongs to a chapter, has a conversation, and every line is spoken.
+                saga.forEach((one,i)=>{if(!one.title||!one.goal||!one.story||one.open.length<1||(i<saga.length-1&&!one.close))throw Error('Chapter '+i)})
+                storyDrives.forEach((plan,i)=>{if(sagaLines(plan).length<3)throw Error('No conversation: '+plan.title)})
+                for(const [i,steps] of Object.entries(sagaRide))for(const step in steps)if(!storyDrives[i]?.steps[step])throw Error('Ride talk '+i)
+                for(const line of [...saga.flatMap(one=>[...one.open,...(one.close||[])]),...Object.values(sagaTalk).flat(),...Object.values(sagaRide).flatMap(o=>Object.values(o).flat()),...sagaVote,...sagaEnds.flatMap(end=>end[1])])
+                    if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+line)
+                {
+                    // The vote opens on the square, cannot be skipped, and both answers end the story once.
+                    const before=s
+                    for(const n of [1,2]){
+                        s={...before,story:67,ending:0,car:false,foot:true,money:5};[s.x,s.y]=squareStop
+                        updateSaga()
+                        if(!intro?.vote)throw Error('Vote')
+                        introCamera(1);introKey(' ');introKey(' ')
+                        if(!intro?.vote||s.ending)throw Error('Vote skipped')
+                        introKey(String(n));introCamera(1);introKey(' ')
+                        if(intro||s.ending!==n||s.money!==(n===2?5+economy.share:5)||voteOpen())throw Error('Ending '+n)
+                        updateSaga()
+                        if(intro)throw Error('Second vote')
+                    }
+                    s=before;save()
+                }
                 if(storyDrives[27].title!=='Kadunud paat'||storyDrives[28].title!=='Meretähe hommik')throw Error('Original chapter order changed')
                 const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
                 if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
@@ -531,6 +665,11 @@ with sync_playwright() as pw:
                     updatePolice(.02)
                 }
                 if(stars||s.money!==15)throw Error('Escape')
+                // A building hides the player, open ground does not.
+                const [bx,bz,bw,bd]=obstacles.reduce((a,b)=>Math.min(b[2],b[3])>Math.min(a[2],a[3])?b:a),was=[s.x,s.y]
+                ;[s.x,s.y]=[bx,bz+bd+3]
+                if(!sightBlocked(bx,bz-bd-9)||sightBlocked(s.x+1,s.y+4))throw Error('Line of sight')
+                ;[s.x,s.y]=was
                 // A fine keeps the timed delivery active and the player at the wheel.
                 newGame()
                 s.car=true;[s.x,s.y]=s.carAt
@@ -878,7 +1017,7 @@ with sync_playwright() as pw:
                 if(!pendingTraffic.has(slot))throw Error('Missing replacement')
                 if(pendingTraffic.get(slot)!==clock+25)throw Error('Traffic must use game time')
                 newGame()
-                if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
+                if(pendingTraffic.size||traffic.length!==3+roamers.length||traffic[0].car!==borrowed)throw Error('Traffic reset')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
                 // Full gas in a bend slides and scores, steering against it recovers, and straight driving stays straight.
                 ;[s.x,s.y]=[754,270];s.car=true;yaw=0;keys={}
@@ -1501,10 +1640,10 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert page.evaluate("s.money===-10")
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
-            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 18, plates
+            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 23, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         if "disable" not in mode:
-            assert page.evaluate("() => {newGame();return traffic.length===3&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
+            assert page.evaluate("() => {newGame();return traffic.length===3+roamers.length&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
         # Resume a prison save before accepting clicks or steering.
         page.evaluate("s.jail=51;s.money=bail+11;s.foot=true;[s.x,s.y]=myCell;save()")
         page.reload(timeout=120000)

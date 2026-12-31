@@ -22,10 +22,13 @@ jobs:
         env:
           CHROMIUM: /usr/bin/google-chrome
         run: |
+          node tests/test_vehicle_sounds.cjs
+          python3 tests/test_vehicle_sounds.py
           python3 tests/test_game.py
           python3 tests/test_tour.py
           python3 tests/test_driving.py
           python3 tests/test_economy.py
+          python3 tests/test_jobs.py
           python3 tests/test_island.py
           python3 tests/test_puzzles.py
           python3 tests/test_arcade.py

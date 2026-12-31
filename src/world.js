@@ -352,6 +352,7 @@ function collect() {
 let boost = 0;
 function navigate() {
   if (race || s.jail || craft) return;
+  if (drive?.kind === "trial") return say("Ajavõtul tuleb ise sõita.");
   const mark = renderer && wayGoal();
   if (mark) {
     go(...mark);
@@ -402,7 +403,7 @@ function hudClick(x, y, mouse = true) {
     if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
     return;
   }
-  if (intro) return skipIntro();
+  if (intro) return introClick(px, py);
   if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
@@ -647,6 +648,7 @@ function setupWorld() {
   crystals();
   player();
   buildRace();
+  setupJobs();
   makeHero();
   makeCops();
   makeMissions();

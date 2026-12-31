@@ -33,6 +33,8 @@ Kõik pildid on tehtud mängus.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
 
+Ava **Seaded → Klahvid**, et muuta jalgsi liikumise või auto juhtimise klahve. Nooleklahvid töötavad edasi. **Seaded → Juhtimine** all saad pöörata hiire Y-telje ümber ning muuta 3D-vaatevälja ja vaatekaugust. Seaded salvestatakse selles seadmes mänguseisust eraldi.
+
 Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi. Kui mäng on juba WebView2 aknas avatud, toob järgmine käivitus sama akna esile. Mäng jätab meelde akna suuruse ja asukoha, kui see mahub endiselt ekraanile.
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
@@ -56,6 +58,8 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 <p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
 
+Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning mängija suunatule ja teeabi auto ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“.
+
 ## Klahvid
 
 | Klahv | Tegevus | Klahv | Tegevus |
@@ -74,9 +78,13 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 <details>
 <summary><b>Lood ja tööotsad</b></summary>
 
+**Põhilugu.** Tuled saarele üheks nädalavahetuseks, et müüa vanaisa Arno osa Lehtma paadikuurist. Kaheksa peatüki jooksul selgub, miks Arno lahkus, ja lõpus otsustad ise, kellele kuur jääb. Senist lugu näeb telefonis: **P**, siis **N**.
+
 **67 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Peatükid 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Uutes minimängudes sorteerid kaupa, komplekteerid koorma ja sead tööd järjekorda. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.
+
+**Sõidutööd.** Takso (jootraha sõltub kiirusest ja sujuvusest), õrna kauba kuller, kolm ajavõttu medalitega ja kuus puidust hüpet. Sõida autoga kaardimärgi rõngale ja vajuta **E**, või ava telefon: **2** kuller, **3** takso, **9** rajad.
 
 Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue katse.
 

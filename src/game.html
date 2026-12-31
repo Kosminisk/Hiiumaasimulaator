@@ -941,7 +941,7 @@
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {}, fuel: {}, builds: {},
+      damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -952,6 +952,7 @@
       drift: 0,
       spots: [],
       jobs: 0,
+      trials: {}, jumps: {},
     });
     let s = state(),
       keys = {},
@@ -966,8 +967,9 @@
       try { localStorage.hiiu1backup = localStorage.hiiu1; } catch {}
     }
     function readLocalState(raw) {
-      const defaults = state(), stored = JSON.parse(raw), data = widerSave(stored);
-      if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
+      const defaults = state(), stored = JSON.parse(raw);
+      if (!stored || typeof stored !== "object" || Array.isArray(stored)) throw Error();
+      const data = widerSave(stored);
       // Preserve optional fields from older and newer saves, but never install a
       // partial or wrong-typed state before the early startup checks succeed.
       const game = { ...defaults, ...data };
@@ -998,6 +1000,9 @@
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);
+      if (![0, 1, 2].includes(game.ending)) game.ending = 0;
+      game.trials = savedTrials(game.trials);
+      game.jumps = savedJumps(game.jumps);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1243,6 +1248,7 @@
       return clock < boost ? 36 : s.ride ? 30 : 24;
     }
     function update(dt) {
+      syncHeldGameKeys();
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
@@ -1577,12 +1583,48 @@
         txt(message, 625, 47, 21, paper, "center");
       }
     }
+    // Keep traditional held slots so aircraft, minigames and the driving
+    // physics can keep their existing readers. Physical identity is only
+    // needed here, to release the slot even when Shift or the mode changes.
+    const physicalKeys = new Map();
+    let trackedKeys = keys;
+    function controlProfile() {
+      if (craft || intro || mapOpen || s.jail || shopping || shop.open || bmwOpen ||
+          wardrobeOpen || book.open) return null;
+      if (s.car && !myCar?.userData.kit?.bike) return "car";
+      return s.foot && !s.car && !s.scooter ? "walk" : null;
+    }
+    function releaseGameSlot(slot) {
+      for (const {slot: held} of physicalKeys.values()) if (held === slot) return;
+      keys[slot] = false;
+    }
+    function syncHeldGameKeys() {
+      if (trackedKeys !== keys) {
+        physicalKeys.clear();
+        trackedKeys = keys;
+      }
+      if (!physicalKeys.size) return;
+      const profile = controlProfile();
+      for (const [id, {raw, slot}] of physicalKeys) {
+        if (boundGameKey(profile, raw) === slot) continue;
+        physicalKeys.delete(id);
+        releaseGameSlot(slot);
+      }
+    }
+    function trackGameKey(e, raw, slot) {
+      if (e.repeat && !keys[slot]) { e.preventDefault(); return false; }
+      const id = e.code || raw, previous = physicalKeys.get(id);
+      physicalKeys.set(id, {raw, slot});
+      if (previous && previous.slot !== slot) releaseGameSlot(previous.slot);
+      keys[slot] = true;
+      return true;
+    }
     function gameKey(e) {
       // Synthetic events directed at window can reach this handler before capture.
       if (openingActive) return skipOpening(e);
       if (e.repeat && openingKey === e.key) { e.preventDefault(); return; }
       if (!e.repeat && openingKey === e.key) openingKey = null;
-      if (workPanel) return;
+      if (workPanel || sagaPage.open) return;
       if (community.panel.open) {
         if (e.key.toLowerCase()==="p" && !e.repeat) community.close();
         return;
@@ -1620,8 +1662,11 @@
       }
       if (k === "j" && !e.repeat) { journal(); return; }
       if (k === "v" && !e.repeat) { activities(); return; }
-      keys[k] = true;
-      if (e.repeat) return;
+      const raw = k;
+      k = boundGameKey(controlProfile(), raw);
+      if (k === null) { e.preventDefault(); return; }
+      if (k !== raw) e.preventDefault();
+      if (!trackGameKey(e, raw, k) || e.repeat) return;
       if (k === "y" && renderer) cycleWeather();
       if (k === "q" && renderer) {
         setQualityChoice(lite ? 1 : 2);
@@ -1633,7 +1678,7 @@
         keysOpen = !keysOpen;
       }
       if (intro) {
-        if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
+        introKey(k);
         return;
       }
       if (shopKey(k) || shop.open || aidKey(k)) return;
@@ -1671,6 +1716,7 @@
       if (k === "e" && atWork()) return startWork();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
+      if (k === "e" && jobKey()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");
@@ -1680,13 +1726,18 @@
       }
     }
     window.onkeydown = (e) => {
+      if (optionsPanel.open) return optionsKey(e);
+      syncHeldGameKeys();
       if (mouseLookKey(e)) return;
       gameKey(e);
       syncMouseLook();
     };
     window.onkeyup = (e) => {
       if (openingKey === e.key) openingKey = null;
-      keys[e.key.toLowerCase()] = false;
+      syncHeldGameKeys();
+      const raw = e.key.toLowerCase(), id = e.code || raw, held = physicalKeys.get(id);
+      physicalKeys.delete(id);
+      releaseGameSlot(held?.slot ?? raw);
     };
     window.onblur = () => (keys = {});
     canvas.onpointerdown = (e) => {
@@ -1773,6 +1824,7 @@
     beginMenu();
     let last = 0;
     function frame(ms) {
+      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) vehicleSounds.quiet();
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
       if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
@@ -1789,7 +1841,7 @@
       else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
-      else renderWorld(dt);
+      else { renderWorld(dt); vehicleSounds.tick(); }
       drawOpeningFade(ms);
       requestAnimationFrame(frame);
     }
