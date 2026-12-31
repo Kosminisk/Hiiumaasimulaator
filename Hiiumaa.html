@@ -21020,8 +21020,13 @@ const vehicleSounds = (() => {
     param.setTargetAtTime(value, t, lag);
   }
   function burst(param, peak, t, length) {
-    param.cancelScheduledValues(t);
-    param.setValueAtTime(0, t);
+    // A gear change and the handbrake can share this lane a few milliseconds apart.
+    if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t);
+    else {
+      const current = param.value;
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(current, t);
+    }
     param.linearRampToValueAtTime(peak, t + 0.004);
     param.exponentialRampToValueAtTime(0.0001, t + length);
     param.setValueAtTime(0, t + length + 0.003);
