@@ -562,8 +562,6 @@ with sync_playwright() as pw:
                     s=before;save()
                 }
                 if(storyDrives[27].title!=='Kadunud paat'||storyDrives[28].title!=='Meretähe hommik')throw Error('Original chapter order changed')
-                const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
-                if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
                 const fresh=s
                 progress()
                 const old=validateAlbum({version:1,game:{...s,story:28,money:491,stage:5}})
@@ -614,6 +612,8 @@ with sync_playwright() as pw:
                             if(s.car)leaveCar()
                             s.scooter=s.ride=false;s.foot=true
                         }
+                        // The hero got out to work, so the same car is waiting beside.
+                        if(step.plate&&!s.car)takeCar({car:myCar,x:s.x,z:s.y,kind:'own'})
                         if(step.plate&&(!s.car||myCar.userData.look[1]!==step.plate))throw Error('Wrong car '+step.text)
                         if(step.speed){
                             velocity=0;updateMissions(.02)
@@ -650,8 +650,17 @@ with sync_playwright() as pw:
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
                             keys.e=true;updateMissions(10)
                             if(drive?.steps[drive.step]!==step)throw Error('Holding E skipped task')
-                            startWork();solveBench()
-                            for(let t=0;t<step.work*10+2&&drive?.steps[drive.step]===step;t++)updateMissions(.1)
+                            startWork()
+                            if(!workPanel!==!(step.shop||step.fish))throw Error('Window or hands: '+step.text)
+                            if(workPanel)solveBench()
+                            else {
+                                // Moving away stops the work; starting again finishes it.
+                                updateMissions(.1);velocity=5;updateMissions(.1)
+                                if(drive.work)throw Error('Worked while moving: '+step.text)
+                                velocity=0;startWork();updateMissions(.1)
+                                if(s.car||drive.steps[drive.step]!==step)throw Error('Instant work: '+step.text)
+                            }
+                            for(let t=0;t<step.work*10+45&&drive?.steps[drive.step]===step;t++)updateMissions(.1)
                             keys.e=false
                             if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
                         }else updateMissions(.02)

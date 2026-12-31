@@ -2713,6 +2713,7 @@ function animatePlayer(dt) {
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
   animateHero(dt);
+  poseHands();
   poseHeroFall(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
@@ -3169,7 +3170,7 @@ const eyeLook = { id: null, azimuth: 0, pitch: 0 };
 const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
 let mouseLookRequest = null, mouseLookOwned = false, mouseLookLeaving = false, mouseLookFallback = false;
 function isCrouching() {
-  return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
+  return !!(renderer && !craft && (keys.u || kneeling()) && s.foot && !s.car && !s.scooter &&
     !mapOpen && !s.jail && !intro && !shopping && !shop.open && !aid.open && !book.open && !hop);
 }
 function useEyeView() {
@@ -11573,7 +11574,7 @@ function setupVehicles() {
 }
 
 // Append only, after Liis's surf wagon. Save files store the number of completed stories.
-// work: press E to start an interactive task while stopped. cycle: pedal a bicycle. speed: minimum km/h.
+// work: press E at the object and the hero does it by hand for that many seconds; shop and fish open a window. cycle: pedal a bicycle. speed: minimum km/h.
 const fishingBank = widen([682,122]);
 storyDrives.push(
   // 8–13. A message washed ashore leads to an old coastal radio network.
@@ -11797,7 +11798,6 @@ storyDrives.push(
     emmaste = [622, 752], jausa = [704, 577];
   const visit = (to, text, rules = {}) => ({ to, text, stop: true, ...rules });
   const task = (to, text, prop) => ({ to, text, prop, work: 2 });
-  const game = (to, text, islandTask, prop) => ({ ...task(to, text, prop), islandTask });
   const add = (title, at, pay, offer, steps, ending) => {
     const speaker = offer.split(" • ")[0];
     steps[steps.length - 1].say = speaker + " • " + ending;
@@ -11814,18 +11814,18 @@ storyDrives.push(
   add("Jää Lehtma kastides", 5, 135,
     "Uudo • Lehtmas on püük sees, aga paadi kõik kastid on omavahel segi. Lest ei oota sul lõunani.", [
       visit(lehtma, "Peatu Lehtma sadama juures"),
-      game(lehtma, "Sorteeri saak, tarvikud ja parandamist vajavad asjad", "kala", "box"),
+      task(lehtma, "Sorteeri saak, tarvikud ja parandamist vajavad asjad", "box"),
       visit(0, "Too puhas kast Kärdlasse tagasi"),
     ], "Kala läks jääle ja katkine kahv parandusse. Sedasi saab homme jälle merele.");
   add("Tuul pöörab Ristnas", 8, 140,
     "Liis • Ära praegu lauda vette vii. Vaata, mis lipp teeb, ja aita mul rannaring ära lõpetada.", [
-      game(8, "Pane tuulise õhtu tööd õigesse järjekorda", "tuul", "flag"),
+      task(8, "Pane tuulise õhtu tööd õigesse järjekorda", "flag"),
       visit(kalana, "Vaata kai juures, kas paadid on kaldas"),
       task(4, "Jäta majakavahile tuulenäit", "radio"),
     ], "Hea. Mõni päev ongi õige laine see, mille jätad sõitmata.");
   add("Rohuküla saadetis", 7, 150,
     "Rein • Üks kast tuli praamiga, teine on siinsamas kuuris. Enne lõunat peame väikesele kärule koorma peale saama.", [
-      game(7, "Koosta Heltermaal tellimusele vastav koorem", "heli", "box"),
+      task(7, "Koosta Heltermaal tellimusele vastav koorem", "box"),
       visit(loss, "Jäta tööriistad Suuremõisa juurde"),
       visit(6, "Vii Sõru post ja varuaku kai juurde"),
     ], "Üks sõit, kolm asja kohal. Just nii siin hakkama saab.");
@@ -11844,7 +11844,7 @@ storyDrives.push(
   add("Sõru fotokast", 6, 145,
     "Leida • Muuseumi avamine on ülehomme. Pildid on kohal, aga vanainimene ei pea küll kinnise värava taga ootama.", [
       visit(emmaste, "Võta Emmaste tee juurest varuvõti"),
-      game(6, "Sea Sõru muuseumipäeva tööd järjekorda", "soru", "box"),
+      task(6, "Sea Sõru muuseumipäeva tööd järjekorda", "box"),
       visit(6, "Tule jalgsi värava juurde avamist kontrollima", { foot: true }),
     ], "Pildid on väljas. Esimene külaline tunneb juba oma isa ära.");
   add("Heltermaa tagasikoorem", 7, 130,
@@ -11858,7 +11858,7 @@ storyDrives.push(
   add("Vill enne vihma", 3, 145,
     "Aadu • Vii need kaks kotti Vaemlasse enne, kui vihm peale jõuab. Villaladu ajab järje segi, kui sildid kotist kaovad.", [
       task(3, "Kinnita Käinas villakottidele sildid", "bag"),
-      game(vaemla, "Sorteeri Vaemla villalao saadetis", "vaemla", "bag"),
+      task(vaemla, "Sorteeri Vaemla villalao saadetis", "bag"),
       visit(kassari, "Anna lõngakott Kassaris kudujale"),
     ], "Esimene pehme sall on juba vardal.");
   add("Muster vana foto pealt", 1, 120,
@@ -11870,7 +11870,7 @@ storyDrives.push(
   add("Palade meepurgid", 1, 140,
     "Mari • Palade laadamees tahab tühjad purgid jälle käiku lasta. Tal läksid need proovipartiiga segamini.", [
       visit(palade, "Võta Palade juures purgikast vastu"),
-      game(palade, "Jaga purgid müügiks, tagastusse ja kontrolli", "mesi", "box"),
+      task(palade, "Jaga purgid müügiks, tagastusse ja kontrolli", "box"),
       visit(0, "Vii müügikast Kärdlasse"),
     ], "Müügile läks ainult see, mis pidi. Ülejäänud purke ei visanudki ära.");
   add("Plaaster Ristimäel", 1, 115,
@@ -11881,7 +11881,7 @@ storyDrives.push(
     ], "Nüüd ei pea mina bussiga ees sõitma ja iga teeotsa näitama.");
   add("Väike käru, suur laat", 0, 150,
     "Joonas • Pikk pink näeb kena välja, aga proovi seda enne kärule tõstmist kaaluda. Homme läheb letile ka hinnatahvel.", [
-      game(0, "Vali laadakärule tellitud kaup lubatud kaalu piires", "laat", "box"),
+      task(0, "Vali laadakärule tellitud kaup lubatud kaalu piires", "box"),
       visit(squareStop, "Too käru kaup Kärdla Keskväljakule"),
       task(squareStop, "Pane hinnatahvel leti juurde", "sign"),
     ], "Kõik mahtus ühe korraga. Pink jäi seekord kuuri.");
@@ -11905,39 +11905,39 @@ storyDrives.push(
     ], "Kohver on lõpuks õige töökoja käes.");
   add("Õhtune viimne purk", 0, 160,
     "Joonas • Laat pannakse kinni. Too mesi kokku ja vii laenatud asjad tagasi, et järgmine kord julgetaks jälle anda.", [
-      game(squareStop, "Paki laadal üle jäänud tarvikud vastavalt veonimekirjale", "laat", "box"),
-      game(palade, "Jaga laadalt tagasi tulnud purgid", "mesi", "box"),
+      task(squareStop, "Paki laadal üle jäänud tarvikud vastavalt veonimekirjale", "box"),
+      task(palade, "Jaga laadalt tagasi tulnud purgid", "box"),
       visit(0, "Anna Joonasele tühja laua võti"),
     ], "Kolm purki jäi alles. Üks sulle ja kaks järgmise aasta loosiks.");
 
   // 46–55: esimene öökülm, sügistorm ja märtsisula.
   add("Öökülm tallis", 3, 145,
     "Aadu • Öösel tõmbas külmaks. Üks põhupakk sai lekkiva katuse alt märjaks. Vali uus koorem.", [
-      game(3, "Vali tallile kuiv allapanu, sööt ja tekk", "talv", "bag"),
+      task(3, "Vali tallile kuiv allapanu, sööt ja tekk", "bag"),
       visit(jausa, "Vii varud Jausa teeotsas ootavale Aadule", { car: true }),
       task(3, "Kinnita talli tuuleluuk", "wheel"),
     ], "Nüüd on hobusel pehme ja kuiv. Viimase teki jätame varuks.");
   add("Võrgud kuuri", 5, 120,
     "Uudo • Suurem laine tuleb peale. Tõmbame Lehtmas kuuri ukse kinni, aga enne vaata varustus läbi.", [
       visit(lehtma, "Peatu Lehtma kalurite kuuri juures"),
-      game(lehtma, "Jaga hommikuse püügi varustus ja saak", "kala", "box"),
+      task(lehtma, "Jaga hommikuse püügi varustus ja saak", "box"),
       task(lehtma, "Kontrolli kuuri uksekinnitust", "wheel"),
     ], "Kuur lukus ja võrk kuivamas, ega tuul siia nüüd pääse.");
   add("Väike aku, pikk öö", 7, 150,
     "Rein • Ööks hoiatatakse tugeva tuule eest. Palun vali aku, tööriistad ja Sõru post, enne kui käruga teele lähed.", [
-      game(7, "Mahuta varuaku, tööriistad ja post käru peale", "heli", "battery"),
+      task(7, "Mahuta varuaku, tööriistad ja post käru peale", "battery"),
       visit(sarve, "Peatu Sarve tee äärde jäetud teate juures", { car: true }),
       visit(6, "Too koorem Sõru sadamasse", { car: true }),
     ], "Väike aku jõudis kohale. Vana laeb uuesti hommikul.");
   add("Tuulevari Kõpus", 8, 130,
     "Liis • Pärast külma fronti kipub laud kuuri seinalt alla. Täna jääme kaldale, aga päeviku tahaks ikkagi täis saada.", [
-      game(8, "Koosta Ristna ilmaruande ja sulgemise plaan", "tuul", "flag"),
+      task(8, "Koosta Ristna ilmaruande ja sulgemise plaan", "flag"),
       visit(luidja, "Peatu Luidja tee ääres tuulemurdude kontrolliks"),
       task(4, "Anna tuulevaatlused Kõpu majakasse", "radio"),
     ], "Kui homme lipp vaiksemalt käib, läheme jälle vaatama.");
   add("Kruus pärast sula", 9, 135,
     "Metsaülem • Öösel sulas, hommikul oli jälle jää. Lääne pool vajub tee nii pehmeks, et ei taha sinna asjata autoga minna.", [
-      game(reigi, "Sea Kõrgessaare kandi teekontrolli tööd järjekorda", "sula", "sign"),
+      task(reigi, "Sea Kõrgessaare kandi teekontrolli tööd järjekorda", "sign"),
       visit(luidja, "Kontrolli Luidja teeotsa ohutust", { foot: true }),
       task(9, "Anna teeolude kohta aruanne", "radio"),
     ], "Märk on väljas. Laseme teel enne suuremate autode lubamist taheneda.");
@@ -11945,7 +11945,7 @@ storyDrives.push(
     "Leida • Sõru kuurist leiti talvekast. Pooled kindad on kuivad, pooled on merevett täis. Aadu tunneb häid tööriistu.", [
       task(6, "Tee Sõru kuuris tööriistakast lahti", "box"),
       visit(emmaste, "Peatu Emmastes ja anna laenatud kindad tagasi"),
-      game(3, "Vali tallile järgmise öö kuiv varu", "talv", "bag"),
+      task(3, "Vali tallile järgmise öö kuiv varu", "bag"),
     ], "Märg olgu kuivamas. Kuivad teevad juba täna tööd.");
   add("Kassari sillajutt", 3, 130,
     "Aadu • Jausa poolt räägitakse, et tee ääres üks märk logiseb. Võta tuulekartmatu sõiduriist, aga järsult ära pidurda.", [
@@ -11967,7 +11967,7 @@ storyDrives.push(
     ], "Homme on varulatern käepärast ja vana klaas jääb näitusele.");
   add("Sulavesi üle tee", 9, 155,
     "Metsaülem • Vesi tahaks üle tee saada, aga oksad hoiavad kinni. Pane hoiatus ja kutsu asja tundev inimene.", [
-      game(reigi, "Pane sulailma kontrollringi tööd õigesse järjekorda", "sula", "sign"),
+      task(reigi, "Pane sulailma kontrollringi tööd õigesse järjekorda", "sign"),
       visit(tubala, "Vaata, kas Tubala teeots on jalakäijale kuiv", { foot: true }),
       task(2, "Saada Pompsude juurest ringi aruanne", "radio"),
     ], "Tee sai märgi enne, kui sinna esimene masin jõudis.");
@@ -11987,13 +11987,13 @@ storyDrives.push(
     ], "Üks kirjutas ainult „olen tagasi“. Mõnikord sellest täitsa piisab.");
   add("Vaemla näitusepakk", 3, 145,
     "Aadu • Pärast pikka talve tulevad külalised jälle vabrikusse. Üks näitusekast tuleb muuseumisse, ülejäänud tööks jätta.", [
-      game(vaemla, "Sorteeri Vaemla kevadise villalao saadetis", "vaemla", "bag"),
+      task(vaemla, "Sorteeri Vaemla kevadise villalao saadetis", "bag"),
       visit(kassari, "Too Kassari juurde valminud näidislõng"),
       visit(1, "Vii kooli märgistatud villanäidised"),
     ], "Nüüd on iga koti peal kirjas, kas see käib näitusele või masinasse.");
   add("Kailt kööki", 5, 145,
     "Uudo • Meil on Lehtmas päris kena saak. Kata jääga kinni, alles pärast vii see Kärdla kööki.", [
-      game(lehtma, "Sorteeri Lehtma kala ja varustus", "kala", "box"),
+      task(lehtma, "Sorteeri Lehtma kala ja varustus", "box"),
       visit(ristimagi, "Peatu Ristimäe tee juures ja kontrolli koormat", { car: true }),
       visit(0, "Vii jahutatud kast Kärdlasse", { car: true }),
     ], "Saab täna pannile. Mis üle jääb, läheb homme supiks.");
@@ -12006,7 +12006,7 @@ storyDrives.push(
   add("Sõru teine uks", 6, 150,
     "Leida • Muuseumi tuleb teine fotopartii. Sedakorda paneme sildid valmis enne, kui külalised väravani jõuavad.", [
       visit(emmaste, "Võta Emmastest näitusevõti"),
-      game(6, "Sea fotonäituse avamine järjekorda", "soru", "box"),
+      task(6, "Sea fotonäituse avamine järjekorda", "box"),
       visit(6, "Vaata jalgsi külastajate sissepääs üle", { foot: true }),
     ], "Kõige ilusam on see pilt, kus kai peal ei paista veel ühtegi autot.");
   add("Kassari vaiksed kaadrid", 3, 130,
@@ -12017,31 +12017,31 @@ storyDrives.push(
     ], "Lahte saab vaadata ka teerajalt. Sellest pildist ongi kasu.");
   add("Palade kevadlaat", 1, 140,
     "Mari • Kevadlaadal proovime purgiringi uuesti. Paneme lõpetuseks kirja, kui mitu purki jäi prügisse viimata.", [
-      game(palade, "Sorteeri Palade purgid seisukorra järgi", "mesi", "box"),
+      task(palade, "Sorteeri Palade purgid seisukorra järgi", "box"),
       visit(squareStop, "Vii müügipurgid Keskväljaku letile"),
       visit(1, "Too kooli näituse jaoks laadapäeva märge"),
     ], "Õpilased loevad seekord ära purgid, mitte ostetud plastkotid.");
   add("Pilet üle Väinamere", 7, 150,
     "Rein • Näituse viimane kast jõuab mandrilt täna. Kõigepealt tuleb teha tavaline kaubaring, muidu jäävad inimesed pakita.", [
-      game(7, "Koosta Heltermaa koorem enne näitusekasti vastuvõttu", "heli", "box"),
+      task(7, "Koosta Heltermaa koorem enne näitusekasti vastuvõttu", "box"),
       visit(6, "Vii Sõru post ja tellitud asjad sadamasse", { car: true }),
       visit(squareStop, "Too näituse viimane kast Kärdlasse", { car: true }),
     ], "Post sai kohalikele ja näitusekast linna. Keegi ei jäänud viimasele ootele.");
   add("Lipp enne avamist", 8, 135,
     "Liis • Kärdla avab õhtul näituse. Panen laua kinni ja viin sinna oma tuulise päeva märkmiku.", [
-      game(8, "Lõpeta Ristna tuulevaatlus õiges järjekorras", "tuul", "flag"),
+      task(8, "Lõpeta Ristna tuulevaatlus õiges järjekorras", "flag"),
       visit(4, "Võta Kõpust Meretähe loo koopia"),
       visit(squareStop, "Vii mõlemad lood Keskväljakule"),
     ], "Pool aastat hiljem mäletan täpselt, mida see lipp tookord tegi.");
   add("Viimane ring enne pidu", 0, 160,
     "Joonas • Näituseletile on veel iste, purgid ja hinnatahvel puudu. Tühja käru pärast mitut ringi ei tee.", [
-      game(0, "Paki viimaseks laadaringiks õige koorem", "laat", "box"),
+      task(0, "Paki viimaseks laadaringiks õige koorem", "box"),
       task(squareStop, "Ühenda näitusel vana latern", "lamp"),
       visit(1, "Kutsu Mari koos klassiga Keskväljakule"),
     ], "Nüüd on vaid uks lahti teha ja inimesed sisse lasta.");
   add("Saar, mis jäi koju", 1, 300,
     "Mari • Näitus on lahti. Too Sõrust foto, mille Leida kõige lõpuks valis, ja pane see Kärdlas teiste lugude kõrvale.", [
-      game(6, "Sea Sõru viimane fotokast näituse jaoks valmis", "soru", "box"),
+      task(6, "Sea Sõru viimane fotokast näituse jaoks valmis", "box"),
       task(squareStop, "Pane Meretähe foto ja saare kaart kõrvuti", "sign"),
       visit(squareStop, "Vaata jalgsi valminud väljapanekut", { foot: true }),
     ], "Suurest kaardist jäi mulle meelde hoopis see, kui paljud inimesed sellel üksteist aitavad.");
@@ -12384,7 +12384,7 @@ function openSaga() {
 }
 
 // Story props are decorative. Keep their meshes outside the collision and pickup lists.
-const updateStoryProps = (() => {
+const { updateStoryProps, storyProp } = (() => {
   const cache = new Map();
   let active, lastX, lastZ;
   const ink = 0x182b39, cream = 0xfff0cc, red = 0xc53528, gold = 0xf9af27;
@@ -12522,7 +12522,9 @@ const updateStoryProps = (() => {
     cache.set(kind,group);
     return group;
   }
-  return function updateStoryProps(){
+  const storyProp = () => active?.visible ? active.position : null;
+  return { storyProp, updateStoryProps };
+  function updateStoryProps(){
     const step = drive?.steps[drive.step];
     const kind = !intro && !step?.shop && step?.prop;
     const target = kind && driveTarget();
@@ -12548,7 +12550,7 @@ const updateStoryProps = (() => {
         return;
       }
     }
-  };
+  }
 })();
 
 // Fishing from the bank at Lehtma. The jetty starts on land; the last planks
@@ -14145,8 +14147,9 @@ function updateMissions(dt) {
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else if (step.work) {
-    if (step.fish && drive.work) {
-      drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+    if (drive.work) {
+      if (step.fish) drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+      else handWork(dt);
       done = drive.work >= step.work;
     }
   } else {
@@ -16732,13 +16735,14 @@ function taskLines() {
     let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
     if (craft) hint = craft.kind === "ladder" ? "Tule tornist alla" : craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
     else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
+    else if (drive.work && !step.fish && step.work) hint = "Töö käib…   •   Liigu eemale, et katkestada";
     else if (!inMissionVehicle(step)) {
       if (step.foot) hint = "G   Astu maha ja jätka jalgsi";
       else if (step.cycle) hint = s.car ? "G   Välju autost, siis B rattale" : "B   Võta jalgratas";
       else if (s.car || s.scooter) hint = "G   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
       else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
-    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : "E   Alusta tegevust";
+    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
     if (step.speed && s.foot && !craft) hint = "G   Istu autosse, ratas ei jõua nii kiiresti";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
@@ -24277,72 +24281,12 @@ function shopRoom() {
   return room;
 }
 
-// Scenario clues stay visible while the player works. Crate weights, orders and
-// characters' notes are fictional gameplay data, not real operating instructions.
-const islandBenchTasks = {
-  vaemla: {
-    name: "Vaemla  /  Villaladu",
-    hint: "Töökoja sedel: pestud vill läheb kraasimisse, lõng kudujale, pesemata vill pesusse. Sorteeri kõik sildid läbi.",
-    baskets: ["Kraasimisse", "Kudujale", "Pesusse"],
-    cards: [["Pestud valge vill", 0], ["Hall lõng", 1], ["Pesemata valge vill", 2], ["Pestud pruun vill", 0], ["Sinine lõng", 1], ["Pesemata hall vill", 2]],
-  },
-  kala: {
-    name: "Lehtma  /  Külmakastid",
-    hint: "Uudo sedel: kala jääle, puhtad töövahendid riiulile ja katkised asjad parandusse.",
-    baskets: ["Jääle", "Riiulile", "Parandusse"],
-    cards: [["Värske lest", 0], ["Kuiv mõõdulaud", 1], ["Rebenenud kahv", 2], ["Värske ahven", 0], ["Puhas varukinnas", 1], ["Katkise sangaga ämber", 2]],
-  },
-  mesi: {
-    name: "Palade  /  Laadamehe kast",
-    hint: "Ühes kastis on täis müügipurgid, teises tühjad korduskasutuseks. Lahtise kaanega purgid jäävad kontrolli, olgu need täis või tühjad.",
-    baskets: ["Letile", "Korduskasutusse", "Kontrolli"],
-    cards: [["Täis, kaas kinni", 0], ["Tühi, kaas kinni", 1], ["Täis, kaas lahti", 2], ["Tühi, kaas lahti", 2], ["Täis ja suletud kinkepurk", 0], ["Tühi ja suletud väike purk", 1]],
-  },
-  heli: {
-    name: "Heltermaa  /  Viimane kaubaring",
-    hint: "Tellitud on üks varuaku, tööriistad ja Sõru post. Kaalu kõik kokku. Muu jääb kuuri.",
-    limit: 28,
-    crates: [["Suur varuaku", 18], ["Väike varuaku", 11], ["Tööriistad", 10], ["Sõru post", 6], ["Võrgupallid", 4], ["Kassari post", 5]],
-    needs: [[0, 1], [2], [3]],
-  },
-  laat: {
-    name: "Kärdla  /  Laadakäru",
-    hint: "Letile lähevad iste, üks kast purke ja hinnatahvel. Mahuta kõik kärusse.",
-    limit: 24,
-    crates: [["Pikk pink", 14], ["Kokkupandav iste", 7], ["Purgikast", 12], ["Hinnatahvel", 4], ["Kummist matt", 3], ["Põrandalamp", 6]],
-    needs: [[0, 1], [2], [3]],
-  },
-  talv: {
-    name: "Käina  /  Kuuri varud",
-    hint: "Aadule läheb üks pakk kuiva allapanu, üks söödakott ja hobuse tekk. Ära võta märga allapanu.",
-    limit: 30,
-    crates: [["Suur kuiv põhupakk", 18], ["Väike kuiv põhupakk", 10], ["Söödakott", 13], ["Hobuse tekk", 5], ["Märg põhupakk", 8], ["Värviämber", 3]],
-    needs: [[0, 1], [2], [3]],
-  },
-  soru: {
-    name: "Sõru  /  Muuseumipäeva plaan",
-    hint: "Leida märge: kõigepealt võti. Fotokast tuuakse enne siltide seadmist. Värav avatakse alles siis, kui sildid on paigas.",
-    sequence: ["Too võti", "Too fotokast", "Sea sildid", "Ava värav"],
-  },
-  tuul: {
-    name: "Ristna  /  Tuulise õhtu plaan",
-    hint: "Liis jätab enne rannast lahkumist teate Kärdlasse. Enne teadet tuleb lipunäit kirja panna ja laud kuuri tõsta, just selles järjekorras.",
-    sequence: ["Kirjuta lipunäit üles", "Tõsta laud kuuri", "Saada Kärdlasse teade", "Lahku rannast"],
-  },
-  sula: {
-    name: "Kõrgessaare  /  Sula järel",
-    hint: "Aruanne saab valmis pärast kontrollkäiku. Enne kontrollkäiku tuleb hoiatus välja panna. Fotod tee kontrollkäigu ja aruande vahel.",
-    sequence: ["Pane hoiatus välja", "Tee kontrollkäik", "Pildista teelõik", "Saada aruanne"],
-  },
-};
-
 // The dialog owns focus and Escape. All other controls live on this one node.
 // CSS moves the float so closing the dialog also stops the animation.
 function makeBenchTask(step, finish) {
   const root = document.createElement("section");
   root.className = "hiiu-bench";
   root.tabIndex = 0;
-  const kind = step.fish ? "fish" : step.dog && !step.prop ? "dog" : step.prop;
   const pick = (n) => Math.floor(Math.random() * n);
   function shuffle(items) {
     const copy = items.slice();
@@ -24367,8 +24311,6 @@ function makeBenchTask(step, finish) {
  .hiiu-bench .loom{display:grid;grid-template-columns:1fr 30% 1fr;gap:7px 0}
  .hiiu-bench .loom svg{grid-column:2;grid-row:1/5;height:100%;width:100%;min-height:0;align-self:stretch}
  .hiiu-bench .wire{font-size:1.1em}
- .hiiu-bench .dial{color:var(--teal);font:bold 2em monospace;background:#091c28;border-radius:12px;padding:14px;letter-spacing:.05em}
- .hiiu-bench input[type=range]{width:100%;accent-color:var(--teal);height:34px;margin:12px 0}
  .hiiu-bench .drum{position:relative;margin:0 auto;width:min(51vw,205px);aspect-ratio:1;border:8px solid #456474;border-radius:50%;background:radial-gradient(circle,#91baaf 7%,#0d202f 8% 19%,#284b59 20% 27%,#152c40 28% 58%,#0c2131 59%)}
  .hiiu-bench .drum button{position:absolute;width:24%;aspect-ratio:1;border-radius:50%;min-height:0;padding:0;translate:-50% -50%}
  .hiiu-bench .track{height:74px;border-radius:12px;overflow:hidden;position:relative;margin:15px 0;background:repeating-linear-gradient(90deg,#0c2838 0 9%,#1d4357 9% 10%)}
@@ -24376,17 +24318,6 @@ function makeBenchTask(step, finish) {
  .hiiu-bench .needle{width:6px;position:absolute;top:3%;height:94%;border-radius:5px;background:#ffe291;box-shadow:0 0 8px #fca932;animation:benchSweep 1.65s ease-in-out infinite alternate}
  @keyframes benchSweep{from{left:1%}to{left:96%}}
  .hiiu-bench [data-check]{padding-inline:19px}
- .hiiu-bench .parcel{background:linear-gradient(90deg,#805535 44%,#a97545 44% 56%,#805535 56%);border-color:#d6a46a}
- .hiiu-bench .parcel span{display:inline-block;background:#ffedc9;color:#3e281b;font:bold 1em monospace;padding:4px 5px;border-radius:3px}
- .hiiu-bench .island-board{display:grid;gap:11px}
- .hiiu-bench .island-face{background:#0b2534;color:var(--teal);border:1px solid #476b75;border-radius:12px;padding:12px;min-height:44px;font-weight:800}
- .hiiu-bench .island-face.overload{color:#ffb5a2;border-color:#ef9c88}
- .hiiu-bench .island-options,.hiiu-bench .island-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
- .hiiu-bench .island-controls:empty{display:none}
- .hiiu-bench .island-option{flex:1 1 124px;padding:8px}
- .hiiu-bench .island-option small{display:block;color:inherit;font-weight:400;margin-top:3px}
- .hiiu-bench .island-controls button{padding-inline:11px}
- .hiiu-bench .island-controls button:last-child{background:var(--sun);color:var(--ink);border-color:#ffebaf}
  </style><div class="bench-title"></div><div class="bench-hint"></div><div class="bench-area"></div><div class="bench-report" role="status"></div>`;
   const area = root.querySelector(".bench-area"),
     report = root.querySelector(".bench-report");
@@ -24432,107 +24363,7 @@ function makeBenchTask(step, finish) {
     }
     if (!done && key(e.key)) e.preventDefault();
   });
-  if (step.islandTask) {
-    const scenario = islandBenchTasks[step.islandTask];
-    if (!scenario) throw new Error("Unknown island task: " + step.islandTask);
-    title(scenario.name, scenario.hint);
-    area.classList.add("island-board");
-    area.dataset.islandTask = step.islandTask;
-    const face = document.createElement("div"),
-      choices = document.createElement("div"),
-      controls = document.createElement("div");
-    face.className = "island-face";
-    choices.className = "island-options";
-    controls.className = "island-controls";
-    area.append(face, choices, controls);
-    const control = (label, run) => button(label, run, controls);
-    const option = (label, run, detail = "") => {
-      const b = button(label, run, choices);
-      b.className = "island-option";
-      if (detail) {
-        const small = document.createElement("small");
-        small.textContent = detail;
-        b.append(small);
-      }
-      return b;
-    };
-    if (scenario.baskets) {
-      // Read one label at a time; a mistaken sort never eats a card.
-      const cards = shuffle(scenario.cards);
-      let sorted = 0;
-      const progress = () => sorted + " / " + cards.length + " sorteeritud";
-      function showCard() {
-        face.textContent = cards[sorted][0];
-        say(progress());
-      }
-      for (const [i, label] of scenario.baskets.entries())
-        option(label, () => {
-          if (cards[sorted][1] !== i)
-            return say("See ei kuulu sinna. Kontrolli silti uuesti. " + progress());
-          if (++sorted === cards.length) solve();
-          else showCard();
-        });
-      showCard();
-    } else if (scenario.limit) {
-      // A load is valid only if it covers the whole manifest without extras or overload.
-      const chosen = new Set();
-      function weight() {
-        return scenario.crates.reduce((mass, [, kg], i) => mass + (chosen.has(i) ? kg : 0), 0);
-      }
-      function manifest() {
-        const kg = weight();
-        face.textContent = kg + " / " + scenario.limit + " kg";
-        face.classList.toggle("overload", kg > scenario.limit);
-        say(kg > scenario.limit ? "Liiga raske. Tõsta midagi maha." : "Valitud kaste: " + chosen.size);
-      }
-      for (const [i, [label, kg]] of shuffle(scenario.crates.map((item, i) => [i, item]))) {
-        const b = option(label, () => {
-          if (chosen.has(i)) chosen.delete(i);
-          else chosen.add(i);
-          b.setAttribute("aria-pressed", String(chosen.has(i)));
-          manifest();
-        }, kg + " kg");
-        b.setAttribute("aria-pressed", "false");
-      }
-      control("Kinnita veos", () => {
-        if (weight() > scenario.limit) return say("Veos on liiga raske. Tõsta midagi maha.");
-        if (chosen.size !== scenario.needs.length || !scenario.needs.every(group => group.some(i => chosen.has(i))))
-          return say("Veos ei vasta nimekirjale. Vaata, mis on puudu või üle.");
-        solve();
-      });
-      manifest();
-    } else {
-      // Build the plan on the board before submitting so it can be revised.
-      const ordered = [];
-      const cards = shuffle(scenario.sequence.map((label, i) => [label, i]));
-      const showPlan = () => {
-        face.textContent = ordered.map(({ label }, i) => (i + 1) + ". " + label).join("  →  ") || "Plaan on veel tühi";
-        say(ordered.length + " / " + cards.length + " kirjas");
-      };
-      for (const [label, i] of cards) {
-        const b = option(label, () => {
-          ordered.push({ label, i, b });
-          b.disabled = true;
-          // Keep the keyboard in the puzzle when the selected ticket becomes disabled.
-          (choices.querySelector("button:not(:disabled)") || controls.lastElementChild).focus({preventScroll:true});
-          showPlan();
-        });
-      }
-      function undo() {
-        const last = ordered.pop();
-        if (last) last.b.disabled = false;
-      }
-      control("Võta viimane tagasi", () => { undo(); showPlan(); });
-      control("Alusta uuesti", () => { while (ordered.length) undo(); showPlan(); });
-      control("Kinnita plaan", () => {
-        if (ordered.length < cards.length) return say("Lisa kõik tegevused.");
-        if (ordered.some(({ i }, position) => i !== position))
-          return say("Järjekord ei klapi. Kontrolli märkmeid ja muuda plaani.");
-        solve();
-      });
-      showPlan();
-    }
-  } else if (step.payment) {
+  if (step.payment) {
     const price = 45 + pick(50);
     const money = n => "0," + n + " €";
     title("Proovimakse  /  Kohuke", "Kontrolli hinda ja sisesta kassasse " + money(price));
@@ -24551,11 +24382,8 @@ function makeBenchTask(step, finish) {
       return true;
     };
     say("Sisesta summa sentides.");
-  } else if (kind === "terminal" || kind === "battery") {
-    title(
-      kind === "terminal" ? (step.shop ? "Kassa  /  Võrgusõlm" : "Keskväljak  /  Võrgusõlm") : "Varutoide  /  Aku",
-      "Ühenda sama märgiga pesad. Vali üks pesa kummaltki poolt.",
-    );
+  } else if (step.shop) {
+    title("Kassa  /  Võrgusõlm", "Ühenda sama märgiga pesad. Vali üks pesa kummaltki poolt.");
     area.className += " loom";
     area.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>';
     const svg = area.firstChild,
@@ -24598,42 +24426,8 @@ function makeBenchTask(step, finish) {
       }),
     );
     say("0 / 4 ühendust");
-  } else if (kind === "radio" || kind === "lamp") {
-    const radio = kind === "radio",
-      goal = 20 + pick(64),
-      unit = radio ? " MHz" : "°";
-    const label = (n) => (radio ? ((900 + n) / 10).toFixed(1).replace(".", ",") + unit : n + unit);
-    title(
-      radio ? "Hiiumaa  /  Rannaraadio" : "Tuletorn  /  Valgusvihk",
-      (radio ? "Leia sagedus " : "Suuna valgus märgile ") + label(goal),
-    );
-    area.innerHTML = '<div class="dial"></div><input type="range" min="0" max="100" step="1" value="5">';
-    const slider = area.querySelector("input");
-    slider.dataset.goal = goal;
-    slider.setAttribute("aria-label", radio ? "Sagedus" : "Suund");
-    function tune() {
-      const n = Number(slider.value);
-      area.firstChild.textContent = label(n);
-      slider.setAttribute("aria-valuetext", label(n));
-      say(n === goal ? "Märk leitud! Vajuta Enter." : "←  →  Täppishäälestus");
-    }
-    slider.oninput = tune;
-    tune();
-    check(radio ? "Kinnita sagedus" : "Süüta tuli", () =>
-      Number(slider.value) === goal ? solve() : say("Siht on " + label(goal) + ". Täpsusta nooltega."),
-    );
-    const confirm = key;
-    key = (k) => {
-      if (k !== "ArrowLeft" && k !== "ArrowRight") return confirm(k);
-      slider.value = Number(slider.value) + (k === "ArrowLeft" ? -1 : 1);
-      tune();
-      return true;
-    };
-  } else if (kind === "wheel" || kind === "sign") {
-    title(
-      step.service ? "Mootor  /  Kinnitused" : kind === "wheel" ? "Rattatöökoda  /  Rumm" : "Teeviit  /  Kinnitused",
-      "Keera poldid kinni numbrite järjekorras 1–5.",
-    );
+  } else if (step.service) {
+    title("Mootor  /  Kinnitused", "Keera poldid kinni numbrite järjekorras 1–5.");
     area.className += " drum";
     const offset = pick(5);
     let next = 1;
@@ -24649,20 +24443,14 @@ function makeBenchTask(step, finish) {
       b.style.top = 50 - 34 * Math.cos(a) + "%";
     }
     say("Alusta poldist 1.");
-  } else if (["fish", "cafe", "flag"].includes(kind)) {
-    const [name, act] =
-      kind === "fish"
-        ? ["Lehtma  /  Ahvenapüük", "Haagi kala"]
-        : kind === "flag"
-          ? ["Heltermaa  /  Lipumast", "Tõmba köit"]
-          : ["Keskväljak  /  Kohvik", "Peata vool"];
-    title(name, "Vajuta nuppu või tühikut, kui kollane joon jõuab rohelisse alasse.");
+  } else {
+    title("Lehtma  /  Ahvenapüük", "Vajuta nuppu või tühikut, kui kollane joon jõuab rohelisse alasse.");
     area.innerHTML = '<div class="track"><div class="zone">✓</div><div class="needle"></div></div>';
     const zone = area.querySelector(".zone"),
       needle = area.querySelector(".needle");
     let hits = 0;
     zone.style.left = 16 + pick(40) + "%";
-    check(act, () => {
+    check("Haagi kala", () => {
       const p = needle.getBoundingClientRect(),
         r = zone.getBoundingClientRect();
       const x = p.left + p.width / 2;
@@ -24672,51 +24460,6 @@ function makeBenchTask(step, finish) {
       say("1 / 2  •  Veel üks tabamus!");
     });
     say("0 / 2 tabamust");
-  } else if (kind === "ball" || kind === "dog") {
-    const dog = kind === "dog",
-      target = pick(9);
-    title("Kärdla  /  Pitsu", dog ? "Leia Pitsule maius." : "Leia põõsast Pitsu pall.");
-    area.className += " bench-grid";
-    for (let i = 0; i < 9; i++) {
-      const b = button("🌿", () => {
-        if (i === target) {
-          b.textContent = dog ? "🦴" : "⚽";
-          solve();
-          return;
-        }
-        b.textContent = "·";
-        b.disabled = true;
-        const dx = (target % 3) - (i % 3),
-          dy = Math.floor(target / 3) - Math.floor(i / 3);
-        say(
-          "Pitsu juhatab " +
-            (dy < 0 ? "üles " : dy > 0 ? "alla " : "") +
-            (dx < 0 ? "vasakule" : dx > 0 ? "paremale" : ""),
-        );
-      });
-      b.setAttribute("aria-label", "Põõsas " + (i + 1));
-    }
-    say("Vali põõsas ja jälgi vihjeid.");
-  } else {
-    const noun = kind === "bag" ? "kott" : kind === "buoy" ? "poi" : "pakk";
-    const prefix = shuffle(["KÕP", "KÄR", "SÕR", "KAL", "HEL"])[0],
-      base = 11 + pick(78);
-    const codes = shuffle(Array.from({ length: 9 }, (_, i) => prefix + "-" + (base + i)));
-    const target = codes[pick(9)];
-    title("Hiiumaa  /  Tähised", "Leia " + noun + " tähisega " + target);
-    area.className += " bench-grid";
-    for (const code of codes) {
-      const b = button("", () => {
-        if (code === target) return solve();
-        b.disabled = true;
-        say("Vale tähis. Leia " + target + ".");
-      });
-      b.className = "parcel";
-      const tag = document.createElement("span");
-      tag.textContent = code;
-      b.append(tag);
-    }
-    say("Kontrolli numbrit hoolikalt.");
   }
   return root;
 }
@@ -24767,12 +24510,54 @@ function startWork() {
   const job = drive, step = job.steps[job.step];
   if (craft || phone || !inMissionVehicle(step) || job.work || route.length || Math.abs(velocity)>=1 ||
       (step.full && job.charge<100)) return;
+  // Only the shop and the fishing rod need a closer look. Everything else is done by hand, on the spot.
+  if (!step.shop && !step.fish) {
+    if (s.car) leaveCar();
+    else if (!step.cycle && !s.ride && !s.scooter) s.foot = true;
+    job.work = handStart;
+    job.walk = 0;
+    return;
+  }
   openBench(step, () => {
     if (drive !== job || job.steps[job.step] !== step) return;
     // Show the catch being reeled onto the 3D quay after a successful strike.
     if (step.fish) { yaw = pi/2; job.work = step.work*.68; return; }
     if (step.say) say(step.say);
     nextStep();
+  });
+}
+
+// ---- Work by hand: walk up to the object, then kneel or reach for it. Moving away stops it ----
+const handStart = 0.001, tallProps = ["terminal", "cafe", "sign", "flag"];
+function handWork(dt) {
+  const step = drive.steps[drive.step], near = storyProp(), prop = near && dist(near.x, near.z) < 9 && near;
+  if (craft || s.car || route.length || Math.abs(velocity) >= 1 || dist(...spotOf(step.to)) > 9) return (drive.work = 0);
+  if (boarding.out && (drive.walk += dt) < 2) return;
+  if (s.foot && prop) {
+    const dx = prop.x - s.x, dz = prop.z - s.y, gap = Math.hypot(dx, dz), pace = Math.min(2.6 * dt, gap - 0.9);
+    const x = s.x + dx / gap * pace, z = s.y + dz / gap * pace;
+    yaw += angleGap(Math.atan2(dx, -dz), yaw) * Math.min(1, dt * 9);
+    // shortcut: a straight line, so behind a car or a wall the work is done from there; use the path finder if it shows.
+    if (pace > 0.01 && drive.work === handStart && drive.walk < 4 && dryGround(x, z) && !blocked(x, z)) {
+      drive.walk += dt;
+      [s.x, s.y] = [x, z];
+      return;
+    }
+  }
+  drive.work += dt;
+}
+function handsBusy() {
+  const step = drive?.steps[drive.step];
+  return !!(step?.work && !step.shop && !step.fish && drive.work > handStart && s.foot && !craft);
+}
+const kneeling = () => handsBusy() && !tallProps.includes(drive.steps[drive.step].prop);
+function poseHands() {
+  if (!handsBusy()) return;
+  const low = kneeling();
+  hero.userData.limbs.forEach(({ f, arm, fore }) => {
+    const beat = sin(clock * 7 + (f > 0 ? 0 : 1.7));
+    arm.rotation.set((low ? 1.05 : 1.15) + beat * 0.12, 0, -f * 0.12);
+    fore.rotation.x = 0.55 + beat * 0.22;
   });
 }
 

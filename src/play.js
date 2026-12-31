@@ -745,8 +745,9 @@ function updateMissions(dt) {
   }
   else if (step.bottles) done = !bottles.some((b) => b.visible);
   else if (step.work) {
-    if (step.fish && drive.work) {
-      drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+    if (drive.work) {
+      if (step.fish) drive.work = atWork() && !craft && inMissionVehicle(step) ? drive.work + dt : 0;
+      else handWork(dt);
       done = drive.work >= step.work;
     }
   } else {

@@ -44,11 +44,53 @@ function startWork() {
   const job = drive, step = job.steps[job.step];
   if (craft || phone || !inMissionVehicle(step) || job.work || route.length || Math.abs(velocity)>=1 ||
       (step.full && job.charge<100)) return;
+  // Only the shop and the fishing rod need a closer look. Everything else is done by hand, on the spot.
+  if (!step.shop && !step.fish) {
+    if (s.car) leaveCar();
+    else if (!step.cycle && !s.ride && !s.scooter) s.foot = true;
+    job.work = handStart;
+    job.walk = 0;
+    return;
+  }
   openBench(step, () => {
     if (drive !== job || job.steps[job.step] !== step) return;
     // Show the catch being reeled onto the 3D quay after a successful strike.
     if (step.fish) { yaw = pi/2; job.work = step.work*.68; return; }
     if (step.say) say(step.say);
     nextStep();
+  });
+}
+
+// ---- Work by hand: walk up to the object, then kneel or reach for it. Moving away stops it ----
+const handStart = 0.001, tallProps = ["terminal", "cafe", "sign", "flag"];
+function handWork(dt) {
+  const step = drive.steps[drive.step], near = storyProp(), prop = near && dist(near.x, near.z) < 9 && near;
+  if (craft || s.car || route.length || Math.abs(velocity) >= 1 || dist(...spotOf(step.to)) > 9) return (drive.work = 0);
+  if (boarding.out && (drive.walk += dt) < 2) return;
+  if (s.foot && prop) {
+    const dx = prop.x - s.x, dz = prop.z - s.y, gap = Math.hypot(dx, dz), pace = Math.min(2.6 * dt, gap - 0.9);
+    const x = s.x + dx / gap * pace, z = s.y + dz / gap * pace;
+    yaw += angleGap(Math.atan2(dx, -dz), yaw) * Math.min(1, dt * 9);
+    // shortcut: a straight line, so behind a car or a wall the work is done from there; use the path finder if it shows.
+    if (pace > 0.01 && drive.work === handStart && drive.walk < 4 && dryGround(x, z) && !blocked(x, z)) {
+      drive.walk += dt;
+      [s.x, s.y] = [x, z];
+      return;
+    }
+  }
+  drive.work += dt;
+}
+function handsBusy() {
+  const step = drive?.steps[drive.step];
+  return !!(step?.work && !step.shop && !step.fish && drive.work > handStart && s.foot && !craft);
+}
+const kneeling = () => handsBusy() && !tallProps.includes(drive.steps[drive.step].prop);
+function poseHands() {
+  if (!handsBusy()) return;
+  const low = kneeling();
+  hero.userData.limbs.forEach(({ f, arm, fore }) => {
+    const beat = sin(clock * 7 + (f > 0 ? 0 : 1.7));
+    arm.rotation.set((low ? 1.05 : 1.15) + beat * 0.12, 0, -f * 0.12);
+    fore.rotation.x = 0.55 + beat * 0.22;
   });
 }

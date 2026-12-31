@@ -566,19 +566,19 @@ def test_tour():
                         assert ev("workPanel.open && !!workPanel.querySelector('svg')")
                         press("Escape")
                         assert ev("!workPanel && atWork()") and ev("s.money")==before
-                    page.keyboard.down("e")
-                    ev("solveBench()")
+                    press("e")
+                    assert ev("!!workPanel === !!(drive.steps[drive.step].shop || drive.steps[drive.step].fish)")
+                    if ev("!!workPanel"): ev("solveBench()")
                     ev("""() => {
                         if(!drive?.work)return;
                         const step = drive.steps[drive.step]
-                        for(let i=0;i<step.work*20+2 && drive?.steps[drive.step]===step;i++){
+                        for(let i=0;i<step.work*20+90 && drive?.steps[drive.step]===step;i++){
                             clock+=.05
                             updateMissions(.05)
                             updateCompanions(.05)
                             if(step.fish && i===10 && !angling.fish.visible) throw Error('No catch')
                         }
                     }""")
-                    page.keyboard.up("e")
             assert ev("!drive") and ev("s.money") == before + pay, job
         assert ev("s.jobs === 4 && !s.story")
         ev("""() => {

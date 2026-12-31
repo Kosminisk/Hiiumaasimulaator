@@ -1,5 +1,5 @@
 // Story props are decorative. Keep their meshes outside the collision and pickup lists.
-const updateStoryProps = (() => {
+const { updateStoryProps, storyProp } = (() => {
   const cache = new Map();
   let active, lastX, lastZ;
   const ink = 0x182b39, cream = 0xfff0cc, red = 0xc53528, gold = 0xf9af27;
@@ -137,7 +137,9 @@ const updateStoryProps = (() => {
     cache.set(kind,group);
     return group;
   }
-  return function updateStoryProps(){
+  const storyProp = () => active?.visible ? active.position : null;
+  return { storyProp, updateStoryProps };
+  function updateStoryProps(){
     const step = drive?.steps[drive.step];
     const kind = !intro && !step?.shop && step?.prop;
     const target = kind && driveTarget();
@@ -163,5 +165,5 @@ const updateStoryProps = (() => {
         return;
       }
     }
-  };
+  }
 })();
