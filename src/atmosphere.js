@@ -62,6 +62,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
         vec3 n=normalize(dir);
         vec3 day=textureCube(clouds,n).rgb;
         float h=smoothstep(.01,.6,n.y);
+        day*=1.+.45*h;
         float light=dot(day,vec3(.2126,.7152,.0722));
         vec3 night=mix(horizon,vec3(.004,.006,.02),h)*(.87+min(light,1.)*.22);
         vec3 sky=mix(night,day,daylight);

@@ -441,7 +441,7 @@ function quality(low) {
   lite = low;
   renderer.shadowMap.enabled = !lite;
   scene.fog.density = lite ? 0.0062 : 0.0042;
-  for (const m of [grassMesh, flowerMesh])
+  for (const m of [grassMesh, lawnMesh, flowerMesh])
     m.geometry.instanceCount = m.userData.count * (lite ? 0.25 : 1);
   resize();
 }
