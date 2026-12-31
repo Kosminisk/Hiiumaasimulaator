@@ -21,9 +21,10 @@ jobs:
         suites:
           - test_game.py
           - test_island.py
+          - test_old_saves.py
           - >-
             test_vehicle_sounds.cjs test_engine_revs.cjs test_vehicle_sounds.py test_tour.py
-            test_driving.py test_economy.py test_jobs.py test_puzzles.py test_arcade.py test_campaign.py test_real_map.py
+            test_driving.py test_economy.py test_jobs.py test_puzzles.py test_arcade.py test_campaign.py test_real_map.py test_kardla.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
