@@ -1140,7 +1140,9 @@ with sync_playwright() as pw:
                 press('y');press('y')
                 sim(6,{w:true})
                 if(craft!==plane||!craft.air)stop('take-off')
-                sim(4,{w:true,' ':true})
+                // It gathers speed slowly: far from cruising after 6 s, and over the 50 m of runway.
+                if(craft.speed>25||craft.x<835)stop('sudden take-off')
+                sim(6,{w:true,' ':true})
                 if(craft!==plane||craft.alt<25)stop('climb')
                 press('f1');craftTick(0)
                 const eye=camera.position.clone(),altitude=craft.alt

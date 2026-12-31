@@ -104,10 +104,10 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 | X | Katkesta töö | Katkesta töö | |
 | F1 | Vaade ninalt | Vaade roolist | Vaade silmadest |
 
-- **Õhkutõus.** Hoia W all ja vajuta umbes 50 km/h juures tühikut.
+- **Õhkutõus.** Hoia W all. Lennuk kogub hoogu ja tõuseb umbes 60 km/h juures, tühikuga veidi varem. 200 km/h saavutamine võtab ligi pool minutit. Tõustes hoog kahaneb, laskudes kasvab. Liiga aeglaselt lennates vajub nina alla: lase tühik lahti ja lisa gaasi.
 - **Langevari.** Hüppa vähemalt 28 m kõrguselt maa või veepinna kohal. Ava vari tühikuga või oota automaatset avanemist.
 - **Kõpu tuletorn.** Redel on torni idaküljel. **G** haarab redelist, **W** ja **S** viivad üles ja alla ning **Shift** kiirendab. Rõdul kõnnid W, A ja D-ga ringi, S pöörab ümber, **E** võtab binokli (A ja D pööravad, W ja S suumivad), tühik hüppab langevarjuga ja redeli juures viib **G** tagasi alla.
-- **Maandumine.** Lähene merelt, võta gaas maha ja hoia kiirus veidi üle 50 km/h. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 150 €. Sinuga ei juhtu midagi.
+- **Maandumine.** Lähene merelt ja võta aegsasti gaas maha. Kui hoiad S-i edasi all, pidurdavad tagatiivad umbes 60 km/h peale ja lennuk laskub ise. Pärast maandumist pidurda S-iga. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 150 €. Sinuga ei juhtu midagi.
 - **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 45 €, rõnga äär 28 € ja tagasi rajale jõudmine 40 €.
 - **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **G**. Siis ulatud ka paati tagasi.
 - **Kaart ja politsei.** Lennukis ja paadis näitab suunamärk sihtkohta. Automaatne teekond töötab taas pärast väljumist. Õhuposti ja võrkude ajal saad kinnipidamisel trahvi ning töö jätkub.
