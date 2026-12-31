@@ -1695,7 +1695,7 @@ with sync_playwright() as pw:
         page.reload(timeout=120000)
         assert page.evaluate("s.jail>0 && s.jail<=51 && prison.bars[2]>0 && dist(...myCell)<.1")
         page.keyboard.press("f")
-        assert page.evaluate("s.jail>0 && s.foot && !s.car && !craft && dist(...myCell)<.1")
+        assert page.evaluate("s.jail>0 && s.foot===!!renderer && !s.car && !craft && dist(...myCell)<.1")
         if "disable" not in mode:
             assert page.evaluate("s.foot && yaw===pi && camYaw===pi")
         page.keyboard.press("1")
