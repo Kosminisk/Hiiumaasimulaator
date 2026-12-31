@@ -103,9 +103,22 @@ function looseMaterial(track) {
 }
 function drawTracks() {
   const material = looseMaterial(true);
-  // Shorter pieces, so that tracks out of view are skipped.
-  for (const line of tracks)
-    for (let i = 0; i < line.length - 1; i += 12) ribbon(line.slice(i, i + 13), 1.9, 0.11, material);
+  for (const track of tracks) {
+    // Leave out what lies on the road itself.
+    const onRoad = (p) => offRoad(...p) < 2.6, line = track.flatMap((p, i) => {
+      const from = track[i - 1], n = i ? Math.ceil(Math.hypot(p[0] - from[0], p[1] - from[1]) / 2) : 1;
+      return Array.from({ length: n }, (_, k) => (i ? [0, 1].map((m) => from[m] + ((p[m] - from[m]) * (k + 1)) / n) : p));
+    });
+    while (line.length > 3 && onRoad(line[1])) line.shift();
+    while (line.length > 3 && onRoad(line.at(-2))) line.pop();
+    // Shorter pieces, so that tracks out of view are skipped.
+    for (let i = 0; i < line.length - 1; i += 40) {
+      const last = i + 43 >= line.length, piece = line.slice(i, last ? undefined : i + 41), strip = ribbon(piece, 1.9, 0.11, material);
+      if (!i && offRoad(...piece[0]) < 4.5) meetRoad(strip.geometry, piece[1], piece[0], true);
+      if (last && offRoad(...piece.at(-1)) < 4.5) meetRoad(strip.geometry, piece.at(-2), piece.at(-1));
+      if (last) break;
+    }
+  }
 }
 
 function verge(x, z, side, room, accept = () => true) {
@@ -119,7 +132,7 @@ function verge(x, z, side, room, accept = () => true) {
         for (const f of [1, -1]) {
           const px = a + (u * t) / L - (v / L) * side * f, pz = b + (v * t) / L + (u / L) * side * f, d = Math.hypot(px - x, pz - z);
           if ((best && d >= best.d) || d > 90 || !accept(px, pz)) continue;
-          if (!inside(px, pz) || sample(shoreGap, px, pz) < 5 || offRoad(px, pz) < side - 0.4 || onTrack(px, pz) < 4 + room || paved(px, pz)) continue;
+          if (!inside(px, pz) || sample(shoreGap, px, pz) < 5 || offRoad(px, pz) < side - 0.4 || onTrack(px, pz) < 4 + room || [-room, 0, room].some((m) => [-room, 0, room].some((n) => paved(px + m, pz + n)))) continue;
           if (obstacles.some(([p, q, w, h]) => Math.abs(p - px) < w + room && Math.abs(q - pz) < h + room)) continue;
           if (parked.some((c) => Math.hypot(c.position.x - px, c.position.z - pz) < room + 4)) continue;
           if (busy.some(([p, q]) => Math.hypot(p - px, q - pz) < room + 6)) continue;

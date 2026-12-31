@@ -1081,8 +1081,17 @@ with sync_playwright() as pw:
                 takeCar({car:borrowed,x:borrowed.position.x,z:borrowed.position.z,kind:'traffic',extra:slot})
                 if(!pendingTraffic.has(slot))throw Error('Missing replacement')
                 if(pendingTraffic.get(slot)!==clock+25)throw Error('Traffic must use game time')
+                // The driver gets out on the left, runs off the road and later leaves. He is nobody's target.
+                {
+                    const p=robbed.g?.position,a=-borrowed.rotation.y,crowd=people.length
+                    if(!robbed.on||!robbed.g.visible||people.includes(robbed))throw Error('Driver vanished')
+                    if(Math.abs((p.x-borrowed.position.x)*cos(a)+(p.z-borrowed.position.z)*sin(a))>2)throw Error('Driver beside the car')
+                    for(let i=0;i<300;i++){clock+=.02;updateRobbed(.02)}
+                    if(!robbed.on||robbed.mood!=='angry'||offRoad(p.x,p.z)<3||people.length!==crowd)throw Error('Driver on the road')
+                }
                 newGame()
                 if(pendingTraffic.size||traffic.length!==3+roamers.length||traffic[0].car!==borrowed)throw Error('Traffic reset')
+                if(robbed.on||robbed.g.visible)throw Error('Driver after a new game')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
                 // Full gas in a bend slides and scores, steering against it recovers, and straight driving stays straight.
                 ;[s.x,s.y]=[754,270];s.car=true;yaw=0;keys={}
