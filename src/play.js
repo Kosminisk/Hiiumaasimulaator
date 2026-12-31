@@ -843,6 +843,11 @@ function savedStory(n) {
 function driveSave(g) {
   // Open-world part of a restored backup. Older backups do not have these fields.
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
+  const parked = g.carAt, look = g.carLook;
+  const validParked = Array.isArray(parked) && parked.length === 3 && parked.every(Number.isFinite) &&
+    parked[0] >= MAP.x && parked[0] <= MAP.x + MAP.w && parked[1] >= MAP.z && parked[1] <= MAP.z + MAP.h;
+  const validLook = Array.isArray(look) && (typeof look[0] === "string" || Number.isFinite(look[0])) &&
+    typeof look[1] === "string" && !!look[1];
   return {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
@@ -860,7 +865,7 @@ function driveSave(g) {
     jobs: count(g.jobs, 0, 1e6),
     car: false,
     foot: false,
-    carAt: s.carAt,
-    carLook: s.carLook,
+    carAt: validParked ? parked : s.carAt,
+    carLook: validLook ? look : s.carLook,
   };
 }
