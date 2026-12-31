@@ -37,7 +37,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   startPanel.onclick = (e) => {
     const what = e.target.closest("button")?.dataset.do;
     if (what !== "fresh") calm();
-    if (what === "play") { tryStartFullscreen(e); close(); }
+    if (what === "play") close();
     else if (what === "settings") {
       labels("AVAMENÜÜ", "Tagasi ");
       openOptions(() => {
@@ -49,7 +49,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     }
     else if (what === "quit") { save(); window.close(); }
     else if (what === "fresh") {
-      if (sure) { calm(); newGame(); tryStartFullscreen(e); close(); }
+      if (sure) { calm(); newGame(); close(); }
       else {
         sure = true;
         item("fresh").textContent = "Kustutan vana mängu. Kindel?";

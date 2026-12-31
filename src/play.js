@@ -148,7 +148,7 @@ function nearCar() {
   };
   check(myCar, s.carAt[0], s.carAt[1], "own");
   for (const car of parked) if (!car.userData.police) check(car, car.position.x, car.position.z, "parked");
-  for (const t of traffic) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
+  for (const t of traffic) if (t.car.visible) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
   return best;
 }
 function ownedAuto(car) {
@@ -207,6 +207,8 @@ function refillTraffic(slot) {
   }
   unpark(spare);
   slot.car = spare;
+  Object.assign(slot, { road: 0, side: undefined, turn: null, pass: 0, stall: 0, hit: 0 });
+  if (slot.roams) slot.total = 0; // Finds its own road.
   slot.speed = 0;
   // Join the road away from the player.
   slot.at = dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : slot.total - 30;
@@ -269,6 +271,7 @@ function carBumps() {
     velocity += impulse * forward;
     ride.side += impulse * lateral;
     ride.push = -Math.min(16, closing);
+    driverHit(car, closing);
     if (moving && clock - bumpAt > 3 && closing > 9) {
       bumpAt = clock;
       bell();
@@ -276,7 +279,7 @@ function carBumps() {
       else crime(1, "Avarii! Keegi helistas politseisse.");
     }
   };
-  for (const { car } of traffic) contact(car, true);
+  for (const { car } of traffic) if (car.visible) contact(car, true);
   for (const patrol of cops) if (patrol.on) contact(patrol.car, true);
   // Mission cars parked on the exact objective retain their existing exception.
   for (const car of parked)
@@ -331,6 +334,27 @@ function updateOfficer() {
   speak(officerLine, true, officer);
 }
 let stars = 0, calm = 0, held = 0, siren, copDue = 0;
+// Where a patrol last saw the player. Out of sight they search there instead of following.
+const lastSeen = { x: 0, z: 0, hidden: false };
+function sightBlocked(x, z) {
+  // Whether a building or a parked van stands between this point and the player.
+  const dx = s.x - x, dz = s.y - z;
+  return obstacles.some(([a, b, w, d]) => {
+    if (w < 1.5 || d < 1.5) return false;
+    let near = 0.02, far = 0.98;
+    for (const [from, way, middle, half] of [[x, dx, a, w], [z, dz, b, d]]) {
+      if (Math.abs(way) < 1e-6) {
+        if (Math.abs(from - middle) > half) return false;
+        continue;
+      }
+      const one = (middle - half - from) / way, two = (middle + half - from) / way;
+      near = Math.max(near, Math.min(one, two));
+      far = Math.min(far, Math.max(one, two));
+    }
+    return near < far;
+  });
+}
+const escapeTime = () => 6 + 3 * Math.ceil(stars);
 function makeCops() {
   for (let i = 0; i < 2; i++) {
     const { car, lights } = makePatrol(i);
@@ -418,9 +442,9 @@ function updatePolice(dt) {
     const d = dist(cop.x, cop.z);
     closest = Math.min(closest, d);
     // Aim beside the player so two cars do not drive into the same spot.
-    const lead = Math.min(1.2, d / 40) * velocity;
-    const aimX = s.x + sin(yaw) * lead + (i ? 2.6 : -2.6) * cos(yaw),
-      aimZ = s.y - cos(yaw) * lead + (i ? 2.6 : -2.6) * sin(yaw);
+    const lead = lastSeen.hidden ? 0 : Math.min(1.2, d / 40) * velocity, goalX = lastSeen.hidden ? lastSeen.x : s.x, goalZ = lastSeen.hidden ? lastSeen.z : s.y;
+    const aimX = goalX + sin(yaw) * lead + (i ? 2.6 : -2.6) * cos(yaw),
+      aimZ = goalZ - cos(yaw) * lead + (i ? 2.6 : -2.6) * sin(yaw);
     let want = Math.atan2(aimX - cop.x, cop.z - aimZ);
     const clear = (a, far) => {
       const x = cop.x + sin(a) * far, z = cop.z - cos(a) * far;
@@ -434,7 +458,8 @@ function updatePolice(dt) {
     const gap = Math.atan2(sin(want - cop.heading), cos(want - cop.heading));
     cop.heading += Math.max(-1, Math.min(1, gap * 2)) * dt * 2.1;
     const top = d < 8 ? Math.abs(velocity) + 1 : 15.5 + stars * 2.5 + (d > 90 ? 4 : 0);
-    const goal = top * (Math.abs(gap) > 1 ? 0.45 : 1);
+    const search = lastSeen.hidden && Math.hypot(goalX - cop.x, goalZ - cop.z) < 12;
+    const goal = search ? 2 : top * (Math.abs(gap) > 1 ? 0.45 : 1);
     cop.speed += (goal - cop.speed) * Math.min(1, dt * (goal < cop.speed ? 3 : 0.55));
     const x = cop.x + sin(cop.heading) * cop.speed * dt, z = cop.z - cos(cop.heading) * cop.speed * dt;
     if (inside(x, z) && !blocked(x, z) && (d > 3.2 || Math.hypot(x - s.x, z - s.y) > d)) {
@@ -450,8 +475,11 @@ function updatePolice(dt) {
   if (wanted) {
     // Hide far enough for a while, or stop next to a patrol and pay the fine.
     const chased = cops.some((c) => c.on) || clock > copDue; // Nobody able to come also counts.
-    calm = chased && closest > 65 ? calm + dt : Math.max(0, calm - dt);
-    if (calm > 8) {
+    const seen = cops.some((c) => c.on && dist(c.x, c.z) < 85 && (dist(c.x, c.z) < 12 || !sightBlocked(c.x, c.z)));
+    if (seen || !cops.some((c) => c.on)) Object.assign(lastSeen, { x: s.x, z: s.y });
+    lastSeen.hidden = !seen;
+    calm = chased && !seen ? calm + dt : Math.max(0, calm - dt * 2);
+    if (calm > escapeTime()) {
       clearPolice();
       say("Politsei kaotas su jälje");
     }
@@ -539,19 +567,25 @@ function nextStep() {
   rider3.off = true;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
+    if (drive.kind === "trial") return finishTrial();
+    const note = jobPay();
     s.money += drive.pay;
-    if (drive.kind === "story") s.story++;
+    if (drive.kind === "story") {
+      s.story++;
+      sagaStep(true);
+    }
     else { s.jobs++; community.job(drive.title); }
-    banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €", until: clock + 5 };
+    banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €" + note, until: clock + 5 };
     drive = null;
     gps = null;
     bell();
     save();
     return;
   }
+  sagaStep();
   const step = drive.steps[drive.step];
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
-  drive.left = stepTime(step, before);
+  drive.left = drive.limit = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
@@ -632,6 +666,7 @@ function sideJob(kind) {
   const far = Math.hypot(places[place][0] - from[0], places[place][1] - from[1]);
   const job = sideDrives[kind];
   startDrive({ title: job.title, offer: job.title + "  •  " + job.note, ...job.build({ place, start, far, name: places[place][2] }) }, "side");
+  if (drive && (kind === "taxi" || kind === "courier")) Object.assign(drive, { job: kind, care: 100 });
 }
 function startStory() {
   const spot = giverSpot();
@@ -660,6 +695,7 @@ function updateMissions(dt) {
     return;
   }
   carBumps();
+  jobTick(dt);
   updatePolice(dt);
   updateOfficer();
   const spot = !drive && giverSpot();
@@ -775,7 +811,9 @@ function setWaypoint(x, z) {
 }
 function phoneKey(k) {
   if (!phone) return false;
+  if (k === "n") { phone = false; openSaga(); return true; }
   if (k === "0") { phone=false; community.open(); return true; }
+  if (jobPhone(k)) return true;
   if (k === "m") phone = false;
   if (k === "1") {
     const spot = giverSpot();
@@ -783,6 +821,9 @@ function phoneKey(k) {
     else if (spot) {
       setWaypoint(...spot);
       say("Kaardil !  •  " + storyDrives[s.story].title);
+    } else if (voteOpen()) {
+      setWaypoint(...squareStop);
+      say("Kaardil !  •  Hääletus Keskväljakul");
     }
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
@@ -807,6 +848,11 @@ function savedStory(n) {
 function driveSave(g) {
   // Open-world part of a restored backup. Older backups do not have these fields.
   const count = (x, normal, max) => (Number.isInteger(x) && x >= 0 && x <= max ? x : normal);
+  const parked = g.carAt, look = g.carLook;
+  const validParked = Array.isArray(parked) && parked.length === 3 && parked.every(Number.isFinite) &&
+    parked[0] >= MAP.x && parked[0] <= MAP.x + MAP.w && parked[1] >= MAP.z && parked[1] <= MAP.z + MAP.h;
+  const validLook = Array.isArray(look) && (typeof look[0] === "string" || Number.isFinite(look[0])) &&
+    typeof look[1] === "string" && !!look[1];
   return {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
@@ -820,11 +866,12 @@ function driveSave(g) {
     jail: count(Math.floor(g.jail), 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
-    story: savedStory(g.story),
+    story: savedStory(g.story), ending: count(g.ending, 0, 2),
     jobs: count(g.jobs, 0, 1e6),
+    trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     car: false,
     foot: false,
-    carAt: s.carAt,
-    carLook: s.carLook,
+    carAt: validParked ? parked : s.carAt,
+    carLook: validLook ? look : s.carLook,
   };
 }

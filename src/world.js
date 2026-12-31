@@ -352,6 +352,7 @@ function collect() {
 let boost = 0;
 function navigate() {
   if (race || s.jail || craft) return;
+  if (drive?.kind === "trial") return say("Ajavõtul tuleb ise sõita.");
   const mark = renderer && wayGoal();
   if (mark) {
     go(...mark);
@@ -389,19 +390,9 @@ function toggleMap() {
   phone = keysOpen = false;
   renderer.domElement.style.display = mapOpen ? "none" : "block";
 }
-let startFullscreenTried = false;
 function fullscreen() {
-  try {
-    const result = document.fullscreenElement ? document.exitFullscreen?.() :
-      document.documentElement.requestFullscreen?.();
-    result?.catch(() => {});
-  } catch {}
-}
-function tryStartFullscreen(event) {
-  if (startFullscreenTried || !event.isTrusted || window.chrome?.webview ||
-      (navigator.userActivation && !navigator.userActivation.isActive)) return;
-  startFullscreenTried = true;
-  if (!document.fullscreenElement) fullscreen();
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
 }
 function hudClick(x, y, mouse = true) {
   // Captured events may carry a stale cursor position over a menu or another action.
@@ -412,7 +403,7 @@ function hudClick(x, y, mouse = true) {
     if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
     return;
   }
-  if (intro) return skipIntro();
+  if (intro) return introClick(px, py);
   if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
@@ -657,6 +648,7 @@ function setupWorld() {
   crystals();
   player();
   buildRace();
+  setupJobs();
   makeHero();
   makeCops();
   makeMissions();

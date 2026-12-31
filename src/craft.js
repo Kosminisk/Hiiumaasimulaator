@@ -716,7 +716,7 @@ function craftKey(k, e) {
     keys[k] = true;
     return true;
   }
-  if (["m", "p", "c", "f", "h", "k", "q", "y", "f1", "tab", "escape"].includes(k)) return false;
+  if (["m", "p", "c", "v", "h", "k", "q", "y", "f1", "tab", "escape"].includes(k)) return false;
   if (e.repeat) return true;
   if (craft.kind === "ladder") {
     ladderKey(k);

@@ -76,7 +76,7 @@ function scooterKey(k) {
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};
   save();bell();
-  say(scooters[s.chosen].name+"   •   Shift täisgaas   •   G maha");
+  say(scooters[s.chosen].name+"   •   Shift täisgaas   •   F maha");
 }
 function driveScooter(turn,gas,dt) {
   const spec=ridingScooter();

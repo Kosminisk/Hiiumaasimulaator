@@ -15,7 +15,7 @@ const landmarks = [
   { name: "Vaemla villavabrik", at: [858, 532], kind: "Vaatamisväärsus", icon: "⚙", note: "Vana vabrik, kus kedratakse lõnga" },
   { name: "Ristimägi", at: [664, 272], kind: "Vaatamisväärsus", icon: "✝", note: "Esmakordne tulija jätab siia risti" },
   { name: "Hiiumaa Eiffeli torn", at: [522, 330], kind: "Vaatamisväärsus", icon: "A", note: "Käsitsi ehitatud puidust torn Reigis" },
-  { name: "Kärdla lennujaam", at: [840, 256], kind: "Transport", icon: "✈", note: "Lennuk ootab rajal. Astu ligi ja vajuta F" },
+  { name: "Kärdla lennujaam", at: [840, 256], kind: "Transport", icon: "✈", note: "Lennuk ootab rajal. Astu ligi ja vajuta G" },
   { name: "Orjaku sadam", at: [792, 654], kind: "Transport", icon: "⚓", note: "Jahid ja mootorpaat, millega saab merele" },
   { name: "Viskoosa", at: [462, 262], kind: "Vaatamisväärsus", icon: "⌂", note: "Vana kivist tehasehoone Kõrgessaares" },
   { name: "Sääretirp", at: [808, 687], kind: "Vaatamisväärsus", icon: "≈", note: "Kitsas kruusane neem Kassari lõunatipus" },

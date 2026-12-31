@@ -79,7 +79,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ], [
       ["steering", "Rooli tundlikkus", 1, "Suurem väärtus muudab sõidukiga pööramise kiiremaks. Jalgsi liikumine ei muutu.", .7, 1.3],
       ["invert", "Vaheta vasak ja parem", false, "Vaheta sõidukit juhtides A ja D ning nooleklahvide suunad."],
-      ["distance", "Kaamera kaugus", 1, "Muuda selja tagant vaate kaugust. Seina ees liigub kaamera ise lähemale. F1 vahetab vaadet.", .8, 1.35],
+      ["distance", "Kaamera kaugus", 1, "Muuda selja tagant vaate kaugust. Seina ees liigub kaamera ise lähemale. V või F1 vahetab vaadet.", .8, 1.35],
       ["follow", "Kaamera jälgimiskiirus", 1, "Suurem väärtus pöörab kaamera kiiremini liikumise suunda.", .65, 1.5],
       ["mouseLook", "Hiire tundlikkus", 1, "Muuda hiirega ringivaatamise kiirust nii esimese kui kolmanda isiku vaates.", .5, 1.8],
       ["invertY", "Pööra hiire Y-telg ümber", false, "Hiire alla liigutamine pöörab vaate üles, nii lohistades kui ka lukustatud hiirega."],

@@ -43,6 +43,7 @@ const appIcons = {
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   pen: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5 17.5 10",
   cross: "M5.5 5.5l13 13M18.5 5.5l-13 13",
+  flag: "M5 21V4M5 4h13l-3 4 3 4H5",
 };
 const iconPaths = {};
 function drawIcon(name, x, y, size) {
@@ -64,11 +65,12 @@ function phoneApps() {
     ? [["v", "Tegevused", "grid", "#7a5bd6"], ["j", "Päevik", "pen", "#c4603a"]]
     : [["v", "Teeabi", "spanner", "#e08a2c"], ["j", "Töökoda", "cog", "#5a6b75"]];
   if (drive) return [["1", "Loobu tööst", "cross", "#c9393f"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb];
+  if (tracksPage) return trackApps();
   return [
-    ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "star", next ? "#d9a024" : "#4b5a5e"],
+    ["1", next ? "Lugu " + (s.story + 1) : voteOpen() ? "Hääletus" : "Lood tehtud", "star", next || voteOpen() ? "#d9a024" : "#4b5a5e"],
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
-    ["8", "Joonas · Aku", "bolt", "#3c9869"],
+    ["8", "Joonas · Aku", "bolt", "#3c9869"], ["9", "Rajad", "flag", "#c9573a"],
     ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb,
   ];
 }
@@ -77,8 +79,9 @@ function phoneFrame() {
   return { w, h, x: hudWidth - w - 36, y: hudHeight - (h + 26) * phoneSlide };
 }
 function appSpot(i) {
-  const { x, y, w } = phoneFrame(), size = 56, gap = (w - 36 - size * 3) / 2;
-  return [x + 18 + (i % 3) * (size + gap), y + 200 + Math.floor(i / 3) * 86, size];
+  // A fifth row of apps needs smaller tiles.
+  const { x, y, w } = phoneFrame(), tight = phoneApps().length > 12, size = tight ? 42 : 56, gap = (w - 36 - size * 3) / 2;
+  return [x + 18 + (i % 3) * (size + gap), y + (tight ? 195 : 200) + Math.floor(i / 3) * (tight ? 71 : 86), size];
 }
 function drawPhone(W, H) {
   if (phoneSlide < 0.02) return;
@@ -120,6 +123,8 @@ function drawPhone(W, H) {
   ctx.clip();
   txt(note[1], x + 28, y + 177, 13, "rgba(255,255,255,.9)", "left", 500);
   ctx.restore();
+  box(x + w - 34, y + 135, 20, 19, "#fff9ed", 6);
+  txt("N", x + w - 24, y + 149.5, 13, ui.solid, "center", 900);
   phoneApps().forEach(([key, name, icon, tone], i) => {
     const [u, v, size] = appSpot(i);
     box(u, v, size, size, tone, 17);
@@ -127,15 +132,15 @@ function drawPhone(W, H) {
     shine.addColorStop(0, "rgba(255,255,255,.24)");
     shine.addColorStop(1, "rgba(0,0,0,.14)");
     box(u, v, size, size, shine, 17);
-    if (appIcons[icon]) drawIcon(icon, u + size / 2, v + size / 2, 31);
-    else txt(icon, u + size / 2, v + 40, 36, "#fff", "center", 800);
+    if (appIcons[icon]) drawIcon(icon, u + size / 2, v + size / 2, size * 0.55);
+    else txt(icon, u + size / 2, v + size * 0.72, size * 0.64, "#fff", "center", 800);
     box(u + size - 15, v - 5, 20, 19, "#fff9ed", 6);
     txt(key.toUpperCase(), u + size - 5, v + 9.5, 13, ui.solid, "center", 900);
     if (key==="0" && s.unread) {
       box(u-7,v-7,22,21,"#dc303c",8);
       txt(String(s.unread),u+4,v+9,13,"white","center",800);
     }
-    txt(name, u + size / 2, v + size + 17, 12.5, "#fff", "center", 600);
+    txt(name, u + size / 2, v + size + (size < 56 ? 14 : 17), 12.5, "#fff", "center", 600);
   });
   box(x + w / 2 - 55, y + h - 14, 110, 5, "rgba(255,255,255,.8)", 3);
   ctx.restore();
@@ -147,6 +152,7 @@ function phoneClick(px, py) {
     phone = false;
     return true;
   }
+  if (py > y + 134 && py < y + 188) return phoneKey("n");
   const at = phoneApps().findIndex((_, i) => {
     const [u, v, size] = appSpot(i);
     return px > u - 8 && px < u + size + 8 && py > v - 8 && py < v + size + 22;

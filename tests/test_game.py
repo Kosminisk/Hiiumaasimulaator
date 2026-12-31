@@ -74,17 +74,6 @@ with sync_playwright() as pw:
         play = opening.locator('#start [data-do="play"]')
         assert play.inner_text().startswith("Jätka mängu")
         at = opening.evaluate("[clock,s.x,s.y,s.money]")
-        # Simulate the browser declining fullscreen (e.g. permissions policy). Only a
-        # trusted Play gesture may try; declining is silent and doesn't stop the game.
-        opening.evaluate("""() => {
-            window.fullscreenAttempts = [];
-            document.documentElement.requestFullscreen = () => {
-                fullscreenAttempts.push(navigator.userActivation.isActive);
-                return Promise.reject(new Error("not permitted"));
-            };
-            tryStartFullscreen(new MouseEvent("click"));
-        }""")
-        assert opening.evaluate("fullscreenAttempts.length") == 0
         opening.keyboard.press("w")
         opening.keyboard.press("p")
         opening.locator('#start [data-do="settings"]').click()
@@ -108,10 +97,6 @@ with sync_playwright() as pw:
         assert play.evaluate("button => document.activeElement === button")
         opening.keyboard.press("Enter")
         assert opening.evaluate("!startPanel.open"), "Enter did not close the startup menu"
-        assert opening.evaluate("fullscreenAttempts") == [True]
-        opening.keyboard.press("a")
-        opening.keyboard.press("d")
-        assert opening.evaluate("fullscreenAttempts.length") == 1
         assert opening.evaluate("[s.story,s.money]") == [3, 77], "Continue changed the loaded save"
         assert opening.evaluate("[JSON.parse(localStorage.hiiu1).story,JSON.parse(localStorage.hiiu1).money]") == [3, 77]
         opening.wait_for_function("clock > 0", timeout=60000)
@@ -540,6 +525,28 @@ with sync_playwright() as pw:
                 // Every later story is spoken from the offer to the ending.
                 for(const {title,offer,steps} of storyDrives.slice(28))for(const line of [offer,steps.at(-1).say])
                     if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+title)
+                // The plot: every mission belongs to a chapter, has a conversation, and every line is spoken.
+                saga.forEach((one,i)=>{if(!one.title||!one.goal||!one.story||one.open.length<1||(i<saga.length-1&&!one.close))throw Error('Chapter '+i)})
+                storyDrives.forEach((plan,i)=>{if(sagaLines(plan).length<3)throw Error('No conversation: '+plan.title)})
+                for(const [i,steps] of Object.entries(sagaRide))for(const step in steps)if(!storyDrives[i]?.steps[step])throw Error('Ride talk '+i)
+                for(const line of [...saga.flatMap(one=>[...one.open,...(one.close||[])]),...Object.values(sagaTalk).flat(),...Object.values(sagaRide).flatMap(o=>Object.values(o).flat()),...sagaVote,...sagaEnds.flatMap(end=>end[1])])
+                    if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+line)
+                {
+                    // The vote opens on the square, cannot be skipped, and both answers end the story once.
+                    const before=s
+                    for(const n of [1,2]){
+                        s={...before,story:67,ending:0,car:false,foot:true,money:5};[s.x,s.y]=squareStop
+                        updateSaga()
+                        if(!intro?.vote)throw Error('Vote')
+                        introCamera(1);introKey(' ');introKey(' ')
+                        if(!intro?.vote||s.ending)throw Error('Vote skipped')
+                        introKey(String(n));introCamera(1);introKey(' ')
+                        if(intro||s.ending!==n||s.money!==(n===2?5+economy.share:5)||voteOpen())throw Error('Ending '+n)
+                        updateSaga()
+                        if(intro)throw Error('Second vote')
+                    }
+                    s=before;save()
+                }
                 if(storyDrives[27].title!=='Kadunud paat'||storyDrives[28].title!=='Meretähe hommik')throw Error('Original chapter order changed')
                 const newGames=new Set(storyDrives.slice(28).flatMap(p=>p.steps.map(step=>step.islandTask).filter(Boolean)))
                 if(newGames.size!==9||[...newGames].some(key=>!islandBenchTasks[key]))throw Error('Missing island minigames')
@@ -665,6 +672,11 @@ with sync_playwright() as pw:
                     updatePolice(.02)
                 }
                 if(stars||s.money!==15)throw Error('Escape')
+                // A building hides the player, open ground does not.
+                const [bx,bz,bw,bd]=obstacles.reduce((a,b)=>Math.min(b[2],b[3])>Math.min(a[2],a[3])?b:a),was=[s.x,s.y]
+                ;[s.x,s.y]=[bx,bz+bd+3]
+                if(!sightBlocked(bx,bz-bd-9)||sightBlocked(s.x+1,s.y+4))throw Error('Line of sight')
+                ;[s.x,s.y]=was
                 // A fine keeps the timed delivery active and the player at the wheel.
                 newGame()
                 s.car=true;[s.x,s.y]=s.carAt
@@ -889,6 +901,8 @@ with sync_playwright() as pw:
                     if(parked.some(c=>c.userData.wing))throw Error('Parts on another car')
                     if(!(tuning.grip>1&&tuning.brake>1&&tuning.mass<1&&tuning.soft<1&&tuning.power>1))throw Error('Parts do nothing')
                     if(JSON.stringify(savedBuilds(JSON.parse(JSON.stringify(s.builds))))!==JSON.stringify(s.builds))throw Error('Saved parts')
+                    const best=Object.fromEntries(workshopRows.slice(1).map(({id,levels,choices})=>[id,levels||choices.length-1])), more=Object.fromEntries(Object.entries(best).map(([id,v])=>[id,v+1]));
+                    if(JSON.stringify(savedBuilds({best,more}))!==JSON.stringify({best,more:{}}))throw Error('Part levels in saves');
                     if(JSON.stringify(savedBuilds({a:{tyres:9,wing:'x',low:2},b:3}))!=='{"a":{"low":2}}'||JSON.stringify(savedBuilds())!=='{}')throw Error('Broken parts')
                     s.builds={};showDrivers();fitParts()
                     if(u.drop||u.wing||u.panes[0].material!==clearGlass||tuning.grip!==1)throw Error('Factory car')
@@ -1047,7 +1061,7 @@ with sync_playwright() as pw:
                 if(!pendingTraffic.has(slot))throw Error('Missing replacement')
                 if(pendingTraffic.get(slot)!==clock+25)throw Error('Traffic must use game time')
                 newGame()
-                if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
+                if(pendingTraffic.size||traffic.length!==3+roamers.length||traffic[0].car!==borrowed)throw Error('Traffic reset')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
                 // Full gas in a bend slides and scores, steering against it recovers, and straight driving stays straight.
                 ;[s.x,s.y]=[754,270];s.car=true;yaw=0;keys={}
@@ -1143,7 +1157,7 @@ with sync_playwright() as pw:
                 const real=structuredClone(s),stop=text=>{throw Error('Craft '+text)}
                 const press=k=>onkeydown({key:k,repeat:false,preventDefault(){}})
                 const sim=(sec,held={},each)=>{for(let i=0;i<sec*60&&craft;i++){keys={...held,...each?.()};update(1/60);if(craft)craftTick(1/60)}keys={}}
-                const board=one=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=footing(one.x,one.z,11);press('g');if(craft!==one)stop('board '+one.kind)}
+                const board=one=>{s.car=s.ride=s.scooter=false;s.foot=true;[s.x,s.y]=footing(one.x,one.z,11);press('f');if(craft!==one)stop('board '+one.kind)}
                 const plane=crafts[0]
                 if(crafts.length!==4)stop('count')
                 // This draw used to put a bottle between a Ristna building and the sea.
@@ -1169,7 +1183,7 @@ with sync_playwright() as pw:
                 if(craft!==plane||!craft.air)stop('take-off')
                 sim(4,{w:true,' ':true})
                 if(craft!==plane||craft.alt<25)stop('climb')
-                press('f1');craftTick(0)
+                press('v');if(!firstPerson)stop('plane camera V');craftTick(0)
                 const eye=camera.position.clone(),altitude=craft.alt
                 press(',')
                 if(!optionsPanel.open)stop('pause')
@@ -1305,11 +1319,13 @@ with sync_playwright() as pw:
                     if(craft||blocked(s.x,s.y)||hero.userData.limbs.some(l=>l.arm.rotation.y))stop('down the ladder')
                 }
                 board(crafts[1])
+                press('v');if(!firstPerson)stop('boat camera V')
+                press('f1');if(firstPerson)stop('boat camera F1')
                 ;[craft.x,craft.z]=[s.x,s.y]=worldAt(770.54627,659.41288)
-                if(craftRows().some(([k])=>k==='G'))stop('offshore exit prompt')
+                if(craftRows().some(([k])=>k==='F'||k==='G'))stop('offshore exit prompt')
                 press('g')
                 if(!craft)stop('stranded boat')
-                sendHome(craft);press('g')
+                sendHome(craft);press('f')
                 // A stopped boat in the Sõru ferry lane must stay afloat while the ferry turns back.
                 {
                     const boat=crafts[3], ship=scene.children.find(o=>o.name==='Parvlaev'&&o.position.z>places[6][1])
@@ -1670,14 +1686,16 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert page.evaluate("s.money===-10")
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
-            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 18, plates
+            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 23, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         if "disable" not in mode:
-            assert page.evaluate("() => {newGame();return traffic.length===3&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
+            assert page.evaluate("() => {newGame();return traffic.length===3+roamers.length&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
         # Resume a prison save before accepting clicks or steering.
         page.evaluate("s.jail=51;s.money=bail+11;s.foot=true;[s.x,s.y]=myCell;save()")
         page.reload(timeout=120000)
         assert page.evaluate("s.jail>0 && s.jail<=51 && prison.bars[2]>0 && dist(...myCell)<.1")
+        page.keyboard.press("f")
+        assert page.evaluate("s.jail>0 && s.foot && !s.car && !craft && dist(...myCell)<.1")
         if "disable" not in mode:
             assert page.evaluate("s.foot && yaw===pi && camYaw===pi")
         page.keyboard.press("1")

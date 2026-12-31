@@ -15,10 +15,10 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | W ja S | Edasi ja tagasi. Tagurdamiseks hoia S või ↓ all. Auto pidurdab esmalt hoo maha. Vabasta käsipidur. Sõites näitab all paremal näidik pöördeid, käiku (tagurdades R), kiirust, kütust ja auto seisukorda. |
 | A ja D | Sõidukis pööra vasakule ja paremale. Jalgsi kolmandas isikus liigu kaamera suhtes külgedele, ka pärast hiirega vaate pööramist. Esimeses isikus pööravad A ja D vaadet nagu varem |
 | Shift | Jalgsi kiirenda sprindini; rattal vänta kiiremini, mootorrattal ja rolleril anna täisgaasi |
-| G | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
+| F | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
-| V | Märgi teeabi väljakutse kaardile |
+| F6 | Märgi teeabi väljakutse kaardile |
 | J | Täiusta seisva auto mootorit garaažis, kuni neli korda (300, 900, 2400 ja 6000 €) |
 | 9 | Teeabi: tangi, kanister, puksiir ja remont |
 | O | Sõida rolleripoodi. Kohal vajuta uuesti O |
@@ -28,19 +28,19 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | Z või klõps | Lase relvaga, tühja käega löö rusikaga |
 | F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
 | N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
-| P | Ava telefon ja vali lugu või töö klahvidega 1–8 |
+| P | Ava telefon ja vali lugu või töö klahvidega 1–8. 9 avab telefonis rajad |
 | M | Ava saarekaart. Klõps kohal avab selle kaardi, klõps tühjal kohal märgib sihi. Kaldkriips / avab otsingu. Rull suumib, lohistamine liigutab kaarti. |
 | R ja X | Sõida sihini automaatselt või peatu |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
 | Y | Vaheta 3D-vaates ilma. Esimene vajutus toob vihma, teine selge taeva ja kolmas taastab automaatse ilma. Pärast sadu kuivab tee umbes 20 sekundit. |
 | Esc | Peata mäng ja ava seaded. Avatud kaardi, telefoni või poe sulgemiseks vajuta kõigepealt Esc. |
 | C ja Q | Vaheta kaamerat või graafika kvaliteeti |
-| F ja H | Täisekraan ja rattakell |
+| F8 ja H | Täisekraan ja rattakell |
 | K | Lülita tegelaste hääled sisse või välja |
-| F1 | Vaheta esimese ja kolmanda isiku vaadet ning nulli ringivaatamise nurk |
+| V või F1 | Vaheta esimese ja kolmanda isiku vaadet ning nulli ringivaatamise nurk |
 | Klõps mängupildi keskele või F2 | Lülita vaba hiirevaade sisse. Vaata mõlemas 3D-vaates ringi lihtsalt hiirt liigutades. Esc, F2, kaart ja menüüd vabastavad kursori. |
 | Hiire parem nupp + lohistamine | Vaba hiirevaate varuvariant, kui brauser ei luba hiirt lukustada. |
-| U | Hoia jalgsi all, et kükitada ja aeglaselt liikuda |
+| Ctrl või U | Hoia jalgsi all, et kükitada ja aeglaselt liikuda |
 | 8 | Kui telefon on kinni, sõida Samaaria riidepoodi. Ukse ees vajuta jalgsi E |
 | Ä | Sõida Kärdla autopoodi. Kohal vajuta uuesti Ä. USA klaviatuuril kasuta ülakoma |
 | Tab | Näita klahve |
@@ -75,7 +75,7 @@ Selveri vastas on nii autode kui rollerite müügiplats. Autopoes kehtivad samad
 
 ## Kärdla rolleripood
 
-Vajuta **O** ja jõuad Selveri vastas asuvale müügiplatsile. Kui oled autos, välju G-ga. Vajuta kohapeal **O**, vaata pöörlevaid mudeleid nooltega **← →** ja osta **Enteriga**. Esc sulgeb poe. Varem ostetud rolleri saad poes tasuta uuesti valida. **L** toob valitud rolleri sinu juurde ja **B** vahetab selle jalgratta vastu.
+Vajuta **O** ja jõuad Selveri vastas asuvale müügiplatsile. Kui oled autos, välju F-ga. Vajuta kohapeal **O**, vaata pöörlevaid mudeleid nooltega **← →** ja osta **Enteriga**. Esc sulgeb poe. Varem ostetud rolleri saad poes tasuta uuesti valida. **L** toob valitud rolleri sinu juurde ja **B** vahetab selle jalgratta vastu.
 
 Poevaates on müügiplatsile pargitud auto peidetud, et see ei varjaks rollerit. Poest väljudes leiad auto samast kohast.
 
@@ -91,7 +91,7 @@ Esimese rolleri raha teenid nelja teeabiotsaga. Hoia täisgaasiks W ja Shift kor
 
 ## Lennuk, langevari ja paadid
 
-Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid Orjakul, Heltermaal ja Sõrus. Kaardil on need märgitud ✈ ja ⚓ märgiga.
+Astu jalgsi ligi ja vajuta **F**. Lennuk ootab Kärdla lennurajal, mootorpaadid Orjakul, Heltermaal ja Sõrus. Kaardil on need märgitud ✈ ja ⚓ märgiga.
 
 | Klahv | Lennuk | Paat | Langevari |
 | --- | --- | --- | --- |
@@ -100,18 +100,18 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 | Tühik | Tõuse | Pidurda | Ava langevari |
 | Shift | Lasku | Täiskäik | |
 | E | Võta õhupost peale, õhus lase pakk lahti | Otsi võrke merelt | |
-| G | Maas välju, õhus hüppa langevarjuga | Astu kaldale | |
+| F | Maas välju, õhus hüppa langevarjuga | Astu kaldale | |
 | X | Katkesta töö | Katkesta töö | |
-| F1 | Vaade ninalt | Vaade roolist | Vaade silmadest |
+| V või F1 | Vaade ninalt | Vaade roolist | Vaade silmadest |
 
 - **Õhkutõus.** Hoia W all ja vajuta umbes 50 km/h juures tühikut.
 - **Langevari.** Hüppa vähemalt 28 m kõrguselt maa või veepinna kohal. Ava vari tühikuga või oota automaatset avanemist.
-- **Kõpu tuletorn.** Redel on torni idaküljel. **G** haarab redelist, **W** ja **S** viivad üles ja alla ning **Shift** kiirendab. Rõdul kõnnid W, A ja D-ga ringi, S pöörab ümber, **E** võtab binokli (A ja D pööravad, W ja S suumivad), tühik hüppab langevarjuga ja redeli juures viib **G** tagasi alla.
+- **Kõpu tuletorn.** Redel on torni idaküljel. **F** haarab redelist, **W** ja **S** viivad üles ja alla ning **Shift** kiirendab. Rõdul kõnnid W, A ja D-ga ringi, S pöörab ümber, **E** võtab binokli (A ja D pööravad, W ja S suumivad), tühik hüppab langevarjuga ja redeli juures viib **F** tagasi alla.
 - **Maandumine.** Lähene merelt, võta gaas maha ja hoia kiirus veidi üle 50 km/h. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 150 €. Sinuga ei juhtu midagi.
 - **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 45 €, rõnga äär 28 € ja tagasi rajale jõudmine 40 €.
-- **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **G**. Siis ulatud ka paati tagasi.
+- **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **F**. Siis ulatud ka paati tagasi.
 - **Kaart ja politsei.** Lennukis ja paadis näitab suunamärk sihtkohta. Automaatne teekond töötab taas pärast väljumist. Õhuposti ja võrkude ajal saad kinnipidamisel trahvi ning töö jätkub.
-- **Politsei.** Patrull ei lenda ega uju. Kui püsid õhus või merel umbes veerand minutit, kaob jälitus.
+- **Politsei.** Patrull ei lenda ega uju. Kui püsid õhus või merel umbes veerand minutit, kaob jälitus. Maal kaob jälitus, kui ükski patrull sind ei näe: mine maja taha või sõida üle 85 m kaugusele ja püsi peidus 9–15 sekundit.
 
 ## Mida saarel teha
 
@@ -129,16 +129,16 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Metsloomad ja remont.** Maanteel võib põder või metskits üle tee joosta. Pidurda S-iga. Märg asfalt ja kruus vähendavad haardumist. Kokkupõrkel kaotab auto võimsust, raske avarii korral mootor seiskub. Kahju jääb numbrimärgi järgi meelde. Kahju teeb ka kõva löök vastu seina või teist autot. Peatu, vajuta roolis **9** ja vali „Paranda ise“: kinnita poldid õiges järjekorras, siis jääb alles 25% kahju. See on tasuta. Lõpuni parandab auto Pompsude garaaž, hind sõltub autost ja kahjust.
 - **Kütus.** Riba kiiruse all näitab paaki. Täisgaas kulutab rohkem ja diisel vähem. Hiiu Kütuse tanklad on Kärdla, Luidja, Suuremõisa ja Emmaste juures. Peatu tankuri kõrval ja vajuta **9**, liiter maksab 1,80 €. Tühja paagiga mootor seiskub. Siis toob **9** kanistri (40 €) või puksiirib auto garaaži (150 €). Kui raha ei jätku, maksad nii palju, kui on. Jalgsi toob **9** sinu auto lähimale teele. Kaherattalised kütust ei vaja.
 - **Metsareiv.** Vaata DJ-puldi kõrvale, kus üks neoonprillides metskits tantsib muusika taktis.
-- **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja vajuta auto kõrval E. Kinnita poldid numbrite järjekorras. Juht maksab 90 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
+- **Teeabi.** Märka tee ääres suitsevat autot või vajuta F6 ja seejärel R. Peatu, tule F-ga sõidukist välja ja vajuta auto kõrval E. Kinnita poldid numbrite järjekorras. Juht maksab 90 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
 - **Läänetuule järel.** Seitsmendas loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
-- **Lood.** Kõik 67 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
+- **Lood.** Kõik 67 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen: **E** näitab järgmist repliiki, **Tühik** jätab kogu stseeni vahele. Lood moodustavad kaheksa peatükki. Telefonis avab **N** lehe „Minu lugu“, kus on kirjas senised sündmused ja praegune eesmärk. Pärast viimast lugu mine jalgsi Keskväljakule ja anna oma hääl **1** või **2**-ga. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu F-ga rooli. Iga lugu avab järgmise.
 - **Kadunud paat.** 28. loos roni Kõpu tuletorni rõdule ja ava E-ga binokkel. Otsi punast Meretähte ning hoia paati vaate keskel, kuni märkamine kinnitatakse. Tule alla ja teata leiust majakavahile.
 - **Peatükid 29–67.** Pärast „Kadunud paati“ alusta Kõpust lugu „Meretähe hommik“. Peatu uue töölaua juures ja vajuta **E**. Sorteeri esemeid siltide järgi, vali kaalu ja veonimekirja põhjal koorem või sea tööd vihjete abil järjekorda. **Esc** sulgeb töölaua lugu edasi viimata. Vana salvestus, kus 28 lugu on tehtud, avaneb uue loo juures.
 - **Kohvikutepäevad ja kalapüük.** 22. loos avad Keskväljakul kohviku. Järgmises loos mine Lehtma kai algusse jalgsi ja vajuta E. Haagi kala kahe täpse vajutusega, kui liikuv joon on rohelises alas. Kalale saad minna ka kohe telefonist.
 - **Hiiumaa heaks.** Vajuta P ja seejärel 0 või klõpsa Facebooki ikoonil. Uusi teateid tuleb ka lugemise ajal. Kerimiseks kasuta hiireratast või nooleklahve. Esc sulgeb grupi. Kell 22–06 häirib rollerimüra magajaid. Mäng salvestab kuni 32 postitust koos sinu meeldimistega.
-- **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata.
+- **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata. **9** telefonis avab rajad.
 - **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (80 €). 6 kutsub parandama Selveri kassade võrguühendust (120 €). 7 viib Uudo kalakohta ahvenat püüdma (95 €). 8 alustab külmaringi (130 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ja vajuta E. IT-töö algab ja lõpeb Selveri sees kassa juures. Ühenda sama märgiga pesad, häälesta raadiosagedus nooltega ning sisesta proovimakse sentides. Esc sulgeb töölaua, E lubab uuesti proovida.
 - **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 80 € trahvi. Loo, töö, võistluse ja automaatsõidu ajal radar trahvi ei tee. Patrullid sõidavad Škoda Superb Combi ja Mercedes-Benz Vitoga.
 - **Tupikteed.** Sinine T-märk hoiatab tee lõpu eest. Punavalgete tõkete ja vilkurite juures pööra tagasi. Rambi peale sõida madalast otsast.
@@ -159,9 +159,18 @@ Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Uut m�
 
 Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja teede paigutus ning vahemaad on ligikaudsed. Kaart ei sobi navigeerimiseks.
 
+## Sõidutööd
+
+Kaardil ja minikaardil on neil oma märgid. Sõida autoga märgi värvilisele rõngale ja vajuta **E** või kasuta telefoni. Töö saab alati katkestada klahvidega **P → 1**. Ebaõnnestumine ei maksa midagi.
+
+- **Takso (T, telefonis 3).** Võta klient peale ja vii kohale. Sõidutasu sõltub vahemaast. Kiire ja sujuv sõit toob jootraha, kõvad põrutused vähendavad seda. Pärast sõitu võtab **E** kohe järgmise kliendi.
+- **Kuller (K, telefonis 2).** Õrn kaup kahte või kolme kohta. Põrked ja rasked maandumised rikuvad kaupa ning tasu väheneb koos sellega.
+- **Ajavõtud (⚑, telefonis 9).** Kõpu maantee, Emmaste metsatee ja Heltermaa lõpp. Kell käivitub, kui liikuma hakkad. Kuld, hõbe ja pronks maksavad kumbki ühe korra, parim aeg jääb meelde. Automaatsõit (**R**) siin ei loe.
+- **Hüpped (↗, telefonis 9 → 4).** Kiiruta üle puidust rambi. Vähemalt 12 meetri pikkune õhulend toob esimesel korral 60 €, parim pikkus salvestub. Telefon märgib kaardile hoovõtukoha.
+
 ## Albumirežiim
 
-3D-vaates lülita esmalt **F9** abil sisse albumirežiim. Vajuta **V** või klõpsa kollasel nupul **Tegevused**. Kõik 11 mängu on kohe saadaval. Vali raskusaste ja mäng. Iga mängu ja raskusastme parim aeg salvestub eraldi. Vaba mäng ei muuda kampaania järge.
+3D-vaates lülita esmalt **F9** abil sisse albumirežiim. Vajuta **F6** või klõpsa kollasel nupul **Tegevused**. Kõik 11 mängu on kohe saadaval. Vali raskusaste ja mäng. Iga mängu ja raskusastme parim aeg salvestub eraldi. Vaba mäng ei muuda kampaania järge.
 
 Madalal laiekraanil kohandub kalapüügi, ratsutamise, purjetamise ja linnuvaatluse mänguväli ekraani kõrgusega, et näeksid korraga nii mängu kui ka juhtnuppe.
 

@@ -1,9 +1,26 @@
 """Check the stretched island: dry roads and places, old saves, routes and ground pieces."""
 import json
 import os
+import sys
+import traceback
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 from playwright.sync_api import sync_playwright
+
+def annotate_failure(error_type, error, tb):
+    # The public workflow view hides logs, but it does show failure annotations.
+    detail = "".join(traceback.format_exception(error_type, error, tb))[-6000:]
+    detail = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error title=Island save regression::{detail}", flush=True)
+    sys.__excepthook__(error_type, error, tb)
+
+
+if os.environ.get("GITHUB_ACTIONS") == "true":
+    sys.excepthook = annotate_failure
+
 
 root = Path(__file__).resolve().parents[1]
 old_save = {"x": 210, "y": 398, "stage": 5, "money": 77, "distance": 100, "best": 41, "story": 3, "gems": [10, 11],
@@ -50,6 +67,75 @@ check = """() => {
                 if (inside(u, v) || ground(u, v) > SEA - .3) stop('Ferry on land', u, v)
             }
     }
+    // Other drivers keep to the roads, never drive into each other and never get stuck for good.
+    {
+        s.car = false; s.foot = true
+        const still = new Map(), chance = Math.random
+        let seed = 7919
+        Math.random = () => (seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff) / 0x7fffffff
+        let crashes = 0, frames = 0
+        for (const spot of [[754, 275], worldAt(720, 342), worldAt(620, 565)]) {
+            ;[s.x, s.y] = spot
+            while (offRoad(s.x, s.y) < 9) { s.x += 3; s.y += 3 }
+            for (let n = 0; n < 3000; n++) {
+                clock += 1 / 50
+                driveTraffic(1 / 50)
+                for (const t of traffic) {
+                    if (!t.car.visible) { still.delete(t); continue }
+                    const p = t.car.position
+                    frames++
+                    if (offRoad(p.x, p.z) > (Math.hypot(t.off, t.offZ) > .5 ? 9 : 3)) stop('Driver off the road', p.x, p.z, t.road)
+                    still.set(t, t.speed < .3 ? (still.get(t) || 0) + 1 / 50 : 0)
+                    if (still.get(t) > 20) stop('Driver stuck', p.x, p.z)
+                }
+                if (n % 10 === 0) for (const a of traffic) for (const b of traffic) if (traffic.indexOf(a) < traffic.indexOf(b) && a.car.visible && b.car.visible && vehicleContact(vehicleFootprint(a.car), vehicleFootprint(b.car))) crashes++
+            }
+        }
+        Math.random = chance
+        if (frames < 9000 || crashes > 40) stop('Traffic', frames, crashes)
+        // A car left standing on the lane is overtaken, and a hit driver stops for a while.
+        const t = traffic[0], others = traffic.splice(1), path = smoothRoads[0]
+        Object.assign(t, { road: 0, at: t.total / 2 - 40, way: 1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0, off: 0, offZ: 0 })
+        const [x, z, dx, dz] = along(path, t.total / 2)
+        s.carAt = [x - dz * lane, z + dx * lane, 0]
+        ;[s.x, s.y] = [x + dz * 30, z - dx * 30]
+        const from = t.at
+        for (let n = 0; n < 1500 && t.at < from + 70; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        if (t.at < from + 70) stop('No overtaking', t.at - from, t.side)
+        driverHit(t.car, 12)
+        for (let n = 0; n < 100; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        if (t.speed > .3) stop('Driver ignores a crash', t.speed)
+        for (let n = 0; n < 700; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        if (t.speed < 5) stop('Driver never leaves', t.speed)
+        // Autopilot drives in the middle of the road: oncoming drivers pull over, nobody touches.
+        Object.assign(t, { road: 0, at: t.total / 2 + 60, way: -1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0, off: 0, offZ: 0 })
+        const line = route
+        s.car = true; s.foot = false; route = [[0, 0]]
+        for (let at = t.total / 2 - 60; at < t.total / 2 + 80; at += 24 / 50) {
+            const [u, v, a, b] = along(path, at)
+            ;[s.x, s.y] = [u, v]; clock += 1 / 50; driveTraffic(1 / 50)
+            if (vehicleContact(vehicleFootprint(myCar, u, v, Math.atan2(a, -b)), vehicleFootprint(t.car))) stop('Hit by oncoming traffic', at, t.side)
+        }
+        s.car = false; s.foot = true; route = line
+        // A routed car can be nose to nose with a stopped driver on its waypoint.
+        // Leave a clear path, then return to the ordinary lane after cancelling GPS.
+        Object.assign(t, { at: t.total / 2, way: 1, speed: 0, side: lane, turn: null, stall: clock + 5, hit: 0, waits: 0, pass: 0 })
+        s.car = true; s.foot = false
+        ;[s.x, s.y] = [x + 3 * dx, z + 3 * dz]
+        route = [[x, z]]
+        for (let n = 0; n < 60; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        const lateral = (t.car.position.z - z) * dx - (t.car.position.x - x) * dz
+        if (Math.abs(lateral) < 2.7 || t.speed !== 0) stop('No room for GPS', lateral, t.speed)
+        route = []
+        for (let n = 0; n < 150; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        if (Math.abs(t.side - lane) > .05) stop('Driver failed to return', t.side)
+        s.car = false; s.foot = true
+        t.car.visible = false
+        ;[s.x, s.y] = [t.car.position.x, t.car.position.z]
+        if (nearCar()?.car === t.car) stop('Entered invisible traffic')
+        traffic.push(...others)
+        s.carAt = carStart.slice()
+    }
     // The way across the whole island is found quickly.
     ;[s.x, s.y] = [754, 270]
     let slow = 0
@@ -70,16 +156,171 @@ check = """() => {
     return {length: Math.round(segments.reduce((n, one) => n + one[4], 0)), slow: Math.round(slow), most}
 }"""
 
-with sync_playwright() as p:
+# Dealer identifiers, plates and stock colours from tagged v1.0.0 (3ff4b0a7).
+# These are synthetic saves laid out like that release, not exported player files.
+old_dealer = [
+    ("e36", "336 HII", 0xb72025), ("e46", "346 HII", 0x145bb9),
+    ("e92", "392 HII", 0xd9e3eb), ("e60", "560 HII", 0x343b53),
+    ("omega", "200 OPL", 0x125441), ("passat", "190 VW", 0x69374a),
+]
+
+save_checks = """() => {
+    const stop = (...text) => { throw Error(text.join(' ')) };
+    const close = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.01;
+    const cases = [];
+    // Synthetic fixtures shaped like the tagged 1.0.0 save, not exported player files.
+    for (const story of [0, 6, 19]) for (const mode of ['foot', 'car', 'prison']) {
+        const old = {
+            x: mode === 'prison' ? 812 : 210, y: mode === 'prison' ? 372 : 398,
+            stage: 5, story, money: 77, distance: 100, seen: [1],
+            carAt: [488, 452, 1.5], foot: mode === 'foot', car: mode === 'car',
+            jail: mode === 'prison' ? 50 : 0,
+        };
+        // A later unversioned shape adds fields but is not a claimed 1.1 release.
+        for (const fixture of [old, {...old, tune: 3, fuel: {'036 HIU': 28}, best: 41}]) {
+            const raw = ' ' + JSON.stringify(fixture) + ' ';
+            localStorage.hiiu1 = raw;
+            const loaded = readLocalState(raw);
+            if (loaded.map !== 2 || !close([loaded.x, loaded.y], worldAt(old.x, old.y)) ||
+                !close(loaded.carAt, worldAt(...old.carAt)) || loaded.carAt[2] !== 1.5 ||
+                loaded.story !== story || loaded.stage !== 5 || loaded.money !== 77 ||
+                loaded.distance !== 250 || loaded.best !== undefined ||
+                loaded.foot !== old.foot || loaded.car !== old.car || loaded.jail !== old.jail ||
+                (fixture.tune && (loaded.tune !== 3 || loaded.fuel['036 HIU'] !== 28)))
+                stop('Legacy save', story, mode);
+            if (localStorage.hiiu1backup !== raw) stop('Legacy backup lost the original bytes');
+            const again = readLocalState(JSON.stringify(loaded));
+            if (!close([again.x, again.y], [loaded.x, loaded.y]) || !close(again.carAt, loaded.carAt))
+                stop('Legacy save moved twice', story, mode);
+            cases.push(mode);
+        }
+    }
+    const original = JSON.stringify({version: 1, game: {
+        x: 754, y: 270, stage: 5, power: 0, ride: false, seen: [], distance: 100,
+        story: 6, carAt: [488, 452, 1.75], carLook: [0x8c1010, '123 HII'],
+        journal: {task: 0, round: 0, seconds: 0, finished: [], paint: 0},
+    }});
+    const album = validateAlbum(JSON.parse(original));
+    if (album.story !== 6 || !close(album.carAt, worldAt(488, 452)) ||
+        album.carAt[2] !== 1.75 || album.carLook?.[0] !== 0x8c1010 ||
+        album.carLook[1] !== '123 HII' || album.carLook[1] === s.carLook?.[1])
+        stop('Album did not restore its own parked car');
+    const again = readLocalState(JSON.stringify(album));
+    if (!close(again.carAt, album.carAt) || again.carAt[2] !== 1.75 || again.carLook[1] !== '123 HII')
+        stop('Album car moved or changed on reload');
+    for (const malformed of ['[1,2]', JSON.stringify('broken'), '42', 'true']) {
+        let rejected = false;
+        try { readLocalState(malformed); } catch { rejected = true; }
+        if (!rejected) stop('Invalid save root accepted', malformed);
+    }
+    return cases.length;
+}"""
+
+class QuietGameHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+# Stable HTTP origin for storage, rather than Chromium's unspecified file:// storage.
+handler = partial(QuietGameHandler, directory=root)
+with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 400})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("if(!localStorage.hiiu1){localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});"
                          "localStorage.hiiu1=" + json.dumps(json.dumps(old_save)) + "}")
-    page.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
+    page.goto(url, timeout=120000)
     page.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
     result = page.evaluate(check)
+    assert page.evaluate(save_checks) == 18
+
+    # Reload the real 3D game for each saved vehicle, not just its JSON validator.
+    modern_dealer = page.evaluate("bmwShop.map(({kind, plate, colour}) => [kind, plate, colour])")
+    assert {car[0] for car in modern_dealer} == {car[0] for car in old_dealer} | {"ponyche"}
+    modern_spawn = page.evaluate("worldAt(210, 398)")
+    modern_parked = page.evaluate("worldAt(214, 397)")
+    page.close()
+    for modern, catalogue in ((False, old_dealer), (True, modern_dealer)):
+        for kind, plate, colour in catalogue:
+            spawn = modern_spawn if modern else [210, 398]
+            parked = modern_parked if modern else [214, 397]
+            tune = 3 if modern else 2
+            fixture = {
+                "x": spawn[0], "y": spawn[1], "stage": 5, "story": 6, "money": 77,
+                "bmws": [kind], "car": False, "foot": True,
+                "carAt": [*parked, 0.6], "carLook": [colour, plate, kind], "tune": tune,
+            }
+            if modern:
+                # Later synthetic fixture; no released v1.1.0 is available.
+                fixture.update(map=2, fuel={plate: 28}, builds={
+                    plate: {"tyres": 2, "brakes": 4, "low": 1, "rims": 2, "unknown": 1},
+                    "036 HIU": {"low": 2},
+                })
+            raw = " " + json.dumps(fixture) + " "
+            page = browser.new_page(viewport={"width": 640, "height": 400})
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            # Seed before game scripts on this fresh, private origin context, not on reload.
+            page.add_init_script("""if (location.search === '?fixture') {
+                localStorage.hiiuSettings = JSON.stringify({opening:false,menu:false,quality:2});
+                localStorage.hiiu1 = """ + json.dumps(raw) + ";}")
+            page.goto(url + "?fixture", timeout=120000)
+            try:
+                page.wait_for_function("""({kind, plate, parked, modern}) =>
+                    typeof myCar !== 'undefined' && myCar?.visible &&
+                    myCar.userData.look[1] === plate && myCar.userData.look[2] === kind &&
+                    myCar.userData.size === carBodies[kind].at && myCar.userData.kit === dealerFleet[kind] &&
+                    (!modern || (myCar.userData.dressed === s.builds[plate] &&
+                        myCar.userData.drop === 0.025 && myCar.userData.rims === "double")) &&
+                    Math.hypot(myCar.position.x - parked[0], myCar.position.z - parked[1]) < 0.05""",
+                    arg={"kind": kind, "plate": plate, "parked": modern_parked, "modern": modern}, timeout=30000)
+            except Exception:
+                detail = page.evaluate("""() => {
+                    const u = myCar?.userData;
+                    return {look: u?.look, visible: myCar?.visible,
+                        position: myCar?.position?.toArray(),
+                        kind: u?.look?.[2], kit: u?.kit === dealerFleet[u?.look?.[2]],
+                        body: u?.size === carBodies[u?.look?.[2]]?.at,
+                        expectedBuild: s.builds?.[u?.look?.[1]], dressed: u?.dressed,
+                        drop: u?.drop, rims: u?.rims};
+                }""")
+                raise AssertionError(f"Parked car {kind}/{plate}, modern={modern}, expected {modern_parked}: {detail}; page errors: {errors[-3:]}") from None
+            assert page.evaluate("""({kind, plate, tune, parked, modern, raw}) =>
+                s.map === 2 && s.bmws.includes(kind) && s.carLook[1] === plate &&
+                s.tune === tune && Math.hypot(s.carAt[0] - parked[0], s.carAt[1] - parked[1]) < 0.01 &&
+                s.carAt[2] === 0.6 && s.story === 6 &&
+                (!modern ? localStorage.hiiu1backup === raw && !Object.keys(s.builds).length :
+                    s.fuel[plate] === 28 && s.builds[plate]?.tyres === 2 &&
+                    s.builds[plate]?.low === 1 && s.builds[plate]?.rims === 2 &&
+                    Object.keys(s.builds[plate]).length === 3 && s.builds["036 HIU"]?.low === 2)""",
+                {"kind": kind, "plate": plate, "tune": tune, "parked": modern_parked,
+                 "modern": modern, "raw": raw}), (modern, kind, plate)
+            if not (modern and kind == "ponyche"):
+                page.close()
+
+    # Reload the last modern car again from the game's own autosave.
+    assert page.evaluate("""() => {
+        if (!save()) return false;
+        history.replaceState(null, "", location.pathname);
+        return true;
+    }""")
+    page.reload(timeout=120000)
+    page.wait_for_function("""typeof myCar !== 'undefined' && myCar?.visible &&
+        myCar.userData.look[1] === '911 HII' && myCar.userData.size === carBodies.ponyche.at &&
+        s.fuel['911 HII'] === 28 && s.builds['911 HII']?.tyres === 2 &&
+        myCar.userData.dressed === s.builds['911 HII'] && myCar.userData.rims === "double" """,
+        timeout=30000)
+
+    invalid = browser.new_page(viewport={"width": 640, "height": 400})
+    invalid.on("pageerror", lambda e: errors.append(str(e)))
+    invalid.add_init_script("""localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});
+                              localStorage.hiiu1=' [1,2] ';""")
+    invalid.goto(url, timeout=120000)
+    invalid.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
+    assert invalid.evaluate("""s.stage === 0 && !Object.hasOwn(s, '0') &&
+                               localStorage.hiiu1backup === ' [1,2] '""")
     assert not errors, errors
     browser.close()
 print(f"{result['length']} m of road, slowest route {result['slow']} ms, at most {result['most']} pieces of ground, island ok")

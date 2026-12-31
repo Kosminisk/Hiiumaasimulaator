@@ -941,7 +941,7 @@
       garage: [], chosen: null, scooter: false,
       given: 0,
       car: false,
-      damage: {}, fuel: {}, builds: {},
+      damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
@@ -952,6 +952,7 @@
       drift: 0,
       spots: [],
       jobs: 0,
+      trials: {}, jumps: {},
     });
     let s = state(),
       keys = {},
@@ -966,8 +967,9 @@
       try { localStorage.hiiu1backup = localStorage.hiiu1; } catch {}
     }
     function readLocalState(raw) {
-      const defaults = state(), stored = JSON.parse(raw), data = widerSave(stored);
-      if (!data || typeof data !== "object" || Array.isArray(data)) throw Error();
+      const defaults = state(), stored = JSON.parse(raw);
+      if (!stored || typeof stored !== "object" || Array.isArray(stored)) throw Error();
+      const data = widerSave(stored);
       // Preserve optional fields from older and newer saves, but never install a
       // partial or wrong-typed state before the early startup checks succeed.
       const game = { ...defaults, ...data };
@@ -998,6 +1000,9 @@
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);
+      if (![0, 1, 2].includes(game.ending)) game.ending = 0;
+      game.trials = savedTrials(game.trials);
+      game.jumps = savedJumps(game.jumps);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1329,6 +1334,30 @@
         if (!manualFoot) velocity *= Math.exp(-dt * 2.5);
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
+      // Tree trunks are a manual 3D driving obstacle, not a GPS or quest barrier.
+      if (renderer && s.car && !myCar.userData.kit?.bike && !route.length && dt > 0 &&
+          Math.abs(ride.air + (ride.ramp || 0)) < 0.4) {
+        const w = 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + 0.91;
+        const hit = trunkHit(s.x, s.y, x, y, yaw, w, l);
+        if (hit) {
+          const { approach, sideways, t } = hit;
+          const dx = x - s.x, dy = y - s.y;
+          const stop = Math.max(0, t - 0.001 / Math.hypot(dx, dy));
+          x = s.x + dx * stop;
+          y = s.y + dy * stop;
+          if (sideways) {
+            // Keep the remaining forward motion if it clears the next trunk too.
+            const a = sin(yaw), b = -cos(yaw), left = (dx * a + dy * b) * (1 - stop);
+            const sx = x + a * left, sy = y + b * left;
+            if (free(sx, sy) && !trunkHit(x, y, sx, sy, yaw, w, l)) {
+              x = sx;
+              y = sy;
+            } else velocity = 0;
+          } else velocity = 0;
+          ride.side = ride.spin = 0;
+          crashCar(approach / dt);
+        }
+      }
       let reached = step === d;
       if (renderer && s.foot && !s.car && !s.scooter)
         [x, y, reached] = walkPastPeople(x, y, free, reached);
@@ -1481,7 +1510,7 @@
       );
       txt("Rannajoon © GSHHG  •  Wessel & Smith", 27, 916, 13, ink);
       box(30, 147, 264, 52, gold, 14);
-      txt("V    Tegevused  ·  11", 52, 181, 21, ink);
+      txt("F6   Tegevused  ·  11", 52, 181, 21, ink);
       box(1100, 0, 340, 940, ink);
       txt("V Ä N D A V Ä G I", 1127, 53, 18, gold);
       txt(
@@ -1619,7 +1648,7 @@
       if (openingActive) return skipOpening(e);
       if (e.repeat && openingKey === e.key) { e.preventDefault(); return; }
       if (!e.repeat && openingKey === e.key) openingKey = null;
-      if (workPanel) return;
+      if (workPanel || sagaPage.open) return;
       if (community.panel.open) {
         if (e.key.toLowerCase()==="p" && !e.repeat) community.close();
         return;
@@ -1628,7 +1657,7 @@
       if (e.altKey || e.metaKey || (e.ctrlKey && k !== "control")) return;
       if (k === "f8") {
         e.preventDefault();
-        if (!e.repeat && e.isTrusted) { startFullscreenTried = true; fullscreen(); }
+        if (!e.repeat && e.isTrusted) fullscreen();
         return;
       }
       if (book.open) {
@@ -1636,6 +1665,7 @@
         return;
       }
       if (optionsKey(e) || mapKey(e)) return;
+      if (s.jail && (k === "f" || k === "g")) return;
       if (renderer && craftKey(k === "f" ? "g" : k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && !mapOpen && (k === "v" || k === "f1")) {
@@ -1686,7 +1716,7 @@
         keysOpen = !keysOpen;
       }
       if (intro) {
-        if (["e", " ", "enter", "escape"].includes(k)) skipIntro();
+        introKey(k);
         return;
       }
       if (shopKey(k) || shop.open || aidKey(k)) return;
@@ -1723,6 +1753,7 @@
       if (k === "e" && atWork()) return startWork();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
+      if (k === "e" && jobKey()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta F.");
@@ -1737,9 +1768,6 @@
       if (mouseLookKey(e)) return;
       gameKey(e);
       syncMouseLook();
-      if (!prefs.menu && !openingActive && !openingKey && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey &&
-          ["w", "a", "s", "d", "f", "g", "e", " ", "enter", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(e.key.toLowerCase()))
-        tryStartFullscreen(e);
     };
     window.onkeyup = (e) => {
       if (openingKey === e.key) openingKey = null;
@@ -1802,12 +1830,6 @@
       if (hit) go(hit[0], hit[1]);
       else go(MAP.x + x * WORLD_SCALE, MAP.z + (y - 45) * WORLD_SCALE);
     };
-    // A click is a trusted activation for both mouse and touch. Run after normal
-    // pointer handling; do not steal the gesture from pointer lock.
-    canvas.addEventListener("click", e => {
-      if (!prefs.menu && !openingActive && !menuOpen() && !optionsPanel.open && !isMouseLookLocked())
-        tryStartFullscreen(e);
-    });
     /* SCRIPTS */
     // The journal limits and helmet palette are available only after the scripts.
     const savedJournal = s.journal;
@@ -1839,6 +1861,7 @@
     beginMenu();
     let last = 0;
     function frame(ms) {
+      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) vehicleSounds.quiet();
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
       if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
@@ -1855,7 +1878,7 @@
       else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
-      else renderWorld(dt);
+      else { renderWorld(dt); vehicleSounds.tick(); }
       drawOpeningFade(ms);
       requestAnimationFrame(frame);
     }

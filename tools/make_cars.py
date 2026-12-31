@@ -212,7 +212,10 @@ def boolean(obj, cutter, how="DIFFERENCE", within=None):
     whole, halves = obj.data.copy(), []
     for one in pair:
         before, most = volume(obj), volume(one)
-        for thorough in (False, True):
+        for thorough in (False, True, False):
+            if thorough is False and one.get("tried"):
+                one.location.x += 0.0004  # Surfaces that touch exactly confuse the solver.
+            one["tried"] = 1
             start = obj.data
             mod = obj.modifiers.new("cut", "BOOLEAN")
             mod.operation, mod.solver, mod.object, mod.use_self = how, "EXACT", one, thorough
@@ -220,7 +223,7 @@ def boolean(obj, cutter, how="DIFFERENCE", within=None):
             # The solver sometimes swallows the car or adds the cutter to it. The slower check then helps.
             after = volume(obj)
             low = before - most if how == "DIFFERENCE" else 0
-            if low - 3e-3 < after < min(before, most if how == "INTERSECT" else before) + 1e-4 and not (within and sticks_out(obj, within)):
+            if obj.data.polygons and low - 3e-3 < after < min(before, most if how == "INTERSECT" else before) + 1e-4 and not (within and sticks_out(obj, within)):
                 break
             obj.data = start
         else:
@@ -425,6 +428,24 @@ def build(kind, spec):
     body, cabin = body_skin(spec), cabin_skin(spec)
     skin_body, skin_cabin = copy(body, kind + "-body-skin"), copy(cabin, kind + "-cabin-skin")
 
+    def sheet(skin, material, outline, axis, low, high, lift, mirror=False, hole=None):
+        """A piece of the skin inside an outline, moved out by `lift`, for frames, trims and seams."""
+        piece = swell(copy(skin), lift)
+        boolean(piece, prism(outline, axis, low, high, mirror), "INTERSECT")
+        if hole:
+            boolean(piece, prism(hole, axis, low, high, mirror))
+        keep_outer(piece, skin, lift)
+        shade_like(piece, skin)
+        car.add(piece, material)
+
+    def groove(outline, axis, low, high, mirror=False):
+        """A shallow gap between two panels with a dark bottom."""
+        cutter = prism(line(outline, 0.008), axis, low, high, mirror)
+        for one in cutter if isinstance(cutter, tuple) else (cutter,):
+            boolean(one, swell(copy(skin_body), -0.012))
+        boolean(body, cutter, within=skin_body)
+        sheet(skin_body, "dark", line(outline, 0.011), axis, low, high, -0.008, mirror)
+
     # ---- Lower body ----
     for z in spec["axles"]:
         bpy.ops.mesh.primitive_cylinder_add(radius=spec["arch"], depth=3, vertices=56, rotation=(0, math.pi / 2, 0), location=v(0, spec["wheel"] + 0.012, z))
@@ -451,17 +472,17 @@ def build(kind, spec):
     for outline in spec["side_gaps"]:
         boolean(body, prism(line(outline), "x", 0.6, 1.2, True), within=skin_body)
     for outline in spec["top_gaps"]:
-        cutter = prism(line(outline), "y", 0.62, 1.2, outline[0][0] > 0.01 or outline[-1][0] > 0.01)
-        for one in cutter if isinstance(cutter, tuple) else (cutter,):
-            boolean(one, swell(copy(skin_body), -0.012))
-        boolean(body, cutter, within=skin_body)
+        groove(outline, "y", 0.62, 1.4, outline[0][0] > 0.01 or outline[-1][0] > 0.01)
+    if spec["lid"]:
+        groove(spec["lid"], "z", spec["L"] / 2 - 0.4, 3)
+    holes = []
     for one in spec["insets"]:
         # A recess with its own lens or grille: outline, side of the car, material, depth.
         if len(one["outline"]) < 3:
             continue
         rim = soften(one["outline"], one.get("round", 0.015))
         front = one["end"] < 0
-        reach = one.get("reach", 1.9)  # How far a lamp wraps round the corner.
+        reach = one.get("reach", min(1.9, spec["L"] / 2 - 0.475) if front else 1.9)  # How far a lamp wraps round the corner.
         z0, z1 = (-3, -reach) if front else (reach, 3)
         cutter = prism(grow(rim, 0.004), "z", z0, z1, one.get("both", True))
         for half in cutter if isinstance(cutter, tuple) else (cutter,):
@@ -469,11 +490,20 @@ def build(kind, spec):
         boolean(body, cutter, within=skin_body)
         for material, inner, lift in one["layers"]:
             shape = rim if inner is None else soften(inner, one.get("round", 0.015))
-            sheet = swell(copy(skin_body), lift)
-            boolean(sheet, prism(shape, "z", z0, z1, one.get("both", True)), "INTERSECT")
-            keep_outer(sheet, skin_body, lift)
-            shade_like(sheet, skin_body)
-            car.add(sheet, material)
+            sheet_ = swell(copy(skin_body), lift)
+            boolean(sheet_, prism(shape, "z", z0, z1, one.get("both", True)), "INTERSECT")
+            keep_outer(sheet_, skin_body, lift)
+            shade_like(sheet_, skin_body)
+            car.add(sheet_, material)
+        holes.append((grow(rim, 0.004), z0, z1, one.get("both", True)))
+        if one.get("frame"):
+            material, width, lift = one["frame"]
+            sheet(skin_body, material, grow(rim, width), "z", z0, z1, lift, one.get("both", True), rim)
+    if spec["flap"]:
+        # Fuel filler on the right side.
+        z, y, r = spec["flap"]
+        ring = soften(quad(z - r, z + r, y - r * 0.85, y + r * 0.85), r * 0.6)
+        sheet(skin_body, "dark", grow(ring, 0.004), "x", 0.5, 1.2, 0.0008, False, ring)
     shade_like(body, skin_body)
     car.add(body, "paint")
 
@@ -487,6 +517,10 @@ def build(kind, spec):
         for z in spec["axles"]:
             bpy.ops.mesh.primitive_cylinder_add(radius=spec["arch"] + 0.004, depth=3, vertices=56, rotation=(0, math.pi / 2, 0), location=v(0, spec["wheel"] + 0.012, z))
             boolean(band, bpy.context.object)
+        if one.get("holes"):
+            for rim, z0, z1, both in holes:
+                if (z0 < 0) == (one["outline"][0][0] < -2) and min(y for _, y in rim) < max(y for _, y in one["outline"]):
+                    boolean(band, prism(rim, "z", z0, z1, both))
         shade_like(band, skin_body)
         car.add(band, one["material"])
 
@@ -499,6 +533,14 @@ def build(kind, spec):
         windows = windows[-1:]
     else:
         windows.append((soften(spec["rear_glass"], 0.05), "z", spec["split"][1], 3, False))
+    if not spec["open"]:
+        # Moulding around the side windows and black pillars between the doors.
+        glass = spec["side_glass"]
+        ring = soften([glass[0][0], glass[-1][1], glass[-1][2], glass[0][3]], 0.03)
+        sheet(skin_cabin, spec["moulding"], grow(ring, 0.014), "x", 0.2, 1.2, 0.004, True, grow(ring, 0.002))
+        if not spec["tall"] and not spec["boxy"]:
+            for a, b in zip(glass, glass[1:]):
+                sheet(skin_cabin, "trim", [a[1][:2], b[0][:2], b[3][:2], a[2][:2]], "x", 0.2, 1.2, 0.002, True)
     shell = cabin
     hollow = swell(copy(skin_cabin), -0.035)
     boolean(shell, hollow, within=skin_cabin)
@@ -547,15 +589,26 @@ def mix(a, b, t):
     return a + (b - a) * t
 
 
+def plate_spots(k, skin):
+    """Height and depth of the front and the rear number plate."""
+    low = lambda y, back: max((abs(p.co.y) for p in skin.data.vertices if abs(p.co.x) < 0.25 and abs(p.co.z - y) < 0.12 and (p.co.y < 0) == back), default=k["L"] / 2)
+    return (k["plates"][0], -low(k["plates"][0], False) - 0.034), (k["plates"][1], low(k["plates"][1], True) + 0.006)
+
+
 def details(car, skin, cabin):
     """Lamps, grille bars, mirrors, handles, wipers, pipes and badge, placed on the finished skins."""
     k = car.spec
     half = k["W"] / 2
     for x, y, r in k["bulbs"]:
         z = on_nose(skin, x, y)
-        car.disc("chrome", x, y, z + 0.034, r, 0.03, both=True, steps=20)
-        car.disc("dark", x, y, z + 0.022, r * 0.86, 0.02, both=True, steps=20)
-        car.disc("lamp", x, y, z + 0.016, r * 0.66, 0.022, both=True, steps=16)
+        # A polished bowl with a ring at its edge and a round glass in the middle.
+        for f in (1, -1):
+            for material, profile, steps in (
+                ("chrome", [(r * 1.02, -0.022), (r * 1.02, 0.001), (r * 0.94, 0.003), (r * 0.9, -0.002), (r * 0.78, -0.013), (r * 0.56, -0.022), (r * 0.5, -0.02), (r * 0.48, -0.026)], 24),
+                ("lamp", [(r * 0.48, -0.024), (r * 0.42, -0.014), (r * 0.24, -0.007), (0.0005, -0.005)], 16)):
+                bowl = lathe(profile, steps)
+                bowl.rotation_euler, bowl.location = (0, 0, math.pi / 2), v(x * f, y, z + 0.017)
+                car.add(bowl, material)
     for (x0, x1, y0, y1), style in k["grilles"]:
         mirrored = x0 > 0
         if style == "up":
@@ -573,6 +626,40 @@ def details(car, skin, cabin):
     if k["fog"]:
         x, y = k["fog"]
         car.disc("lamp", x, y, on_nose(skin, x, y) + 0.012, 0.034, 0.02, both=True, steps=16)
+    if k["intake"]:
+        # Slats in the lower air intake.
+        w = half * 0.48
+        for i in range(3):
+            y = k["low"] + 0.085 + i * 0.028
+            for j in range(8):
+                x = mix(-w, w, (j + 0.5) / 8)
+                car.box("trim", x, y, on_nose(skin, x, y) + 0.012, w / 4 + 0.004, 0.007, 0.02, 0)
+    k["plate_spots"] = plate_spots(k, skin)
+    for (y, z), end in zip(k["plate_spots"], (-1, 1)):
+        car.box("trim", 0, y, z - end * 0.011, 0.532, 0.134, 0.018, 0.006)
+    y = k["plates"][1] + 0.088
+    z = on_nose(skin, 0, y, True)
+    if not k["tall"] and not k["boxy"] and z:
+        car.box(k["moulding"] if k["moulding"] == "chrome" else "paint", 0, y, z + 0.004, 0.56, 0.02, 0.024, 0.006)
+    if not k["open"] and not k["profile"]:
+        # High brake light above the rear window.
+        y = k["H"] - 0.075
+        z = on_nose(cabin, 0, y, True)
+        if z:
+            car.box("red", 0, y, z + 0.001, 0.26, 0.016, 0.014, 0.004)
+    if not k["boxy"]:
+        # Fins under the rear bumper, washer jets on the bonnet and a short aerial on the roof.
+        for x in (0.09, 0.27):
+            y = k["low"] + 0.15
+            car.box("trim", x, y - 0.01, on_nose(skin, x, y, True) + 0.005, 0.012, 0.08, 0.07, 0.003, both=True)
+        z = k["F"][0] - 0.1
+        car.box("trim", 0.3, spline(k["deck"], z)[0] + 0.001, z, 0.03, 0.014, 0.03, 0.005, both=True)
+    if not k["open"]:
+        z = k["R"][1] - 0.22
+        hit, top, _, _ = cabin.ray_cast(v(0, 4, z), Vector((0, 0, -1)))
+        if hit:
+            car.box("trim", 0, top.z + 0.012, z, 0.03, 0.03, 0.1, 0.01)
+            car.box("trim", 0, top.z + 0.1, z + 0.09, 0.006, 0.2, 0.006, 0, tilt=-0.75)
     for y, back in k["badges"]:
         z = on_nose(skin, 0, y, back)
         if z is not None:
@@ -584,6 +671,9 @@ def details(car, skin, cabin):
     car.box("paint", x, y + big * 0.05, z, 0.2, 0.125 + big * 0.12, 0.1, 0.035, turn=-0.18, both=True)
     car.box("chrome", x + 0.003, y + 0.003 + big * 0.05, z + 0.052, 0.165, 0.09 + big * 0.12, 0.006, 0.002, turn=-0.18, both=True)
     car.box("trim", half - 0.05, y - 0.05, z, 0.14, 0.03, 0.07, 0.01, both=True)
+    car.box("trim", x, y - 0.05 - big * 0.01, z, 0.17, 0.03, 0.085, 0.012, turn=-0.18, both=True)
+    if not k["boxy"]:
+        car.box("amber", x + 0.035, y + 0.012 + big * 0.05, z - 0.051, 0.1, 0.014, 0.014, 0.004, turn=-0.18, both=True)
     y = k["belt"] - 0.15
     for z in k["handles"]:
         x = on_side(skin, y, z)
@@ -620,7 +710,7 @@ def plan(L, W, H, base, nose, wheel, deck, F, R, belt, end, pillars, head, rear,
     windows; end: rear edge of the last side window at the belt and at the roof; pillars: z between windows.
     """
     k = dict(L=L, W=W, H=H, wheel=wheel, belt=belt, F=F, R=R, arch=wheel + 0.058, low=0.175, strip=None, bow=(0.3, 0.2), tall=0, lean=(0.906, 0.898, 0.833, 0.735, 0.63),
-             bulbs=(), grilles=(), fog=None, badges=(), pipes=(), handle="paint", extra=None, bed=None, open=None, blind=(), intake=True, amber=None, lip="paint", bows=(0.25, 0.15), style="five", plates=(0.39, 0.66), boxy=False)
+             bulbs=(), grilles=(), fog=None, badges=(), pipes=(), handle="paint", extra=None, bed=None, open=None, blind=(), intake=True, amber=None, lip="paint", bows=(0.25, 0.15), style="five", plates=(0.39, 0.66), boxy=False, moulding="trim", bumper=True, profile=None, flap=None, lid=None, deck=deck)
     k.update(more)
     half, front, tail, low = W / 2, -L / 2 + 0.025, L / 2 - 0.025, k["low"]
     k["axles"] = axles = (-L / 2 + nose, -L / 2 + nose + base)
@@ -669,7 +759,8 @@ def plan(L, W, H, base, nose, wheel, deck, F, R, belt, end, pillars, head, rear,
     narrow = lambda y: half * (spline([(belt - 0.09, lean[0]), (belt, lean[1]), (belt + 0.46 * h, lean[2]), (belt + 0.86 * h, lean[3]), (belt + h, lean[4])], y)[0])
     k["windscreen"] = [(-narrow(base_y) * 0.87, base_y), (narrow(base_y) * 0.87, base_y), (narrow(top) * 0.86, top + 0.005), (-narrow(top) * 0.86, top + 0.005)]
     y = max(belt, spline(deck, min(R[0], tail - 0.05))[0]) + k.get("sill", 0.035)
-    k["rear_glass"] = [(-narrow(y) * 0.82, y), (narrow(y) * 0.82, y), (narrow(top) * 0.82, top), (-narrow(top) * 0.82, top)]
+    w = 0.75 if tail - R[0] > 0.3 else 0.82  # A saloon has wide rear pillars.
+    k["rear_glass"] = [(-narrow(y) * w, y), (narrow(y) * w, y), (narrow(top) * w, top), (-narrow(top) * w, top)]
     # Gaps around doors, bonnet and boot.
     door = [a_low - 0.17] + list(k.get("doors", pillars))
     k["handles"] = [z - 0.14 for z in door[1:]]
@@ -685,12 +776,12 @@ def plan(L, W, H, base, nose, wheel, deck, F, R, belt, end, pillars, head, rear,
         k["top_gaps"].append([(0.835 * half, R[0] - 0.1), (0.835 * half, tail + 0.2)])
     insets = []
     if head:
-        insets.append({"end": -1, "outline": head, "depth": 0.05, "reach": k.get("wrap", -front - 0.45), "round": k.get("soft", 0.02), "layers": [("dark", None, -0.045), ("lens", None, -0.002)]})
+        insets.append({"end": -1, "outline": head, "depth": 0.05, "reach": k.get("wrap", -front - 0.45), "round": k.get("soft", 0.02), "frame": ("dark", 0.005, 0.001), "layers": [("dark", None, -0.045), ("lens", None, -0.002)]})
     if k["amber"]:
-        insets.append({"end": -1, "outline": k["amber"], "depth": 0.012, "reach": -front - 0.22, "layers": [("amber", None, 0.0)]})
+        insets.append({"end": -1, "outline": k["amber"], "depth": 0.012, "reach": -front - 0.45, "layers": [("amber", None, 0.0)]})
     for (x0, x1, y0, y1), _ in k["grilles"]:
         r = 0.035 if x0 > 0 else 0.03
-        insets.append({"end": -1, "outline": [(x, y, r) for x, y in quad(x0, x1, y0, y1)], "both": x0 > 0, "depth": 0.04, "layers": [("dark", None, -0.035)]})
+        insets.append({"end": -1, "outline": [(x, y, r) for x, y in quad(x0, x1, y0, y1)], "both": x0 > 0, "depth": 0.04, "frame": ("chrome", 0.01, 0.006), "layers": [("dark", None, -0.035)]})
     if k["intake"]:
         w, y = half * 0.48, low + 0.06
         insets.append({"end": -1, "outline": [(-w, y, 0.03), (w, y, 0.03), (w * 1.04, y + 0.105, 0.03), (-w * 1.04, y + 0.105, 0.03)], "both": False, "depth": 0.05, "layers": [("dark", None, -0.045)]})
@@ -699,7 +790,8 @@ def plan(L, W, H, base, nose, wheel, deck, F, R, belt, end, pillars, head, rear,
     y = k["plates"][1]
     insets.append({"end": 1, "outline": [(x, yy, 0.03) for x, yy in quad(-0.31, 0.31, y - 0.08, y + 0.08)], "both": False, "depth": 0.022, "layers": [("paint", None, -0.02)]})
     outline, layers = rear
-    insets.append({"end": 1, "outline": outline, "depth": 0.02, "reach": tail - k.get("tail_wrap", 0.2), "layers": [(m, shape, 0.003) for m, shape in layers]})
+    insets.append({"end": 1, "outline": outline, "depth": 0.02, "reach": tail - k.get("tail_wrap", 0.2), "frame": ("dark", 0.005, 0.001),
+                   "layers": [(m, shape, 0.003) for m, shape in layers] + [(m, grow(shape, -0.014), 0.009) for m, shape in layers if m == "red" and min(shape[2][1] - shape[0][1], shape[1][0] - shape[0][0]) > 0.05]})
     k["insets"] = insets
     bands = [{"axis": "x", "outline": quad(-1.2 + (axles[0] + axles[1]) / 2 - 0.1, 1.2 + (axles[0] + axles[1]) / 2 + 0.1, low - 0.02, low + 0.045), "lift": 0.012, "material": "trim"}]
     if k["strip"]:
@@ -711,15 +803,34 @@ def plan(L, W, H, base, nose, wheel, deck, F, R, belt, end, pillars, head, rear,
         y = low + 0.3 + k["tall"] * 0.06
         bands += [{"axis": "ends", "outline": quad(-3, axles[0] - arch + 0.03, y, y + 0.007), "lift": 0.0015, "material": "dark"},
                   {"axis": "ends", "outline": quad(axles[1] + arch - 0.03, 3, y, y + 0.007), "lift": 0.0015, "material": "dark"}]
+    if k["bumper"]:
+        # Bumpers stand out from the body, with a dark lip below.
+        y = low + 0.29 + k["tall"] * 0.06
+        for one in bands:
+            if k["strip"] and one["axis"] == "ends":
+                one["lift"] = 0.022
+        for quad_ in (quad(-3, axles[0] - arch + 0.03, low - 0.02, y), quad(axles[1] + arch - 0.03, 3, low - 0.02, y)):
+            bands.append({"axis": "ends", "outline": quad_, "lift": 0.013, "material": "paint", "holes": True})
+        bands += [{"axis": "ends", "outline": quad(-3, axles[0] - arch + 0.1, low - 0.02, low + 0.052), "lift": 0.024, "material": "trim"},
+                  {"axis": "ends", "outline": quad(axles[1] + arch - 0.1, 3, low - 0.02, low + 0.2), "lift": 0.017, "material": "trim"}]
+        x, y0, y1 = min(p[0] for p in outline) + 0.03, min(p[1] for p in outline) - 0.002, y + 0.03
+        if y0 - y1 > 0.05 and not k["profile"]:
+            k["lid"] = [(-x, y0), (-x, y1 + 0.03), (-x + 0.03, y1), (x - 0.03, y1), (x, y1 + 0.03), (x, y0)]
+    if not k["open"]:
+        k["flap"] = (axles[1] + 0.2, (wheel + arch + belt) / 2 + 0.035, 0.07)
     k["bands"] = bands
     k["details"] = details
     if k["badges"] == ():
         k["badges"] = ((spline(deck, front + 0.06)[0] - 0.012, False), (spline(deck, tail)[0] - 0.09, True))
     if not k["bulbs"] and head:
-        xs, ys = [p[0] for p in head], [p[1] for p in head]
-        w, m = max(xs) - min(xs), (min(ys) + max(ys)) / 2
-        r = min(0.066, (max(ys) - min(ys)) * 0.4)
-        k["bulbs"] = ((min(xs) + w * 0.27, m - 0.005, r), (min(xs) + w * 0.62, m, r))
+        xs = [p[0] for p in head]
+        bulbs = []
+        for t in (0.27, 0.62):
+            # In the middle of the glass at this place, and small enough to stay behind it.
+            x = min(xs) + (max(xs) - min(xs)) * t
+            ys = [mix(a[1], b[1], (x - a[0]) / (b[0] - a[0])) for a, b in zip(head, head[1:] + head[:1]) if (a[0] - x) * (b[0] - x) < 0]
+            bulbs.append((x, sum(ys) / 2, min(0.066, (max(ys) - min(ys)) * 0.42)))
+        k["bulbs"] = tuple(bulbs)
     return k
 
 
@@ -828,16 +939,16 @@ cars = {
                 (-0.97, -0.33), (1.7, 0.95), 0.95, (1.18, 0.9), (0.47,), [(0.36, 0.605), (0.62, 0.575), (0.84, 0.655), (0.84, 0.72), (0.52, 0.705), (0.36, 0.68)], tail_lamp(0.38, 0.95, 0.74, 0.9, "wide"),
                 grilles=kidneys(0.035, 0.265, 0.585, 0.7), pipes=((-0.55, 0.28), (0.55, 0.28)), style="multi", plates=(0.4, 0.7)),
     "e60": plan(4.841, 1.846, 1.468, 2.888, 0.835, 0.332, [(-2.4, 0.71), (-2.24, 0.83), (-1.9, 0.93), (-1.5, 0.985), (-1.1, 1.01), (1.78, 1.085), (2.22, 1.075), (2.4, 1.02)],
-                (-1.08, -0.38), (1.78, 1.08), 1.01, (1.28, 1.08), (0.15, 0.97), [(0.38, 0.625), (0.62, 0.605), (0.92, 0.74), (0.92, 0.8), (0.6, 0.735), (0.38, 0.72)], tail_lamp(0.4, 0.98, 0.79, 0.975, "wide"),
+                (-1.08, -0.38), (1.8, 1.2), 1.01, (1.32, 1.04), (0.15, 0.97), [(0.38, 0.625), (0.62, 0.605), (0.92, 0.74), (0.92, 0.8), (0.6, 0.735), (0.38, 0.72)], tail_lamp(0.4, 0.98, 0.79, 0.975, "wide"),
                 grilles=kidneys(0.04, 0.29, 0.61, 0.75), pipes=((-0.55, 0.28), (0.55, 0.28)), plates=(0.42, 0.74)),
     "z3": plan(4.025, 1.692, 1.288, 2.446, 0.767, 0.316, [(-1.99, 0.58), (-1.88, 0.67), (-1.6, 0.765), (-1.2, 0.835), (-0.6, 0.875), (0.8, 0.86), (1.3, 0.89), (1.7, 0.85), (1.99, 0.75)],
                (-0.6, -0.02), (1.2, 0.8), 0.84, (0.6, 0.6), (), [(0.38, 0.5), (0.62, 0.49), (0.76, 0.56), (0.74, 0.62), (0.4, 0.61)], tail_lamp(0.42, 0.9, 0.6, 0.73),
                open=(-0.33, 1.02, 0.66, 0.42), doors=(0.74,), grilles=kidneys(0.03, 0.215, 0.49, 0.585), hips=0.045, pipes=((-0.44, 0.25), (-0.53, 0.25)), plates=(0.37, 0.5), extra=gills, badges=((0.63, False), (0.68, True))),
     "omega": plan(4.788, 1.785, 1.455, 2.73, 0.92, 0.314, [(-2.37, 0.67), (-2.22, 0.78), (-1.9, 0.875), (-1.5, 0.94), (-1.15, 0.97), (1.7, 1.04), (2.15, 1.03), (2.37, 0.95)],
-                  (-1.12, -0.38), (1.68, 1.0), 0.95, (1.24, 0.98), (0.2, 0.86), [(0.36, 0.615), (0.72, 0.6), (0.9, 0.66), (0.9, 0.71), (0.36, 0.715)], tail_lamp(0.45, 0.96, 0.72, 0.92),
+                  (-1.12, -0.38), (1.7, 1.12), 0.95, (1.24, 0.95), (0.2, 0.86), [(0.36, 0.615), (0.72, 0.6), (0.9, 0.66), (0.9, 0.71), (0.36, 0.715)], tail_lamp(0.45, 0.96, 0.72, 0.92),
                   grilles=(((-0.3, 0.3, 0.62, 0.705), "across"),), strip="trim", pipes=((-0.5, 0.27),), style="multi", plates=(0.4, 0.68)),
     "passat": plan(4.675, 1.74, 1.46, 2.703, 0.87, 0.318, [(-2.31, 0.65), (-2.18, 0.755), (-1.9, 0.86), (-1.5, 0.92), (-1.1, 0.95), (1.65, 1.02), (2.1, 1.005), (2.31, 0.95)],
-                   (-1.08, -0.45), (1.66, 1.0), 0.94, (1.36, 1.12), (0.18, 0.93), [(0.39, 0.575), (0.7, 0.57), (0.86, 0.63), (0.84, 0.71), (0.39, 0.69)], tail_lamp(0.47, 0.94, 0.68, 0.92),
+                   (-1.08, -0.45), (1.7, 1.17), 0.94, (1.3, 1.01), (0.18, 0.93), [(0.39, 0.575), (0.7, 0.57), (0.86, 0.63), (0.84, 0.71), (0.39, 0.69)], tail_lamp(0.47, 0.94, 0.68, 0.92),
                    grilles=(((-0.34, 0.34, 0.58, 0.68), "across"),), strip="trim", pipes=((-0.52, 0.26), (-0.6, 0.26)), style="multi", plates=(0.4, 0.66)),
     "superb": plan(4.856, 1.864, 1.477, 2.841, 0.9, 0.334, [(-2.41, 0.69), (-2.22, 0.815), (-1.9, 0.91), (-1.5, 0.97), (-1.12, 0.99), (2.1, 1.0), (2.41, 0.97)],
                    (-1.1, -0.42), (2.3, 1.76), 0.985, (1.8, 1.53), (0.17, 1.07), [(0.42, 0.665), (0.7, 0.65), (0.93, 0.725), (0.93, 0.775), (0.42, 0.735)], tail_lamp(0.55, 0.99, 0.78, 0.93, "wide"),
@@ -847,7 +958,7 @@ cars = {
                  low=0.2, tall=1, lean=(0.955, 0.95, 0.925, 0.885, 0.79), bows=(0.22, 0.05), bow=(0.3, 0.07), grilles=(((-0.45, 0.45, 0.75, 0.86), "across"),), doors=(-0.12,), extra=van_doors, style="steel", plates=(0.46, 0.62), sill=0.09),
     "sedan": plan(4.13, 1.62, 1.44, 2.424, 0.64, 0.284, [(-2.05, 0.755), (-1.95, 0.785), (-1.6, 0.83), (-1.05, 0.875), (1.25, 0.895), (1.7, 0.875), (1.96, 0.835), (2.05, 0.81)],
                   (-1.0, -0.63), (1.2, 0.86), 0.885, (0.96, 0.76), (0.02, 0.5), quad(0.42, 0.7, 0.575, 0.735), tail_lamp(0.42, 0.78, 0.58, 0.74), amber=quad(0.71, 0.9, 0.58, 0.73),
-                  grilles=(((-0.4, 0.4, 0.58, 0.73), "up"),), boxy=True, bow=(0.05, 0.04), bows=(0.1, 0.08), lean=(0.95, 0.94, 0.88, 0.81, 0.73), handle="chrome", extra=lada_extras, bulbs=((0.56, 0.655, 0.066),), intake=False, style="steel", pipes=((-0.5, 0.23),), plates=(0.33, 0.66), badges=((0.655, False),)),
+                  grilles=(((-0.4, 0.4, 0.58, 0.73), "up"),), boxy=True, bumper=False, bow=(0.05, 0.04), bows=(0.1, 0.08), lean=(0.95, 0.94, 0.88, 0.81, 0.73), handle="chrome", extra=lada_extras, bulbs=((0.56, 0.655, 0.066),), intake=False, style="steel", pipes=((-0.5, 0.23),), plates=(0.33, 0.66), badges=((0.655, False),)),
     "hatch": plan(3.975, 1.735, 1.488, 2.51, 0.77, 0.304, [(-1.97, 0.66), (-1.85, 0.75), (-1.6, 0.84), (-1.3, 0.91), (-1.02, 0.955), (1.6, 0.99), (1.96, 0.96)],
                   (-1.02, -0.28), (1.86, 1.5), 0.945, (1.28, 1.25), (0.35, 0.98), [(0.42, 0.62), (0.66, 0.61), (0.87, 0.73), (0.87, 0.79), (0.6, 0.735), (0.42, 0.69)], tail_lamp(0.62, 0.93, 0.7, 0.93, "tall"),
                   grilles=(((-0.32, 0.32, 0.6, 0.665), "across"),), bow=(0.32, 0.14), pipes=((-0.5, 0.24),), plates=(0.39, 0.63), sill=0.07),
@@ -856,7 +967,7 @@ cars = {
                 low=0.21, tall=1, lean=(0.96, 0.955, 0.935, 0.9, 0.81), bows=(0.2, 0.05), bow=(0.26, 0.06), blind=(1,), grilles=(((-0.46, 0.46, 0.78, 0.88), "across"),), extra=van_doors, style="steel", plates=(0.47, 0.62), sill=0.09),
     "pickup": plan(5.32, 1.96, 1.815, 3.125, 0.88, 0.385, [(-2.63, 0.98), (-2.5, 1.08), (-2.2, 1.18), (-1.8, 1.24), (-1.4, 1.27), (0.9, 1.25), (2.63, 1.25)],
                    (-1.38, -0.74), (0.98, 0.9), 1.23, (0.72, 0.68), (-0.06,), [(0.55, 0.92), (0.85, 0.91), (0.97, 0.95), (0.97, 1.05), (0.56, 1.03)], tail_lamp(0.8, 0.99, 0.82, 1.12, "tall"),
-                   low=0.4, boxy=True, doors=(-0.06, 0.8), bow=(0.17, 0.05), bows=(0.2, 0.03), lean=(0.92, 0.91, 0.86, 0.79, 0.69), bed=(1.1, 2.52, 0.76, 0.78), grilles=(((-0.52, 0.52, 0.93, 1.04), "across"),), lip="trim", extra=bed_extras, style="multi", plates=(0.62, 0.72), badges=((0.99, False),)),
+                   low=0.4, boxy=True, doors=(-0.06, 0.8), bow=(0.17, 0.05), bows=(0.2, 0.03), lean=(0.92, 0.91, 0.86, 0.79, 0.69), bed=(1.1, 2.52, 0.76, 0.78), bumper=False, grilles=(((-0.52, 0.52, 0.93, 1.04), "across"),), lip="trim", extra=bed_extras, style="multi", plates=(0.62, 0.72), badges=((0.99, False),)),
     "surf": plan(4.68, 1.795, 1.48, 2.715, 0.88, 0.32, [(-2.32, 0.66), (-2.12, 0.77), (-1.8, 0.86), (-1.4, 0.915), (-1.12, 0.94), (2.0, 0.985), (2.32, 0.96)],
                  (-1.1, -0.42), (2.18, 1.7), 0.935, (1.75, 1.5), (0.17, 1.08), [(0.42, 0.61), (0.68, 0.595), (0.9, 0.7), (0.9, 0.76), (0.6, 0.715), (0.42, 0.68)], tail_lamp(0.55, 0.96, 0.76, 0.92, "wide"),
                  grilles=(((-0.33, 0.33, 0.57, 0.68), "across"),), extra=surf_board, plates=(0.4, 0.7), bows=(0.25, 0.12), sill=0.06),
@@ -864,6 +975,8 @@ cars = {
                     [(0.62 + 0.1 * math.cos(a / 12 * 2 * math.pi), 0.6 + 0.092 * math.sin(a / 12 * 2 * math.pi)) for a in range(12)], tail_lamp(0.42, 0.98, 0.66, 0.755, "wide"),
                     profile=deck_911, hips=0.05, low=0.16, wrap=1.55, tail_wrap=0.4, bulbs=((0.62, 0.6, 0.058),), bow=(0.36, 0.26), extra=ponyche_extras, pipes=((-0.5, 0.24), (-0.59, 0.24), (0.5, 0.24), (0.59, 0.24)), plates=(0.36, 0.5), badges=((0.53, False),), sill=0.05),
 }
+for name in ("e60", "omega", "passat", "superb", "sedan"):
+    cars[name]["moulding"] = "chrome"
 
 
 def lathe(profile, steps=48):
@@ -893,7 +1006,7 @@ def bar(points, widths, depth, soft=0.005):
     faces += [[3, 2, 1, 0], [last, last + 1, last + 2, last + 3]]
     obj = mesh_object("spoke", verts, faces)
     mod = obj.modifiers.new("round", "BEVEL")
-    mod.width, mod.segments, mod.limit_method = soft, 1, "ANGLE"
+    mod.width, mod.segments, mod.limit_method = soft, 2, "ANGLE"
     obj.data.use_auto_smooth, obj.data.auto_smooth_angle = True, math.radians(50)
     return apply(obj)
 
@@ -1026,7 +1139,7 @@ def render(car, folder):
     extra.append(camera)
     scene.camera = camera
     camera.data.lens = 50
-    for name, spot in (("front", (3.6, 1.5, -5.4)), ("back", (3.6, 1.6, 5.4)), ("side", (7.4, 1.0, 0))):
+    for name, spot in (("front", (3.6, 1.5, -5.4)), ("back", (3.6, 1.6, 5.4)), ("side", (7.4, 1.0, 0)), ("nose", (0, 0.6, -5.2))):
         camera.location = v(*spot)
         camera.rotation_euler = (v(0, 0.58, 0) - camera.location).to_track_quat("-Z", "Y").to_euler()
         scene.render.filepath = str(Path(folder) / f"{car.kind}-{name}.png")
@@ -1038,12 +1151,10 @@ def render(car, folder):
 def measures(car):
     """What the game needs to know about a body besides its shape."""
     k = car.spec
-    skin = next(o for o in car.parts if o["part"] == "paint" and len(o.data.polygons) == max(len(p.data.polygons) for p in car.parts if p["part"] == "paint"))
-    low = lambda y, back: max((abs(p.co.y) for p in skin.data.vertices if abs(p.co.x) < 0.25 and abs(p.co.z - y) < 0.12 and (p.co.y < 0) == back), default=k["L"] / 2)
     n = lambda x: round(x, 3)
     front, rear = k["F"][0] + 0.38, k["R"][0]
     return {"L": n(k["L"] / 2), "W": n(k["W"] / 2), "roof": k["H"], "wheel": k["wheel"], "base": n(k["axles"][1] - k["axles"][0]), "axles": [n(z) for z in k["axles"]], "belt": k["belt"], "arch": n(k["arch"]),
-            "low": k["low"], "rim": k["style"], "plates": [[k["plates"][0], n(-low(k["plates"][0], False) - 0.02)], [k["plates"][1], n(low(k["plates"][1], True) + 0.012)]],
+            "low": k["low"], "rim": k["style"], "plates": [[y, n(z)] for y, z in k["plate_spots"]],
             "glass": [n(z) for z in (*k["F"], *k["R"])], "doors": len(k["handles"]), "pipe": [k["pipes"][0][0], k["pipes"][0][1], n(k["L"] / 2 + 0.04)] if k["pipes"] else None, "dash": n(front)}
 
 

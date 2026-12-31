@@ -35,6 +35,12 @@ function carInterior(shell, c) {
   model(shell, rounded(c.w * 1.96, 0.13, 0.3, 0.05), plastic, 0, c.belt + 0.035, c.dash + 0.06);
   model(shell, rounded(0.32, 0.09, 0.16, 0.035), plastic, -c.w * 0.5, c.belt + 0.1, c.dash + 0.1);
   model(shell, rounded(0.2, 0.07, 0.03, 0.015), carParts.dark, 0, c.belt + 0.09, c.dash + 0.2);
+  // Hood over the dials, door tops and seat belts.
+  model(shell, rounded(0.36, 0.035, 0.2, 0.015), plastic, -c.w * 0.5, c.belt + 0.155, c.dash + 0.12).rotation.x = 0.1;
+  for (const f of [-1, 1]) {
+    model(shell, rounded(0.05, 0.05, c.front - c.dash + 0.2, 0.018), cloth, f * c.w * 1.02, c.belt + 0.03, (c.dash + c.front) / 2 + 0.05);
+    if (c.roof - c.belt > 0.35) bone(shell, carParts.dark, [f * c.w * 0.86, c.roof - 0.16, c.front + 0.2], [f * c.w * 0.62, c.belt + 0.04, c.front + 0.02], 0.014);
+  }
   c.wheelZ = Math.min(c.dash + 0.36, c.front - 0.32);
   bone(shell, plastic, [-c.w * 0.5, at + 0.045, c.wheelZ], [-c.w * 0.5, c.belt + 0.055, c.dash + 0.12], 0.03);
   for (const z of c.rear ? [c.front, c.rear] : [c.front])
