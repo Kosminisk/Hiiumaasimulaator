@@ -15,6 +15,7 @@ const carSpecs = {
   e46: { power: 150, mass: 1450, front: 0.5, drive: "r", gears: 5, first: 60, top: 235, stop: 38, hold: 11.8, redline: 6700, soft: 0.95 },
   e60: { power: 172, mass: 1620, front: 0.51, drive: "r", gears: 6, first: 56, top: 245, stop: 37, hold: 11.8, redline: 6800, soft: 1 },
   e92: { power: 207, mass: 1560, front: 0.51, drive: "r", gears: 6, first: 60, top: 250, stop: 36, hold: 12.4, redline: 7000, soft: 0.8 },
+  ponyche: { power: 239, mass: 1500, front: 0.47, drive: "r", gears: 6, first: 66, top: 280, stop: 35, hold: 12.6, redline: 7300, soft: 0.75 },
 };
 // Multipliers for parts from the workshop. 1 is the factory car.
 const tuning = { power: 1, mass: 1, grip: 1, brake: 1 };

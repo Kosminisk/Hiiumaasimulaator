@@ -59,7 +59,7 @@ const roadside = (() => {
         }
       }
     }
-    wreck=e36(0xd26b21,"911 ABI");
+    wreck=blenderCar(0xd26b21,"911 ABI","e36");
     hazards=new T.MeshBasicMaterial({color:0xffae21});
     for(const side of [-1,1])model(wreck,cube,hazards,side*.72,.76,2.24,.22,.11,.08);
     smoke=Array.from({length:9},()=>model(wreck,round,new T.MeshBasicMaterial({

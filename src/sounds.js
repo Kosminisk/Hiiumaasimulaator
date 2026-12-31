@@ -1,6 +1,7 @@
 // Procedural driving effects. One audio graph per context, all on the effects mixer.
 const vehicleSounds = (() => {
-  let graph, carBefore, gearBefore, brakeBefore, observed = false, signalBefore;
+  let graph, carBefore, gearBefore, brakeBefore, observed = false;
+  const signalBefore = [undefined, undefined];
   const surface = {}, clamp = (n) => Math.max(0, Math.min(1, n));
   const paused = () => document.hidden || mapOpen || book.open || optionsPanel.open || workPanel || aid.open;
   function prepare() {
@@ -36,10 +37,10 @@ const vehicleSounds = (() => {
       const skid = band("bandpass", 1650, 1.4), squeal = tone("triangle", 610);
       const mechanical = band("bandpass", 520, 0.8), bump = tone("sine", 100);
       const impact = band("lowpass", 280, 0.8), thud = tone("sine", 82);
-      const click = band("bandpass", 2200, 2.2);
+      const click = band("bandpass", 2200, 2.2), playerClick = band("bandpass", 2200, 2.2);
       noise.start();
-      const lanes = [wind, gravel, skid, squeal, mechanical, bump, impact, thud, click];
-      return graph = { ctx, wind, gravel, skid, squeal, mechanical, bump, impact, thud, click, lanes, silenced: false };
+      const lanes = [wind, gravel, skid, squeal, mechanical, bump, impact, thud, click, playerClick];
+      return graph = { ctx, wind, gravel, skid, squeal, mechanical, bump, impact, thud, click, playerClick, lanes, silenced: false };
     } catch { return null; } // Audio is optional.
   }
   function follow(param, value, t, lag = 0.05) {
@@ -72,24 +73,25 @@ const vehicleSounds = (() => {
     burst(noise.gain, amount * strength, t, length);
     burst(tone.gain, low * strength, t, length * 0.8);
   }
-  function indicator(on, distance) {
+  function indicator(on, distance, player = false) {
+    const channel = +player;
     if (paused() || distance >= 22) {
-      signalBefore = undefined;
+      signalBefore[channel] = undefined;
       return;
     }
-    const edge = signalBefore !== undefined && signalBefore !== on;
-    signalBefore = on;
-    if (!edge) return;
+    const previous = signalBefore[channel];
+    signalBefore[channel] = on;
+    if (!(previous === undefined ? player && on : previous !== on)) return;
     const g = prepare();
     if (!g) return;
     g.silenced = false;
-    const t = g.ctx.currentTime;
-    g.click.frequency.setValueAtTime(on ? 2450 : 1750, t);
-    burst(g.click.gain, 0.075 * (1 - distance / 25), t, 0.045);
+    const t = g.ctx.currentTime, click = player ? g.playerClick : g.click;
+    click.frequency.setValueAtTime(on ? 2450 : 1750, t);
+    burst(click.gain, (player ? 0.075 : 0.045) * (1 - distance / 25), t, 0.045);
   }
   function quiet() {
     observed = false;
-    signalBefore = undefined;
+    signalBefore.fill(undefined);
     if (!graph || graph.silenced) return;
     for (const lane of graph.lanes) follow(lane.gain, 0, graph.ctx.currentTime, 0.006);
     graph.silenced = true;
