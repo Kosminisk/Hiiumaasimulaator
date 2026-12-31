@@ -332,7 +332,7 @@ storyDrives.push(
   add("Õhtune viimne purk", 0, 160,
     "Joonas • Laat pannakse kinni. Too mesi kokku ja vii laenatud asjad tagasi, et järgmine kord julgetaks jälle anda.", [
       task(squareStop, "Paki laadal üle jäänud tarvikud vastavalt veonimekirjale", "box"),
-      lost(palade, "Jaga laadalt tagasi tulnud purgid", "box"),
+      task(palade, "Jaga laadalt tagasi tulnud purgid", "box"),
       visit(0, "Anna Joonasele tühja laua võti"),
     ], "Kolm purki jäi alles. Üks sulle ja kaks järgmise aasta loosiks.");
 
@@ -443,7 +443,7 @@ storyDrives.push(
     ], "Lahte saab vaadata ka teerajalt. Sellest pildist ongi kasu.");
   add("Palade kevadlaat", 1, 140,
     "Mari • Kevadlaadal proovime purgiringi uuesti. Paneme lõpetuseks kirja, kui mitu purki jäi prügisse viimata.", [
-      lost(palade, "Sorteeri Palade purgid seisukorra järgi", "box"),
+      task(palade, "Sorteeri Palade purgid seisukorra järgi", "box"),
       visit(squareStop, "Vii müügipurgid Keskväljaku letile"),
       visit(1, "Too kooli näituse jaoks laadapäeva märge"),
     ], "Õpilased loevad seekord ära purgid, mitte ostetud plastkotid.");

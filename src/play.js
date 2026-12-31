@@ -685,7 +685,7 @@ function startStory() {
 }
 function atWork() {
   const step = drive?.steps[drive.step];
-  return !!step?.work && (!step.shop || inShop()) && dist(...workSpot(step)) < 6;
+  return !!step?.work && (!step.shop || inShop()) && dist(...workSpot(step)) < (drive.spot ? 2.5 : 6); // closer, or a hidden object could be taken through a wall
 }
 function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;

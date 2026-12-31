@@ -602,6 +602,8 @@ with sync_playwright() as pw:
                             go(...drive.spot)
                             if(!route.length)throw Error('No way to the hidden object: '+step.text)
                             route=[]
+                            ;[s.x,s.y]=[drive.spot[0]+3,drive.spot[1]]
+                            if(atWork())throw Error('Taken from afar: '+step.text)
                             ;[s.x,s.y]=drive.spot
                         }
                         if(step.car&&!s.car){
@@ -674,6 +676,12 @@ with sync_playwright() as pw:
                                 while(ringReady())clock+=.05
                                 startWork()
                                 if(drive?.steps[drive.step]!==step||drive.ring.hits)throw Error('Ring: '+step.text)
+                                while(!ringReady())clock+=.05
+                                startWork()
+                                const first=drive.ring.hits
+                                while(ringReady())clock+=.05
+                                startWork()
+                                if(first!==1||drive.ring.hits)throw Error('A miss is free: '+step.text)
                             }
                             for(let t=0;t<step.work*10+150&&drive?.steps[drive.step]===step;t++){
                                 clock+=.05

@@ -71,7 +71,7 @@ function handWork(dt) {
   if (boarding.out && (drive.walk += dt) < 2) return;
   if (s.foot && prop) {
     const dx = prop.x - s.x, dz = prop.z - s.y, gap = Math.hypot(dx, dz), pace = Math.min(2.6 * dt, gap - 0.9);
-    const x = s.x + dx / gap * pace, z = s.y + dz / gap * pace;
+    const [x, z] = passTrunks(s.x + dx / gap * pace, s.y + dz / gap * pace, 0.25, 0);
     yaw += angleGap(Math.atan2(dx, -dz), yaw) * Math.min(1, dt * 9);
     // shortcut: a straight line, so behind a car or a wall the work is done from there; use the path finder if it shows.
     if (pace > 0.01 && drive.work === handStart && drive.walk < 4 && dryGround(x, z) && !blocked(x, z)) {
@@ -92,7 +92,9 @@ function tapRing() {
   const ring = drive.ring, step = drive.steps[drive.step];
   if (!ring || drive.work <= handStart) return;
   const hit = ringReady();
-  if (hit) { ring.hits++; bell(); }
+  // A miss costs a hit, or hammering the key would win.
+  ring.hits = Math.max(0, ring.hits + (hit ? 1 : -1));
+  if (hit) bell();
   ring.zone = (ring.zone + 2.4) % (pi * 2);
   if (hit) drive.work = ring.hits === ringHits ? step.work : Math.max(drive.work, step.work * ring.hits / ringHits);
 }

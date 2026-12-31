@@ -12557,7 +12557,7 @@ storyDrives.push(
   add("Õhtune viimne purk", 0, 160,
     "Joonas • Laat pannakse kinni. Too mesi kokku ja vii laenatud asjad tagasi, et järgmine kord julgetaks jälle anda.", [
       task(squareStop, "Paki laadal üle jäänud tarvikud vastavalt veonimekirjale", "box"),
-      lost(palade, "Jaga laadalt tagasi tulnud purgid", "box"),
+      task(palade, "Jaga laadalt tagasi tulnud purgid", "box"),
       visit(0, "Anna Joonasele tühja laua võti"),
     ], "Kolm purki jäi alles. Üks sulle ja kaks järgmise aasta loosiks.");
 
@@ -12668,7 +12668,7 @@ storyDrives.push(
     ], "Lahte saab vaadata ka teerajalt. Sellest pildist ongi kasu.");
   add("Palade kevadlaat", 1, 140,
     "Mari • Kevadlaadal proovime purgiringi uuesti. Paneme lõpetuseks kirja, kui mitu purki jäi prügisse viimata.", [
-      lost(palade, "Sorteeri Palade purgid seisukorra järgi", "box"),
+      task(palade, "Sorteeri Palade purgid seisukorra järgi", "box"),
       visit(squareStop, "Vii müügipurgid Keskväljaku letile"),
       visit(1, "Too kooli näituse jaoks laadapäeva märge"),
     ], "Õpilased loevad seekord ära purgid, mitte ostetud plastkotid.");
@@ -14740,7 +14740,7 @@ function startStory() {
 }
 function atWork() {
   const step = drive?.steps[drive.step];
-  return !!step?.work && (!step.shop || inShop()) && dist(...workSpot(step)) < 6;
+  return !!step?.work && (!step.shop || inShop()) && dist(...workSpot(step)) < (drive.spot ? 2.5 : 6); // closer, or a hidden object could be taken through a wall
 }
 function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
@@ -25282,7 +25282,7 @@ function handWork(dt) {
   if (boarding.out && (drive.walk += dt) < 2) return;
   if (s.foot && prop) {
     const dx = prop.x - s.x, dz = prop.z - s.y, gap = Math.hypot(dx, dz), pace = Math.min(2.6 * dt, gap - 0.9);
-    const x = s.x + dx / gap * pace, z = s.y + dz / gap * pace;
+    const [x, z] = passTrunks(s.x + dx / gap * pace, s.y + dz / gap * pace, 0.25, 0);
     yaw += angleGap(Math.atan2(dx, -dz), yaw) * Math.min(1, dt * 9);
     // shortcut: a straight line, so behind a car or a wall the work is done from there; use the path finder if it shows.
     if (pace > 0.01 && drive.work === handStart && drive.walk < 4 && dryGround(x, z) && !blocked(x, z)) {
@@ -25303,7 +25303,9 @@ function tapRing() {
   const ring = drive.ring, step = drive.steps[drive.step];
   if (!ring || drive.work <= handStart) return;
   const hit = ringReady();
-  if (hit) { ring.hits++; bell(); }
+  // A miss costs a hit, or hammering the key would win.
+  ring.hits = Math.max(0, ring.hits + (hit ? 1 : -1));
+  if (hit) bell();
   ring.zone = (ring.zone + 2.4) % (pi * 2);
   if (hit) drive.work = ring.hits === ringHits ? step.work : Math.max(drive.work, step.work * ring.hits / ringHits);
 }
