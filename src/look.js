@@ -496,11 +496,13 @@ function makeTerrain() {
       for (let k = 0; k < 3; k++) tint[n * 4 + k] = Math.sqrt(col[k]) * 255;
       tint[n * 4 + 3] = grass * 255;
     }
-  // No grass inside or right beside a building.
-  for (const [a, b, w, d] of obstacles)
+  // No grass inside or right beside a building, and short grass along the walls and fences of yards.
+  for (const box of obstacles) {
+    const [a, b, w, d] = box, most = yardWalls.has(box) ? 76 : 0;
     for (let j = Math.max(0, Math.floor((b - d - 2 - MAP.z) / CELL) + 1); j < GH && MAP.z + j * CELL < b + d + 2; j++)
       for (let i = Math.max(0, Math.floor((a - w - 2 - MAP.x) / CELL) + 1); i < GW && MAP.x + i * CELL < a + w + 2; i++)
-        tint[(j * GW + i) * 4 + 3] = 0;
+        tint[(j * GW + i) * 4 + 3] = Math.min(tint[(j * GW + i) * 4 + 3], most);
+  }
   tintByways(tint);
   tintMap = new T.DataTexture(tint, GW, GH);
   tintMap.magFilter = tintMap.minFilter = T.LinearFilter;
