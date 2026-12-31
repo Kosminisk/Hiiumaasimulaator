@@ -203,6 +203,7 @@ python3 tests/test_game.py
 python3 tests/test_tour.py
 python3 tests/test_driving.py
 python3 tests/test_economy.py
+python3 tests/test_jobs.py
 python3 tests/test_island.py
 python3 tests/test_jobs.py
 ```
