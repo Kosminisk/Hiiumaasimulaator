@@ -2305,7 +2305,7 @@ const economy = {
   share: 20000, // Raivo's last offer for the boat house.
   story: (base) => Math.max(80, base * 5), // Stories keep their old proportions: 80 to 1500 €.
   courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
-  jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
+  jobs: { post: 145, dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
   mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
   trial: [60, 120, 220], jump: 60, // Bronze, silver and gold are each paid once.
   sight: 25, drift: { points: 600, most: 40 },
@@ -12164,6 +12164,19 @@ const sideDrives = {
       ],
     }),
   },
+  post: {
+    title: "Postiring",
+    note: "Vii kooli kirjad sadamasse ja too saare post tagasi",
+    build: () => ({
+      pay: economy.jobs.post,
+      steps: [
+        { text: "Võta Kärdla kooli eest kirjakott", to: 1, car: true, stop: true, say: "Mari • Lapsed kirjutasid mandri sõpruskoolile. Vii kirjad Heltermaale!" },
+        { text: "Vaheta kirjakotid Heltermaa sadamas", to: 7, car: true, stop: true, say: "Rein • Siin on tänane post. Käina talli pakk on kõige peal." },
+        { text: "Anna pakk Käina tallis Aadule", to: 3, car: true, stop: true, say: "Aadu • Uued ratsasaapad! Ülejäänud kirju ootab Joonas Selveri ees." },
+        { text: "Anna post Selveri ees Joonasele", to: 0, car: true, stop: true },
+      ],
+    }),
+  },
   bottles: {
     title: "Taararing",
     note: "Korja kaheksa pudelit",
@@ -14926,6 +14939,7 @@ function phoneKey(k) {
     }
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
+  else if (k === "t") sideJob("post");
   else if (k === "4") sideJob("bottles");
   else if (k === "5") sideJob("dog");
   else if (k === "6") sideJob("network");
@@ -16229,7 +16243,7 @@ function phoneApps() {
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
     ["8", "Joonas · Aku", "bolt", "#3c9869"], ["9", "Rajad", "flag", "#c9573a"],
-    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb,
+    ["t", "Postiring", "✉", "#227776"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb,
   ];
 }
 function phoneFrame() {

@@ -187,9 +187,21 @@ check = """() => {
     phoneKey('2'); if (phone || drive || !waypoint) stop('Phone waypoint')
     sit(trialRoutes[1].way[0]); phone = true; phoneKey('9'); phoneKey('2'); if (drive?.route !== trialRoutes[1]) stop('Phone start')
     failDrive(''); waypoint = null
-    phone = true; updateMissions(dt); if (phoneApps().length !== 13) stop('Apps')
-    for (let i = 0; i < 13; i++) { const [, v, size] = appSpot(i); if (v + size + 20 > phoneFrame().y + phoneFrame().h - 12) stop('Icons leave the phone') }
+    phone = true; updateMissions(dt); if (phoneApps().length !== 14) stop('Apps')
+    for (let i = 0; i < 14; i++) { const [, v, size] = appSpot(i); if (v + size + 20 > phoneFrame().y + phoneFrame().h - 12) stop('Icons leave the phone') }
     phone = false
+
+    // Mail changes hands only after stopping at each of the four addresses.
+    sit(places[1]); phone = true; phoneKey('t')
+    const mailMoney = s.money, mailJobs = s.jobs
+    if (drive?.title !== sideDrives.post.title || drive.steps.map(step => step.to).join() !== '1,7,3,0') stop('Mail route')
+    velocity = 5; updateMissions(.02)
+    if (drive.step !== 0) stop('Mail pickup while moving')
+    for (let i = 0; i < 4; i++) {
+        if (drive?.step !== i || s.money !== mailMoney) stop('Early mail pay', i)
+        arrive()
+    }
+    if (drive || s.money !== mailMoney + economy.jobs.post || s.jobs !== mailJobs + 1) stop('Mail pay')
 
     // Stunt jumps.
     if (ramps.length < 5) stop('Ramps', ramps.length)

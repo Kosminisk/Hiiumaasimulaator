@@ -848,6 +848,7 @@ function phoneKey(k) {
     }
   } else if (k === "2") sideJob("courier");
   else if (k === "3") sideJob("taxi");
+  else if (k === "t") sideJob("post");
   else if (k === "4") sideJob("bottles");
   else if (k === "5") sideJob("dog");
   else if (k === "6") sideJob("network");
