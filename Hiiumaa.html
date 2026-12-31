@@ -1848,7 +1848,10 @@ function makeKardla() {
           } else [x, y] = [s.x, s.y];
           crashCar(into);
           if (into > Math.abs(velocity) * 0.7) {
-            if (gas && gas * velocity > 0) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
+            if (gas && gas * velocity > 0) {
+              ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
+              if (turn) yaw += turn * gas * dt;
+            }
             velocity = 0;
           } else velocity *= Math.exp(-dt * 2.5);
           ride.side *= Math.exp(-dt * 2.5);

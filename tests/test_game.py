@@ -437,8 +437,9 @@ with sync_playwright() as pw:
                 for(let n=0;n<100;n++){
                     update(.02)
                     if(blocked(s.x,s.y))throw Error('Drove through parked car')
+                    if(dist(767.5,250.1)>2.5)break // the wall of a house is next
                 }
-                if(ride.stuck||dist(767.5,250.1)<1.5)throw Error('Stuck against parked car')
+                if(ride.stuck||dist(767.5,250.1)<2.5)throw Error('Stuck against parked car')
                 resetCarMotion();velocity=0
                 // At the two forest houses, even a head-on stop must allow steering away.
                 for(const [x,z] of obstacles.filter(o=>o[2]===3.8&&o[3]===3.2&&Math.hypot(o[0]-places[9][0],o[1]-places[9][1])<60).map(o=>[o[0],o[1]-5.5]).filter(p=>inside(...p)&&!blocked(...p)).slice(0,2)){
