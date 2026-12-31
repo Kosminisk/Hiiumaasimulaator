@@ -117,6 +117,7 @@ function makeCars() {
 }
 function resetCars() {
   resetBMW();
+  clearRobbed();
   // Reuse every model by plate, including cars swapped into traffic.
   const cars = [myCar, ...parked, ...traffic.map((t) => t.car)];
   const byPlate = new Map(cars.map((car) => [car.userData.look[1], car]));

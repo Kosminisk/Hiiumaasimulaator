@@ -87,17 +87,23 @@ check = """() => {
         let seed = 7919
         Math.random = () => (seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff) / 0x7fffffff
         let crashes = 0, frames = 0
+        const last = new Map()
         for (const spot of [[754, 275], worldAt(720, 342), worldAt(620, 565)]) {
             ;[s.x, s.y] = spot
+            last.clear() // The player was moved, so cars left behind are placed anew.
             while (offRoad(s.x, s.y) < 9) { s.x += 3; s.y += 3 }
             for (let n = 0; n < 3000; n++) {
                 clock += 1 / 50
                 driveTraffic(1 / 50)
                 for (const t of traffic) {
-                    if (!t.car.visible) { still.delete(t); continue }
-                    const p = t.car.position
+                    if (!t.car.visible) { still.delete(t); last.delete(t); continue }
+                    const p = t.car.position, was = last.get(t)
+                    // Lanes, bends, junctions and dead ends are driven, never jumped.
+                    if (was && Math.hypot(p.x - was[0], p.z - was[1]) > Math.max(t.speed, was[3]) / 50 + .15) stop('Driver jumped', p.x, p.z, was, t.road)
+                    if (was && Math.abs(angleGap(t.car.rotation.y, was[2])) > 3 / 50) stop('Driver spun', p.x, p.z, t.road)
+                    last.set(t, [p.x, p.z, t.car.rotation.y, t.speed])
                     frames++
-                    if (offRoad(p.x, p.z) > (Math.hypot(t.off, t.offZ) > .5 ? 9 : 3)) stop('Driver off the road', p.x, p.z, t.road)
+                    if (offRoad(p.x, p.z) > (t.arc ? 4 : 3)) stop('Driver off the road', p.x, p.z, t.road)
                     still.set(t, t.speed < .3 ? (still.get(t) || 0) + 1 / 50 : 0)
                     if (still.get(t) > 20) stop('Driver stuck', p.x, p.z)
                 }
@@ -106,9 +112,34 @@ check = """() => {
         }
         Math.random = chance
         if (frames < 9000 || crashes > 40) stop('Traffic', frames, crashes)
+        // A dead end takes a three-point turn on the road, in steps the eye can follow.
+        {
+            const one = traffic.splice(1), t = traffic[0], end = driveLines[8].length, at = driveLines[8].x.length - 1
+            ;[s.x, s.y] = [driveLines[8].x[at], driveLines[8].z[at]]
+            Object.assign(t, { road: 8, at: end - 45, way: 1, speed: 8, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
+            let n = 0, reversed = false, turned = 0, x, z, h
+            for (; n < 1500 && !(t.way < 0 && !t.arc); n++) {
+                clock += 1 / 50; driveTraffic(1 / 50)
+                const p = t.car.position, turn = -t.car.rotation.y
+                if (n && Math.hypot(p.x - x, p.z - z) > .35) stop('Jump in a dead end', p.x, p.z)
+                if (n) { turned += angleGap(turn, h); if ((p.x - x) * sin(turn) - (p.z - z) * cos(turn) < -.01) reversed = true }
+                ;[x, z, h] = [p.x, p.z, turn]
+            }
+            const bend = poseOn(driveLines[8], t.at, {}).h - poseOn(driveLines[8], end - 45, {}).h
+            if (n >= 1500 || !reversed || Math.abs(turned - bend + pi) > .3 || Math.abs(t.at - end) > 80) stop('No turn at a dead end', n, reversed, turned, t.at)
+            // A GPS ride that is stuck in front of the turning car must not make both wait forever.
+            const {x: gx, y: gy, car: driving} = s, arc = driveLines[8].around[1], spot = poseOn(arc, arc.length * .1, {})
+            Object.assign(t, { road: 8, at: end - 45, way: 1, speed: 8, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
+            ;[s.x, s.y, s.car, yaw] = [spot.x, spot.z, true, spot.h + pi]
+            route = [[driveLines[8].x[0], driveLines[8].z[0]]]
+            for (n = 0; n < 2400 && !(t.way < 0 && !t.arc); n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+            if (n >= 2400) stop('Waits for a GPS ride forever', t.at, t.holds, t.waits)
+            ;[s.x, s.y, s.car, route] = [gx, gy, driving, []]
+            traffic.push(...one)
+        }
         // A car left standing on the lane is overtaken, and a hit driver stops for a while.
         const t = traffic[0], others = traffic.splice(1), path = smoothRoads[0]
-        Object.assign(t, { road: 0, at: t.total / 2 - 40, way: 1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0, off: 0, offZ: 0 })
+        Object.assign(t, { road: 0, at: t.total / 2 - 40, way: 1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
         const [x, z, dx, dz] = along(path, t.total / 2)
         s.carAt = [x - dz * lane, z + dx * lane, 0]
         ;[s.x, s.y] = [x + dz * 30, z - dx * 30]
@@ -121,7 +152,7 @@ check = """() => {
         for (let n = 0; n < 700; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
         if (t.speed < 5) stop('Driver never leaves', t.speed)
         // Autopilot drives in the middle of the road: oncoming drivers pull over, nobody touches.
-        Object.assign(t, { road: 0, at: t.total / 2 + 60, way: -1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0, off: 0, offZ: 0 })
+        Object.assign(t, { road: 0, at: t.total / 2 + 60, way: -1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
         const line = route
         s.car = true; s.foot = false; route = [[0, 0]]
         for (let at = t.total / 2 - 60; at < t.total / 2 + 80; at += 24 / 50) {
