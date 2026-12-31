@@ -90,6 +90,7 @@ check = """() => {
         const last = new Map()
         for (const spot of [[754, 275], worldAt(720, 342), worldAt(620, 565)]) {
             ;[s.x, s.y] = spot
+            last.clear() // The player was moved, so cars left behind are placed anew.
             while (offRoad(s.x, s.y) < 9) { s.x += 3; s.y += 3 }
             for (let n = 0; n < 3000; n++) {
                 clock += 1 / 50
