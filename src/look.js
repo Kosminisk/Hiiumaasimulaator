@@ -1100,7 +1100,7 @@ function makeRoads() {
   lines.receiveShadow = true;
   scene.add(lines);
   // Dry stone walls and reflector posts beside the road.
-  const stone = fieldStone(2);
+  const stone = fieldStone(1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
     for (let i = 1; i < road.length; i++) {

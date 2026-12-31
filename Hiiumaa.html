@@ -5332,7 +5332,7 @@ function makeRoads() {
   lines.receiveShadow = true;
   scene.add(lines);
   // Dry stone walls and reflector posts beside the road.
-  const stone = fieldStone(2);
+  const stone = fieldStone(1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
     for (let i = 1; i < road.length; i++) {
@@ -8793,7 +8793,7 @@ function homeLot(kind, cx, cz) {
   }
 }
 function stoneWall(one, u, v, p, q) {
-  homeShapes.stone ??= fieldStone(1);
+  homeShapes.stone ??= fieldStone(0);
   const L = Math.hypot(p - u, q - v), n = Math.round(L / 0.5);
   for (let i = 0; i <= n; i++)
     for (let k = 0; k < 3; k++) {
