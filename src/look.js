@@ -396,12 +396,13 @@ function makeHeights() {
 
 // ---- Sky ----
 function makeSky() {
-  const cube = new T.WebGLCubeRenderTarget(lite ? 128 : 512, {
+  const cubeOf = (size) => new T.WebGLCubeRenderTarget(size, {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
-  const panorama = skyPanorama();
+  const cube = cubeOf(lite ? 128 : 512), view = cubeOf(lite ? 512 : 1024);
+  const panorama = skyPanorama(), clouds = { value: panorama };
   const world = new T.Scene(),
     gain = { value: 0.62 };
   world.add(
@@ -410,7 +411,7 @@ function makeSky() {
       new T.ShaderMaterial({
         side: T.BackSide,
         depthWrite: false,
-        uniforms: { sun: { value: SUN }, gain, clouds: { value: panorama } },
+        uniforms: { sun: { value: SUN }, gain, clouds },
         vertexShader:
           "varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
         fragmentShader: `varying vec3 dir;uniform vec3 sun;uniform float gain;
@@ -439,10 +440,21 @@ function makeSky() {
   const pmrem = new T.PMREMGenerator(renderer);
   scene.environment = pmrem.fromCubemap(cube.texture).texture;
   pmrem.dispose();
+  cube.dispose();
   gain.value = 1;
+  eye.renderTarget = view;
   eye.update(renderer, world);
-  panorama.dispose();
-  scene.background = cube.texture;
+  scene.background = view.texture;
+  // The small picture lights the first frames, the sharp one replaces it once unpacked.
+  new T.TextureLoader().load(skyPhoto, (sharp) => {
+    sharp.flipY = sharp.generateMipmaps = false;
+    sharp.wrapS = T.RepeatWrapping;
+    sharp.minFilter = T.LinearFilter;
+    clouds.value = sharp;
+    eye.update(renderer, world);
+    sharp.dispose();
+    panorama.dispose();
+  });
   scene.fog = new T.FogExp2(0xffffff, 0.0042);
   scene.fog.color.setRGB(0.5, 0.5, 0.49);
   const sun = new T.DirectionalLight(0xffd9a0, 4.6);
