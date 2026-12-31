@@ -38,6 +38,7 @@ Ava **Seaded → Klahvid**, et muuta jalgsi liikumise või auto juhtimise klahve
 Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windowsi kasutajakontole ilma administraatoriõigusteta. Otsetee ilmub menüüsse Start ja soovi korral ka töölauale. Eemaldamiseks vali Windowsi sätetes **Rakendused → Hiiumaa simulaator → Desinstalli**. Salvestused jäävad alles, kui sa nende kustutamist eraldi ei kinnita. Ka eraldi käivitatav `Hiiumaa.exe` kasutab samu salvestusi. Kui mäng on juba WebView2 aknas avatud, toob järgmine käivitus sama akna esile. Mäng jätab meelde akna suuruse ja asukoha, kui see mahub endiselt ekraanile.
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
+Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”.
 
 Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks ava telefonis (**P**) klahviga **N** „Minu lugu“, vali **Varukoopia** ja **Laadi varukoopia alla**, teises mängus **Taasta failist**. 2D-kaardil on samad nupud reisipäevikus (**J**).
 
@@ -58,7 +59,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 <p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
 
-Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
+Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
 
 Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade elu ja sinu sammud muutuvad koha, kellaaja ja ilmaga. Looduse tugevust muudad seadetes valikust „Loodus“.
 
@@ -66,7 +67,7 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 
 | Klahv | Tegevus | Klahv | Tegevus |
 |---|---|---|---|
-| **W A S D** | Liigu | **M** | Saarekaart |
+| **W A S D** | Liigu | **M** | Saarekaart (otsing **/**, pikad nimed kuvatakse väiksemas kirjas) |
 | **Shift** | Jookse | **P** | Telefon ja tööd |
 | **Tühik** | Hüppa, autos käsipidur | **N** | Alusta lugu |
 | **G** | Sisse ja välja, redelile | **R** | Sõida ise kohale |

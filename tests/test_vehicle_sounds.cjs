@@ -4,7 +4,7 @@ const read = f => fs.readFileSync(path.join(root,f), "utf8");
 const drive = read("src/drive.js");
 const classifier = [drive.match(/const surfaceTypes = \{[\s\S]*?\n\};/)[0], drive.match(/const surfaceHere = [^\n]+/)[0], drive.match(/function getSurfaceAt\([^\n]*\n[\s\S]*?\n\}/)[0]].join("\n");
 const gains=[], filters=[], started=[];
-const knob=()=>({value:0,target:0,ramps:0,cancelScheduledValues(){},cancelAndHoldAtTime(){},
+const knob=()=>({value:0,target:0,ramps:0,cancelScheduledValues(){},cancelAndHoldAtTime(t){this.heldAt=t;},
   setTargetAtTime(v){assert(Number.isFinite(v));this.target=v;},
   setValueAtTime(v){assert(Number.isFinite(v));this.target=v;},
   linearRampToValueAtTime(v){assert(v>0&&v<=.3);this.ramps++;},
@@ -48,7 +48,9 @@ assert.equal(classify().name,"grass");sounds.tick();assert.equal(filters[1].freq
 const total=gains.length+filters.length+started.length;
 for(let i=0;i<100;i++)sounds.tick();assert.equal(gains.length+filters.length+started.length,total);
 c.telemetry.gear++;sounds.tick();assert.equal(mechanical.ramps,1);
+audioCtx.currentTime=.02; // Handbrake while the gear click is still decaying.
 c.telemetry.handbrake=true;sounds.tick();sounds.tick();assert.equal(mechanical.ramps,2);
+assert.equal(mechanical.heldAt,.02,"Keep the current gain when another effect starts");
 c.route=[1];c.velocity=0;c.telemetry.gear++;sounds.tick();assert.equal(mechanical.ramps,2);assert(wind.target===0&&skid.target===0);
 c.route=[];c.damage=100;c.telemetry.speed=120;c.telemetry.gear++;c.velocity=0;
 sounds.tick();assert(wind.target===0&&gravel.target===0&&skid.target===0,"Totaled car cannot use stale movement");

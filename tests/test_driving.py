@@ -84,6 +84,9 @@ tree_contacts = """() => {
     };
     try {
         treeCells.clear();
+        // Board fences stop the whole car, also at speed.
+        const pickets = [...stoneCells.values()].flat().filter(t => t.r === .1);
+        check(pickets.length > 1000 && pickets.every(t => trunkHit(t.x, t.z + 4, t.x, t.z, 0, .9, 2)), 'board fence');
         // Sweep across a 24 m grid boundary; neither segment endpoint overlaps.
         plant(480, 480);
         const fast = trunkHit(480, 487, 480, 473, 0, .9, 2);
@@ -149,6 +152,26 @@ tree_contacts = """() => {
         velocity = 20;
         for (let n=0; n<60 && velocity; n++) frame(1/60);
         check(carDamage()>damage && s.y>z, 'fresh contact after backing off was not detected');
+
+        // A building stops the nose, also at speed, and lets the car reverse out. Parked cars keep their own room.
+        treeCells.clear();
+        const house = [x, z-2, 3, 3];
+        obstacles.push(house);
+        try {
+            for (const hz of [30,60,144]) {
+                begin(28);
+                for (let n=0; n<4*hz && velocity; n++) frame(1/hz);
+                const nose = s.y - 2.26 - (z+1);
+                check(!velocity && nose > -.6 && nose < .2 && carDamage() > 20, 'nose in the wall at '+hz+' fps: '+nose);
+            }
+            const from = s.y;
+            keys = {s:true};
+            for (let n=0; n<48; n++) frame(1/60);
+            check(s.y > from+1.5, 'cannot reverse from a wall');
+            check(wallContact(x, z+2.5, 0, 1.04, 2.26), 'wall contact missing');
+            house.car = true;
+            check(!wallContact(x, z+2.5, 0, 1.04, 2.26), 'parked car counted twice');
+        } finally { obstacles.splice(obstacles.indexOf(house), 1); }
         // GPS keeps moving on the existing route; it never consults trunk contacts.
         begin(0);
         route = [[x, z-4]];

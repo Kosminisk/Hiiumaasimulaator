@@ -116,7 +116,7 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 
 Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka teepinna lähedal.
 
-3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja praamid sõidavad merel. Pärast pikka jooksu tegelane hingeldab ja signaali peale võpatab. Madalast rannaveest saab aeglaselt läbi sõita ja kõndida, sügavamale ei pääse. Ilm muutub ning ööpäev kestab 48 minutit. Öösel tasub vaadata Tahkuna majakat.
+3D-mäng algab vabal saarel. Jalakäijad liiguvad tänavatel ja hüppavad auto eest kõrvale; kes jalad alt kaotab, tõuseb püsti ja pahandab ja praamid sõidavad merel. Pärast pikka jooksu tegelane hingeldab ja signaali peale võpatab. Madalast rannaveest saab aeglaselt läbi sõita ja kõndida, sügavamale ei pääse. Ilm muutub ning ööpäev kestab 48 minutit. Öösel tasub vaadata Tahkuna majakat.
 
 - **Suurem saar.** Saar on 2,5 korda laiem ja pikem kui varem. Linnad ja sadamad on sama suured, aga nende vahel on pikem sõit. Vana salvestus kolib uuele saarele ise, ainult sprindi rekord algab otsast.
 - **Kruus ja metsarajad.** Sarve, Jausa ja Harju teed on kruusased ning läbi metsa viivad rajad, mis on kaardil katkendjoonega. Lahtisel pinnal libiseb auto rohkem kui asfaldil. Üle põldude võib samuti sõita.

@@ -4,16 +4,19 @@ Three people, Pleo, Kosmi and Okkerveski, work on this repo with five agents: a 
 
 To avoid conflicts, Claude makes models, movement, looks and new systems, Codex handles bugs, the Windows program and releases, and Gemini adds tests, checks texts and reviews. Gemini changes files under `src/` only when its task names them.
 
+Pleo splits the work by size: Kosmi's Codex takes the large tasks (new parts of the game, the map, the story, police), Okkerveski's Codex and Claude the medium ones, Pleo's Codex the small ones.
+
 ## Every task
 
 1. Run `git fetch origin` and start a new branch from the latest `origin/main`. The first word says whose agent it is: `pleo-claude/<topic>`, `pleo-codex/<topic>` (Pleo's Codex), `kosmi-codex/<topic>` (Kosmi's Codex), `okkerveski-codex/<topic>` (Okkerveski's Codex) and `gemini/<topic>`. Older `codex/` branches keep their names. If your tool already gave you a branch, use that one.
 2. If you can see GitHub, check the open pull requests. If one changes the same section (see "Where things are"), tell your user before you start.
-3. Your task list is in `docs/ulesanded/` (`pleo-codex.md`, `kosmi.md`, `okkerveski.md`). Take tasks from there and write the report in the pull request. Discord only gets one or two lines about what is finished, never prompts or task lists.
+3. Your task list is in `docs/ulesanded/` (`pleo-claude.md`, `pleo-codex.md`, `kosmi.md`, `okkerveski.md`). Take tasks from there and write the report in the pull request. Discord only gets one or two lines about what is finished, never prompts or task lists. How to post there: `docs/discord.md`.
 4. Do one thing per branch and keep the diff small. Leave unrelated code alone.
 5. Run the test. If you can't run it, say so in the pull request.
 6. Update `README.md` when players will notice the change, and this file when files, names or rules change.
 7. Before you push again, merge the latest `origin/main` into your branch and rerun the test.
-8. When your user wants a pull request, fill in the template. That is how the other person and their agent learn what changed.
+8. Never wait. While GitHub tests or someone reviews your pull request, start the next task from your list on a new branch from `main`, up to four open pull requests. When the list is done, repeat its last task, the round, until your user stops you.
+9. When your user wants a pull request, fill in the template. That is how the other person and their agent learn what changed.
 
 ## Never
 
@@ -35,7 +38,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 |---|---|
 | `wildlife.js`, `wildlife-model.js` | Road crossings, animated moose and deer, vehicle damage per plate and roadside repairs |
 | `jobs.js` | Taxi tips and fragile courier loads (impacts come from `jobImpact` and `jobLanding`), time trials (`trialRoutes`, saved in `trials`) and stunt jumps on the `ramps` (saved in `jumps`). Trials are `drive` missions of the kind `trial` |
-| `work.js`, `workbench.js`, `shoproom.js` | `handWork`: the hero walks up to the object of a `work` step and does it by hand. Only the Selver checkout, the fishing strike and roadside repairs open a window (`openBench`). Don't add new windows. Browser tests solve them with `tests/solve_bench.js` |
+| `work.js`, `workbench.js`, `shoproom.js` | `handWork`: the hero walks up to the object of a `work` step and does it by hand. With `load` the hero then carries the object to the boot of the car. Only the Selver checkout, the fishing strike and roadside repairs open a window (`openBench`). Don't add new windows. Browser tests solve them with `tests/solve_bench.js` |
 | `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
 | `opening.js` | Startup film, isolated from the mission intro and the game clock; original WebAudio sound when autoplay is allowed |
 | `menu.html`, `menu.js` | Main menu after the startup film. The game clock starts when it closes. Tests turn it off with `menu:false` in `localStorage.hiiuSettings` |
@@ -53,14 +56,14 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `saarelood.js`, `cargo.js`, `coastlife.js` | Stories 8 onward, 3D objectives, fishing and Pitsu |
 | `scooter.js`, `scooter-model.js` | Kärdla shop (`buildDealer`, placed and turned by `shopPlan`), garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and `classicMode` (journal and minigames, only on the 2D map; tests set it by hand) |
-| `traffic.js` | Pedestrians, their greetings (`hellos`) and ferries |
+| `traffic.js` | Pedestrians, their greetings (`hellos`), how the player's vehicle knocks them over (`walkerFalls`, unhurt every time), how they step aside or run from it (`avoid`) and ferries |
 | `atmosphere.js` | Island clock, weather and night lighting |
 | `vehicle.js` | Surf wagon and Liis's driving mission, loaded after missions.js |
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama (small for light, sharp `skyPhoto` for the eye) and scanned coastal rocks with two levels of detail |
 | `soil.js` | CC0 photographs of the ground, the asphalt and pine bark, unpacked by `photoTexture` in `look.js` and blended in `makeTerrain` and `makeAsphalt` |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
-| `tree-contact.js` | Trunks, stone walls (`stoneCells`) and boulders: `trunkHit` stops cars and motorcycles, `passTrunks` leads walkers and riders around. The automatic ride ignores them |
+| `tree-contact.js` | Trunks, stone walls (`stoneCells`) and boulders: `trunkHit` stops cars and motorcycles, `wallContact` keeps the corners of a car out of `obstacles`, `passTrunks` leads walkers and riders around. `solidStone` and `solidFence` add more: use them with `obstacles` for anything thinner than a car. The automatic ride ignores them |
 | `byways.js` | Gravel roads (`gravelRoads`), forest `tracks`, `fields`, bus stops, signposts, the ferry queue and Sääretirp. All boards share one picture |
 | `town.js` | Source: buildings, Selver, people, the men who ask for money |
 | `car.js` | Source: `driveCar` for two-wheelers, traffic, engine sound |
@@ -86,6 +89,9 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `prison.js` | Source: the prison, serving time, bail and escape: guards on patrol, their stun gun, the gate lock and the alarm outside |
 | `hud.js` | Source: screen texts, driving dashboard and minimap |
 | `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
+| `real-map.js`, `real-data.js`, `real-buildings.js`, `real-roads.js`, `real-woods.js`, `real-square.js`, `real-shops.js` | Metre-scale 3D layer on M then 1. Refresh with tools/extract_hiiumaa.py and tools/pack_real_map.py as in docs/kaart.md. Check with tests/test_real_map.py. |
+| `real-quays.js`, `real-harbours.js`, `real-marinas.js`, `real-kaina.js`, `real-posti.js` | Metre-scale piers, ferry terminals, small craft and Käina. Refresh dock polygons with tools/make_quays.py. |
+| `real-roofs.js`, `real-facades.js` | Blender exports from tools/make_houses.py and tools/make_facades.py. Generate editable files locally as in docs/kaart.md. |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
 | `ladder.js` | Source: ladder and gallery of Kõpu lighthouse: model, climbing, camera |
 | `story.js`, `journal.js`, `journal.html` | Source: journal campaign, the main story after the first quest |

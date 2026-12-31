@@ -297,7 +297,12 @@ function spit(group, board) {
       const off = f * (3.4 + lrnd() * 2.5), u = x - ((q[1] - p[1]) / L) * off, v = z + ((q[0] - p[0]) / L) * off;
       if (sample(shoreGap, u, v) < 0.6) continue;
       if (lrnd() < 0.5) model(scene, round, 0x3c5233, u, ground(u, v) + 0.6, v, 0.5 + lrnd() * 0.4, 0.9 + lrnd() * 0.6, 0.5 + lrnd() * 0.4).castShadow = true;
-      else model(scene, round, 0x8c8a83, u, ground(u, v) + 0.12, v, 0.4 + lrnd() * 0.5, 0.35, 0.4 + lrnd() * 0.4).castShadow = true;
+      else {
+        const rock = model(scene, round, 0x8c8a83, u, ground(u, v) + 0.12, v, 0.4 + lrnd() * 0.5, 0.35, 0.4 + lrnd() * 0.4), r = Math.min(rock.scale.x, rock.scale.z) * 0.9;
+        rock.castShadow = true;
+        obstacles.push([u, v, r, r]);
+        solidStone(u, v, r);
+      }
     }
   }
   const [x, z] = line[Math.floor(line.length * 0.35)], [sx, sz] = clearSpot(x + 5, z, 5, 1), g = group(sx, sz);

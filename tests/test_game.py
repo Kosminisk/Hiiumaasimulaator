@@ -437,8 +437,9 @@ with sync_playwright() as pw:
                 for(let n=0;n<100;n++){
                     update(.02)
                     if(blocked(s.x,s.y))throw Error('Drove through parked car')
+                    if(dist(767.5,250.1)>2.5)break // the wall of a house is next
                 }
-                if(ride.stuck||dist(767.5,250.1)<1.5)throw Error('Stuck against parked car')
+                if(ride.stuck||dist(767.5,250.1)<2.5)throw Error('Stuck against parked car')
                 resetCarMotion();velocity=0
                 // At the two forest houses, even a head-on stop must allow steering away.
                 for(const [x,z] of obstacles.filter(o=>o[2]===3.8&&o[3]===3.2&&Math.hypot(o[0]-places[9][0],o[1]-places[9][1])<60).map(o=>[o[0],o[1]-5.5]).filter(p=>inside(...p)&&!blocked(...p)).slice(0,2)){
@@ -572,6 +573,7 @@ with sync_playwright() as pw:
                 if(!startStory()||drive.title!=='Meretähe hommik')throw Error('Old story save did not open chapter 29')
                 failDrive()
                 s=fresh
+                let loaded=0
                 for(const plan of storyDrives){
                     if(s.car)leaveCar()
                     const spot=giverSpot(),before=s.money
@@ -656,6 +658,8 @@ with sync_playwright() as pw:
                             updateMissions(.02);
                             if(drive?.steps[drive.step]!==report||s.money!==before)throw Error('Boat report completed at the ladder foot');
                         }else if(step.work){
+                            // Not every story brings a car, so park one beside the box.
+                            if(step.load&&!s.car)s.carAt=[s.x+6,s.y,0]
                             updateMissions(.02)
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
                             keys.e=true;updateMissions(10)
@@ -687,6 +691,14 @@ with sync_playwright() as pw:
                                 clock+=.05
                                 if(drive.ring&&ringReady())startWork()
                                 updateMissions(.1)
+                                if(drive?.carry){
+                                    // The box stays in the hands until the boot, and is back at its place when left far away.
+                                    loaded++
+                                    if(!step.load||drive.steps[drive.step]!==step)throw Error('Carry: '+step.text)
+                                    const [a,b,h]=s.carAt,back=heroTrafficRoom(myCar)[1]+.6
+                                    ;[s.x,s.y]=[a-sin(h)*back,b+cos(h)*back]
+                                    updateMissions(.1)
+                                }
                             }
                             keys.e=false
                             if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
@@ -695,7 +707,7 @@ with sync_playwright() as pw:
                     if(drive||s.money!==before+plan.pay)throw Error('Unfinished: '+plan.title)
                     clearPolice()
                 }
-                if(s.story!==storyDrives.length||giverSpot())throw Error('Story end')
+                if(s.story!==storyDrives.length||giverSpot()||loaded!==storyDrives.flatMap(p=>p.steps).filter(p=>p.load).length)throw Error('Story end '+loaded)
                 // A journal backup keeps the money and the stories.
                 progress()
                 const copy=validateAlbum({version:1,game:{...s}})
@@ -857,6 +869,11 @@ with sync_playwright() as pw:
                 let seaRejected=false
                 try{validateAlbum({version:1,game:{...s,x:1,y:1}})}catch{seaRejected=true}
                 if(!seaRejected)throw Error('Sea save')
+                for(const [text,width,size,weight] of [['W'.repeat(24)+'|',PANEL-124,18,500],['Rudolf Tobiase majamuuseum',PANEL-44,25,800],['Kõpu',PANEL-44,25,800]]){
+                    const fitted=mapLabelSize(text,width,size,weight)
+                    ctx.font=weight+' '+fitted+'px '+uiFont
+                    if(fitted<=0||ctx.measureText(text).width>width||(text==='Kõpu'&&fitted!==size))throw Error('Map label '+text)
+                }
                 // Every place on the map can be found, reached and measured.
                 for(const p of atlas()){
                     finder.text=p.name
@@ -1509,6 +1526,37 @@ with sync_playwright() as pw:
                         for(const t of hellos.flat())if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
                         for(const o of walkers)o.ready=0
                         ;[s.foot,s.ride,s.car,stars,bubble]=was
+                    }
+                    // A slow car makes a walker stagger, a faster one rolls them aside. They get up, scold and walk on.
+                    {
+                        const was=[s.foot,s.ride,s.car,stars,bubble,velocity,yaw,s.x,s.y,ride.air,craft],at=w.obj.position
+                        for(const o of walkers)o.ready=1e9
+                        for(const [speed,kind] of [[1,''],[3,'stumble>back'],[8,'tumble>rise>back']]){
+                            ;[s.foot,s.ride,s.car,stars,yaw,ride.air,craft]=[true,false,false,0,0,0,null];w.fall=w.dodge=null
+                            ;[s.x,s.y]=[w.x+20,w.z];trafficTick(.001)
+                            ;[s.foot,s.car,s.x,s.y,velocity]=[false,true,at.x-.5,at.z+2.4,speed]
+                            const seen=[],from=at.clone();let far=0,scold=0
+                            for(let i=0;i<900;i++){
+                                clock+=1/30;s.y-=velocity/30;velocity=Math.max(0,velocity-.3);bubble=null;trafficTick(1/30)
+                                if(!w.fall)break
+                                if(seen.at(-1)!==w.fall.phase)seen.push(w.fall.phase)
+                                far=Math.max(far,at.distanceTo(from));scold+=!!bubble
+                                if(blocked(at.x,at.z)||!dryGround(at.x,at.z))stop('fell into a wall')
+                                if(['tumble','rise'].includes(w.fall.phase)&&Math.abs(at.x-s.x)<.7&&Math.abs(at.z-s.y)<1.8&&velocity>1.5)stop('under the car')
+                            }
+                            if(seen.join('>')!==kind||w.fall||far>5||(kind&&!scold)||stars!==(speed===8?1:0))stop('knocked over '+[speed,seen,far,scold,stars])
+                        }
+                        // They run from a speeding car in time, and only step aside for a slow one.
+                        for(const speed of [6,25]){
+                            w.fall=w.dodge=null;w.hurry=0;velocity=0;[s.x,s.y]=[w.x+20,w.z];trafficTick(.001)
+                            ;[s.x,s.y,velocity]=[at.x-.5,at.z+speed*2,speed]
+                            const from=at.clone();let hurry=0,far=0
+                            for(let i=0;i<75;i++){clock+=1/30;s.y-=speed/30;trafficTick(1/30);if(w.fall)stop('run over at '+speed);hurry=Math.max(hurry,w.hurry);far=Math.max(far,Math.abs(at.x-from.x))}
+                            if(speed===25?hurry<.8||far<2.5:hurry||far>2.5)stop('running away '+[speed,hurry,far])
+                        }
+                        for(const t of scolds)if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
+                        for(const o of walkers)o.ready=0
+                        ;[s.foot,s.ride,s.car,stars,bubble,velocity,yaw,s.x,s.y,ride.air,craft]=was
                     }
                     p.move='sleep';liveFace(p,4,1/30);if(!p.lids.visible)stop('sleeps with open eyes')
                     ;[s.x,s.y,p.g.rotation.y,p.move]=keep

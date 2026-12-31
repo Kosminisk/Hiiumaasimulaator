@@ -29,8 +29,8 @@ function walkHero(turn, gas, dt) {
   g.pz = s.y;
 
   const input = Math.hypot(turn, gas), speed = Math.hypot(g.vx, g.vz), airborne = hop > 0;
-  const crouching = isCrouching(), sprinting = !crouching && !!keys.shift;
-  const pace = crouching ? 2 : sprinting ? 9 : 4.5;
+  const crouching = isCrouching(), sprinting = !crouching && !!keys.shift && !drive?.carry;
+  const pace = crouching ? 2 : drive?.carry ? 2.6 : sprinting ? 9 : 4.5;
   const heading = camYaw + (useOrbitView() ? orbitLook.azimuth : 0);
   const aheadX = sin(heading), aheadZ = -cos(heading);
   const aimX = input ? (gas * aheadX - turn * aheadZ) / input : 0;
@@ -270,9 +270,7 @@ function stepHeroFall(dt) {
     return true;
   }
   if (f.phase === "tumble") {
-    const q = Math.min(1, f.t / 0.62);
-    // Rotate around the hips and finish either face down or on the back.
-    f.pitch = (f.front ? -1 : 1) * pi * (q * (2 - q)) * (f.speedAtHit >= 6 ? 2.5 : 0.5);
+    f.pitch = tumblePitch(f);
   }
   // At low frame rates an impact can move the hero farther than a
   // signpost is wide. Sweep the slide in steps shorter than that obstacle.
@@ -318,13 +316,22 @@ function poseHeroFall(dt) {
     hero.position.y -= 0.08 * sway;
     return;
   }
-  const pitch = f.pitch || 0, gx = sin(f.turn), gz = -cos(f.turn);
-  const reach = 0.94 * Math.abs(sin(pitch)), floor = heroFloor(s.x, s.y);
-  const high = Math.max(floor, heroFloor(s.x + gx * reach, s.y + gz * reach), heroFloor(s.x - gx * reach, s.y - gz * reach));
-  hero.rotation.set(pitch, 0, 0);
-  hero.position.set(0, high - floor + 0.14 + 0.95 * Math.abs(cos(pitch)) - 0.94 * cos(pitch), -0.94 * sin(pitch));
+  poseTumble(hero, hero.userData.limbs, f, s.x, s.y);
+}
+// One body rolling over the ground. The pedestrians share it, since they are copies of the hero.
+const tumblePitch = (f) => {
+  const q = Math.min(1, f.t / 0.62);
+  // Rotate around the hips and finish either face down or on the back.
+  return (f.front ? -1 : 1) * pi * (q * (2 - q)) * (f.speedAtHit >= 6 ? 2.5 : 0.5);
+};
+function poseTumble(body, limbs, fall, x, z) {
+  const pitch = fall.pitch || 0, gx = sin(fall.turn), gz = -cos(fall.turn);
+  const reach = 0.94 * Math.abs(sin(pitch)), floor = heroFloor(x, z);
+  const high = Math.max(floor, heroFloor(x + gx * reach, z + gz * reach), heroFloor(x - gx * reach, z - gz * reach));
+  body.rotation.set(pitch, 0, 0);
+  body.position.set(0, high - floor + 0.14 + 0.95 * Math.abs(cos(pitch)) - 0.94 * cos(pitch), -0.94 * sin(pitch));
   // Tuck in the arms instead of swinging the walking pose under the body.
-  for (const { f, leg, shin, arm, fore } of hero.userData.limbs) {
+  for (const { f, leg, shin, arm, fore } of limbs) {
     leg.rotation.set(-0.15, 0, f * 0.05);
     shin.rotation.x = -0.25;
     arm.rotation.set(-0.36, 0, f * 0.19);
