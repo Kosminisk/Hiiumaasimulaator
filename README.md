@@ -58,7 +58,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 <p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
 
-Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning mängija suunatule ja teeabi auto ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
+Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
 
 ## Klahvid
 

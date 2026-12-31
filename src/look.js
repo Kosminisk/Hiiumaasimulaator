@@ -945,6 +945,11 @@ function makeRoads() {
   lines.receiveShadow = true;
   scene.add(lines);
   // Dry stone walls and reflector posts beside the road.
+  const solid = (x, z, r) => {
+    const cell = Math.floor(x / 24) + ":" + Math.floor(z / 24);
+    if (!stoneCells.has(cell)) stoneCells.set(cell, []);
+    stoneCells.get(cell).push({ x, z, r });
+  };
   const stone = new T.IcosahedronGeometry(0.5, 1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
@@ -969,10 +974,13 @@ function makeRoads() {
             places.some(([p, q]) => Math.hypot(p - u, q - v) < 44)
           )
             continue;
+          // The skipped stones still take their random numbers, so that nothing else moves.
+          const gate = onTrack(u, v) < 3;
+          if (!gate) solid(u, v, 0.4);
           for (let k = 0; k < 2; k++) {
             const w = 0.55 + lrnd() * 0.4,
               g = 0.55 + lrnd() * 0.32;
-            fixed(
+            (gate ? () => {} : fixed)(
               stone,
               new T.Color(g, g * 0.98, g * 0.9),
               u + (lrnd() - 0.5) * 0.2,
@@ -1009,8 +1017,11 @@ function makeRoads() {
       places.some(([p, q]) => Math.hypot(p - x, q - z) < 30)
     )
       continue;
+    const onWay = onTrack(x, z) < 1.8 + w;
+    // Pebbles roll away under the wheels.
+    if (w > 0.7 && !onWay) solid(x, z, w * 0.42);
     const g = 0.45 + lrnd() * 0.3;
-    fixed(
+    (onWay ? () => {} : fixed)(
       stone,
       new T.Color(g, g * 0.97, g * 0.9),
       x,

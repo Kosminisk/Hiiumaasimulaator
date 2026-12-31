@@ -62,8 +62,9 @@ function mapMarks(k, turn = 0) {
     trail([[s.x, s.y], ...gps.path], 4.4 / k, ui.line);
   }
   if (route.length) {
-    trail([[s.x, s.y], ...route.slice().reverse()], 7 / k, "#5a2415");
-    trail([[s.x, s.y], ...route.slice().reverse()], 4.4 / k, "#ff8a57");
+    const line = rideLine();
+    trail(line, 7 / k, "#5a2415");
+    trail(line, 4.4 / k, "#ff8a57");
   }
   const mark = (x, z, size, tone, sign, dark = ui.solid) =>
     at(x, z, 1 / k, () => {
@@ -392,6 +393,7 @@ function hud() {
     ctx.globalAlpha = 1;
   }
   if (stars && lastSeen.hidden && calm > 0.5) shade("Sind ei nähta  •  püsi peidus " + Math.ceil(escapeTime() - calm) + " s", W / 2, 118, 22, ui.gold, "center");
+  if (ride.tip > 0.35) shade("Liiga järsk kalle – lase pöördest lahti!", W / 2, 150, 24, ui.gold, "center");
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);
@@ -421,7 +423,7 @@ function prompts(W, H) {
   else if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
-  if (n === 0 && !s.car) rows.push(["T", "Heltermaa sprint"]);
+  if (!s.car && dist(...places[0]) < 16) rows.push(["T", "Heltermaa sprint"]);
   promptRows(rows, W, H);
 }
 function promptRows(rows, W, H) {

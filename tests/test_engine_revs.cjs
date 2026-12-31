@@ -30,7 +30,7 @@ const c = vm.createContext({ audioCtx: nodes, audioGroups: { engine: {} }, ctx: 
   box: stub, dashBar: stub, keycap: stub, shade: stub, fuelLeft: () => 10, carClass: () => ({ tank: 20 }),
   engine: null, route: [], velocity: 0, s: { car: true }, craft: null, scooter: null,
   myCar: { userData: { kit: {} } }, spec: { redline: 6600, gears: 3, speeds: [10, 20, 36] },
-  motor: { rev: 0.9 }, telemetry: { rpm: 3450, maxRpm: 6600, gear: 2, throttle: 1 },
+  motor: { rev: 0.9 }, ride: { free: 0 }, telemetry: { rpm: 3450, maxRpm: 6600, gear: 2, throttle: 1 },
   startAudio: () => !c.noAudio, outOfFuel: () => c.noFuel, carDamage: () => c.damage || 0,
   dashShown: () => true, dieselThrottle: () => true, ridingScooter: () => c.scooter,
   carSpec: () => c.spec, routeSpeed: () => c.fakeSpeed, gearSpeeds: q => q.speeds,

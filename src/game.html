@@ -940,6 +940,7 @@
       money: 3,
       garage: [], chosen: null, scooter: false,
       given: 0,
+      hush: 0,
       car: false,
       damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
@@ -1026,7 +1027,9 @@
     function nearest() {
       let best = -1,
         d = mapOpen ? 32 * WORLD_SCALE : 16;
+      const close = renderer && !mapOpen;
       places.forEach(([x, y], i) => {
+        if (close && !withinTalk(i)) return;
         if (dist(x, y) < d) {
           best = i;
           d = dist(x, y);
@@ -1335,9 +1338,9 @@
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       // Tree trunks are a manual 3D driving obstacle, not a GPS or quest barrier.
-      if (renderer && s.car && !myCar.userData.kit?.bike && !route.length && dt > 0 &&
+      if (renderer && s.car && !route.length && dt > 0 &&
           Math.abs(ride.air + (ride.ramp || 0)) < 0.4) {
-        const w = 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + 0.91;
+        const bike = myCar.userData.kit?.bike, w = bike ? 0.35 : 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + (bike ? 0.3 : 0.91);
         const hit = trunkHit(s.x, s.y, x, y, yaw, w, l);
         if (hit) {
           const { approach, sideways, t } = hit;
@@ -1356,6 +1359,14 @@
           } else velocity = 0;
           ride.side = ride.spin = 0;
           crashCar(approach / dt);
+          if (bike && approach / dt > 7) return dropBike(approach / dt);
+        }
+      } else if (renderer && !s.car && !route.length && !inShop()) {
+        const [a, b] = passTrunks(x, y, s.foot ? 0.25 : 0.35, hop);
+        if (a !== x || b !== y) {
+          if (free(a, b)) [x, y] = [a, b];
+          else [x, y] = [s.x, s.y];
+          if (!manualFoot) velocity *= Math.min(1, Math.hypot(x - s.x, y - s.y) / step);
         }
       }
       let reached = step === d;

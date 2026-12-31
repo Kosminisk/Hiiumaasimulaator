@@ -90,7 +90,7 @@ function animateScooters(dt) {
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
   const tilt=spec ? ((keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0))*(prefs.invert?-1:1)*Math.min(.4,Math.abs(velocity)*.018):0;
-  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*8);
+  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*4);
   if(spec) avatar.rotation.z=scooterLean;
   for(let i=0;i<mounts.length;i++){
     const m=mounts[i], display=displays[i];

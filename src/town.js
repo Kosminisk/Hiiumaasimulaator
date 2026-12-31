@@ -541,8 +541,18 @@ const beggars = [
   },
 ];
 let bubble = null;
+// Talking distance from the person of a place, or from the mark itself. A driver talks through the window.
+const placePeople = [];
+function withinTalk(i) {
+  const [x, z] = places[i], far = s.car ? 7 : 4.5;
+  const p = (placePeople[i] ??= people.find((q) => !q.look.bottle && Math.hypot(q.x - x, q.z - z) < 14));
+  return dist(x, z) < far || (!!p && dist(p.g.position.x, p.g.position.z) < far);
+}
+// Real time, so the promise also holds after a break. A clock that was set back never silences them for longer.
+const hushTime = 30 * 60e3;
+const hushed = () => s.hush > Date.now() && s.hush <= Date.now() + hushTime;
 function nearBeggar() {
-  if (!renderer || mapOpen || race || s.car) return null;
+  if (!renderer || mapOpen || race || s.car || hushed()) return null;
   return beggars.find((b) => b.body && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
 }
 function giveCoin(b) {
@@ -554,6 +564,7 @@ function giveCoin(b) {
   }
   s.money--;
   s.given++;
+  s.hush = Date.now() + hushTime;
   b.thanks = clock + 6;
   const thanks = ["Oled kuldne inimene!", "Terviseks! Ma mõtlen, aitäh.", "Kõpu tuletornist näeb Rootsit. Peaaegu.", "Lauluga maksan: oi, Hiiumaa…"];
   b.line = thanks[s.given % thanks.length];
@@ -689,7 +700,7 @@ function updatePeople(dt) {
     if (clock < (b.thanks || 0)) feel(b.body, "glad");
     // Recorded movement: wait unsteadily, take a sip now and then, and stagger towards someone close by.
     const d = dist(g.position.x, g.position.z),
-      asks = d < 8 && !race;
+      asks = d < 8 && !race && (!hushed() || clock < (b.thanks || 0));
     if (restBeggar(b, d, asks, dt)) continue;
     const [hx, hz] = b.home, home = Math.hypot(g.position.x - hx, g.position.z - hz);
     let step = [0, 0];

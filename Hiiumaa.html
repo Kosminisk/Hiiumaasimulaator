@@ -1287,6 +1287,7 @@ function widerSave(game) {
       money: 3,
       garage: [], chosen: null, scooter: false,
       given: 0,
+      hush: 0,
       car: false,
       damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
@@ -1373,7 +1374,9 @@ function widerSave(game) {
     function nearest() {
       let best = -1,
         d = mapOpen ? 32 * WORLD_SCALE : 16;
+      const close = renderer && !mapOpen;
       places.forEach(([x, y], i) => {
+        if (close && !withinTalk(i)) return;
         if (dist(x, y) < d) {
           best = i;
           d = dist(x, y);
@@ -1682,9 +1685,9 @@ function widerSave(game) {
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       // Tree trunks are a manual 3D driving obstacle, not a GPS or quest barrier.
-      if (renderer && s.car && !myCar.userData.kit?.bike && !route.length && dt > 0 &&
+      if (renderer && s.car && !route.length && dt > 0 &&
           Math.abs(ride.air + (ride.ramp || 0)) < 0.4) {
-        const w = 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + 0.91;
+        const bike = myCar.userData.kit?.bike, w = bike ? 0.35 : 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + (bike ? 0.3 : 0.91);
         const hit = trunkHit(s.x, s.y, x, y, yaw, w, l);
         if (hit) {
           const { approach, sideways, t } = hit;
@@ -1703,6 +1706,14 @@ function widerSave(game) {
           } else velocity = 0;
           ride.side = ride.spin = 0;
           crashCar(approach / dt);
+          if (bike && approach / dt > 7) return dropBike(approach / dt);
+        }
+      } else if (renderer && !s.car && !route.length && !inShop()) {
+        const [a, b] = passTrunks(x, y, s.foot ? 0.25 : 0.35, hop);
+        if (a !== x || b !== y) {
+          if (free(a, b)) [x, y] = [a, b];
+          else [x, y] = [s.x, s.y];
+          if (!manualFoot) velocity *= Math.min(1, Math.hypot(x - s.x, y - s.y) / step);
         }
       }
       let reached = step === d;
@@ -2981,7 +2992,7 @@ function raceKey() {
     say("Ajavõtt peatatud");
     return;
   }
-  if (nearest() !== 0) {
+  if (dist(...places[0]) >= 16) {
     go(...places[0]);
     say("Stardiks vajuta Selveri juures T");
     return;
@@ -3100,8 +3111,10 @@ function setupWorld() {
   makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {
-    if (!safe[k]) continue;
     const [x, z] = navAt(k);
+    // Where the coast cuts into a road, the asphalt still counts.
+    if (!safe[k] && offRoad(x, z) < 3.8 && dryGround(x, z)) safe[k] = 1;
+    if (!safe[k]) continue;
     onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
   for (const [x, z, w, d] of obstacles)
@@ -4912,6 +4925,11 @@ function makeRoads() {
   lines.receiveShadow = true;
   scene.add(lines);
   // Dry stone walls and reflector posts beside the road.
+  const solid = (x, z, r) => {
+    const cell = Math.floor(x / 24) + ":" + Math.floor(z / 24);
+    if (!stoneCells.has(cell)) stoneCells.set(cell, []);
+    stoneCells.get(cell).push({ x, z, r });
+  };
   const stone = new T.IcosahedronGeometry(0.5, 1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
@@ -4936,10 +4954,13 @@ function makeRoads() {
             places.some(([p, q]) => Math.hypot(p - u, q - v) < 44)
           )
             continue;
+          // The skipped stones still take their random numbers, so that nothing else moves.
+          const gate = onTrack(u, v) < 3;
+          if (!gate) solid(u, v, 0.4);
           for (let k = 0; k < 2; k++) {
             const w = 0.55 + lrnd() * 0.4,
               g = 0.55 + lrnd() * 0.32;
-            fixed(
+            (gate ? () => {} : fixed)(
               stone,
               new T.Color(g, g * 0.98, g * 0.9),
               u + (lrnd() - 0.5) * 0.2,
@@ -4976,8 +4997,11 @@ function makeRoads() {
       places.some(([p, q]) => Math.hypot(p - x, q - z) < 30)
     )
       continue;
+    const onWay = onTrack(x, z) < 1.8 + w;
+    // Pebbles roll away under the wheels.
+    if (w > 0.7 && !onWay) solid(x, z, w * 0.42);
     const g = 0.45 + lrnd() * 0.3;
-    fixed(
+    (onWay ? () => {} : fixed)(
       stone,
       new T.Color(g, g * 0.97, g * 0.9),
       x,
@@ -6078,24 +6102,24 @@ function updateLook() {
   showGround(s.x, s.y, lite ? 85 : 125, craft?.air && !lite ? 760 : 470);
 }
 
-// The existing 24 m scenery bins are independent of tree mesh LOD.
-const trunkWidth = [0.0195, 0.019, 0.0145];  // Pine, spruce, birch; juniper stays passable.
+// The existing 24 m scenery bins are independent of tree mesh LOD. Stone walls and boulders share them.
+const trunkWidth = [0.0195, 0.019, 0.0145, 0.12];  // Pine, spruce, birch, juniper.
+const stoneCells = new Map();
+const trunkRadius = (t) => t.r ?? trunkWidth[t.type] * t.h * (0.86 + 0.3 * (t.turn % 1));
 const trunkContact = { t: 1, approach: 0, sideways: false };
 function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
   const dx = endX - x, dz = endZ - z;
   if (!dx && !dz) return null;
   const c = cos(heading), n = sin(heading);
   const sx = dx * c + dz * n, sz = dx * n - dz * c;
-  const reach = Math.hypot(halfWidth, halfLength) + 1;
+  const reach = Math.hypot(halfWidth, halfLength) + 1.4;
   let first = 1, approach = 0, sideways = false, contact = false;
   for (let i = Math.floor((Math.min(x, endX) - reach) / 24); i <= Math.floor((Math.max(x, endX) + reach) / 24); i++)
     for (let j = Math.floor((Math.min(z, endZ) - reach) / 24); j <= Math.floor((Math.max(z, endZ) + reach) / 24); j++) {
-      const cell = treeCells.get(i + ":" + j);
-      if (!cell) continue;
-      for (let k = 0; k < cell.length; k++) {
-        const t = cell[k], width = trunkWidth[t.type];
-        if (!width) continue;
-        const radius = width * t.h * (0.86 + 0.3 * (t.turn % 1));
+      const key = i + ":" + j, trees = treeCells.get(key), stones = stoneCells.get(key);
+      const many = trees?.length || 0, all = many + (stones?.length || 0);
+      for (let k = 0; k < all; k++) {
+        const t = k < many ? trees[k] : stones[k - many], radius = trunkRadius(t);
         const a = t.x - x, b = t.z - z;
         const tx = a * c + b * n, tz = a * n - b * c;
         const w = halfWidth + radius, l = halfLength + radius;
@@ -6134,6 +6158,25 @@ function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
   trunkContact.approach = approach;
   trunkContact.sideways = sideways;
   return trunkContact;
+}
+// Walkers, cyclists and riders slide around a trunk. A jump clears the stones.
+const passSpot = [0, 0];
+function passTrunks(x, z, radius, high) {
+  passSpot[0] = x;
+  passSpot[1] = z;
+  for (let i = Math.floor((x - 2) / 24); i <= Math.floor((x + 2) / 24); i++)
+    for (let j = Math.floor((z - 2) / 24); j <= Math.floor((z + 2) / 24); j++) {
+      const key = i + ":" + j, trees = treeCells.get(key), stones = high > 0.35 ? null : stoneCells.get(key);
+      const many = trees?.length || 0, all = many + (stones?.length || 0);
+      for (let k = 0; k < all; k++) {
+        const t = k < many ? trees[k] : stones[k - many], room = radius + trunkRadius(t);
+        const dx = passSpot[0] - t.x, dz = passSpot[1] - t.z, d = Math.hypot(dx, dz);
+        if (d >= room || !d) continue;
+        passSpot[0] = t.x + (dx / d) * room;
+        passSpot[1] = t.z + (dz / d) * room;
+      }
+    }
+  return passSpot;
 }
 
 // Gravel roads, forest tracks, fields, bus stops, signposts and the ferry queue.
@@ -7508,8 +7551,18 @@ const beggars = [
   },
 ];
 let bubble = null;
+// Talking distance from the person of a place, or from the mark itself. A driver talks through the window.
+const placePeople = [];
+function withinTalk(i) {
+  const [x, z] = places[i], far = s.car ? 7 : 4.5;
+  const p = (placePeople[i] ??= people.find((q) => !q.look.bottle && Math.hypot(q.x - x, q.z - z) < 14));
+  return dist(x, z) < far || (!!p && dist(p.g.position.x, p.g.position.z) < far);
+}
+// Real time, so the promise also holds after a break. A clock that was set back never silences them for longer.
+const hushTime = 30 * 60e3;
+const hushed = () => s.hush > Date.now() && s.hush <= Date.now() + hushTime;
 function nearBeggar() {
-  if (!renderer || mapOpen || race || s.car) return null;
+  if (!renderer || mapOpen || race || s.car || hushed()) return null;
   return beggars.find((b) => b.body && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
 }
 function giveCoin(b) {
@@ -7521,6 +7574,7 @@ function giveCoin(b) {
   }
   s.money--;
   s.given++;
+  s.hush = Date.now() + hushTime;
   b.thanks = clock + 6;
   const thanks = ["Oled kuldne inimene!", "Terviseks! Ma mõtlen, aitäh.", "Kõpu tuletornist näeb Rootsit. Peaaegu.", "Lauluga maksan: oi, Hiiumaa…"];
   b.line = thanks[s.given % thanks.length];
@@ -7656,7 +7710,7 @@ function updatePeople(dt) {
     if (clock < (b.thanks || 0)) feel(b.body, "glad");
     // Recorded movement: wait unsteadily, take a sip now and then, and stagger towards someone close by.
     const d = dist(g.position.x, g.position.z),
-      asks = d < 8 && !race;
+      asks = d < 8 && !race && (!hushed() || clock < (b.thanks || 0));
     if (restBeggar(b, d, asks, dt)) continue;
     const [hx, hz] = b.home, home = Math.hypot(g.position.x - hx, g.position.z - hz);
     let step = [0, 0];
@@ -8565,7 +8619,7 @@ function toggleCar() {
     route = [];
   }
 }
-function leaveCar() {
+function leaveCar(fall = 0) {
   if (!s.car) return;
   settleBody(myCar);
   s.car = false;
@@ -8574,9 +8628,10 @@ function leaveCar() {
   velocity = 0;
   route = [];
   getOut();
-  for (const side of [-1.9, 1.9, 3]) {
-    const x = s.x + cos(yaw) * side,
-      z = s.y + sin(yaw) * side;
+  // The driver's side first: squeeze out beside a neighbour or step past it before using the other door.
+  for (const [side, back] of fall ? [[fall * 1.2, 0], [-fall * 1.2, 0]] : [[-1.9, 0], [-1.5, 0], [-1.25, 0], [-1.5, 3], [-1.5, -3], [1.9, 0], [3, 0]]) {
+    const x = s.x + cos(yaw) * side - sin(yaw) * back,
+      z = s.y + sin(yaw) * side + cos(yaw) * back;
     if (inside(x, z) && !blocked(x, z)) {
       s.x = x;
       s.y = z;
@@ -8585,17 +8640,26 @@ function leaveCar() {
   }
   save();
 }
+function dropBike(speed) {
+  // The bike stays on its side. The rider tumbles, gets up and can ride on.
+  const side = Math.sign(ride.lean) || 1;
+  leaveCar(side);
+  ride.down = side;
+  ride.tip = 0;
+  startHeroFall(sin(yaw), -cos(yaw), Math.min(7, 2 + speed * 0.25), true);
+}
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
   steerNow = ride.stuck = 0;
   lastSpot = null;
-  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  Object.assign(ride, { tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
 }
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
-  if (ride.air > 0.12) return; // No grip in the air.
   const spec = carSpec();
+  if (ride.air > 0.12) return spinFree(spec, gas, dt); // No grip in the air.
+  ride.free *= Math.exp(-dt * 8);
   if (spec) return driveFourWheels(spec, turn, gas, dt);
   const kit = myCar.userData.kit,
     rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
@@ -8626,12 +8690,27 @@ function driveCar(turn, gas, dt) {
   const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
+  // The bike first has to lean, and at speed it turns only as much as it leans.
+  const aim = within(Math.atan((velocity * rate) / 9.8), 0.75);
+  ride.lean += within(aim - ride.lean, dt * 1.5);
+  if (speed > 4) rate += (Math.tan(ride.lean) * 9.8 / velocity - rate) * smooth(4, 8, speed);
+  // Holding a full lean at speed ends on the side, sooner on loose or wet ground.
+  if (speed > 14 && Math.abs(ride.lean) > 0.7 && turn * ride.lean * velocity > 0) ride.tip += dt * (rough || wetness.value > 0.4 ? 1.5 : 1);
+  else ride.tip = Math.max(0, ride.tip - dt * 2);
   ride.spin += (rate - ride.spin) * Math.min(1, dt * 12);
   if (speed < 1) ride.spin = rate;
   slideBody(dt);
-  ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
   ride.side *= Math.exp(-dt * (brake ? 3 : 11));
   settleSlide(dt);
+  if (ride.tip > 1.6) dropBike(speed);
+}
+function spinFree(spec, gas, dt) {
+  // Without load the engine races to the limiter within moments, and drops just as fast off the throttle.
+  const pull = gas && !outOfFuel() && !keys[" "] ? 1 : 0;
+  ride.free += (pull - ride.free) * (1 - Math.exp(-dt * (pull ? 7 : 4)));
+  if (!spec || motor.car !== myCar) return;
+  motor.rev = pull ? Math.max(motor.rev, ride.free) : Math.max(0.14, motor.rev * Math.exp(-dt * 2));
+  telemetry.rpm = motorRevs();
 }
 function slideBody(dt) {
   // Turning leaves some of the old direction as a slide.
@@ -8815,7 +8894,7 @@ function roadEngineCutoff() {
 }
 function roadRevs(scooter, spec, speed = route.length ? routeSpeed() : Math.abs(velocity)) {
   if (roadEngineCutoff()) return 0;
-  if (!spec) return twoWheelRev(scooter, speed);
+  if (!spec) return Math.max(twoWheelRev(scooter, speed), scooter ? 0 : ride.free);
   if (route.length) return motorRevs();
   // Before the new car gets its first physics tick, the old car still owns motor and telemetry.
   if (motor.car !== myCar) return 820;
@@ -8910,7 +8989,8 @@ function updateCars(dt) {
       myCar.position.y += lift;
       myCar.rotation.x = rampPitch(...s.carAt);
     }
-    myCar.rotation.z = myCar.userData.kit?.bike ? 0.15 : 0;
+    myCar.rotation.z = myCar.userData.kit?.bike ? (ride.down ? -ride.down * 1.35 : 0.15) : 0;
+    if (ride.down) myCar.position.y += 0.2;
     ride.y = null;
     ride.air = ride.vy = 0;
     ride.side = 0;
@@ -9936,26 +10016,21 @@ const { lampTick, setLamps } = (() => {
     for (const m of set.left) m.visible = left;
     for (const m of set.right) m.visible = right;
   }
-  let side = 0, held = 0, last = null;
-  function lampTick(dt) {
+  let last = null;
+  function lampTick() {
     if (last && last !== myCar) setLamps(last, false, false, false, false);
     last = myCar;
     const on = clock % 0.8 < 0.45;
     if (!s.car) {
-      side = held = 0;
       setLamps(myCar, false, false, false, false);
       vehicleSounds.indicator(false, Infinity, true);
     } else {
       const go = +!!(keys.w || keys.arrowup), stop = +!!(keys.s || keys.arrowdown), speed = Math.abs(velocity);
-      // The indicator follows a slow, steady turn and ends when the wheel is straight again.
-      const turning = speed < 13 && Math.abs(steerNow) > 0.45 ? Math.sign(steerNow) : 0;
-      held = turning ? Math.min(0.5, held + dt) : Math.max(0, held - dt * 1.5);
-      if (turning && held > 0.18) side = turning;
-      else if (!held) side = 0;
+      // Steering alone never signals. Only a stranded car blinks.
       const hazard = outOfFuel() || Math.abs(ride.stuck) > 1.5;
       setLamps(myCar, !!keys[" "] || (stop && velocity > 0.4) || (go && velocity < -0.4) || (!go && !stop && speed < 0.1),
-        velocity < -0.2 && !!stop, on && (hazard || side < 0), on && (hazard || side > 0));
-      const audible = (hazard || side !== 0) && !myCar.userData.kit?.bike && myCar.userData.shell;
+        velocity < -0.2 && !!stop, on && hazard, on && hazard);
+      const audible = hazard && !myCar.userData.kit?.bike && myCar.userData.shell;
       vehicleSounds.indicator(on, audible ? 0 : Infinity, true);
     }
     for (const t of traffic) {
@@ -12945,6 +13020,16 @@ function wayGoal() {
   }
   return waypoint;
 }
+function followGps(path) {
+  // Drop the part already driven. Search again only after leaving the line.
+  let near = -1, best = 14;
+  for (let i = 0; i < path.length && i < 40; i++) {
+    const d = dist(...path[i]);
+    if (d < best) [near, best] = [i, d];
+  }
+  if (near > 0) path.splice(0, near);
+  return near >= 0;
+}
 function updateGps() {
   // Craft use the heading marker. A road route is only useful after disembarking.
   if (craft) return;
@@ -12955,12 +13040,12 @@ function updateGps() {
     return;
   }
   const moved = gps && Math.hypot(gps.goal[0] - goal[0], gps.goal[1] - goal[1]) > 6;
-  if (gps && !moved && clock - gpsAt < 4) return;
+  if (gps && !moved && (followGps(gps.path) || clock - gpsAt < 4)) return;
   gpsAt = clock;
   // Borrow the path finder without starting the automatic ride or its messages.
   const words = [message, until];
   go(...goal);
-  gps = { goal: goal.slice(), path: route.slice().reverse() };
+  gps = { goal: goal.slice(), path: onAsphalt(route.slice().reverse()) };
   route = [];
   [message, until] = words;
 }
@@ -13034,6 +13119,7 @@ function driveSave(g) {
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
     given: count(g.given, 0, 1e6),
+    hush: count(g.hush, 0, 1e14),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),
     jail: count(Math.floor(g.jail), 0, 99),
@@ -14773,7 +14859,7 @@ function animateScooters(dt) {
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
   const tilt=spec ? ((keys.a||keys.arrowleft?1:0)-(keys.d||keys.arrowright?1:0))*(prefs.invert?-1:1)*Math.min(.4,Math.abs(velocity)*.018):0;
-  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*8);
+  scooterLean+=(tilt-scooterLean)*Math.min(1,dt*4);
   if(spec) avatar.rotation.z=scooterLean;
   for(let i=0;i<mounts.length;i++){
     const m=mounts[i], display=displays[i];
@@ -15343,8 +15429,9 @@ function mapMarks(k, turn = 0) {
     trail([[s.x, s.y], ...gps.path], 4.4 / k, ui.line);
   }
   if (route.length) {
-    trail([[s.x, s.y], ...route.slice().reverse()], 7 / k, "#5a2415");
-    trail([[s.x, s.y], ...route.slice().reverse()], 4.4 / k, "#ff8a57");
+    const line = rideLine();
+    trail(line, 7 / k, "#5a2415");
+    trail(line, 4.4 / k, "#ff8a57");
   }
   const mark = (x, z, size, tone, sign, dark = ui.solid) =>
     at(x, z, 1 / k, () => {
@@ -15673,6 +15760,7 @@ function hud() {
     ctx.globalAlpha = 1;
   }
   if (stars && lastSeen.hidden && calm > 0.5) shade("Sind ei nähta  •  püsi peidus " + Math.ceil(escapeTime() - calm) + " s", W / 2, 118, 22, ui.gold, "center");
+  if (ride.tip > 0.35) shade("Liiga järsk kalle – lase pöördest lahti!", W / 2, 150, 24, ui.gold, "center");
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);
@@ -15702,7 +15790,7 @@ function prompts(W, H) {
   else if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
-  if (n === 0 && !s.car) rows.push(["T", "Heltermaa sprint"]);
+  if (!s.car && dist(...places[0]) < 16) rows.push(["T", "Heltermaa sprint"]);
   promptRows(rows, W, H);
 }
 function promptRows(rows, W, H) {
@@ -16065,10 +16153,8 @@ function roadNumber(x, z) {
   const near = shields.map(([n, a, b]) => [Math.hypot(a - x, b - z), n]).sort((a, b) => a[0] - b[0])[0];
   return near[0] < 95 ? near[1] : "";
 }
-const snapped = new WeakMap();
 function onAsphalt(path) {
   // The path finder walks over a grid. On the map its line follows the middle of the road.
-  if (snapped.has(path)) return snapped.get(path);
   const out = path.map(([x, z]) => {
     if (offRoad(x, z) > 5.5) return [x, z];
     let best = null;
@@ -16080,14 +16166,28 @@ function onAsphalt(path) {
       }
     return best.slice(0, 2);
   });
-  snapped.set(path, out);
+  // Elsewhere round off the steps of the grid.
+  for (let n = 0; n < 6; n++) {
+    let before = out[0];
+    for (let i = 1; i < out.length - 1; i++) {
+      const p = out[i], q = out[i + 1];
+      out[i] = [(before[0] + 2 * p[0] + q[0]) / 4, (before[1] + 2 * p[1] + q[1]) / 4];
+      before = p;
+    }
+  }
   return out;
+}
+const smoothRide = new WeakMap();
+function rideLine() {
+  // The ride uses up its route from the end, so the smooth copy is cut to the same length.
+  if (!smoothRide.has(route)) smoothRide.set(route, onAsphalt(route));
+  return [[s.x, s.y], ...smoothRide.get(route).slice(0, route.length).reverse()];
 }
 function directions() {
   // Total length and the turns, read from the path the GPS draws.
   if (!gps?.path.length) return null;
-  if (finder.route?.from === gps) return finder.route;
-  const path = [[s.x, s.y], ...onAsphalt(gps.path)], along = [0], steps = [];
+  if (finder.route?.from === gps && finder.route.left === gps.path.length) return finder.route;
+  const path = [[s.x, s.y], ...gps.path], along = [0], steps = [];
   for (let i = 1; i < path.length; i++) along.push(along[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
   const point = (d) => path[Math.max(0, along.findIndex((v) => v >= d))] || path.at(-1), total = along.at(-1);
   let last = 0;
@@ -16103,7 +16203,7 @@ function directions() {
   // GPS refreshes every four seconds, even while the player reads the map.
   const prev = finder.route;
   const first = prev && prev.x === s.x && prev.y === s.y && prev.from.goal[0] === gps.goal[0] && prev.from.goal[1] === gps.goal[1] ? prev.first : 0;
-  return (finder.route = { from: gps, total, steps, first, x: s.x, y: s.y });
+  return (finder.route = { from: gps, left: gps.path.length, total, steps, first, x: s.x, y: s.y });
 }
 
 // ---- Picture of a place ----
@@ -16223,8 +16323,8 @@ function drawIsland() {
   }
   const goal = wayGoal();
   if (gps && !route.length) {
-    trail([[s.x, s.y], ...onAsphalt(gps.path)], 8 / k, "#0d4aa0");
-    trail([[s.x, s.y], ...onAsphalt(gps.path)], 5 / k, "#4c9bff");
+    trail([[s.x, s.y], ...gps.path], 8 / k, "#0d4aa0");
+    trail([[s.x, s.y], ...gps.path], 5 / k, "#4c9bff");
   } else if (route.length) {
     trail([[s.x, s.y], ...route.slice().reverse()], 8 / k, "#0d4aa0");
     trail([[s.x, s.y], ...route.slice().reverse()], 5 / k, "#4c9bff");

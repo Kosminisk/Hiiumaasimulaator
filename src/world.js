@@ -542,7 +542,7 @@ function raceKey() {
     say("Ajavõtt peatatud");
     return;
   }
-  if (nearest() !== 0) {
+  if (dist(...places[0]) >= 16) {
     go(...places[0]);
     say("Stardiks vajuta Selveri juures T");
     return;
@@ -661,8 +661,10 @@ function setupWorld() {
   makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {
-    if (!safe[k]) continue;
     const [x, z] = navAt(k);
+    // Where the coast cuts into a road, the asphalt still counts.
+    if (!safe[k] && offRoad(x, z) < 3.8 && dryGround(x, z)) safe[k] = 1;
+    if (!safe[k]) continue;
     onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
   for (const [x, z, w, d] of obstacles)

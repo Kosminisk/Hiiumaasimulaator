@@ -494,6 +494,7 @@ with sync_playwright() as pw:
                 s.x=man.body.g.position.x+1;s.y=man.body.g.position.z+1
                 act()
                 if(s.money!==before-1)throw Error('coin')
+                if(!hushed()||nearBeggar())throw Error('still begging')
                 s.money=0;act()
                 if(s.money!==0||s.stage!==0)throw Error('empty pocket')
                 // Hitting a wall at an angle slides along it instead of sticking.
@@ -1391,7 +1392,8 @@ with sync_playwright() as pw:
                 }
                 // The men wait, drink with the bottle hand near the mouth, stagger to the player and ask.
                 const real=structuredClone(s),b=beggars[1],rig=b.body,seen=new Set()
-                s.car=s.ride=s.scooter=false;s.foot=true
+                // An earlier check paid them, and a paid man does not ask.
+                s.hush=0;s.car=s.ride=s.scooter=false;s.foot=true
                 ;[s.x,s.y]=[b.x+12,b.z+12]
                 let near=9
                 for(let i=0;i<900;i++){
