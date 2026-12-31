@@ -6857,7 +6857,7 @@ function makeByways() {
       for (let i = 0; i < 7; i++) {
         const u = (lrnd() * 2 - 1) * (one.w - 6), v = (lrnd() * 2 - 1) * (one.d - 5), x = one.at[0] + u * one.c + v * one.s, z = one.at[1] - u * one.s + v * one.c;
         if (!roomFor(x, z, 1, 1, 4) || onTrack(x, z) < 5 || busy.some(([p, q]) => Math.hypot(p - x, q - z) < 9)) continue;
-        const bale = model(scene, trunk, surfaces.straw, x, ground(x, z) + 0.72, z, 0.75, 1.25, 0.75);
+        const bale = model(scene, baleShape(), surfaces.straw, x, ground(x, z) + 0.72, z, 0.75, 1.25, 0.75);
         bale.rotation.set(pi / 2, 0, lrnd() * 3);
         bale.castShadow = true;
         obstacles.push([x, z, 0.8, 0.8]);
@@ -7783,7 +7783,7 @@ function landmarkBuilding(i, x, b, label) {
     for (const dx of [2, 4.4, 6.6]) windowAt(x + dx, 2.1, front, 1.1, 1);
     board(x + 1, 3.55, front + 0.16, 5, 0.62, lettering("KÄINA TALL", "#f1ead6", "#6f2d22"), 0.1);
     for (const [dx, dz, y] of [[-6.8, 1.5, 0.5], [-5.5, 1.6, 0.5], [-6.2, 1.5, 1.45]]) {
-      const bale = model(scene, new T.CylinderGeometry(0.55, 0.55, 1.05, 18), surfaces.straw, x + dx, y, front + dz);
+      const bale = model(scene, baleShape(), surfaces.straw, x + dx, y, front + dz, 0.55, 1.05, 0.55);
       bale.rotation.x = pi / 2;
       bale.castShadow = true;
     }
@@ -7824,11 +7824,56 @@ function besideRoad(x, b) {
   for (let d = 0; d < 34; d += 0.5) for (const f of [1, -1]) if (clear(x + d * f)) return x + d * f;
   return x;
 }
+// Wound straw: the lower half of the picture wraps around a bale, the round end is in the upper left.
+function strawPicture() {
+  return canvasTexture(512, 512, (g) => {
+    const straws = (n, draw) => {
+      for (let i = 0; i < n; i++) {
+        g.strokeStyle = `hsl(${38 + (i % 7)}, ${38 + (i % 5) * 5}%, ${34 + ((i * 7) % 34)}%)`;
+        g.beginPath();
+        draw(Math.random(), Math.random());
+        g.stroke();
+      }
+    };
+    g.fillStyle = "#a98746";
+    g.fillRect(0, 0, 512, 512);
+    g.lineWidth = 1.3;
+    straws(5200, (a, b) => {
+      const x = a * 512, y = 256 + b * 256;
+      g.moveTo(x, y);
+      g.lineTo(x + 14 + (y % 22), y + Math.random() * 7 - 3.5);
+    });
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, 256, 256);
+    g.clip();
+    straws(3800, (a, b) => {
+      const r = 128 * Math.sqrt(a), t = b * 6.283;
+      g.arc(128, 128, r, t, t + 9 / (r + 6));
+    });
+    g.strokeStyle = "rgba(70, 48, 18, .5)";
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let t = 0; t < 50; t += 0.15) g.lineTo(128 + Math.cos(t) * t * 2.5, 128 + Math.sin(t) * t * 2.5);
+    g.stroke();
+    g.restore();
+  });
+}
+let baleGeo;
+function baleShape() {
+  if (baleGeo) return baleGeo;
+  baleGeo = new T.CylinderGeometry(1, 1, 1, 32);
+  const { normal, uv } = baleGeo.attributes;
+  for (let i = 0; i < uv.count; i++)
+    if (Math.abs(normal.getY(i)) > 0.5) uv.setXY(i, uv.getX(i) / 2, 0.5 + uv.getY(i) / 2);
+    else uv.setY(i, uv.getY(i) / 2);
+  return baleGeo;
+}
 function town() {
   paneMaterial = new T.MeshStandardMaterial({ color: 0x1b262b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5 });
   glassMaterial = new T.MeshStandardMaterial({ color: 0xa9c4c6, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.2, envMapIntensity: 1.6, side: T.DoubleSide, depthWrite: false });
   lampMaterial = new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.7, 1.35) });
-  surfaces.straw = new T.MeshStandardMaterial({ color: 0xc9a24e, roughness: 1 });
+  surfaces.straw = new T.MeshStandardMaterial({ map: strawPicture(), roughness: 1 });
   const homes = [
     [0xd9a94e, "planks", 0x7a3b2b],
     [0xe6e0cf, "plaster", 0x54412f],

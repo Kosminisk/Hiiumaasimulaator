@@ -206,7 +206,7 @@ function makeByways() {
       for (let i = 0; i < 7; i++) {
         const u = (lrnd() * 2 - 1) * (one.w - 6), v = (lrnd() * 2 - 1) * (one.d - 5), x = one.at[0] + u * one.c + v * one.s, z = one.at[1] - u * one.s + v * one.c;
         if (!roomFor(x, z, 1, 1, 4) || onTrack(x, z) < 5 || busy.some(([p, q]) => Math.hypot(p - x, q - z) < 9)) continue;
-        const bale = model(scene, trunk, surfaces.straw, x, ground(x, z) + 0.72, z, 0.75, 1.25, 0.75);
+        const bale = model(scene, baleShape(), surfaces.straw, x, ground(x, z) + 0.72, z, 0.75, 1.25, 0.75);
         bale.rotation.set(pi / 2, 0, lrnd() * 3);
         bale.castShadow = true;
         obstacles.push([x, z, 0.8, 0.8]);
