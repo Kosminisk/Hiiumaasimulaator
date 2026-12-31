@@ -480,7 +480,7 @@ with sync_playwright() as pw:
                 for(let i=0;i<120;i++)update(1/60)
                 obstacles.splice(obstacles.indexOf(barrier),1)
                 if(carDamage()<=spotless)throw Error('Walls and parked cars cost nothing')
-                ;[s.x,s.y]=s.carAt;yaw=originalYaw;velocity=0;resetCarMotion()
+                ;[s.x,s.y]=s.carAt;yaw=originalYaw;velocity=0;ride.y=null;steerNow=ride.side=ride.spin=0
                 s.damage={}
                 // Straight ahead from the parking space must lead to the road, not into the sea.
                 if(!s.car)throw Error('car')
