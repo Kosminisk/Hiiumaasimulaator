@@ -82,6 +82,10 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 
 **Põhilugu.** Tuled saarele üheks nädalavahetuseks, et müüa vanaisa Arno osa Lehtma paadikuurist. Kaheksa peatüki jooksul selgub, miks Arno lahkus, ja lõpus otsustad ise, kellele kuur jääb. Senist lugu näeb telefonis: **P**, siis **N**.
 
+**Pika Maja foto.** Teises loos otsid Kärdla Vabrikuväljakult vana foto võttekohta. Kaheksandas loos viib sama sinine kalev Ristnast Kalanasse. Üheksateistkümnendas tunned tuttava poi ära raadiokutsungi järgi. Põhiloos pole enam vaja pudeleid korjata. Telefonis saab endiselt valida taararingi.
+
+Kärdla kasvas 19. sajandil kalevivabriku ümber. [Hiiumaa Muuseumi Pikk Maja](https://muuseum.hiiumaa.ee/) oli vabriku juhtkonna kasutuses. [Ristna tuletorn](https://www.etts.ee/tuletornide-nimekiri/ristna-tuletorn/) ehitati 1874. aastal raudsõrestikule ja sai betoonümbrise hiljem. Arno foto, kiri ja kutsung on mängu jaoks välja mõeldud.
+
 **67 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Peatükid 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Uutes minimängudes sorteerid kaupa, komplekteerid koorma ja sead tööd järjekorda. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.

@@ -29,13 +29,17 @@ const storyDrives = [
     ],
   },
   {
-    title: "Vello taara",
+    title: "Pika Maja foto",
     at: townPoint(630,133),
-    offer: "Vello • Tuul viis mu taarakoti laiali. Aita korjata!",
+    offer: "Vello • Sinu vanaisa jättis mulle ühe foto. Servas on sinine kalev. Kus see pilt tehti?",
     pay: 10,
     steps: [
-      { text: "Korja pudelid tee äärest", to: [722, 262], bottles: 6, say: "Kõik kuus käes!" },
-      { text: "Vii pudelid Vellole", to: townPoint(630,135), say: "Vello • Sa oled kullatükk. Pant läheb pooleks." },
+      { text: "Võrdle fotot Pika Maja fassaadiga", to: townPoint(630,60), foot: true, stop: true,
+        say: "Vello • Kärdla kasvas kalevivabriku ümber. Pikas Majas tegutses vabriku juhtkond. Nüüd on seal muuseum." },
+      { text: "Otsi sadama kailt fotol nähtud paati", to: townPoint(680,9), foot: true, stop: true,
+        say: "Sina • Paat on läinud. Aga nüüd näen, et Arno hoiab fotol raadiot!" },
+      { text: "Näita Vellole foto tagakülge", to: townPoint(630,135), foot: true, stop: true,
+        say: "Vello • Näe, siia on kirjutatud Kõpu. Volli viib sinna täna varuosa!" },
     ],
   },
   {

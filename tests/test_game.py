@@ -523,6 +523,14 @@ with sync_playwright() as pw:
                 s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
                 if(storyDrives.length!==67||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
+                if(storyDrives.some(plan=>plan.steps.some(step=>step.bottles)))throw Error('Mandatory bottle collection')
+                for(const [i,pay] of [[1,10],[7,70],[18,170]]){
+                    const plan=storyDrives[i]
+                    if(plan.pay!==economy.story(pay))throw Error('Reward '+plan.title)
+                    for(const step of plan.steps)if(step.foot && offRoad(...spotOf(step.to))<4.8)throw Error('Roadside clue '+step.text)
+                    for(const line of [plan.offer,...plan.steps.map(step=>step.say)].filter(Boolean))
+                        if(line.includes(" • ") && !Object.hasOwn(voiceClips,line.split(" • ")[1]))throw Error('Missing recording '+line)
+                }
                 // Every later story is spoken from the offer to the ending.
                 for(const {title,offer,steps} of storyDrives.slice(28))for(const line of [offer,steps.at(-1).say])
                     if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+title)
@@ -1196,7 +1204,9 @@ with sync_playwright() as pw:
                 let seed=3481316843
                 try {
                     Math.random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)
-                    startDrive(storyDrives[7],'story')
+                    // The reusable bottle mechanic remains in the phone jobs.
+                    // Preserve the original six-item regression fixture at Ristna.
+                    startDrive({title:'Ristna',steps:[{to:8,bottles:6}]},'side')
                 } finally { Math.random=random }
                 const placed=bottles.filter(b=>b.visible)
                 if(placed.length!==6||placed.some(b=>!routePart(spotOf(8),[b.position.x,b.position.z],false)))stop('Ristna bottle route')
