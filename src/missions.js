@@ -136,14 +136,8 @@ const sideDrives = {
   },
   courier: {
     title: "Kuller",
-    note: "Vii Selveri kotid kohale",
-    build: (pick) => ({
-      pay: economy.courier(pick.far),
-      steps: [
-        { text: "Võta Selverist kotid", to: 0, stop: true, say: "Kotid on peal. Kohuke on üleval!" },
-        { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / (9 * WORLD_SCALE)), say: "Klient • Aitäh, isegi munad on terved!" },
-      ],
-    }),
+    note: "Õrn kaup, mitu peatust",
+    build: (pick) => courierRun(pick.place),
   },
   taxi: {
     title: "Takso",

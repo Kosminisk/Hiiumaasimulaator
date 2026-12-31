@@ -33,6 +33,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | File | What it is |
 |---|---|
 | `wildlife.js`, `wildlife-model.js` | Road crossings, animated moose and deer, vehicle damage per plate and roadside repairs |
+| `jobs.js` | Taxi tips and fragile courier loads (impacts come from `jobImpact` and `jobLanding`), time trials (`trialRoutes`, saved in `trials`) and stunt jumps on the `ramps` (saved in `jumps`). Trials are `drive` missions of the kind `trial` |
 | `work.js`, `workbench.js`, `shoproom.js` | Mission task dialog, controls and Selver checkout scenery. Browser tests use `tests/solve_bench.js` |
 | `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
 | `opening.js` | Startup film, isolated from the mission intro and the game clock; original WebAudio sound when autoplay is allowed |
@@ -203,6 +204,7 @@ python3 tests/test_tour.py
 python3 tests/test_driving.py
 python3 tests/test_economy.py
 python3 tests/test_island.py
+python3 tests/test_jobs.py
 ```
 
 The test starts its own web server and plays the quest in 3D and in 2D. It tests `Hiiumaa.html`, so run `python3 tools/pack.py` first. If a browser is already installed, skip the second command and set `CHROMIUM` to its path. After a change to the campaign or minigames, also run `test_puzzles.py`, `test_arcade.py` and `test_campaign.py`. For visual changes, also look at the game in a browser.

@@ -952,6 +952,7 @@
       drift: 0,
       spots: [],
       jobs: 0,
+      trials: {}, jumps: {},
     });
     let s = state(),
       keys = {},
@@ -1000,6 +1001,8 @@
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);
       if (![0, 1, 2].includes(game.ending)) game.ending = 0;
+      game.trials = savedTrials(game.trials);
+      game.jumps = savedJumps(game.jumps);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -1713,6 +1716,7 @@
       if (k === "e" && atWork()) return startWork();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
+      if (k === "e" && jobKey()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");

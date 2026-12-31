@@ -504,10 +504,10 @@ function drawIsland() {
   if (view.zoom > 1.25)
     for (const p of list) if (!p.village && p.place === undefined && icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
   if (!classicMode && view.zoom > 1.25) roadside.map((x, z, r, tone, sign) => icon([x, z], tone, sign, 9));
+  jobMarks((x, z, r, tone, sign) => icon([x, z], tone, sign, r + 1));
   if (view.zoom > 1.6) {
     for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) icon(one.at, "#2b2f33", "✦", 8);
     for (const end of roadEnds) if (end.closed) icon([end.x,end.z], "#c43428", "−", 7);
-    for (const r of ramps) icon([r.x, r.z], "#b98545", "", 5);
     tokens.forEach((m, i) => {
       if (s.gems?.includes(i)) return;
       const [x, y] = spot([m.position.x, m.position.z]);

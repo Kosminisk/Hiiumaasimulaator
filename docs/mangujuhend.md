@@ -28,7 +28,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | Z või klõps | Lase relvaga, tühja käega löö rusikaga |
 | F9 | Vaheta vaba saare ja vana albumirežiimi vahel väljaspool sõitu või tööd |
 | N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
-| P | Ava telefon ja vali lugu või töö klahvidega 1–8 |
+| P | Ava telefon ja vali lugu või töö klahvidega 1–8. 9 avab telefonis rajad |
 | M | Ava saarekaart. Klõps kohal avab selle kaardi, klõps tühjal kohal märgib sihi. Kaldkriips / avab otsingu. Rull suumib, lohistamine liigutab kaarti. |
 | R ja X | Sõida sihini automaatselt või peatu |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
@@ -133,12 +133,12 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Läänetuule järel.** Seitsmendas loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
-- **Lood.** Kõik 67 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen: **E** näitab järgmist repliiki, **Tühik** jätab kogu stseeni vahele. Lood moodustavad kaheksa peatükki. Telefonis avab **9** lehe „Minu lugu“, kus on kirjas senised sündmused ja praegune eesmärk. Pärast viimast lugu mine jalgsi Keskväljakule ja anna oma hääl **1** või **2**-ga. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
+- **Lood.** Kõik 67 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen: **E** näitab järgmist repliiki, **Tühik** jätab kogu stseeni vahele. Lood moodustavad kaheksa peatükki. Telefonis avab **N** lehe „Minu lugu“, kus on kirjas senised sündmused ja praegune eesmärk. Pärast viimast lugu mine jalgsi Keskväljakule ja anna oma hääl **1** või **2**-ga. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
 - **Kadunud paat.** 28. loos roni Kõpu tuletorni rõdule ja ava E-ga binokkel. Otsi punast Meretähte ning hoia paati vaate keskel, kuni märkamine kinnitatakse. Tule alla ja teata leiust majakavahile.
 - **Peatükid 29–67.** Pärast „Kadunud paati“ alusta Kõpust lugu „Meretähe hommik“. Peatu uue töölaua juures ja vajuta **E**. Sorteeri esemeid siltide järgi, vali kaalu ja veonimekirja põhjal koorem või sea tööd vihjete abil järjekorda. **Esc** sulgeb töölaua lugu edasi viimata. Vana salvestus, kus 28 lugu on tehtud, avaneb uue loo juures.
 - **Kohvikutepäevad ja kalapüük.** 22. loos avad Keskväljakul kohviku. Järgmises loos mine Lehtma kai algusse jalgsi ja vajuta E. Haagi kala kahe täpse vajutusega, kui liikuv joon on rohelises alas. Kalale saad minna ka kohe telefonist.
 - **Hiiumaa heaks.** Vajuta P ja seejärel 0 või klõpsa Facebooki ikoonil. Uusi teateid tuleb ka lugemise ajal. Kerimiseks kasuta hiireratast või nooleklahve. Esc sulgeb grupi. Kell 22–06 häirib rollerimüra magajaid. Mäng salvestab kuni 32 postitust koos sinu meeldimistega.
-- **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata.
+- **Telefon.** P avab telefoni. Klahv 1 kuvab järgmise loo alguse või katkestab poolelioleva töö. Klahvid 2–4 kutsuvad kulleri-, takso- ja taararingile. Kõiki tööotsi saab korrata. **9** telefonis avab rajad.
 - **Joonase tööotsad.** 5 viib jalutama koeraga Pitsu (80 €). 6 kutsub parandama Selveri kassade võrguühendust (120 €). 7 viib Uudo kalakohta ahvenat püüdma (95 €). 8 alustab külmaringi (130 €). Varuaku täislaadimiseks sõida jalgrattaga 330 mängumeetrit. Peatu tähise juures ja vajuta E. IT-töö algab ja lõpeb Selveri sees kassa juures. Ühenda sama märgiga pesad, häälesta raadiosagedus nooltega ning sisesta proovimakse sentides. Esc sulgeb töölaua, E lubab uuesti proovida.
 - **Koolitee.** Liida mõõdab põõsast kiirust ja räägib õpilastega suitsetamise ennetusest. Üle 50 km/h sõites saad hoiatuse ja alates 60 km/h kuni 80 € trahvi. Loo, töö, võistluse ja automaatsõidu ajal radar trahvi ei tee. Patrullid sõidavad Škoda Superb Combi ja Mercedes-Benz Vitoga.
 - **Tupikteed.** Sinine T-märk hoiatab tee lõpu eest. Punavalgete tõkete ja vilkurite juures pööra tagasi. Rambi peale sõida madalast otsast.
@@ -158,6 +158,15 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 Kogu teelt viis kuldset kristalli, et saada kümneks sekundiks kiirendus. Uut mängu saab alustada kaardilt. Kui pilt jääb aeglaseks, vali klahviga Q kiirem graafika.
 
 Tegelased, töökohad ja sündmused on mängu jaoks välja mõeldud. Asulate ja teede paigutus ning vahemaad on ligikaudsed. Kaart ei sobi navigeerimiseks.
+
+## Sõidutööd
+
+Kaardil ja minikaardil on neil oma märgid. Sõida autoga märgi värvilisele rõngale ja vajuta **E** või kasuta telefoni. Töö saab alati katkestada klahvidega **P → 1**. Ebaõnnestumine ei maksa midagi.
+
+- **Takso (T, telefonis 3).** Võta klient peale ja vii kohale. Sõidutasu sõltub vahemaast. Kiire ja sujuv sõit toob jootraha, kõvad põrutused vähendavad seda. Pärast sõitu võtab **E** kohe järgmise kliendi.
+- **Kuller (K, telefonis 2).** Õrn kaup kahte või kolme kohta. Põrked ja rasked maandumised rikuvad kaupa ning tasu väheneb koos sellega.
+- **Ajavõtud (⚑, telefonis 9).** Kõpu maantee, Emmaste metsatee ja Heltermaa lõpp. Kell käivitub, kui liikuma hakkad. Kuld, hõbe ja pronks maksavad kumbki ühe korra, parim aeg jääb meelde. Automaatsõit (**R**) siin ei loe.
+- **Hüpped (↗, telefonis 9 → 4).** Kiiruta üle puidust rambi. Vähemalt 12 meetri pikkune õhulend toob esimesel korral 60 €, parim pikkus salvestub. Telefon märgib kaardile hoovõtukoha.
 
 ## Albumirežiim
 

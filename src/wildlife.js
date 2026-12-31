@@ -78,6 +78,7 @@ const wildlife = (() => {
       a.hit=true;
       a.speed=9;
       const loss=Math.min(100,Math.round((a.moose?30:15)+speed*speed*(a.moose ? .24 : .15)));
+      jobImpact(speed);
       damageCar(loss,a.moose?"Põder teel":"Metskits teel");
       velocity*=.24;
       ride.side*=.3;

@@ -64,7 +64,7 @@ def collect():
     lines = {}
     game, town = read("game.html"), read("town.js")
     places = re.findall(r'\[\d+, \d+, "([^"]+)", "[^"]+", "[^"]+"\]', game)
-    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("saarelood.js"), read("saga.js"), read("liida.js"), read("play.js"), read("action.js"), read("prison.js"), read("traffic.js")])
+    sources = "\n".join([game, town, read("missions.js"), read("vehicle.js"), read("saarelood.js"), read("saga.js"), read("jobs.js"), read("liida.js"), read("play.js"), read("action.js"), read("prison.js"), read("traffic.js")])
     for text, speaker in unnamed.items():
         if text in sources:
             lines[text] = speaker
