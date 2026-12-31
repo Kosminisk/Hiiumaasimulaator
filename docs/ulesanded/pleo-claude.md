@@ -8,7 +8,12 @@ Keskmised tööd: füüsika, inimesed ja graafika. Lisaks vaatab kõik PR-id ül
 4. **Teised juhid:** tehtud, koodi ei muutnud. 14 külas ei puutunud autod seina ega inimest, lähim jäi 1,16 m kaugusele.
 5. **Rand ja laine** (`pleo-claude/lained`): laine jookseb liivale ja jätab märja serva.
 6. **Inimeste riided:** voldid ja õmblused, et keha ei paistaks ühest tükist.
-7. **Ring, korda seda lõputult:** pildista üks koht saarel, leia sealt kõige inetum asi ja paranda see.
+7. **Terve kaardi kontroll:** käi läbi kõik kohad ja otsi graafilisi vigu: hõljuvad või maa sees majad, valele poole vaatavad majad, asjad teel, vees või üksteise sees, augud ja vilkuvad pinnad. Skanner vaatab kõik esemed üle, pildid näitavad ülejäänu.
+   - [x] Hõljuvad, maa sees, teel ja vees: 54 965 eset. Leitud ja parandatud rolleripood, mis hõljus nõlval.
+   - [ ] Pildid igast külast ja vaatamisväärsusest
+   - [ ] Pildid teede äärest
+   - [ ] 1:1 kaart, koos Kosmiga
+8. **Ring, korda seda lõputult:** pildista üks koht saarel, leia sealt kõige inetum asi ja paranda see.
 
 ## Suured sihid lõpu poole
 Pleo soov, et mäng oleks GTA 5 ja 6 lähedal. Alusta neid siis, kui ülemine nimekiri on tehtud.
