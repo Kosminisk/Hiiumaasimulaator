@@ -115,5 +115,20 @@ with sync_playwright() as pw:
     assert before == page.evaluate("[s.x,s.y,s.story]")
     press("m")
     assert page.evaluate("!mapOpen")
+    # Test the rendered reveals and walking collision separately. The church
+    # floor follows all 12 corners, including the small northern room.
+    assert page.evaluate("""data => {
+      const room=new T.Group();
+      const site=detailKaina(room,T,{},data);
+      room.updateMatrixWorld();
+      function hit(x,y,z,dx,dy,dz,range) {
+        const ray=new T.Raycaster(new T.Vector3(x,y,z),new T.Vector3(dx,dy,dz),0,range);
+        return ray.intersectObjects(room.children).length>0;
+      }
+      return !site.blocked(1673.65,18805.35) && !site.blocked(1657.78,18783.7) &&
+        site.blocked(1669.6,18805.3) && site.blocked(1693.2,18815.6) &&
+        !hit(1673.65,1.65,18807,0,0,-1,3) && !hit(1669.6,3,18807,0,0,-1,3) &&
+        hit(1669.6,1,18807,0,0,-1,3) && hit(1686,1,18774,0,-1,0,1);
+    }""", [b for b in houses if b[0] in {1123673924, 1124458195, 215388991, 215390004, 1123423126}])
     assert not errors, errors
     browser.close()

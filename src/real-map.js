@@ -18,7 +18,7 @@ const realIsland = (() => {
   async function load() {
     const [data,roofMeshes]=await Promise.all([unpack(realMapData),unpack(realRoofs)]);
     area=new T.Scene();
-    area.background=new T.Color(sky);
+    area.background=scene.background || new T.Color(sky);
     area.fog=new T.FogExp2(sky,.0029);
     eye=new T.PerspectiveCamera(55,1,.09,1050);
     sun=new T.DirectionalLight(0xffefd7,2.1);
@@ -31,7 +31,7 @@ const realIsland = (() => {
     sun.shadow.autoUpdate=false;
     area.add(sun.target);
     realBeacons(area,T,data.names);
-    area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.86));
+    area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
     roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
     isDeck=buildRealQuays(area,T,roads);
     harbours=detailHarbours(area,T,data.names);

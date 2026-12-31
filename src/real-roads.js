@@ -25,6 +25,19 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
   // the depth buffer used by the streets, buildings and characters.
   const background = material.clone();
   background.depthWrite = false;
+  // Modulate green land only. Sample the campaign turf at two scales in
+  // world coordinates, leaving waterways, sand and quays unchanged.
+  const turf=photoTexture(turfPhoto);
+  background.onBeforeCompile=shader=>{
+    shader.uniforms.turf={value:turf};
+    shader.fragmentShader="uniform sampler2D turf;\n"+shader.fragmentShader.replace(
+      "#include <map_fragment>", `#include <map_fragment>
+      if(vColor.g>vColor.r*1.12 && vColor.g>vColor.b*1.3) {
+        vec3 grass=texture2D(turf,vMapUv*3.1).rgb;
+        float turfTone=texture2D(turf,mat2(.8,.6,-.6,.8)*vMapUv*.54).g;
+        diffuseColor.rgb*=clamp((grass+.12)*(.85+1.6*turfTone),.34,1.46);
+      }`);
+  };
   function floor(mesh,order) {
     mesh.material = background;
     mesh.renderOrder = order;

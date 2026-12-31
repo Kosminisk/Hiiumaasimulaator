@@ -23,6 +23,8 @@ Otsing kasutab sadama nime puhul eelisjärjekorras sadama asukohta. Kärdlas asu
 
 Käina kirikuvaremetesse pääseb lääne- ja lõunapoolse ava kaudu. Kaardilt leiab ka Tuuletorni, spordikeskuse ja Käina Konsumi. Põhiplaanid on kaardiandmetest, kõrgused ja viimistlus on hinnangulised.
 
+Käina kiriku põrand järgib [müüride väliskontuuri](https://www.openstreetmap.org/way/1123673924) koos põhjaküljel asuva väikese ruumiga. Kirikust idas on [pargiala](https://www.openstreetmap.org/way/1243244535). Kaks puud kirikust kagus on paigutatud kaardipunktide järgi. Pargipuude täpne asetus, liigivalik, ukse- ja aknaavade kuju ning torni kõrgus on mängu jaoks hinnatud. Neid pole fotode ega mõõdistusjoonistega kinnitatud.
+
 [Heltermaa](pildid/heltermaa-meetrites.jpg) · [Sõru](pildid/soru-meetrites.jpg) · [Käina](pildid/kaina-meetrites.jpg)
 
 ### Posti tänav
