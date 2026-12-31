@@ -149,6 +149,15 @@ const { updateStoryProps, storyProp } = (() => {
     }
     const [x,z]=target;
     const obj=cache.get(kind)||build(kind);
+    obj?.scale.setScalar(step.load?.5:1);
+    if(drive.carry){
+      const turn=avatar.rotation.y;
+      obj.position.set(s.x-sin(turn)*.42,avatar.position.y+.86,s.y-cos(turn)*.42);
+      obj.rotation.y=turn;
+      obj.visible=true;
+      active=obj;lastX=null;
+      return;
+    }
     // The flame grows with every well-timed press.
     if(kind==="lamp")flame.emissiveIntensity=.7*(drive.ring?.hits||0);
     if(active!==obj || !obj?.visible || lastX!==x || lastZ!==z){
