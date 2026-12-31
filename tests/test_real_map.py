@@ -1,0 +1,76 @@
+"""Check the packed offline island, including the actual keyboard path."""
+import base64
+import gzip
+import json
+import os
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+encoded = (root / "src/real-data.js").read_text().split('"')[1]
+data = json.loads(gzip.decompress(base64.b64decode(encoded)))
+houses = data["buildings"]
+assert len(houses) == 17558 and sum(b[1] > 0 for b in houses) == 4226
+assert all(h and all(len(r) >= 6 and len(r) % 2 == 0 for r in rings)
+           for _, h, *rings in houses)
+by_id = {i: (h, ring[:2]) for i, h, ring, *_ in houses}
+assert by_id[31299699] == (13, [-23.19, -108.46])
+assert by_id[251781723] == (14, [967.2, 884.17])
+assert by_id[1304839791] == (5, [-16.72, -12.58])
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
+                                 args=["--enable-unsafe-swiftshader"])
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.add_init_script("""window.requestAnimationFrame=()=>0;
+        localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})""")
+    page.route("http://localhost/game", lambda r: r.fulfill(
+        path=root / "Hiiumaa.html", content_type="text/html; charset=utf-8"))
+    page.goto("http://localhost/game", timeout=300000)
+    press = page.keyboard.press
+    press("m")
+    before = page.evaluate("[s.x,s.y,s.story]")
+    press("1")
+    assert page.evaluate("mapOpen && realIsland.active")
+    page.evaluate("realIsland.enter()")
+    assert page.evaluate("realIsland.ready"), errors
+    page.evaluate("""() => {
+      const write=ctx.fillText.bind(ctx);
+      ctx.fillText=(text,...args)=>{window.labels.push(text);write(text,...args)};
+    }""")
+
+    def draw(expected, photo=None):
+        labels = page.evaluate("()=>{window.labels=[];drawIsland();return labels.join(' ')}")
+        print(labels, flush=True)
+        assert expected in labels, labels
+        if photo and os.getenv("MAP_PHOTOS"):
+            page.screenshot(path=Path(os.environ["MAP_PHOTOS"]) / (photo + ".jpg"))
+
+    draw("Kärdla Keskväljak", "keskvaljak")
+    press("g")
+    draw("km/h")
+    press("g")
+    draw("Jalgsi")
+    for term, expected in [("selver", "Selver"), ("hiiu konsum", "Coop Hiiu Konsum"),
+                           ("kaina", "Käina"), ("ristna tuletorn", "Ristna tuletorn"),
+                           ("tahkuna tuletorn", "Tahkuna tuletorn"), ("kopu tuletorn", "Kõpu tuletorn")]:
+        press("/")
+        page.keyboard.type(term)
+        press("Enter")
+        draw("1:1   /   " + expected, term)
+        if term == "selver":
+            press("h")
+            draw("251781723")
+    press("Home")
+    draw("Kärdla Keskväljak")
+    press("Escape")
+    assert page.evaluate("mapOpen && !realIsland.active")
+    assert before == page.evaluate("[s.x,s.y,s.story]")
+    press("m")
+    assert page.evaluate("!mapOpen")
+    assert not errors, errors
+    browser.close()

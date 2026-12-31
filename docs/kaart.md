@@ -1,5 +1,45 @@
 # Kärdla ja Hiiumaa mängukaart
 
+## Hiiumaa 1:1
+![Kärdla Keskväljak meetrites](pildid/keskvaljak-meetrites.jpg)
+
+Ava 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Lugu ja politsei jäävad kaardi avamise ajaks seisma ning naased samasse mängukohta. Allpool kirjeldatud lühendatud teekonnad kehtivad põhimängus.
+
+| Klahv | Tegevus |
+| --- | --- |
+| W, S, A, D | Liigu edasi või tagasi ja pööra. Jalgsi joostakse Shiftiga, autos pidurdatakse tühikuga. |
+| G | Võta auto või jätka jalgsi |
+| F1 ja hiireratas | Muuda vaadet ja kaamera kõrgust |
+| H | Vaata otse ees oleva hoone tunnust, kaugust, aluspinda ja kõrgust |
+| / | Otsi nime või koordinaate, näiteks `58.99750, 22.74703`. Vali nooleklahvide ja Enteriga. |
+| Home | Tagasi Kärdla Keskväljakule |
+| Esc | Sulge otsing või naase saarekaardile |
+
+### Kui täpsed on majad?
+
+Kaardil on 17 558 hoonekontuuri. Maja asukoht, suund, seinanurgad ja siseõued tulevad vektorkaardi hoonekihist. See on üldistatud väljavõte, kus hoone võib puududa või olla jaotatud osadeks. Kõrgus on kaardil 4226 hoonel. Ülejäänutel kasutatakse sama suurusklassi mediaani 2 × 2 km ruudus, alla viie näite korral kogu saarel. H näitab kaardiandmeid, erimudeli kõrgus võib erineda. Hoonete värvid, katused, uksed, aknad ja üksikute puude asukohad on kujundatud. Maapind on tasane.
+
+Keskväljaku paviljon, pritsimaja, sillutis ja haljastus lähtuvad mängija antud fotost. Kellatorni asukoht hoone küljes on hinnanguline. Hiiu Konsumi ja Selveri hinnangulised sissepääsud on päris hoonekontuuridel. Kõpu tuletorn kasutab hoone 249448393 alust. [Ristna](https://github.com/bendyline/molen/blob/accf7f7293bd37304c4b0a7dc54883020719ae25/content/worldgen/source/places/u6/u6r/ristna_lighthouse/README.md) ja [Tahkuna](https://github.com/bendyline/molen/blob/accf7f7293bd37304c4b0a7dc54883020719ae25/content/worldgen/source/places/ud/ud8/tahkuna_lighthouse/README.md) asukohtade ja kõrguste allikas on viidatud kirjeldus. Tornid on mängu jaoks modelleeritud.
+
+![Hiiu Konsum ja pink sissepääsu kõrval](pildid/konsum-meetrites.jpg)
+
+### Kaardiandmete uuendamine
+
+[© OpenStreetMapi kaastöölised](https://www.openstreetmap.org/copyright), Protomapsi vektorkaart [SurvKiti Eesti arhiivist](https://github.com/just1984/survkit-maps/releases/download/v6/estonia_20261223.pmtiles). [Tuletatud andmebaas](../src/real-data.js) on saadaval [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) alusel. Faili jutumärkide vahel on Base64-kodeeritud gzip-pakitud JSON. Hoone kirje väljad on tunnus, kõrgus meetrites (miinus tähistab hinnangut), välisring ning valikulised siseõuede ringid. Arvupaarides kasvab x itta ja z lõunasse, alguspunkt on 58,99750° N ja 22,74703° E. Laiuskraadi kohta kasutatakse 111 400 m ja pikkuskraadi kohta 57 470 m. Saare servades tekib seetõttu väike mõõtkava erinevus.
+
+Andmete taastamiseks kasuta Python 3.12 keskkonda ja tühja väljavõttekausta. Tavaline pakkimine ega mängimine neid lisateeke või võrguühendust ei vaja.
+
+```sh
+python3 -m pip install pmtiles==3.8.2 mapbox-vector-tile==2.3.0 shapely==2.2.0 numpy==2.6.0
+mkdir extract
+(cd extract && python3 ../tools/extract_hiiumaa.py ../estonia_20261223.pmtiles)
+python3 tools/pack_real_map.py extract
+python3 tools/pack.py
+python3 tests/test_real_map.py
+```
+
+## Põhimängu kaart
+
 
 ![Kärdla Keskväljak mängus](pildid/keskvaljak.jpg)
 
