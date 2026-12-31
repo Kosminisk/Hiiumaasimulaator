@@ -39,7 +39,16 @@ Pleo on need ülesanded sulle andnud, ka uued mänguosad.
 Sinu käes on SUURED tööd: uued mängu osad, kaart, lugu ja politsei.
 0. AVA PR-ID oma valmis harudest, igaühest eraldi: ajalugu, vabriku-jaljed, hiiumaa-meetrites ja pikk-katse. Too enne uusim main sisse. Ilma PR-ita ei jõua töö mängu. Testid test_real_map.py ja pikk katse kirjelda PR-is, Pleo Claude lisab need GitHubi kontrolli.
 1. PÄRIS HIIUMAA LUGU. Juhend on failis docs/ulesanded/paris-hiiumaa.md. Pudelid lugudest välja, siis uus peatükk "Saare mälu", üks lugu korraga.
-2. HIIUMAA 1:1 KAART ILUSAKS (src/real-*.js). Võta põhimängust puud, maapind, tee, taevas ja majad, et see näeks välja sama hea kui põhimäng. Kasuta olemasolevaid mudeleid, ära tee uusi. Mäng peab jääma alla 60 MB ja sujuvaks: kaugel lihtsamad kujud, sama kuju palju kordi InstancedMesh'iga. Lugu jääb praegu vanale kaardile.
+2. HIIUMAA 1:1 BLENDERIS (haru jätkab src/real-*.js kaarti). Reeglid, et see mängu mahuks ja sujuvalt töötaks:
+   - ÄRA tee tervest saarest üht suurt mudelit. Tee Blenderis üksikud mudelid: umbes 8 maja tüüpi, kuurid, poed, kirik, tuletornid, puud. Mäng paneb need 17 558 hoone kohale andmete järgi, mis failis src/real-data.js juba on. Päris oma mudeli saavad ainult tuntud kohad.
+   - 1 ühik = 1 meeter. Kaardi nullpunkt jääb samaks: 58,99750 N ja 22,74703 E. Mängus on x ida, z lõuna ja y üles. Blenderi (x, y, z) on mängus (x, z, -y).
+   - Mudeli nullpunkt on maja keskel maapinnal, esikülg mängus -z suunas.
+   - Lähedal kuni 2000 kolmnurka maja kohta, kaugel kuni 100. Sama kuju joonista InstancedMesh'iga, jaota kaart ruutudeks ja näita ainult lähedasi.
+   - Kasuta Blenderit skriptiga nagu tools/make_cars.py ja src/carbodies.js: skript on GitHubis, mudelid pakitakse ühte src/ faili. Nii saab igaüks neid uuesti teha. .blend, .glb ja .fbx faile ära lisa.
+   - Ainult enda tehtud mudelid ja CC0 pildid. Kõik uued mudelid ja pildid kokku kuni 15 MB.
+   - Puud, maapind, tee ja taevas on põhimängus juba olemas (src/look.js, src/soil.js, src/sky.js): kasuta neid, ära tee uusi.
+   - Alusta väikselt: esimene PR on ainult Kärdla Keskväljak ja kaks maja tüüpi. Kui see on ilus ja sujuv, siis ülejäänud saar.
+   Lugu jääb praegu vanale kaardile.
 3. LOOD JA PEALUGU (src/saarelood.js, src/saga.js). Mängi testiga läbi kõik lood: iga siht kättesaadav, tekst arusaadav, tasu õige. Proovi ka katkestamist, auto kaotamist ja uuesti avamist igas etapis. Vestlused, hääletus ja leht "Minu lugu" peavad lõpuni jõudma. Ära muuda lugude järjekorda.
 4. SUUR TAGAAJAMINE JA PÕNEVUS LUGUDES (src/saarelood.js). Võta 6 kõige igavamat lugu ja asenda igaühes üks 'sõida kohale' samm põnevamaga, mis on mootoris juba olemas: ajapiirang (time), kiirus (speed), politsei eest põgenemine (stars + lose), teise auto võtmine (take), peidetud ese (hide: true). Ära lisa uusi aknaid. Üks lugu = üks PR.
 5. POLITSEI (src/patrol.js ja politsei osa failis src/play.js). Politsei peab taga ajama targemalt: teed kinni panema, mitme autoga lähenema ja sind otsima, kui oled peidus. Auto ei tohi kinni jääda ega läbi majade sõita. Liida ei ole kunagi sihtmärk.
