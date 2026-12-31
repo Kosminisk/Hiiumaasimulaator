@@ -1334,6 +1334,30 @@
         if (!manualFoot) velocity *= Math.exp(-dt * 2.5);
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
+      // Tree trunks are a manual 3D driving obstacle, not a GPS or quest barrier.
+      if (renderer && s.car && !myCar.userData.kit?.bike && !route.length && dt > 0 &&
+          Math.abs(ride.air + (ride.ramp || 0)) < 0.4) {
+        const w = 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + 0.91;
+        const hit = trunkHit(s.x, s.y, x, y, yaw, w, l);
+        if (hit) {
+          const { approach, sideways, t } = hit;
+          const dx = x - s.x, dy = y - s.y;
+          const stop = Math.max(0, t - 0.001 / Math.hypot(dx, dy));
+          x = s.x + dx * stop;
+          y = s.y + dy * stop;
+          if (sideways) {
+            // Keep the remaining forward motion if it clears the next trunk too.
+            const a = sin(yaw), b = -cos(yaw), left = (dx * a + dy * b) * (1 - stop);
+            const sx = x + a * left, sy = y + b * left;
+            if (free(sx, sy) && !trunkHit(x, y, sx, sy, yaw, w, l)) {
+              x = sx;
+              y = sy;
+            } else velocity = 0;
+          } else velocity = 0;
+          ride.side = ride.spin = 0;
+          crashCar(approach / dt);
+        }
+      }
       let reached = step === d;
       if (renderer && s.foot && !s.car && !s.scooter)
         [x, y, reached] = walkPastPeople(x, y, free, reached);

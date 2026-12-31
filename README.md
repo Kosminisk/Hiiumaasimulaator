@@ -97,6 +97,8 @@ Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib va
 
 **W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
+3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
+
 Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. Kerge müks paneb ainult taaruma. Oota, kuni tegelane ise püsti tõuseb.
 
 **Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Seal on mootor, rehvid, pidurid, kergendus, vedrustus, madaldus, veljed, toonklaasid, tagatiib ja värv. Mootori tasemed maksavad 300, 900, 2400 ja 6000 € ning kehtivad kõigile autodele. Muud osad jäävad autole, millele need ostsid.
