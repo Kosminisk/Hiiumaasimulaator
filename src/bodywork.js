@@ -1,8 +1,31 @@
 // Shared car details: bodies from Blender, interior, driver and wheel arches. blenderCar in fleet.js puts them together.
 let clearGlass, cabinTone;
+// Shiny parts of a car reflect a line of forest and the ground, not only the sky. The mirror image follows from the light of the sky, so nights stay dark.
+// kind: "paint" with fine metal flakes, "glass" that keeps its reflections however clear it is, "lamp" with ribs moulded into the glass.
+function carGloss(material, kind) {
+  const horizon = `
+        vec3 mirror=inverseTransformDirection(reflect(-geometryViewDir,FACE),viewMatrix);
+        float az=atan(mirror.z,mirror.x),wood=.085+.035*sin(az*3.+1.)+.018*sin(az*17.)+.012*sin(az*41.+2.);
+        float trees=(1.-smoothstep(wood-.03,wood+.03,mirror.y))*smoothstep(-.09,-.02,mirror.y);
+        RADIANCE*=1.-.84*trees;`;
+  const metal = "vec3 grit=floor(vCar*900.);normal=normalize(normal+.1*(1.-smoothstep(2.,7.,vViewPosition.z))*(fract(sin(vec3(dot(grit,vec3(12.9,78.2,37.7)),dot(grit,vec3(39.3,11.1,83.2)),dot(grit,vec3(73.1,52.2,9.1))))*43758.5)-.5));";
+  // Ribs lie across the lamp and small prisms sit between them.
+  const ribs = "float rib=abs(fract(vCar.y*38.)-.5)*2.,prism=abs(fract((abs(vCar.x)>abs(vCar.z)*.1?vCar.x+vCar.z:vCar.z)*46.)-.5)*2.;float cut=mix(.75,.42+.5*rib*prism+.5*smoothstep(.75,1.,rib*prism),1.-smoothstep(4.,16.,vViewPosition.z));diffuseColor.rgb*=cut;totalEmissiveRadiance*=cut;";
+  material.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar=position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCar;")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (kind === "paint" ? metal : ""))
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (kind === "lamp" ? ribs : ""))
+      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n" + (kind === "paint" ? horizon.replace("FACE", "geometryClearcoatNormal").replace("RADIANCE", "clearcoatRadiance") : horizon.replace("FACE", "geometryNormal").replace("RADIANCE", "radiance")))
+      .replace("#include <opaque_fragment>", kind === "glass" ? "diffuseColor.a=min(1.,diffuseColor.a+dot(totalSpecular,vec3(.6)));\n#include <opaque_fragment>" : "#include <opaque_fragment>");
+  };
+  material.customProgramCacheKey = () => "carGloss" + kind;
+  return material;
+}
 function detailMaterials() {
   // Tinted but see-through, so that seats and driver show behind the reflections.
-  clearGlass ??= new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.5, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide });
+  clearGlass ??= carGloss(new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide }), "glass");
   cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
 }
 const bodyShapes = new Map();

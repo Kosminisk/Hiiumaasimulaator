@@ -10203,8 +10203,8 @@ function carMaterials() {
     chrome: make(0xd8dadc, 0.16, 1),
     alloy: make(0xb9bdc1, 0.3, 0.85),
     tyre: make(0x17171a, 0.92),
-    amber: make(0xd9780f, 0.2, 0, { emissive: 0x6b2c00, emissiveIntensity: 0.5 }),
-    red: make(0x8d0c10, 0.2, 0, { emissive: 0xa00808, emissiveIntensity: 0.55 }),
+    amber: carGloss(make(0xd9780f, 0.12, 0, { emissive: 0x6b2c00, emissiveIntensity: 0.5 }), "lamp"),
+    red: carGloss(make(0x8d0c10, 0.12, 0, { emissive: 0xa00808, emissiveIntensity: 0.55 }), "lamp"),
     lamp: make(0xf5f3ea, 0.1, 0.1, { emissive: 0xfff0cf, emissiveIntensity: 1.5 }),
     white: make(0xeceae2, 0.4),
     blue: make(0x2a6fb5, 0.4),
@@ -11380,13 +11380,13 @@ function makeZ3() {
     shell = new T.Group();
   car.add(shell);
   detailMaterials();
-  const paint = new T.MeshPhysicalMaterial({
+  const paint = carGloss(new T.MeshPhysicalMaterial({
     color: colour,
     roughness: 0.27,
     metalness: 0.3,
     clearcoat: 1,
     clearcoatRoughness: 0.06,
-  });
+  }), "paint");
   const saddle = new T.MeshStandardMaterial({ color: 0xb26b40, roughness: 0.72 });
   const piece = (g, m, ...p) => model(shell, g, m, ...p);
   const pad = (m, x, y, z, w, h, d, r) => piece(rounded(w, h, d, r), m, x, y, z);
@@ -11665,7 +11665,7 @@ function blenderCar(colour, plate, kind) {
   const car = new T.Group(), shell = new T.Group();
   car.add(shell);
   scene.add(car);
-  const paint = new T.MeshPhysicalMaterial({ color: colour, roughness: 0.36, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1 });
+  const paint = carGloss(new T.MeshPhysicalMaterial({ color: colour, roughness: 0.34, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 }), "paint");
   const front = dash + 0.72, blind = kind === "van" || kind === "vito", rear = blind ? null : Math.min(front + 0.8, glass[3] - 0.24);
   const room = { belt: at.belt - 0.03, roof: roof - 0.035, dash, front, rear, back: blind ? 0.1 : Math.min(rear + 0.55, glass[2] - 0.2), w: W * 0.75 };
   carInterior(shell, room);
@@ -11811,9 +11811,32 @@ function seatHero(kit) {
 
 // Shared car details: bodies from Blender, interior, driver and wheel arches. blenderCar in fleet.js puts them together.
 let clearGlass, cabinTone;
+// Shiny parts of a car reflect a line of forest and the ground, not only the sky. The mirror image follows from the light of the sky, so nights stay dark.
+// kind: "paint" with fine metal flakes, "glass" that keeps its reflections however clear it is, "lamp" with ribs moulded into the glass.
+function carGloss(material, kind) {
+  const horizon = `
+        vec3 mirror=inverseTransformDirection(reflect(-geometryViewDir,FACE),viewMatrix);
+        float az=atan(mirror.z,mirror.x),wood=.085+.035*sin(az*3.+1.)+.018*sin(az*17.)+.012*sin(az*41.+2.);
+        float trees=(1.-smoothstep(wood-.03,wood+.03,mirror.y))*smoothstep(-.09,-.02,mirror.y);
+        RADIANCE*=1.-.84*trees;`;
+  const metal = "vec3 grit=floor(vCar*900.);normal=normalize(normal+.1*(1.-smoothstep(2.,7.,vViewPosition.z))*(fract(sin(vec3(dot(grit,vec3(12.9,78.2,37.7)),dot(grit,vec3(39.3,11.1,83.2)),dot(grit,vec3(73.1,52.2,9.1))))*43758.5)-.5));";
+  // Ribs lie across the lamp and small prisms sit between them.
+  const ribs = "float rib=abs(fract(vCar.y*38.)-.5)*2.,prism=abs(fract((abs(vCar.x)>abs(vCar.z)*.1?vCar.x+vCar.z:vCar.z)*46.)-.5)*2.;float cut=mix(.75,.42+.5*rib*prism+.5*smoothstep(.75,1.,rib*prism),1.-smoothstep(4.,16.,vViewPosition.z));diffuseColor.rgb*=cut;totalEmissiveRadiance*=cut;";
+  material.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar=position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCar;")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (kind === "paint" ? metal : ""))
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (kind === "lamp" ? ribs : ""))
+      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n" + (kind === "paint" ? horizon.replace("FACE", "geometryClearcoatNormal").replace("RADIANCE", "clearcoatRadiance") : horizon.replace("FACE", "geometryNormal").replace("RADIANCE", "radiance")))
+      .replace("#include <opaque_fragment>", kind === "glass" ? "diffuseColor.a=min(1.,diffuseColor.a+dot(totalSpecular,vec3(.6)));\n#include <opaque_fragment>" : "#include <opaque_fragment>");
+  };
+  material.customProgramCacheKey = () => "carGloss" + kind;
+  return material;
+}
 function detailMaterials() {
   // Tinted but see-through, so that seats and driver show behind the reflections.
-  clearGlass ??= new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.5, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide });
+  clearGlass ??= carGloss(new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide }), "glass");
   cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
 }
 const bodyShapes = new Map();
@@ -12003,7 +12026,15 @@ const { lampTick, setLamps } = (() => {
       g.fillStyle = glow;
       g.fillRect(0, 0, 64, 64);
     });
-    const make = (r, g, b) => new T.MeshBasicMaterial({ map, color: new T.Color(r, g, b), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const make = (r, g, b) => {
+      const m = new T.MeshBasicMaterial({ map, color: new T.Color(r, g, b), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+      // Seen from the side the flat glow would hang in the air beside the car, so it fades.
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vFacing;").replace("#include <project_vertex>", "#include <project_vertex>\nvFacing=abs(dot(normalize(normalMatrix*vec3(0.,0.,1.)),normalize(mvPosition.xyz)));");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFacing;").replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.a*=smoothstep(.25,.85,vFacing);");
+      };
+      return m;
+    };
     paints = { brake: make(3, 0.12, 0.08), back: make(1.7, 1.7, 1.55), turn: make(2.6, 0.95, 0.05) };
     plane = new T.PlaneGeometry(1, 1);
   }

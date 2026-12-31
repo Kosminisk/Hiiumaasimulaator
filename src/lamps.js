@@ -11,7 +11,15 @@ const { lampTick, setLamps } = (() => {
       g.fillStyle = glow;
       g.fillRect(0, 0, 64, 64);
     });
-    const make = (r, g, b) => new T.MeshBasicMaterial({ map, color: new T.Color(r, g, b), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+    const make = (r, g, b) => {
+      const m = new T.MeshBasicMaterial({ map, color: new T.Color(r, g, b), transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+      // Seen from the side the flat glow would hang in the air beside the car, so it fades.
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vFacing;").replace("#include <project_vertex>", "#include <project_vertex>\nvFacing=abs(dot(normalize(normalMatrix*vec3(0.,0.,1.)),normalize(mvPosition.xyz)));");
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFacing;").replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.a*=smoothstep(.25,.85,vFacing);");
+      };
+      return m;
+    };
     paints = { brake: make(3, 0.12, 0.08), back: make(1.7, 1.7, 1.55), turn: make(2.6, 0.95, 0.05) };
     plane = new T.PlaneGeometry(1, 1);
   }

@@ -7,13 +7,13 @@ function makeZ3() {
     shell = new T.Group();
   car.add(shell);
   detailMaterials();
-  const paint = new T.MeshPhysicalMaterial({
+  const paint = carGloss(new T.MeshPhysicalMaterial({
     color: colour,
     roughness: 0.27,
     metalness: 0.3,
     clearcoat: 1,
     clearcoatRoughness: 0.06,
-  });
+  }), "paint");
   const saddle = new T.MeshStandardMaterial({ color: 0xb26b40, roughness: 0.72 });
   const piece = (g, m, ...p) => model(shell, g, m, ...p);
   const pad = (m, x, y, z, w, h, d, r) => piece(rounded(w, h, d, r), m, x, y, z);
