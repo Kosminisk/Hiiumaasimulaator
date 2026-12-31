@@ -8249,7 +8249,7 @@ function homeLot(kind, cx, cz) {
   for (const [, x, z, quarter] of spots) {
     const one = quarterPlan(x, z, quarter, { kind, front, back });
     const [mx, mz, a, b] = planBox(one, 0, (front - back) / 2, lotHalf, (front + back) / 2);
-    if (questSpots.some(([p, q]) => Math.abs(p - mx) < a + 5 && Math.abs(q - mz) < b + 5) || places.some(([p, q]) => Math.hypot(p - mx, q - mz) < 34)) continue;
+    if (questSpots.some(([p, q]) => Math.abs(p - mx) < a + 12 && Math.abs(q - mz) < b + 12) || places.some(([p, q]) => Math.hypot(p - mx, q - mz) < 34)) continue;
     if (obstacles.some(([p, q, w, d]) => Math.abs(p - mx) < a + w + 1.6 && Math.abs(q - mz) < b + d + 1.6)) continue;
     let fits = true, low = 99, high = -99;
     for (let i = -2; i <= 2 && fits; i++)
@@ -8262,10 +8262,10 @@ function homeLot(kind, cx, cz) {
     if (!fits || high - low > 1) continue;
     let v = front;
     while (v < front + 22 && openLand(...one.at(gate, v), 1.9) && offRoad(...one.at(gate, v)) > 2.6) v++;
-    if (offRoad(...one.at(gate, v)) > 2.6) continue;
+    if (offRoad(...one.at(gate, v)) > 2.6 || offRoad(...one.at(0, d / 2)) >= offRoad(...one.at(0, -d / 2))) continue;
     one.road = v;
     // The floor sits on the highest corner, and the stone base reaches down to the lowest.
-    one.level = Math.max(...[-1, 1].flatMap((f) => [-1, 1].map((g) => ground(...one.at((f * w) / 2, (g * d) / 2))))) - 0.12;
+    one.level = Math.max(...[-1, 0, 1].flatMap((f) => [-1, 0, 1].map((g) => ground(...one.at((f * w) / 2, (g * d) / 2))))) - 0.12;
     return one;
   }
 }
@@ -8324,7 +8324,7 @@ function makeLot(one) {
 }
 function makeLots() {
   makeHomeShapes();
-  questSpots = [...places, ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
+  questSpots = [...places, ...[...sights, ...stations, ...jobSpots].map((one) => one.at), ...fleetSpots.map((one) => one.slice(3, 5)), ...[...storyDrives, ...Object.values(sideDrives)].flatMap((one) => (one.steps || []).map((step) => step.to).filter(Array.isArray))];
   const order = ["yellow", "log", "white", "dark"];
   villages.forEach(([, x, z], n) => {
     for (const kind of [order[n % 4], order[(n + 1) % 4], "shed", order[(n + 2) % 4]]) {

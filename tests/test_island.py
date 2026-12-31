@@ -54,6 +54,19 @@ check = """() => {
         if (!dryGround(x, z) || blocked(x, z)) stop('Blocked track', x, z)
         if (i > 3 && i < line.length - 3 && offRoad(x, z) > 8 && getSurfaceAt(x, z, {}).name !== 'gravel') stop('Track surface', x, z)
     })
+    // Village homes face their road, stand on level dry land and a car can drive from the road into the yard.
+    if (lots.length < 50) stop('Few homes', lots.length)
+    for (const one of lots) {
+        const {w, d, gate} = homeKinds[one.kind], [fx, fz] = one.at(0, d / 2), [bx, bz] = one.at(0, -d / 2)
+        if (offRoad(fx, fz) >= offRoad(bx, bz) && offRoad(bx, bz) < 39) stop('Back to the road', one.kind, one.x, one.z)
+        for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) {
+            const [x, z] = one.at(a * w / 2, b * d / 2), y = ground(x, z)
+            dry('Home', x, z)
+            if (y > one.level + .3 || y < one.level - 1.4) stop('Home on a slope', one.kind, x, z, one.level - y)
+        }
+        for (let v = d / 2 + 3; v <= one.road; v++) for (const u of [-1, 1]) if (blocked(...one.at(gate + u, v))) stop('Blocked yard', one.kind, one.x, one.z)
+        if (offRoad(...one.at(gate, one.road)) > 3.3) stop('Driveway misses the road', one.x, one.z)
+    }
     if (stopSpots.length !== busStops.length || postSpots.length !== signposts.length || !queueYard) stop('Missing road sign or ferry queue')
     for (const i of gravelRoads) if (getSurfaceAt(...roads[i][Math.floor(roads[i].length / 2)], {}).name !== 'gravel') stop('Gravel road', i)
     // Ferries stay on the water all the way, and every harbour has its boat.

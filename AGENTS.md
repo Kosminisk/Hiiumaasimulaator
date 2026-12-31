@@ -62,6 +62,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `car.js` | Source: `driveCar` for two-wheelers, traffic, engine sound |
 | `scale.js` | Source: size of the island. `WORLD_SCALE`, `worldAt(x, z)`, `widen`, `widePath`, `widerSave`. Packed before the coastline |
 | `economy.js` | Source: all prices, wages and fines in `economy`, fuel, petrol stations (`stations`), crash damage, repairs, towing and the help menu on 9 (`aid`) |
+| `homes.js` | Village homes: five kinds in `homeKinds`, drawn by `buildHome`. `homeLot` finds a plot by the road, `makeLot` adds the driveway, walls and garden. While `plan` is set, everything `fixed` draws turns with the house |
 | `drivers.js` | Other drivers: `driveTraffic` (lanes, bends, overtaking, junctions), `roamers` that follow the player around the island, `driverHit` after a crash |
 | `drive.js` | Source: driving physics of cars. `carSpecs` holds power, weight, gears, brakes and grip per car, `tuning` the multipliers for workshop parts, `telemetry` the live values for sounds and dials, `getSurfaceAt(x, z)` the grip of the ground |
 | `z3.js`, `z3-route.js` | Joonas’s WMB Z3, night route and Selver parking |
@@ -156,6 +157,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 
 - **A story mission:** append to `storyDrives` in `saarelood.js`, after `missions.js` and `vehicle.js` have supplied the first seven. The comment at the top of the file lists every step option. Add its conversation to `sagaTalk` in `saga.js` (your line, then the reason why it matters for the plot) and record the voices. Never reorder the list, because saved games store how many are done. The test plays every mission by itself, checks that each target can be reached, and checks the pay.
 - **A side job:** add an entry to `sideDrives`, then a key for it in `phoneKey` and an icon in `phoneApps` in `phone.js`.
+- **A village home:** `lots` are found and turned towards the road automatically. Change measures in `homeKinds`; keep room for the yard.
 - **A building or person:** use `house` or `person` in `town.js`. Buildings need an entry in `obstacles`, or players walk through them. Keep moving people out of that static list. Use `walkPastPeople` for walking clearance and `traceAction` for posed body parts. School patrol, pupils, walkers and passengers stay outside the target list.
 - **A road:** add it to the end of `mapRoads` in `game.html`, because crystals are numbered along the roads. Where it crosses shallow water, add its ends to the list above `dams`. The test checks that new roads are dry and free.
 - **A forest track, field, bus stop or signpost:** add a row in `byways.js` in map units. Tracks are outside `roads`, so the GPS and the crystals leave them out. `onTrack(x, z)` is the distance to the closest one. `test_island.py` checks that tracks are dry and free.
