@@ -29,8 +29,8 @@ function walkHero(turn, gas, dt) {
   g.pz = s.y;
 
   const input = Math.hypot(turn, gas), speed = Math.hypot(g.vx, g.vz), airborne = hop > 0;
-  const crouching = isCrouching(), sprinting = !crouching && !!keys.shift;
-  const pace = crouching ? 2 : sprinting ? 9 : 4.5;
+  const crouching = isCrouching(), sprinting = !crouching && !!keys.shift && !drive?.carry;
+  const pace = crouching ? 2 : drive?.carry ? 2.6 : sprinting ? 9 : 4.5;
   const heading = camYaw + (useOrbitView() ? orbitLook.azimuth : 0);
   const aheadX = sin(heading), aheadZ = -cos(heading);
   const aimX = input ? (gas * aheadX - turn * aheadZ) / input : 0;

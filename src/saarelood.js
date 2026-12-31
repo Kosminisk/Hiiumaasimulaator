@@ -5,10 +5,10 @@ storyDrives.push(
   // 8–13. A message washed ashore leads to an old coastal radio network.
   {
     title: "Pudelipost", at: 8, pay: 70,
-    offer: "Liis • Lained tõid kaldale pudelid. Ühes on kiri!",
+    offer: "Liis • Ristna randa uhuti pudel kirjaga. Ümber on sama sinine kalev nagu Vello fotol!",
     steps: [
-      { text: "Korja Ristnas kuus pudelit", to: 8, bottles: 6, say: "Liis • Paberil on Kalana poi number." },
-      { text: "Loe Kalana poi tähist", to: [92,383], hide: true, prop: "buoy", work: 2, say: "Liis • Sama märk on Kõpu majaka uksel." },
+      { text: "Leia Ristna rannast pudelikiri", to: [75,350], foot: true, hide: true, letter: true, work: 2, say: "Liis • Siin on Ristna tuletorn veel raudsõrestikuga, nagu ta ehitati aastal 1874. All on Kalana poi number." },
+      { text: "Võrdle Kalana poi tähist kirjaga", to: [86,383], hide: true, foot: true, prop: "buoy", work: 2, say: "Liis • Sama märk on Kõpu majaka uksel." },
       { text: "Näita kirja majakavahile", to: 4, stop: true, say: "Majakavaht • See on mu isa käekiri!" },
     ],
   },
@@ -66,7 +66,7 @@ storyDrives.push(
     offer: "Rein • Praam tõi generaatori. Võta sadama kaubik ja vii see Käinasse.",
     steps: [
       { text: "Istu valgesse kaubikusse 612 KAU", take: "612 KAU", from: [965,470,1.9] },
-      { text: "Laadi generaator peale", to: 7, prop: "box", work: 3, plate: "612 KAU" },
+      { text: "Laadi generaator peale", to: 7, prop: "box", work: 3, load: true, plate: "612 KAU" },
       { text: "Sõida Vaemla teeristile", to: [866,518.7], plate: "612 KAU", time: 95 },
       { text: "Ühenda talli generaator", to: 3, prop: "battery", work: 3, plate: "612 KAU", say: "Aadu • Tuli põleb! Üks latritest on aga tühi." },
     ],
@@ -95,7 +95,7 @@ storyDrives.push(
     offer: "Metsaülem • Metsatee on märg. Võta pikap ja too langenud puu alt tööriistad ära.",
     steps: [
       { text: "Võta pikap 880 MAA", take: "880 MAA", from: [520,420,2.2] },
-      { text: "Tõsta saekast pikapisse", to: [610,477], plate: "880 MAA", prop: "box", work: 2 },
+      { text: "Tõsta saekast pikapisse", to: [610,477], plate: "880 MAA", prop: "box", work: 2, load: true },
       { text: "Sõida läbi Tubala", to: [720,338], plate: "880 MAA", time: 105 },
       { text: "Peatu töökoja ees", to: 2, plate: "880 MAA", stop: true, time: 110, say: "Sass • Meil läheb seda saagi kohe vaja." },
     ],
@@ -115,8 +115,8 @@ storyDrives.push(
     title: "Päästepaadi tuli", at: 8, pay: 170,
     offer: "Liis • Kuulsid? Kutsung tuleb vanast päästepaadist. Vaatame sadama üle.",
     steps: [
-      { text: "Korja Kalana rannast viis pudelit", to: [110,381], bottles: 5 },
-      { text: "Lülita poi saatja välja", to: [92,383], hide: true, prop: "buoy", work: 3, say: "Liis • Siin see ongi. Paat on kuivale tõmmatud." },
+      { text: "Püüa Kalana kaldal raadiokutsung kinni", to: [105,374], foot: true, prop: "radio", work: 3, say: "Liis • Sain numbri kätte! Sama poi, mis oli märgitud Kõpu majakavahi kirjas." },
+      { text: "Lülita poi saatja välja", to: [86,383], hide: true, prop: "buoy", foot: true, work: 3, time: 40, say: "Liis • Siin see ongi. Paat on kuivale tõmmatud." },
       { text: "Vii vana latern Kõppu", to: 4, prop: "lamp", work: 2, say: "Majakavaht • Teeme laterna korda ja süütame selle saare peol." },
     ],
   },
@@ -165,7 +165,7 @@ storyDrives.push(
     title: "Kakskümmend viis kohukest", at: 0, pay: 160,
     offer: "Joonas • Kohukesed lähevad Sõru peolauale. Külmakast peab vastu ainult ühe sõidu.",
     steps: [
-      { text: "Paki külmakast Selveri ees", to: 0, prop: "box", work: 2 },
+      { text: "Paki külmakast Selveri ees", to: 0, prop: "box", work: 2, load: true },
       { text: "Sõida autoga Käina kaudu", to: 3, car: true, time: 120 },
       { text: "Peatu Orjaku sadamas", to: [792,654], car: true, stop: true, time: 95, passenger: true },
       { text: "Toimeta kohukesed Sõru sadamasse", to: 6, car: true, stop: true, time: 130, say: "Leida • Kõik kakskümmend viis on alles. Isegi ükski ots pole sulanud." },

@@ -1,6 +1,16 @@
 // The existing 24 m scenery bins are independent of tree mesh LOD. Stone walls and boulders share them.
 const trunkWidth = [0.0195, 0.019, 0.0145, 0.12];  // Pine, spruce, birch, juniper.
 const stoneCells = new Map();
+function solidStone(x, z, r) {
+  const cell = Math.floor(x / 24) + ":" + Math.floor(z / 24);
+  if (!stoneCells.has(cell)) stoneCells.set(cell, []);
+  stoneCells.get(cell).push({ x, z, r });
+}
+// Obstacles only stop the middle of a car, which jumps over thin boards at speed. Takes the same four numbers.
+function solidFence(x, z, w, d) {
+  const n = Math.ceil(Math.max(w, d) / 0.3);
+  for (let i = 0; i <= n; i++) solidStone(x + w * ((2 * i) / n - 1), z + d * ((2 * i) / n - 1), 0.1);
+}
 const trunkRadius = (t) => t.r ?? trunkWidth[t.type] * t.h * (0.86 + 0.3 * (t.turn % 1));
 const trunkContact = { t: 1, approach: 0, sideways: false };
 function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
@@ -54,6 +64,29 @@ function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
   trunkContact.approach = approach;
   trunkContact.sideways = sideways;
   return trunkContact;
+}
+// How far the corners of a car reach into a building. Walls already hold half a metre of room for a walker,
+// and parked vehicles room for a whole car. A car whose middle is inside may always drive out.
+const wallPush = [0, 0];
+function wallContact(x, z, heading, halfWidth, halfLength) {
+  const c = cos(heading), n = sin(heading), w = halfWidth - 0.35, l = halfLength - 0.45;
+  wallPush[0] = wallPush[1] = 0;
+  for (const wall of obstacles) {
+    const [a, b, p, q] = wall, dx = x - a, dz = z - b;
+    if (wall.car || Math.abs(dx) > p + l + w || Math.abs(dz) > q + l + w) continue;
+    const besideX = Math.abs(dx) >= p, besideZ = Math.abs(dz) >= q;
+    if (!besideX && !besideZ) continue;
+    for (const f of [-1, 1])
+      for (const e of [-1, 1]) {
+        const u = dx + f * w * c + e * l * n, v = dz + f * w * n - e * l * c;
+        if (Math.abs(u) >= p || Math.abs(v) >= q) continue;
+        const outX = Math.sign(dx) * p - u, outZ = Math.sign(dz) * q - v;
+        if (besideX && (!besideZ || Math.abs(outX) < Math.abs(outZ))) {
+          if (Math.abs(outX) > Math.abs(wallPush[0])) wallPush[0] = outX;
+        } else if (Math.abs(outZ) > Math.abs(wallPush[1])) wallPush[1] = outZ;
+      }
+  }
+  return wallPush[0] || wallPush[1] ? wallPush : null;
 }
 // Walkers, cyclists and riders slide around a trunk. A jump clears the stones.
 const passSpot = [0, 0];

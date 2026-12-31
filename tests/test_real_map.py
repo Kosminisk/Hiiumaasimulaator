@@ -1,0 +1,157 @@
+"""Check the packed offline island, including the actual keyboard path."""
+import base64
+import gzip
+import json
+import os
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+encoded = (root / "src/real-data.js").read_text().split('"')[1]
+data = json.loads(gzip.decompress(base64.b64decode(encoded)))
+houses = data["buildings"]
+assert len(houses) == 17558 and sum(b[1] > 0 for b in houses) == 4226
+assert all(h and all(len(r) >= 6 and len(r) % 2 == 0 for r in rings)
+           for _, h, *rings in houses)
+by_id = {i: (h, ring[:2]) for i, h, ring, *_ in houses}
+assert by_id[31299699] == (13, [-23.19, -108.46])
+assert by_id[251781723] == (14, [967.2, 884.17])
+assert by_id[1304839791] == (5, [-16.72, -12.58])
+
+# Check every exported Blender eave against the four original, unrotated
+# corners (the modeller can start on either short side).
+blob = (root / "src/real-roofs.js").read_text().split('"')[1]
+roofs = json.loads(gzip.decompress(base64.b64decode(blob)))
+assert len(roofs) == 13458
+for fid, height, ring, *_ in houses:
+    if str(fid) not in roofs:
+        continue
+    xyz, triangles = roofs[str(fid)]
+    corners = {(round(ring[0] + xyz[i], 2), round(ring[1] + xyz[i+2], 2))
+               for i in range(0, 12, 3)}
+    assert corners == set(zip(ring[::2], ring[1::2])), fid
+    assert 0 < xyz[1] < xyz[13] and abs(xyz[13] - abs(height)) <= .001, fid
+    assert len(triangles) % 4 == 0 and all(0 <= i < len(xyz)//3
+                                          for n, i in enumerate(triangles) if n % 4), fid
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
+                                 args=["--enable-unsafe-swiftshader"])
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.add_init_script("""window.requestAnimationFrame=()=>0;
+        localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})""")
+    page.route("http://localhost/game", lambda r: r.fulfill(
+        path=root / "Hiiumaa.html", content_type="text/html; charset=utf-8"))
+    page.goto("http://localhost/game", timeout=300000)
+    press = page.keyboard.press
+    press("m")
+    before = page.evaluate("[s.x,s.y,s.story]")
+    press("1")
+    assert page.evaluate("mapOpen && realIsland.active")
+    page.evaluate("realIsland.enter()")
+    assert page.evaluate("realIsland.ready"), errors
+    page.evaluate("""() => {
+      const write=ctx.fillText.bind(ctx);
+      ctx.fillText=(text,...args)=>{window.labels.push(text);write(text,...args)};
+    }""")
+
+    def draw(expected, photo=None):
+        labels = page.evaluate("()=>{window.labels=[];drawIsland();return labels.join(' ')}")
+        print(labels, flush=True)
+        assert expected in labels, labels
+        if photo and os.getenv("MAP_PHOTOS"):
+            page.screenshot(path=Path(os.environ["MAP_PHOTOS"]) / (photo + ".jpg"))
+
+    draw("Kärdla Keskväljak", "keskvaljak")
+    assert page.evaluate("""() => {
+      const area=new T.Group(), square=detailKardla(area,T);
+      const bus=area.getObjectByName("Keskväljak · peatused");
+      const zebra=area.getObjectByName("Kärdla · ülekäigurajad");
+      if(!bus || bus.count!==4 || !zebra || zebra.count!==32)return false;
+      const front=new T.Matrix4(),back=new T.Matrix4();
+      for(const signs of [bus,zebra]) for(let i=0;i<signs.count;i+=2){
+        signs.getMatrixAt(i,front); signs.getMatrixAt(i+1,back);
+        const a=new T.Vector3(0,0,1).transformDirection(front);
+        const b=new T.Vector3(0,0,1).transformDirection(back);
+        if(a.dot(b)>-.999 || front.determinant()<=0 || back.determinant()<=0)return false;
+      }
+      return square.blocked(-21.3,33.6) && square.blocked(-39.8,31.9) &&
+        !square.blocked(-29.82,7.74,1.18) && !square.blocked(-30.13,62.37,1.18);
+    }""")
+    for term, expected in [("rookopli", "Rookopli"), ("idapeatus", "Keskväljak · idapeatus"),
+                           ("laanepeatus", "Keskväljak · läänepeatus")]:
+        press("/")
+        page.keyboard.type(term)
+        press("Enter")
+        draw("1:1   /   " + expected, term)
+    press("Home")
+    draw("1:1   /   Kärdla Keskväljak")
+    assert page.evaluate("""() => {
+      const t=postiSlot*120+35;
+      return z3Route.parked && !!z3Route.clerk &&
+        postiWalkTime(t,postiSlot,true)===35 && postiWalkTime(t,postiSlot,false)===-1 &&
+        postiWalkTime(t+120,postiSlot,true)===-1 && postiWalkTime(t+71,postiSlot,true)===-1;
+    }""")
+    press("/")
+    page.keyboard.type("posti tn 1")
+    press("Enter")
+    page.evaluate("clock=postiSlot*120+35.5")
+    draw("Posti tn 1", "posti")
+    page.evaluate("clock+=120")
+    draw("Posti tn 1")
+    press("Home")
+    press("g")
+    draw("km/h")
+    press("g")
+    draw("Jalgsi")
+    for term, expected in [("selver", "Selver"), ("hiiu konsum", "Coop Hiiu Konsum"),
+                           ("kaina", "Käina"), ("ristna tuletorn", "Ristna tuletorn"),
+                           ("tahkuna tuletorn", "Tahkuna tuletorn"), ("kopu tuletorn", "Kõpu tuletorn")]:
+        press("/")
+        page.keyboard.type(term)
+        press("Enter")
+        draw("1:1   /   " + expected, term)
+        if term == "selver":
+            press("h")
+            draw("251781723")
+    for term, expected in [("heltermaa", "Heltermaa sadam"), ("soru", "Sõru sadam"),
+                           ("kaina kirik", "Käina kirik"), ("tuuletorn", "Elamuskeskus Tuuletorn"),
+                           ("orjaku sadam", "Orjaku sadam"), ("kardla sadam", "Kärdla sadam"),
+                           ("kalana sadam", "Kalana sadam"), ("soru piletikassa", "Sõru piletikassa"),
+                           ("heltermaa piletikassa", "Heltermaa piletikassa")]:
+        press("/")
+        page.keyboard.type(term)
+        press("Enter")
+        draw("1:1   /   " + expected, term)
+        if term.endswith("piletikassa"):
+            press("g")
+            draw("km/h")
+            press("g")
+    press("Home")
+    draw("Kärdla Keskväljak")
+    press("Escape")
+    assert page.evaluate("mapOpen && !realIsland.active")
+    assert before == page.evaluate("[s.x,s.y,s.story]")
+    press("m")
+    assert page.evaluate("!mapOpen")
+    # Test the rendered reveals and walking collision separately. The church
+    # floor follows all 12 corners, including the small northern room.
+    assert page.evaluate("""data => {
+      const room=new T.Group();
+      const site=detailKaina(room,T,{},data);
+      room.updateMatrixWorld();
+      function hit(x,y,z,dx,dy,dz,range) {
+        const ray=new T.Raycaster(new T.Vector3(x,y,z),new T.Vector3(dx,dy,dz),0,range);
+        return ray.intersectObjects(room.children).length>0;
+      }
+      return !site.blocked(1673.65,18805.35) && !site.blocked(1657.78,18783.7) &&
+        site.blocked(1669.6,18805.3) && site.blocked(1693.2,18815.6) &&
+        !hit(1673.65,1.65,18807,0,0,-1,3) && !hit(1669.6,3,18807,0,0,-1,3) &&
+        hit(1669.6,1,18807,0,0,-1,3) && hit(1686,1,18774,0,-1,0,1);
+    }""", [b for b in houses if b[0] in {1123673924, 1124458195, 215388991, 215390004, 1123423126}])
+    assert not errors, errors
+    browser.close()

@@ -585,6 +585,17 @@ def test_tour():
             assert ev("!drive") and ev("s.money") == before + pay, job
         assert ev("s.jobs === 4 && !s.story")
         ev("""() => {
+            sideJob('dog')
+            drive.step=1
+            Object.assign(s,{foot:true,car:false,x:810.4,y:246})
+            updateCompanions(.02)
+            const p=pitsu.dog.position
+            p.set(802.6,0,246)
+            for(let i=0;i<250;i++)updateCompanions(.02)
+            if(dist(p.x,p.z)>2.5||blocked(p.x,p.z))throw Error('Pitsu stuck behind a wall')
+            failDrive('')
+        }""")
+        ev("""() => {
             newGame()
             Object.assign(s, {x:places[1][0], y:places[1][1] + 2, car:true, money:120})
             velocity=50/3.6

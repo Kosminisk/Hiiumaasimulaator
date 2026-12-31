@@ -437,8 +437,9 @@ with sync_playwright() as pw:
                 for(let n=0;n<100;n++){
                     update(.02)
                     if(blocked(s.x,s.y))throw Error('Drove through parked car')
+                    if(dist(767.5,250.1)>2.5)break // the wall of a house is next
                 }
-                if(ride.stuck||dist(767.5,250.1)<1.5)throw Error('Stuck against parked car')
+                if(ride.stuck||dist(767.5,250.1)<2.5)throw Error('Stuck against parked car')
                 resetCarMotion();velocity=0
                 // At the two forest houses, even a head-on stop must allow steering away.
                 for(const [x,z] of obstacles.filter(o=>o[2]===3.8&&o[3]===3.2&&Math.hypot(o[0]-places[9][0],o[1]-places[9][1])<60).map(o=>[o[0],o[1]-5.5]).filter(p=>inside(...p)&&!blocked(...p)).slice(0,2)){
@@ -540,6 +541,16 @@ with sync_playwright() as pw:
                 if(storyDrives[66].title!=='Saar, mis jäi koju'||memory.title!=='Kivi taevast'||!memory.offer.startsWith('Mari • '))throw Error('Story order at vote')
                 if(!memory.steps.some(step=>step.hide&&step.work&&step.prop==='box'))throw Error('Missing hidden drill core')
                 if(saga[8]?.from!==67||saga[8].title!=='Saare mälu'||roman(8)!=='IX'||!sagaTalk[67]?.length)throw Error('Chapter IX')
+                if(storyDrives.some(plan=>plan.steps.some(step=>step.bottles)))throw Error('Mandatory bottle collection')
+                const letter=storyDrives[7].steps[0]
+                if(!letter.hide||!letter.letter||letter.work!==2)throw Error('Missing hidden message')
+                for(const [i,pay] of [[1,10],[7,70],[18,170]]){
+                    const plan=storyDrives[i]
+                    if(plan.pay!==economy.story(pay))throw Error('Reward '+plan.title)
+                    for(const step of plan.steps)if(step.foot && offRoad(...spotOf(step.to))<4.8)throw Error('Roadside clue '+step.text)
+                    for(const line of [plan.offer,...plan.steps.map(step=>step.say)].filter(Boolean))
+                        if(line.includes(" • ") && !Object.hasOwn(voiceClips,line.split(" • ")[1]))throw Error('Missing recording '+line)
+                }
                 // Every later story is spoken from the offer to the ending.
                 for(const {title,offer,steps} of storyDrives.slice(28))for(const line of [offer,steps.at(-1).say])
                     if(!Object.hasOwn(voiceClips,line.replace(/^[^•]* • /,'')))throw Error('No voice: '+title)
@@ -597,6 +608,7 @@ with sync_playwright() as pw:
                 if(!startStory()||drive.title!=='Meretähe hommik')throw Error('Old story save did not open chapter 29')
                 failDrive()
                 s=fresh
+                let loaded=0
                 for(const plan of storyDrives){
                     if(s.car)leaveCar()
                     if(plan===memory){
@@ -612,6 +624,8 @@ with sync_playwright() as pw:
                     if(!startStory())throw Error('No start '+plan.title)
                     for(let n=0;drive&&n<60;n++){
                         const step=drive.steps[drive.step],goal=driveTarget()
+                        if(messageBottle.visible!==!!step.letter)throw Error('Message visible at the wrong step')
+                        if(step.letter&&(!drive.spot||Math.hypot(messageBottle.position.x-drive.spot[0],messageBottle.position.z-drive.spot[1])>.01))throw Error('Message outside hiding place')
                         if(step.take){
                             // Drive to the green BMW, then switch without re-entering our car.
                             if(step.take==='325 KRD')s.car=true
@@ -688,6 +702,8 @@ with sync_playwright() as pw:
                             updateMissions(.02);
                             if(drive?.steps[drive.step]!==report||s.money!==before)throw Error('Boat report completed at the ladder foot');
                         }else if(step.work){
+                            // Not every story brings a car, so park one beside the box.
+                            if(step.load&&!s.car)s.carAt=[s.x+6,s.y,0]
                             updateMissions(.02)
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
                             keys.e=true;updateMissions(10)
@@ -719,6 +735,14 @@ with sync_playwright() as pw:
                                 clock+=.05
                                 if(drive.ring&&ringReady())startWork()
                                 updateMissions(.1)
+                                if(drive?.carry){
+                                    // The box stays in the hands until the boot, and is back at its place when left far away.
+                                    loaded++
+                                    if(!step.load||drive.steps[drive.step]!==step)throw Error('Carry: '+step.text)
+                                    const [a,b,h]=s.carAt,back=heroTrafficRoom(myCar)[1]+.6
+                                    ;[s.x,s.y]=[a-sin(h)*back,b+cos(h)*back]
+                                    updateMissions(.1)
+                                }
                             }
                             keys.e=false
                             if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
@@ -727,7 +751,7 @@ with sync_playwright() as pw:
                     if(drive||s.money!==before+plan.pay)throw Error('Unfinished: '+plan.title)
                     clearPolice()
                 }
-                if(s.story!==storyDrives.length||giverSpot()||voteOpen()||s.ending!==1)throw Error('Story end')
+                if(s.story!==storyDrives.length||giverSpot()||voteOpen()||s.ending!==1||loaded!==storyDrives.flatMap(p=>p.steps).filter(p=>p.load).length)throw Error('Story end '+loaded)
                 // A journal backup keeps the money and the stories.
                 progress()
                 const copy=validateAlbum({version:1,game:{...s}})
@@ -954,17 +978,24 @@ with sync_playwright() as pw:
                 }
                 s.foot=true
                 const funds=s.money
+                let verge
                 const helped=funds+10*economy.jobs.roadside
                 for(let i=0;i<10;i++){
                     islandKey('v')
                     const [x,z]=waypoint
                     go(x,z)
+                    if(i===3)verge=[x,z]
                     if(!route.length)throw Error('No route to repair '+i)
                     route=[];s.x=x;s.y=z;keys.e=true;roadside.fix();solveBench()
                     for(let j=0;j<30;j++)roadside.tick(.1)
                     if(s.repairs!==i+1||s.money!==funds+economy.jobs.roadside*(i+1))throw Error('Repair '+i)
                     keys={};roadside.tick(9)
                 }
+                ;[s.x,s.y]=verge
+                roadside.tick(.02)
+                if(!roadside.nearStray())throw Error('Missing sheep')
+                roadside.reportStray()
+                if(roadside.nearStray()||workPanel||s.money!==helped||banner.top!=='Kadunud lammas leitud')throw Error('Sheep call')
                 s.foot=false;s.car=true
                 // Both the J key and phone workshop must use the marked garage bays.
                 const shopApp=()=>{
@@ -1282,7 +1313,9 @@ with sync_playwright() as pw:
                 let seed=3481316843
                 try {
                     Math.random=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296)
-                    startDrive(storyDrives[7],'story')
+                    // The reusable bottle mechanic remains in the phone jobs.
+                    // Preserve the original six-item regression fixture at Ristna.
+                    startDrive({title:'Ristna',steps:[{to:8,bottles:6}]},'side')
                 } finally { Math.random=random }
                 const placed=bottles.filter(b=>b.visible)
                 if(placed.length!==6||placed.some(b=>!routePart(spotOf(8),[b.position.x,b.position.z],false)))stop('Ristna bottle route')
@@ -1565,6 +1598,14 @@ with sync_playwright() as pw:
                                 if(['tumble','rise'].includes(w.fall.phase)&&Math.abs(at.x-s.x)<.7&&Math.abs(at.z-s.y)<1.8&&velocity>1.5)stop('under the car')
                             }
                             if(seen.join('>')!==kind||w.fall||far>5||(kind&&!scold)||stars!==(speed===8?1:0))stop('knocked over '+[speed,seen,far,scold,stars])
+                        }
+                        // They run from a speeding car in time, and only step aside for a slow one.
+                        for(const speed of [6,25]){
+                            w.fall=w.dodge=null;w.hurry=0;velocity=0;[s.x,s.y]=[w.x+20,w.z];trafficTick(.001)
+                            ;[s.x,s.y,velocity]=[at.x-.5,at.z+speed*2,speed]
+                            const from=at.clone();let hurry=0,far=0
+                            for(let i=0;i<75;i++){clock+=1/30;s.y-=speed/30;trafficTick(1/30);if(w.fall)stop('run over at '+speed);hurry=Math.max(hurry,w.hurry);far=Math.max(far,Math.abs(at.x-from.x))}
+                            if(speed===25?hurry<.8||far<2.5:hurry||far>2.5)stop('running away '+[speed,hurry,far])
                         }
                         for(const t of scolds)if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
                         for(const o of walkers)o.ready=0

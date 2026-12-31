@@ -1,0 +1,234 @@
+// A walkable, drivable map in local metres. The campaign keeps its shorter
+// distances and save coordinates, and stays paused like it does on the 2D map.
+const realIsland = (() => {
+  let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
+  const keysDown=new Set(), sky=0xb6d5e4;
+  let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
+  let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
+  let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
+  const views={"Kärdla Keskväljak":[x,z,angle,zoom],
+    "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
+    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0],"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
+  const canStand=(a,b,r=.38)=>
+    (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
+     !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
+  async function unpack(payload) {
+    const bytes=Uint8Array.from(atob(payload), c=>c.charCodeAt(0));
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return new Response(stream).json();
+  }
+  async function load() {
+    const [data,roofMeshes]=await Promise.all([unpack(realMapData),unpack(realRoofs)]);
+    area=new T.Scene();
+    area.background=scene.background || new T.Color(sky);
+    area.fog=new T.FogExp2(sky,.0029);
+    eye=new T.PerspectiveCamera(55,1,.09,1050);
+    sun=new T.DirectionalLight(0xffefd7,2.1);
+    sun.castShadow=true;
+    sun.shadow.mapSize.set(1536,1536);
+    Object.assign(sun.shadow.camera,{left:-105,right:105,bottom:-105,top:105,near:1,far:380});
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias=.09;
+    sun.shadow.bias=-.0002;
+    sun.shadow.autoUpdate=false;
+    area.add(sun.target);
+    realBeacons(area,T,data.names);
+    area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
+    roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
+    isDeck=buildRealQuays(area,T,roads);
+    harbours=detailHarbours(area,T,data.names);
+    kaina=detailKaina(area,T,data.names,data.buildings);
+    Object.assign(views,harbours.views,kaina.views);
+    houses=buildRealBuildings(area,T,data.buildings,roofMeshes);
+    woods=buildRealWoods(area,T,data.woods,houses,roads);
+    square=detailKardla(area,T);
+    shops=detailShops(area,T,data.buildings);
+    posti=detailPosti(area,T,data.names,views,data.roads);
+    addMarinas(area,T,data,roads,isDeck,views,canStand);
+    car=openingClone(myCar);
+    area.add(car);
+    delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
+    for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
+      data.names[key]=views[key].slice(0,2);
+    data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
+    data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
+    // Keep the villages searchable even when a short search picks the ferry.
+    const suggested={"Kärdla Keskväljak":[-10.7,-5.8]};
+    for(const name of ["Heltermaa sadam","Sõru sadam","Käina","Elamuskeskus Tuuletorn","Orjaku sadam","Kalana sadam"])
+      suggested[name]=data.names[name];
+    names=Object.entries({...suggested,...data.names})
+      .map(([name,point])=>({name,point,key:plain(name)}));
+    ready=true;
+  }
+  function enter() {
+    if(!mapOpen || !renderer)return;
+    active=true;
+    last=speed=0;
+    grab=null;
+    finder.open=false;
+    loading??=load().catch(error=>{
+      failure="Kaarti ei õnnestunud laadida. Vajuta Esc.";
+      console.error(error);
+    });
+    return loading;
+  }
+  function close(){
+    active=driving=search=false;
+    speed=0;
+    keysDown.clear();
+    renderer.domElement.style.display="none";
+    mapButtons=[];
+    grab=null;
+  }
+  function filter(){
+    const term=plain(query.trim());
+    const preferred=term==="heltermaa"||term==="soru"?term+" sadam":
+      term==="tuuletorn"?"elamuskeskus tuuletorn":term;
+    rows=names.filter(r=>r.key.includes(term)).sort((a,b)=>
+      Number(b.key===preferred)-Number(a.key===preferred) || Number(b.key.startsWith(term))-Number(a.key.startsWith(term)));
+    const coords=term.match(/^(5[89]\.\d+)[, ]+\s*(2[23]\.\d+)$/);
+    if(coords)rows.unshift({name:query,point:[(+coords[2]-22.74703)*57470,(58.9975-coords[1])*111400]});
+    index=0;
+  }
+  function find(){
+    search=true;keysDown.clear();speed=0;query=notice="";filter();
+  }
+  function jump(row){
+    if(!row)return;
+    const [a,b]=row.point;
+    beaconView=false;
+    const entrance=views[row.name];
+    if(entrance && canStand(entrance[0],entrance[1],1.2)){
+      [x,z,angle,zoom]=entrance;
+      speed=0;focus=row.name;driving=search=false;notice="";
+      return;
+    }
+    // A named building's centre is usually inside a wall.
+    const beacon=row.name.endsWith("tuletorn");
+    for(let d=beacon?32:0;d<=90;d+=2)for(let t=0;t<6.28;t+=.42){
+      const u=a+d*Math.sin(t),v=b+d*Math.cos(t);
+      if(!canStand(u,v,1.2))continue;
+      x=u;z=v;angle=d?Math.atan2(a-u,v-b):Math.PI;
+      speed=0;beaconView=beacon;zoom=beacon?52:Math.max(22,d+9);
+      focus=row.name;
+      driving=search=false;
+      notice="";
+      return;
+    }
+    notice="Selles kohas pole käidavat maad.";
+  }
+  function changeVehicle(){
+    if(!driving&&!canStand(x,z,1.5)){notice="Auto jaoks on vaja rohkem ruumi.";return;}
+    driving=!driving;speed=0;notice="";zoom=driving?6:0;
+  }
+  function key(e) {
+    if(!active)return;
+    e.stopImmediatePropagation();
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    e.preventDefault();
+    const k=e.key.toLowerCase();
+    if(e.type==="keyup"){keysDown.delete(k);return;}
+    if(search){
+      if(k==="escape")search=false;
+      else if(k==="enter")jump(rows[index]);
+      else if(k==="arrowdown")index=Math.min(rows.length-1,index+1);
+      else if(k==="arrowup")index=Math.max(0,index-1);
+      else if(k==="backspace"){query=query.slice(0,-1);filter();}
+      else if(e.key.length===1 && query.length<60){query+=e.key;filter();}
+      return;
+    }
+    if(k==="escape"||k==="m"){close();return;}
+    if(!ready||e.repeat)return;
+    if(k==="/")find();
+    else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
+    else if(k==="g")changeVehicle();
+    else if(k==="f1")zoom=zoom>0?0:20;
+    else if(k==="home")jump(names[0]);
+    else keysDown.add(k);
+  }
+  for(const name of ["keydown","keyup"])addEventListener(name,key,true);
+  addEventListener("blur",()=>{keysDown.clear();speed=0;});
+  addEventListener("wheel",e=>{
+    if(!active)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    zoom=Math.min(170,Math.max(0,(zoom+2)*Math.exp(.0016*e.deltaY)-2));
+  },{capture:true,passive:false});
+  function move(dt){
+    const turn=Number(keysDown.has("d")||keysDown.has("arrowright"))-Number(keysDown.has("a")||keysDown.has("arrowleft"));
+    const gas=Number(keysDown.has("w")||keysDown.has("arrowup"))-Number(keysDown.has("s")||keysDown.has("arrowdown"));
+    if(turn||gas){notice="";beaconView=false;}
+    if(driving){
+      speed=Math.max(-8,Math.min(32,speed+gas*dt*(gas*speed<0?14:6)));
+      if(!gas||keysDown.has(" "))speed*=Math.exp(-dt*(keysDown.has(" ")?7:1.2));
+      angle+=turn*dt*Math.max(-1,Math.min(1,speed/3))*1.6/(1+.032*Math.abs(speed));
+    }else{
+      angle+=turn*dt*1.95;
+      speed=gas*(keysDown.has("shift")?6.2:2.1);
+    }
+    if(!speed)return;
+    const n=Math.ceil(Math.abs(speed*dt)/.34), d=speed*dt/n;
+    const dx=Math.sin(angle)*d,dz=-Math.cos(angle)*d,r=driving?1.18:.38;
+    for(let i=0;i<n;i++){
+      if(canStand(x+dx,z+dz,r)){x+=dx;z+=dz;}
+      else if(!driving&&dx&&canStand(x+dx,z,r))x+=dx;
+      else if(!driving&&dz&&canStand(x,z+dz,r))z+=dz;
+      else {speed=0;break;}
+    }
+  }
+  function draw(w,h){
+    const now=performance.now(),dt=Math.min(.09,(now-last)/1000);
+    last=now;
+    ctx.clearRect(0,0,w,h);
+    if(!ready){
+      box(0,0,w,h,"#102833");
+      txt(failure||"Laadin Hiiumaa hooneid…",w/2,h/2,23,"#fff","center",700);
+      return;
+    }
+    if(!search)move(dt);
+    roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
+    shops.update(x,z,dt);
+    posti.tick(x,z);
+    if(Math.abs(x)<180 && Math.abs(z)<240)square(dt);
+    const dx=Math.sin(angle), dz=-Math.cos(angle);
+    if(!sun.shadow.map||Math.abs(x-sun.target.position.x)>18||Math.abs(z-sun.target.position.z)>18){
+      sun.target.position.set(x,0,z);
+      sun.position.set(x-80,125,z+62);
+      sun.shadow.needsUpdate=true;
+    }
+    const overhead=T.MathUtils.smoothstep(zoom,30,80);
+    const distance=zoom*(1-.4*overhead);
+    const y=1.69+zoom*(.59+.41*overhead);
+    eye.position.set(x-dx*distance,y,z-dz*distance);
+    const raised=T.MathUtils.smoothstep(zoom,0,6);
+    const beacon=beaconView?T.MathUtils.smoothstep(zoom,6,16):0;
+    const ahead=10+8*raised+14*beacon;
+    eye.lookAt(x+dx*ahead,1.55*(1-raised)+19*beacon,z+dz*ahead);
+    if(eye.aspect!==w/h){eye.aspect=w/h;eye.updateProjectionMatrix();}
+    car.visible=driving&&zoom>1;
+    car.position.set(x,.12,z);car.rotation.set(0,-angle,0);
+    renderer.domElement.style.display="block";
+    renderer.render(area,eye);
+    const ink="#102b37ed",white="#fff8e9";
+    box(18,18,376,78,ink,13);
+    txt("1:1   /   "+focus.slice(0,29),34,48,20,white,"left",700);
+    txt((58.9975-z/111400).toFixed(5)+"° N   "+(22.74703+x/57470).toFixed(5)+"° E",34,77,16,"#b7d9de","left");
+    mapButton(w-284,22,126,42,"Otsi   /",find);
+    mapButton(w-146,22,124,42,"Kaart  Esc",close);
+    box(18,h-86,Math.min(850,w-36),65,ink,12);
+    txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    WASD  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
+    txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
+    if(search){
+      const start=Math.max(0,index-6), end=Math.min(start+7,rows.length);
+      box(18,106,475,104+(end-start)*42,ink,14);
+      txt(query+"▏",35,142,21,white,"left",600);
+      txt(notice||"Kohanimi või laius- ja pikkuskraad   ·   ↑ ↓   Enter",35,171,15,"#bedee1","left");
+      for(let i=start;i<end;i++){
+        const row=rows[i], top=186+42*(i-start);
+        if(i===index)box(29,top,451,39,"#215a66",6);
+        txt(row.name.slice(0,42),40,top+26,17,white,"left",600);
+        mapButtons.push([29,top,451,39,()=>jump(row)]);
+      }
+    }
+  }
+  return {enter,close,draw,get active(){return active;},get ready(){return ready;}};
+})();
