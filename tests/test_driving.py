@@ -250,7 +250,6 @@ traverse_island = """() => {
     try {
         info.autoReset = false;
         for (let lap = 0; lap < 7; lap++) {
-            scene.add(new T.Mesh(new T.BoxGeometry()));
             const counts = [], originDistance = s.distance;
             for (const [i, goal] of stops.slice(1).entries()) {
                 go(...goal);
