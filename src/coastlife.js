@@ -1,15 +1,15 @@
-// Fishing from the bank at Lehtma. The jetty starts on land; the last planks
-// reach over the water. Keep the land target accessible to the route planner.
+// Fishing from the bank at Lehtma. The jetty starts on the sand and reaches
+// over the water. Keep the land target accessible to the route planner.
 let angling, pitsu;
 function setupAngling() {
   const [x,z] = fishingBank, deck = ground(x,z) + .04;
   const pier = new T.Group(), gear = new T.Group(), fish = new T.Group();
   scene.add(pier, gear);
-  pier.position.set(x,deck,z);
-  for (let n=0; n<17; n++) {
+  pier.position.set(x+1,deck,z);
+  for (let n=0; n<23; n++) {
     model(pier,cube,n%3===0 ? 0x987655 : 0xba946d,n*.31,-.055,0,.303,.11,2.4);
   }
-  for(const a of [.3,2.6,4.82]) for(const f of [-1,1]) {
+  for(const a of [.3,3.5,6.7]) for(const f of [-1,1]) {
     model(pier,trunk,0x684b3e,a,-.55,f*1.12,.084,1.9,.084);
     model(pier,trunk,0xfffcde,a,.36,f*1.12,.087,.11,.087);
   }
@@ -43,7 +43,7 @@ function fishFromShore(step) {
   fore.rotation.x=.83;
   const grip=fore.localToWorld(new T.Vector3(0,-.32,-.02));
   const tip=grip.clone().add(new T.Vector3(2.8-reel,1.2+reel+.08*sin(clock*6),0));
-  const end=bobber.position.set(689-4*reel,SEA+.13+.064*cos(clock*5)+1.85*reel,122+.17*sin(clock*4));
+  const end=bobber.position.set(fishingBank[0]+9.5-6.5*reel,SEA+.13+.064*cos(clock*5)+1.85*reel,fishingBank[1]+.17*sin(clock*4));
   function link(mesh,a,b){
     mesh.position.lerpVectors(a,b,.5);
     mesh.scale.y=a.distanceTo(b);

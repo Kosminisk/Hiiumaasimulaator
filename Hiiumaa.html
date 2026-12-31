@@ -5635,9 +5635,9 @@ function stem(path, sides, turns, up = 9) {
     g.setAttribute(name, new T.Float32BufferAttribute(list, size));
   return g;
 }
-function bough(y, a, long, wide, droop, lift, dark) {
+function bough(y, a, long, wide, droop, lift, dark, parts = 2) {
   // A spruce branch: it sinks under its weight, turns up at the tip and hangs down at the sides.
-  const g = new T.PlaneGeometry(1, 1, lite ? 1 : 2, 2).toNonIndexed(), c = [], out = [cos(a), sin(a)];
+  const g = new T.PlaneGeometry(1, 1, lite ? 1 : 2, parts).toNonIndexed(), c = [], out = [cos(a), sin(a)];
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
     const side = p.getX(i), f = p.getY(i) + 0.5, w = side * wide, d = f * long;
@@ -5794,18 +5794,22 @@ function makeUnderPlants() {
     // Fern frond, stem at the bottom.
     g.save();
     g.translate(256, 508);
-    for (let k = 0; k < 44; k++) {
-      const y = -30 - k * 10.6, w = 205 * sin(Math.min(1, (k + 5) / 17) * 1.57) * (1 - k / 46) + 5;
-      for (const side of [-1, 1])
-        for (let i = 0; i < w / 5; i++) {
-          const f = (i * 5) / w, x = side * i * 5, v = y - f * w * 0.32, L = (1 - f) * 11 + 4;
-          g.strokeStyle = `hsl(${84 + rand() * 16},${38 + rand() * 10}%,${19 + rand() * 13}%)`;
-          g.lineWidth = 4.4;
-          g.beginPath();
-          g.moveTo(x, v - L);
-          g.lineTo(x, v + L);
-          g.stroke();
-        }
+    // Leaflets with gaps between them: long in the middle, short at the foot and the tip.
+    for (let k = 0; k < 25; k++) {
+      const f = k / 25, y = -40 - k * 17.4, long = 215 * Math.min(1, 0.45 + f * 2.4) * (1 - f) ** 0.8 + 8, thick = 8.5 - f * 4;
+      for (const side of [-1, 1]) {
+        g.fillStyle = `hsl(${84 + rand() * 16},${38 + rand() * 10}%,${20 + rand() * 11}%)`;
+        g.beginPath();
+        g.moveTo(0, y + thick);
+        const n = Math.max(3, Math.round(long / 13));
+        // Toothed on both edges, bent towards the tip.
+        for (const edge of [1, -1])
+          for (let i = 0; i <= n; i++) {
+            const u = edge > 0 ? i / n : 1 - i / n, half = thick * (1 - u * 0.8);
+            for (const tooth of edge > 0 ? [1.25, 0.55] : [0.55, 1.25]) g.lineTo(side * long * Math.min(1, u + 0.4 / n), y - long * 0.3 * u * u + edge * half * tooth);
+          }
+        g.fill();
+      }
     }
     g.strokeStyle = "hsl(70,30%,24%)";
     g.lineWidth = 5;
@@ -5845,8 +5849,8 @@ function makeUnderPlants() {
     g.restore();
   });
   const fern = [], berry = [];
-  for (let i = 0; i < 9; i++) {
-    const g = bough(0, i * 0.698 + rand() * 0.4, 0.62 + rand() * 0.3, 0.34, -0.95, -0.72, 1), uv = g.attributes.uv;
+  for (let i = 0; i < 11; i++) {
+    const g = bough(0, i * 0.571 + rand() * 0.4, 0.6 + rand() * 0.35, 0.3, -1.05 - rand() * 0.5, -0.95 - rand() * 0.4, 1, 5), uv = g.attributes.uv;
     for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) - 0.5);
     fern.push(g);
   }
@@ -6707,6 +6711,13 @@ function levelByways() {
       forest[n] *= smooth(0, 4, edge);
       fieldMap[n] = 1;
     });
+  // The scooter shop is cut into the hillside, level with the yard.
+  const [px, pz] = shopPlan.at(0, 4), [wide, deep] = shopPlan.odd ? [9, 7] : [7, 9], level = ground(...dealer);
+  for (let j = 0, n = 0; j < GH; j++)
+    for (let i = 0; i < GW; i++, n++) {
+      const away = Math.hypot(Math.max(0, Math.abs(MAP.x + i * CELL - px) - wide), Math.max(0, Math.abs(MAP.z + j * CELL - pz) - deep));
+      if (away < 16) heights[n] += (level - heights[n]) * (1 - smooth(2, 16, away)) * smooth(roadBed, 11, roadGap[n]);
+    }
 }
 function tintByways(tint) {
   const put = (n, tone, share) => {
@@ -8313,15 +8324,20 @@ function plot(x, z, w, d, gap) {
   return null;
 }
 function hall(x, z, w, d, h, wall, look, roof, roofLook, floors = 1, frame = 0xf1eee4) {
-  // A larger house with rows of windows.
+  // A larger house with rows of windows on every side.
   house(x, z, w, d, h, wall, look, roof, roofLook);
-  const count = Math.floor(w / 2.3);
-  for (let f = 0; f < floors; f++)
-    for (let i = 0; i < count; i++) {
-      const u = x + (i - (count - 1) / 2) * 2.25;
-      if (!f && Math.abs(u - x) < 1.2) continue;
-      windowAt(u, 1.75 + f * 2.75, z + d / 2 + 0.02, 1, 1.5, frame);
-    }
+  for (let side = 0; side < 4; side++) {
+    const [wide, deep] = side % 2 ? [d, w] : [w, d], count = Math.floor(wide / 2.3);
+    plan = quarterPlan(x, z, side);
+    for (let f = 0; f < floors; f++)
+      for (let i = 0; i < count; i++) {
+        const u = x + (i - (count - 1) / 2) * 2.25;
+        // The door is here.
+        if (!side && !f && Math.abs(u - x) < 1.2) continue;
+        windowAt(u, 1.75 + f * 2.75, z + deep / 2 + 0.02, 1, 1.5, frame);
+      }
+  }
+  plan = null;
   doorAt(x, z + d / 2 + 0.03, 1.4, 2.3, 0x4a3322);
   obstacles.push([x, z, w / 2 + 0.5, d / 2 + 0.5]);
 }
@@ -8368,11 +8384,13 @@ function makeVillages() {
     const [x, z] = put(loss, 13, 6);
     hall(x, z, 13, 8, 5.7, 0xead9ae, "plaster", 0x8a3b2a, "tiles", 2);
     for (const f of [-1, 1]) hall(x + f * 9.4, z + 1, 5.6, 6.4, 3.2, 0xead9ae, "plaster", 0x8a3b2a, "tiles");
-    fixed(gable, 0xead9ae, x, 5.9, z + 3.3, 5, 1.7, 2, 0, surfaces.plaster);
+    // The gable over the door faces the visitor.
+    fixed(gable, 0xead9ae, x, 5.9, z + 3.1, 3.2, 1.7, 5, pi / 2, surfaces.plaster);
+    fixed(gable, 0x8a3b2a, x, 6.02, z + 3, 3.2, 1.82, 5.6, pi / 2, surfaces.tiles);
   }
   for (const [one, straw] of [[puhalepa, 0], [kabel, 1]]) {
     const [x, z] = put(one, 7, 4);
-    hall(x, z, straw ? 8 : 11, 6, 3.7, 0xf0ede4, "plaster", straw ? 0xffffff : 0x6b3a2c, straw ? "straw" : "tiles");
+    hall(x, z, straw ? 8 : 11, 6, 3.7, 0xf0ede4, "plaster", straw ? 0xa89a82 : 0x6b3a2c, straw ? "thatch" : "tiles");
     const tall = straw ? 2.4 : 8, wide = straw ? 0.9 : 3.4, u = straw ? x : x - 6.4;
     fixed(cube, 0xf0ede4, u, tall / 2 + (straw ? 5 : 0), z, wide, tall, wide, 0, surfaces.plaster);
     fixed(cone, 0x3b3f42, u, tall + (straw ? 5.7 : 2), z, wide * 0.72, straw ? 1.4 : 4, wide * 0.72);
@@ -13445,18 +13463,18 @@ const { updateStoryProps, storyProp } = (() => {
   }
 })();
 
-// Fishing from the bank at Lehtma. The jetty starts on land; the last planks
-// reach over the water. Keep the land target accessible to the route planner.
+// Fishing from the bank at Lehtma. The jetty starts on the sand and reaches
+// over the water. Keep the land target accessible to the route planner.
 let angling, pitsu;
 function setupAngling() {
   const [x,z] = fishingBank, deck = ground(x,z) + .04;
   const pier = new T.Group(), gear = new T.Group(), fish = new T.Group();
   scene.add(pier, gear);
-  pier.position.set(x,deck,z);
-  for (let n=0; n<17; n++) {
+  pier.position.set(x+1,deck,z);
+  for (let n=0; n<23; n++) {
     model(pier,cube,n%3===0 ? 0x987655 : 0xba946d,n*.31,-.055,0,.303,.11,2.4);
   }
-  for(const a of [.3,2.6,4.82]) for(const f of [-1,1]) {
+  for(const a of [.3,3.5,6.7]) for(const f of [-1,1]) {
     model(pier,trunk,0x684b3e,a,-.55,f*1.12,.084,1.9,.084);
     model(pier,trunk,0xfffcde,a,.36,f*1.12,.087,.11,.087);
   }
@@ -13490,7 +13508,7 @@ function fishFromShore(step) {
   fore.rotation.x=.83;
   const grip=fore.localToWorld(new T.Vector3(0,-.32,-.02));
   const tip=grip.clone().add(new T.Vector3(2.8-reel,1.2+reel+.08*sin(clock*6),0));
-  const end=bobber.position.set(689-4*reel,SEA+.13+.064*cos(clock*5)+1.85*reel,122+.17*sin(clock*4));
+  const end=bobber.position.set(fishingBank[0]+9.5-6.5*reel,SEA+.13+.064*cos(clock*5)+1.85*reel,fishingBank[1]+.17*sin(clock*4));
   function link(mesh,a,b){
     mesh.position.lerpVectors(a,b,.5);
     mesh.scale.y=a.distanceTo(b);
@@ -15195,8 +15213,8 @@ function phoneKey(k) {
   else if (k === "6") sideJob("network");
   else if (k === "7") sideJob("catch");
   else if (k === "8") sideJob("backup");
-  else if (k === "h" && !tracksPage) sideJob("post");
-  else if (k === "u" && !tracksPage) sideJob("firewood");
+  else if (k === "u" && !tracksPage) sideJob("post");
+  else if (k === "h" && !tracksPage) sideJob("firewood");
   else return false;
   phone = false;
   return true;
@@ -16495,7 +16513,7 @@ function phoneApps() {
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
     ["8", "Joonas · Aku", "bolt", "#3c9869"], ["9", "Rajad", "flag", "#c9573a"],
-    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb, ["h", "Postiring", "✉", "#227776"], ["u", "Küttepuud", "box", "#905526"],
+    ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb, ["u", "Postiring", "✉", "#227776"], ["h", "Küttepuud", "box", "#905526"],
   ];
 }
 function phoneFrame() {
@@ -22124,7 +22142,7 @@ function seaCells(x, z, most = 1600) {
 }
 function makeCrafts() {
   detailMaterials();
-  piers.push([fishingBank[0] + 2.5, fishingBank[1], 0, 2.7]);
+  piers.push([fishingBank[0] + 4.4, fishingBank[1], 0, 3.6]);
   const [rx, rz, w] = runway;
   addCraft("plane", planeModel(), rx - w + 5.5, rz, pi / 2);
   const harbours = [[landmarks.find((one) => one.icon === "⚓").at, 0x1f4e79, "MERIKE"], [places[7], 0xa8322a, "KATARIINA"], [places[6], 0x1f6b52, "LEIGER"]];

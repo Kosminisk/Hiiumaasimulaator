@@ -189,7 +189,9 @@ check = """() => {
     sit(trialRoutes[1].way[0]); phone = true; phoneKey('9'); phoneKey('2'); if (drive?.route !== trialRoutes[1]) stop('Phone start')
     failDrive(''); waypoint = null
     phone = true; updateMissions(dt); if (phoneApps().length !== 15) stop('Apps')
-    phoneKey('u')
+    if (phoneKey('t') || !phone) stop('Phone intercepted bike sprint')
+    if (!phoneApps().some(([k,n]) => k === 'u' && n === 'Postiring') || !phoneApps().some(([k,n]) => k === 'h' && n === 'Küttepuud')) stop('Job shortcuts')
+    phoneKey('h')
     if(drive?.title!==sideDrives.firewood.title || !drive.steps[1].load || drive.steps[0].take!=='880 MAA')stop('Firewood pickup')
     const [,,firstHouse,secondHouse]=drive.steps
     if(!firstHouse.stop||!secondHouse.stop||Math.hypot(firstHouse.to[0]-secondHouse.to[0],firstHouse.to[1]-secondHouse.to[1])<=60)stop('Firewood houses')
@@ -200,7 +202,7 @@ check = """() => {
     // Follow the road to all five boxes, starting the shared clock at the first one.
     s.gems = tokens.map((_,i) => i) // Road crystals would add money unrelated to the job.
     for (let run = 0; run < 10; run++) {
-        sit(places[0]); phone = true; phoneKey('h')
+        sit(places[0]); phone = true; phoneKey('u')
         const before = s.money, count = s.jobs
         if (drive?.title !== sideDrives.post.title || drive.steps.length !== 5 || drive.left !== null) stop('Post start')
         for (let i = 0; i < 5; i++) {
@@ -216,7 +218,7 @@ check = """() => {
         }
         if (drive || mailbox.visible || s.money!==before+economy.jobs.post || s.jobs!==count+1) stop('Post pay', run)
     }
-    phone = true; phoneKey('h'); arrive()
+    phone = true; phoneKey('u'); arrive()
     const balance = s.money
     updateMissions(61)
     if (drive || mailbox.visible || s.money!==balance) stop('Post timeout')

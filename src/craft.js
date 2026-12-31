@@ -209,7 +209,7 @@ function seaCells(x, z, most = 1600) {
 }
 function makeCrafts() {
   detailMaterials();
-  piers.push([fishingBank[0] + 2.5, fishingBank[1], 0, 2.7]);
+  piers.push([fishingBank[0] + 4.4, fishingBank[1], 0, 3.6]);
   const [rx, rz, w] = runway;
   addCraft("plane", planeModel(), rx - w + 5.5, rz, pi / 2);
   const harbours = [[landmarks.find((one) => one.icon === "⚓").at, 0x1f4e79, "MERIKE"], [places[7], 0xa8322a, "KATARIINA"], [places[6], 0x1f6b52, "LEIGER"]];
