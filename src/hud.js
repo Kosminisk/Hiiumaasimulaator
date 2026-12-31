@@ -128,7 +128,7 @@ function taskLines() {
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "F   Istu rooli";
       else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel F";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : "E   Alusta tegevust";
-    if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
+    if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia W";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
     if (drive.kind === "trial") hint = s.car ? "P → 1   Katkesta" : "F   Istu rooli";
@@ -444,7 +444,7 @@ function sheet(x, y, w, h) {
 }
 function drawKeys(W, H) {
   const groups = [
-    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või kiirenda rattal"], ["Tühik", "Hüppa, autos käsipidur"], ["Ctrl", "Hoia kükitamiseks"], ["F", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
+    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse; paadi, lennuki ja redeli juhtimine"], ["Tühik", "Hüppa, autos käsipidur"], ["Ctrl", "Hoia kükitamiseks"], ["F", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
     ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["F6", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["V / F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F8", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];

@@ -65,7 +65,7 @@ Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning k
 | Klahv | Tegevus | Klahv | Tegevus |
 |---|---|---|---|
 | **W A S D** | Liigu | **M** | Saarekaart |
-| **Shift** | Jookse või vänta | **P** | Telefon ja tööd |
+| **Shift** | Jookse; paat, lennuk ja redel | **P** | Telefon ja tööd |
 | **Tühik** | Hüppa, autos käsipidur | **N** | Alusta lugu |
 | **F** | Sisse ja välja, redelile | **R** | Sõida ise kohale |
 | **E** | Räägi, osta, tegutse | **V** | Esimese isiku vaade |
@@ -95,7 +95,7 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 
 Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **V** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Hiire tundlikkust saad muuta menüüs **Esc → Juhtimine**. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on WMB E36, E46, E60 ja E92, Obel Omega ning Wolksvagen Passat.
 
-**W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
+**W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal, rolleril ja jalgrattal piisab täiskiiruseks **W**-st. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
 3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
 

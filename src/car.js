@@ -245,9 +245,9 @@ function driveCar(turn, gas, dt) {
   const kit = myCar.userData.kit,
     rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
     brake = keys[" "],
-    top = kit.top * (keys.shift ? 1.39 : 1) * (rough ? 0.62 * (kit.grip || 1) : 1),
+    top = kit.top * 1.39 * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
-    pull = kit.pull * (keys.shift ? 1.3 : 1);
+    pull = kit.pull * 1.3;
   // Opposite throttle brakes to a full stop before engaging the other
   // direction. A held handbrake must never pull a stopped vehicle backwards.
   const changing = velocity * gas < 0;

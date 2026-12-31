@@ -1027,14 +1027,17 @@ with sync_playwright() as pw:
                         if(s.money!==1000)throw Error('Car upgrade charged on a bike')
                         ;[s.x,s.y]=carStart
                         s.money=cash;s.tune=4
+                        const launches=[];
                         for(const shift of [false,true]){
                             velocity=0;keys={shift}
                             for(let i=0;i<180;i++)driveCar(0,1,1/180)
+                            launches.push(velocity);
                             if(velocity*3.6>20)throw Error('Motorcycle launch')
                             for(let i=0;i<2000;i++)driveCar(0,1,.02)
-                            const limit=shift?125:90
+                            const limit=125
                             if(Math.abs(velocity*3.6-limit)>1)throw Error('Motorcycle top speed')
                         }
+                        if(launches[0]!==launches[1])throw Error('Shift changed motorcycle acceleration');
                         Object.assign(s,saved)
                     }
                     velocity=8;keys={' ':true,shift:true}
@@ -1121,7 +1124,14 @@ with sync_playwright() as pw:
                 }
                 scooterKey('escape')
                 if(driveSave(s).garage.length!==5||driveSave(s).chosen!==4)throw Error('Garage backup')
-                s.stage=3;keys={w:true,shift:true};yaw=Math.PI
+                const scooterSpeeds=[];
+                for(const shift of [false,true]){
+                    velocity=0;keys={w:true,shift}
+                    for(let i=0;i<600;i++)driveScooter(0,1,.02)
+                    scooterSpeeds.push(velocity)
+                }
+                if(scooterSpeeds[0]<=0||scooterSpeeds[0]!==scooterSpeeds[1])throw Error('Shift changed scooter speed')
+                velocity=0;s.stage=3;keys={w:true,shift:true};yaw=Math.PI
                 for(let i=0;i<20;i++)update(.03)
                 if(velocity<5||s.power)throw Error('Scooter throttle or dynamo')
                 keys={' ':true}

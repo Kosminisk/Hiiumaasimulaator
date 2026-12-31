@@ -14,7 +14,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | --- | --- |
 | W ja S | Edasi ja tagasi. Tagurdamiseks hoia S või ↓ all. Auto pidurdab esmalt hoo maha. Vabasta käsipidur. Sõites näitab all paremal näidik pöördeid, käiku (tagurdades R), kiirust, kütust ja auto seisukorda. |
 | A ja D | Sõidukis pööra vasakule ja paremale. Jalgsi kolmandas isikus liigu kaamera suhtes külgedele, ka pärast hiirega vaate pööramist. Esimeses isikus pööravad A ja D vaadet nagu varem |
-| Shift | Jalgsi kiirenda sprindini; rattal vänta kiiremini, mootorrattal ja rolleril anna täisgaasi |
+| Shift | Jalgsi sprindi; paadis, lennukis ja redelil kehtivad eraldi juhtnupud |
 | F | Istu autosse või kaherattalisele, välju või astu ratta seljast maha |
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
@@ -87,7 +87,7 @@ Poevaates on müügiplatsile pargitud auto peidetud, et see ei varjaks rollerit.
 | Piaggio Zip 88BR | 1600 € | 115 km/h |
 | Aprilia SR 88BR | 2100 € | 133 km/h |
 
-Esimese rolleri raha teenid nelja teeabiotsaga. Hoia täisgaasiks W ja Shift korraga all. Zip kiirendab kõige kiiremini, SR 88BR saavutab suurima tippkiiruse. Mudelid on inspireeritud päris rolleritest ja Big Racingu tuuningust. Kujundused, hinnad ja sõiduomadused on mängu jaoks välja mõeldud.
+Esimese rolleri raha teenid nelja teeabiotsaga. Hoia täisgaasiks W all. Zip kiirendab kõige kiiremini, SR 88BR saavutab suurima tippkiiruse. Mudelid on inspireeritud päris rolleritest ja Big Racingu tuuningust. Kujundused, hinnad ja sõiduomadused on mängu jaoks välja mõeldud.
 
 ## Lennuk, langevari ja paadid
 

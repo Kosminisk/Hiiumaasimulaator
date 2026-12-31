@@ -1626,7 +1626,7 @@ function widerSave(game) {
           yaw += turn * dt * 2.35;
           const aim =
             gas *
-            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : keys.shift ? 21 : 14);
+            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : 21);
           velocity += (aim - velocity) * (1 - Math.exp(-dt * 6));
           if (Math.abs(velocity) < 0.03) velocity = 0;
           u = Math.sin(yaw) * velocity;
@@ -8613,9 +8613,9 @@ function driveCar(turn, gas, dt) {
   const kit = myCar.userData.kit,
     rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
     brake = keys[" "],
-    top = kit.top * (keys.shift ? 1.39 : 1) * (rough ? 0.62 * (kit.grip || 1) : 1),
+    top = kit.top * 1.39 * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
-    pull = kit.pull * (keys.shift ? 1.3 : 1);
+    pull = kit.pull * 1.3;
   // Opposite throttle brakes to a full stop before engaging the other
   // direction. A held handbrake must never pull a stopped vehicle backwards.
   const changing = velocity * gas < 0;
@@ -14772,12 +14772,12 @@ function scooterKey(k) {
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};
   save();bell();
-  say(scooters[s.chosen].name+"   •   Shift täisgaas   •   F maha");
+  say(scooters[s.chosen].name+"   •   W gaas   •   F maha");
 }
 function driveScooter(turn,gas,dt) {
   const spec=ridingScooter();
   const dirt=offRoad(s.x,s.y)>4.5 && !paved(s.x,s.y);
-  const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(keys.shift?1:.74)*(dirt ? .62 : 1);
+  const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(dirt ? .62 : 1);
   const force=keys[" "]?26:gas*velocity<0?19:!gas?5:velocity>target?12:spec.accel;
   velocity+=Math.sign(target-velocity)*Math.min(Math.abs(target-velocity),force*dt);
   yaw+=turn*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);
@@ -15422,7 +15422,7 @@ function taskLines() {
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "F   Istu rooli";
       else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel F";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : "E   Alusta tegevust";
-    if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
+    if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia W";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
     if (drive.kind === "trial") hint = s.car ? "P → 1   Katkesta" : "F   Istu rooli";
@@ -15738,7 +15738,7 @@ function sheet(x, y, w, h) {
 }
 function drawKeys(W, H) {
   const groups = [
-    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse, vänta või kiirenda rattal"], ["Tühik", "Hüppa, autos käsipidur"], ["Ctrl", "Hoia kükitamiseks"], ["F", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
+    ["Liikumine", ["W A S D", "Liigu ja pööra"], ["Shift", "Jookse; paadi, lennuki ja redeli juhtimine"], ["Tühik", "Hüppa, autos käsipidur"], ["Ctrl", "Hoia kükitamiseks"], ["F", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
     ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["F6", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["V / F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F8", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
