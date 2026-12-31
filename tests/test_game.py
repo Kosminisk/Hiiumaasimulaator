@@ -785,6 +785,10 @@ with sync_playwright() as pw:
                 sendToJail(2)
                 for(let n=0;n<900&&s.jail;n++)updatePrison(.1)
                 if(s.jail||stars||dist(...openGate)>1)throw Error('Sentence')
+                // The sentence and sawing can finish on the same frame.
+                sendToJail(2);s.jail=.01;prison.saw=6;keys={e:true}
+                updatePrison(.02);keys={}
+                if(s.jail||s.escape||stars||dist(...openGate)>1)throw Error('Served sentence treated as escape')
                 sendToJail(2);keys={e:true}
                 for(let n=0;n<80&&s.jail;n++)updatePrison(.1)
                 keys={}
