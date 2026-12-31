@@ -59,6 +59,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `car.js` | Source: `driveCar` for two-wheelers, traffic, engine sound |
 | `scale.js` | Source: size of the island. `WORLD_SCALE`, `worldAt(x, z)`, `widen`, `widePath`, `widerSave`. Packed before the coastline |
 | `economy.js` | Source: all prices, wages and fines in `economy`, fuel, petrol stations (`stations`), crash damage, repairs, towing and the help menu on 9 (`aid`) |
+| `drivers.js` | Other drivers: `driveTraffic` (lanes, bends, overtaking, junctions), `roamers` that follow the player around the island, `driverHit` after a crash |
 | `drive.js` | Source: driving physics of cars. `carSpecs` holds power, weight, gears, brakes and grip per car, `tuning` the multipliers for workshop parts, `telemetry` the live values for sounds and dials, `getSurfaceAt(x, z)` the grip of the ground |
 | `z3.js`, `z3-route.js` | Joonas’s WMB Z3, night route and Selver parking |
 | `fleet.js` | Source: `blenderCar` (every car), scooters and motorcycles, and how the player sits on anything rideable |
@@ -118,7 +119,7 @@ Search for these names, since line numbers move.
 | Terrain, water, roads, trees, meadow | `makeTerrain`, `makeWater`, `makeRoads`, `makeTrees` (shapes in `treeModels`, needles in `leafAtlas`, `barkTexture`), `makeUnderPlants`, `makeMeadow` in `look.js` |
 | Buildings and people | `supermarket`, `house`, `landmarkBuilding`, `person`, `beggars` in `town.js` |
 | Cars | `blenderCar` in `fleet.js`, `makeCars`, `placeCars`, `resetCars`, `driveCar`, `toggleCar` in `car.js`; `driveFourWheels` in `drive.js` |
-| Police | `crime`, `updatePolice`, `busted`, `officerLook`, `officerLines` in `play.js` |
+| Police | `crime`, `updatePolice`, `sightBlocked`, `lastSeen`, `busted`, `officerLook`, `officerLines` in `play.js` |
 | Walking and running | `gait`, `walkHero` (steering), `strideHero` (legs, arms, hips) in `body.js`; `animateHero` picks between it, crouching and riding |
 | The men outside Selver | `beggars`, `restBeggar`, `updatePeople` in `town.js`; `rest` says how one sits or sleeps while nobody is near |
 | Blinking, talking, expressions and looking at the player | `liveFace`, `addLids`, `feel`, `moods` in `pose.js`. `feel(person, "glad")` (or `shock`, `angry`) shows a mood; call it every frame or give it a time. `updatePeople` calls it for everyone in `people`, `trafficTick` for walkers. Pass the speaker to `speak` or as `who` in `bubble`, and their mouth follows the voice |

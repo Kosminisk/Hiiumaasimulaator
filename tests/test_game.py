@@ -531,6 +531,11 @@ with sync_playwright() as pw:
                     updatePolice(.02)
                 }
                 if(stars||s.money!==15)throw Error('Escape')
+                // A building hides the player, open ground does not.
+                const [bx,bz,bw,bd]=obstacles.reduce((a,b)=>Math.min(b[2],b[3])>Math.min(a[2],a[3])?b:a),was=[s.x,s.y]
+                ;[s.x,s.y]=[bx,bz+bd+3]
+                if(!sightBlocked(bx,bz-bd-9)||sightBlocked(s.x+1,s.y+4))throw Error('Line of sight')
+                ;[s.x,s.y]=was
                 // A fine keeps the timed delivery active and the player at the wheel.
                 newGame()
                 s.car=true;[s.x,s.y]=s.carAt
@@ -878,7 +883,7 @@ with sync_playwright() as pw:
                 if(!pendingTraffic.has(slot))throw Error('Missing replacement')
                 if(pendingTraffic.get(slot)!==clock+25)throw Error('Traffic must use game time')
                 newGame()
-                if(pendingTraffic.size||traffic.length!==3||traffic[0].car!==borrowed)throw Error('Traffic reset')
+                if(pendingTraffic.size||traffic.length!==3+roamers.length||traffic[0].car!==borrowed)throw Error('Traffic reset')
                 if(parked.length!==original.length||original.some(([c,x,z])=>!parked.includes(c)||c.position.x!==x||c.position.z!==z))throw Error('Parking reset')
                 // Full gas in a bend slides and scores, steering against it recovers, and straight driving stays straight.
                 ;[s.x,s.y]=[754,270];s.car=true;yaw=0;keys={}
@@ -1504,7 +1509,7 @@ with sync_playwright() as pw:
             assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 18, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         if "disable" not in mode:
-            assert page.evaluate("() => {newGame();return traffic.length===3&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
+            assert page.evaluate("() => {newGame();return traffic.length===3+roamers.length&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
         # Resume a prison save before accepting clicks or steering.
         page.evaluate("s.jail=51;s.money=bail+11;s.foot=true;[s.x,s.y]=myCell;save()")
         page.reload(timeout=120000)

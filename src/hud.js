@@ -277,6 +277,7 @@ function hud() {
     shade(banner.low, W / 2, H * 0.3 + 46, 26, ui.gold, "center", 700);
     ctx.globalAlpha = 1;
   }
+  if (stars && lastSeen.hidden && calm > 0.5) shade("Sind ei nähta  •  püsi peidus " + Math.ceil(escapeTime() - calm) + " s", W / 2, 118, 22, ui.gold, "center");
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
   drawPhone(W, H);
   drawShop(W, H);

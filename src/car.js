@@ -151,6 +151,7 @@ function placeCars(byPlate = new Map()) {
     const plate = ["777 EST", "101 KDL", "246 KPU"][i];
     if (mine !== plate) traffic.push({ car: byPlate.get(plate) || vehicle([colour, plate, ["", "van", "sedan"][i]]), at: (total * (i + 0.6)) / 3, way: i % 2 ? -1 : 1, total, speed: 0 });
   });
+  addRoamers(byPlate, mine);
 }
 function along(path, d) {
   for (let i = 1; i < path.length; i++) {
@@ -547,28 +548,6 @@ function updateCars(dt) {
   const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;
   myCar.visible = s.car || (dist(s.carAt[0], s.carAt[1]) < 260 && !inShopView(myCar));
   for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200 && !inShopView(car);
-  for (const t of traffic) {
-    const [x, z, dx, dz] = along(smoothRoads[0], t.at),
-      px = x - dz * 1.6 * t.way,
-      pz = z + dx * 1.6 * t.way;
-    // Brake for the player or another car in the way.
-    const ahead = (a, b) => {
-      const u = (a - px) * dx * t.way + (b - pz) * dz * t.way,
-        v = Math.abs((a - px) * dz - (b - pz) * dx);
-      return u > 0 && u < 13 && v < 2.4;
-    };
-    const stop = t.stall > clock || ahead(s.x, s.y) || (!s.car && ahead(s.carAt[0], s.carAt[1]));
-    t.speed += ((stop ? 0 : 15) - t.speed) * Math.min(1, dt * (stop ? 4 : 0.7));
-    const heading = Math.atan2(dx * t.way, -dz * t.way);
-    if (t.speed > 0 && trafficHitsHero(t.car, px, pz, heading, t.speed * dt, t.speed)) t.speed = 0;
-    t.at += t.speed * t.way * dt;
-    if (t.at < 12 || t.at > t.total - 12) {
-      t.way *= -1;
-      t.at = Math.max(12, Math.min(t.total - 12, t.at));
-    }
-    t.car.visible = dist(px, pz) < 220;
-    placeCar(t.car, px, pz, Math.atan2(dx * t.way, -dz * t.way), dt);
-    turnWheels(t.car, t.speed * dt, 0);
-  }
+  driveTraffic(dt);
   lampTick(dt);
 }

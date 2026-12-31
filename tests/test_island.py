@@ -50,6 +50,46 @@ check = """() => {
                 if (inside(u, v) || ground(u, v) > SEA - .3) stop('Ferry on land', u, v)
             }
     }
+    // Other drivers keep to the roads, never drive into each other and never get stuck for good.
+    {
+        s.car = false; s.foot = true
+        const still = new Map()
+        let crashes = 0, frames = 0
+        for (const spot of [[754, 275], worldAt(720, 342), worldAt(620, 565)]) {
+            ;[s.x, s.y] = spot
+            while (offRoad(s.x, s.y) < 9) { s.x += 3; s.y += 3 }
+            for (let n = 0; n < 3000; n++) {
+                clock += 1 / 50
+                driveTraffic(1 / 50)
+                for (const t of traffic) {
+                    if (!t.car.visible) { still.delete(t); continue }
+                    const p = t.car.position
+                    frames++
+                    if (offRoad(p.x, p.z) > (Math.hypot(t.off, t.offZ) > .5 ? 9 : 3)) stop('Driver off the road', p.x, p.z, t.road)
+                    still.set(t, t.speed < .3 ? (still.get(t) || 0) + 1 / 50 : 0)
+                    if (still.get(t) > 20) stop('Driver stuck', p.x, p.z)
+                }
+                if (n % 10 === 0) for (const a of traffic) for (const b of traffic) if (a !== b && a.car.visible && b.car.visible && vehicleContact(vehicleFootprint(a.car), vehicleFootprint(b.car))) crashes++
+            }
+        }
+        if (frames < 9000 || crashes > 40) stop('Traffic', frames, crashes)
+        // A car left standing on the lane is overtaken, and a hit driver stops for a while.
+        const t = traffic[0], others = traffic.splice(1), path = smoothRoads[0]
+        Object.assign(t, { road: 0, at: t.total / 2 - 40, way: 1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0, off: 0, offZ: 0 })
+        const [x, z, dx, dz] = along(path, t.total / 2)
+        s.carAt = [x - dz * lane, z + dx * lane, 0]
+        ;[s.x, s.y] = [x + dz * 30, z - dx * 30]
+        const from = t.at
+        for (let n = 0; n < 1500 && t.at < from + 70; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        if (t.at < from + 70) stop('No overtaking', t.at - from, t.side)
+        driverHit(t.car, 12)
+        for (let n = 0; n < 100; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        if (t.speed > .3) stop('Driver ignores a crash', t.speed)
+        for (let n = 0; n < 700; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+        if (t.speed < 5) stop('Driver never leaves', t.speed)
+        traffic.push(...others)
+        s.carAt = carStart.slice()
+    }
     // The way across the whole island is found quickly.
     ;[s.x, s.y] = [754, 270]
     let slow = 0

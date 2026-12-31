@@ -207,6 +207,8 @@ function refillTraffic(slot) {
   }
   unpark(spare);
   slot.car = spare;
+  Object.assign(slot, { road: 0, side: undefined, turn: null, pass: 0, stall: 0, hit: 0 });
+  if (slot.roams) slot.total = 0; // Finds its own road.
   slot.speed = 0;
   // Join the road away from the player.
   slot.at = dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : slot.total - 30;
@@ -269,6 +271,7 @@ function carBumps() {
     velocity += impulse * forward;
     ride.side += impulse * lateral;
     ride.push = -Math.min(16, closing);
+    driverHit(car, closing);
     if (moving && clock - bumpAt > 3 && closing > 9) {
       bumpAt = clock;
       bell();
@@ -331,6 +334,27 @@ function updateOfficer() {
   speak(officerLine, true, officer);
 }
 let stars = 0, calm = 0, held = 0, siren, copDue = 0;
+// Where a patrol last saw the player. Out of sight they search there instead of following.
+const lastSeen = { x: 0, z: 0, hidden: false };
+function sightBlocked(x, z) {
+  // Whether a building or a parked van stands between this point and the player.
+  const dx = s.x - x, dz = s.y - z;
+  return obstacles.some(([a, b, w, d]) => {
+    if (w < 1.5 || d < 1.5) return false;
+    let near = 0.02, far = 0.98;
+    for (const [from, way, middle, half] of [[x, dx, a, w], [z, dz, b, d]]) {
+      if (Math.abs(way) < 1e-6) {
+        if (Math.abs(from - middle) > half) return false;
+        continue;
+      }
+      const one = (middle - half - from) / way, two = (middle + half - from) / way;
+      near = Math.max(near, Math.min(one, two));
+      far = Math.min(far, Math.max(one, two));
+    }
+    return near < far;
+  });
+}
+const escapeTime = () => 6 + 3 * Math.ceil(stars);
 function makeCops() {
   for (let i = 0; i < 2; i++) {
     const { car, lights } = makePatrol(i);
@@ -418,9 +442,9 @@ function updatePolice(dt) {
     const d = dist(cop.x, cop.z);
     closest = Math.min(closest, d);
     // Aim beside the player so two cars do not drive into the same spot.
-    const lead = Math.min(1.2, d / 40) * velocity;
-    const aimX = s.x + sin(yaw) * lead + (i ? 2.6 : -2.6) * cos(yaw),
-      aimZ = s.y - cos(yaw) * lead + (i ? 2.6 : -2.6) * sin(yaw);
+    const lead = lastSeen.hidden ? 0 : Math.min(1.2, d / 40) * velocity, goalX = lastSeen.hidden ? lastSeen.x : s.x, goalZ = lastSeen.hidden ? lastSeen.z : s.y;
+    const aimX = goalX + sin(yaw) * lead + (i ? 2.6 : -2.6) * cos(yaw),
+      aimZ = goalZ - cos(yaw) * lead + (i ? 2.6 : -2.6) * sin(yaw);
     let want = Math.atan2(aimX - cop.x, cop.z - aimZ);
     const clear = (a, far) => {
       const x = cop.x + sin(a) * far, z = cop.z - cos(a) * far;
@@ -434,7 +458,8 @@ function updatePolice(dt) {
     const gap = Math.atan2(sin(want - cop.heading), cos(want - cop.heading));
     cop.heading += Math.max(-1, Math.min(1, gap * 2)) * dt * 2.1;
     const top = d < 8 ? Math.abs(velocity) + 1 : 15.5 + stars * 2.5 + (d > 90 ? 4 : 0);
-    const goal = top * (Math.abs(gap) > 1 ? 0.45 : 1);
+    const search = lastSeen.hidden && Math.hypot(goalX - cop.x, goalZ - cop.z) < 12;
+    const goal = search ? 2 : top * (Math.abs(gap) > 1 ? 0.45 : 1);
     cop.speed += (goal - cop.speed) * Math.min(1, dt * (goal < cop.speed ? 3 : 0.55));
     const x = cop.x + sin(cop.heading) * cop.speed * dt, z = cop.z - cos(cop.heading) * cop.speed * dt;
     if (inside(x, z) && !blocked(x, z) && (d > 3.2 || Math.hypot(x - s.x, z - s.y) > d)) {
@@ -450,8 +475,11 @@ function updatePolice(dt) {
   if (wanted) {
     // Hide far enough for a while, or stop next to a patrol and pay the fine.
     const chased = cops.some((c) => c.on) || clock > copDue; // Nobody able to come also counts.
-    calm = chased && closest > 65 ? calm + dt : Math.max(0, calm - dt);
-    if (calm > 8) {
+    const seen = cops.some((c) => c.on && dist(c.x, c.z) < 85 && (dist(c.x, c.z) < 12 || !sightBlocked(c.x, c.z)));
+    if (seen || !cops.some((c) => c.on)) Object.assign(lastSeen, { x: s.x, z: s.y });
+    lastSeen.hidden = !seen;
+    calm = chased && !seen ? calm + dt : Math.max(0, calm - dt * 2);
+    if (calm > escapeTime()) {
       clearPolice();
       say("Politsei kaotas su jälje");
     }
