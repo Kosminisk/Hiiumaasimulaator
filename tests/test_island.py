@@ -1,9 +1,23 @@
 """Check the stretched island: dry roads and places, old saves, routes and ground pieces."""
 import json
 import os
+import sys
+import traceback
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+def annotate_failure(error_type, error, tb):
+    # The public workflow view hides logs, but it does show failure annotations.
+    detail = "".join(traceback.format_exception(error_type, error, tb))[-6000:]
+    detail = detail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    print(f"::error title=Island save regression::{detail}", flush=True)
+    sys.__excepthook__(error_type, error, tb)
+
+
+if os.environ.get("GITHUB_ACTIONS") == "true":
+    sys.excepthook = annotate_failure
+
 
 root = Path(__file__).resolve().parents[1]
 old_save = {"x": 210, "y": 398, "stage": 5, "money": 77, "distance": 100, "best": 41, "story": 3, "gems": [10, 11],
@@ -170,14 +184,26 @@ with sync_playwright() as p:
             raw = " " + json.dumps(fixture) + " "
             page.evaluate("(raw) => sessionStorage.nextDealerSave = raw", raw)
             page.reload(timeout=120000)
-            page.wait_for_function("""({kind, plate, parked, modern}) =>
-                typeof myCar !== 'undefined' && myCar?.visible &&
-                myCar.userData.look[1] === plate && myCar.userData.look[2] === kind &&
-                myCar.userData.size === carBodies[kind].at && myCar.userData.kit === dealerFleet[kind] &&
-                (!modern || (myCar.userData.dressed === s.builds[plate] &&
-                    myCar.userData.drop === 0.025 && myCar.userData.rims === "double")) &&
-                Math.hypot(myCar.position.x - parked[0], myCar.position.z - parked[1]) < 0.05""",
-                arg={"kind": kind, "plate": plate, "parked": modern_parked, "modern": modern}, timeout=30000)
+            try:
+                page.wait_for_function("""({kind, plate, parked, modern}) =>
+                    typeof myCar !== 'undefined' && myCar?.visible &&
+                    myCar.userData.look[1] === plate && myCar.userData.look[2] === kind &&
+                    myCar.userData.size === carBodies[kind].at && myCar.userData.kit === dealerFleet[kind] &&
+                    (!modern || (myCar.userData.dressed === s.builds[plate] &&
+                        myCar.userData.drop === 0.025 && myCar.userData.rims === "double")) &&
+                    Math.hypot(myCar.position.x - parked[0], myCar.position.z - parked[1]) < 0.05""",
+                    arg={"kind": kind, "plate": plate, "parked": modern_parked, "modern": modern}, timeout=30000)
+            except Exception:
+                detail = page.evaluate("""() => {
+                    const u = myCar?.userData;
+                    return {look: u?.look, visible: myCar?.visible,
+                        position: myCar?.position?.toArray(),
+                        kind: u?.look?.[2], kit: u?.kit === dealerFleet[u?.look?.[2]],
+                        body: u?.size === carBodies[u?.look?.[2]]?.at,
+                        expectedBuild: s.builds?.[u?.look?.[1]], dressed: u?.dressed,
+                        drop: u?.drop, rims: u?.rims};
+                }""")
+                raise AssertionError(f"Parked car {kind}/{plate}, modern={modern}, expected {modern_parked}: {detail}; page errors: {errors[-3:]}") from None
             assert page.evaluate("""({kind, plate, tune, parked, modern, raw}) =>
                 s.map === 2 && s.bmws.includes(kind) && s.carLook[1] === plate &&
                 s.tune === tune && Math.hypot(s.carAt[0] - parked[0], s.carAt[1] - parked[1]) < 0.01 &&
