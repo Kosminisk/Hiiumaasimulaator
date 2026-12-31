@@ -167,6 +167,17 @@ const sideDrives = {
       ],
     }),
   },
+  post: {
+    title: "Palade postiring",
+    note: "Peatu viie postkasti juures. Esimesest peatusest jääb minut.",
+    build: () => ({
+      pay: economy.jobs.post,
+      steps: [[1066,398], [1071,423], [1076,453], [1086,483], [1091,508]].map((to,i) => ({
+        text: "Palade  •  Peatu postkasti juures " + (i+1) + "/5",
+        to, car: true, stop: true, mailbox: true,
+      })),
+    }),
+  },
 };
 
 // Move the positions of the stories onto the real island. Runs once, at startup.

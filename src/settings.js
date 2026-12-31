@@ -35,6 +35,12 @@ function boundGameKey(mode, physical) {
 function bindingLabel(key) {
   return key === " " ? "Tühik" : key === "shift" ? "Shift" : key.toUpperCase();
 }
+function shortBinding(k) { return k === "shift" ? "⇧" : k === " " ? "␣" : bindingLabel(k); }
+function movementLabel(mode) {
+  if (!mode) return "W A S D";
+  const b = prefs.bindings[mode];
+  return shortBinding(b.forward ?? b.accelerate) + " " + shortBinding(b.left) + " " + shortBinding(b.back ?? b.reverse) + " " + shortBinding(b.right);
+}
 const optionsPanel = document.getElementById("options");
 let pausedMillis = 0;
 const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoice } = (() => {
