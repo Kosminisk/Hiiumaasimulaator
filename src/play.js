@@ -887,8 +887,8 @@ function phoneKey(k) {
   else if (k === "6") sideJob("network");
   else if (k === "7") sideJob("catch");
   else if (k === "8") sideJob("backup");
-  else if (k === "h" && !tracksPage) sideJob("post");
-  else if (k === "u" && !tracksPage) sideJob("firewood");
+  else if (k === "u" && !tracksPage) sideJob("post");
+  else if (k === "h" && !tracksPage) sideJob("firewood");
   else return false;
   phone = false;
   return true;
