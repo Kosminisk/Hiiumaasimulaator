@@ -246,7 +246,8 @@ traverse_island = """() => {
     Object.assign(s, {x:start[0], y:start[1], foot:false, car:true});
     resetCarMotion();
     keys = {};
-    let baseline, warmed;
+    let baseline;
+    const laps = [], failures = [];
     try {
         info.autoReset = false;
         for (let lap = 0; lap < 4; lap++) {
@@ -268,27 +269,38 @@ traverse_island = """() => {
                 check(info.render.calls > 0 && !renderer.getContext().isContextLost(),
                       'WebGL did not draw a frame');
                 let objects = 0;
-                scene.traverse(() => objects++);
+                const attached = new Set();
+                scene.traverse(object => {
+                    objects++;
+                    if (object.geometry) attached.add(object.geometry.uuid);
+                });
+                const terrain = chunks.reduce((n, c) => n + Number(!!c.fine) + Number(!!c.coarse), 0);
+                const cameraPose = [
+                    useEyeView() ? 'eye' : useOrbitView() ? 'orbit' : 'follow',
+                    ...camera.position.toArray(), ...camera.getWorldDirection(new T.Vector3()).toArray()
+                ].map(v => typeof v === 'number' ? Number(v.toFixed(3)) : v);
                 const {geometries, textures} = info.memory;
                 check(geometries > 0 && textures > 0 && objects > 0, 'Empty scene resource counts');
-                counts.push({position:[s.x,s.y,yaw], geometries, textures, objects, calls:info.render.calls});
+                counts.push({position:[s.x,s.y,yaw], geometries, textures, objects, attached:attached.size, terrain,
+                             camera:cameraPose, calls:info.render.calls});
             }
             check(s.distance - originDistance > 3500, 'Did not cover an island-length lap');
+            laps.push(counts);
             if (lap === 0) continue;
-            if (lap === 1) { baseline = counts; warmed = []; }
+            if (lap === 1) baseline = counts;
             else {
                 for (const [i, count] of counts.entries()) {
                     const before = baseline[i];
                     check(count.position.every((v,n) => Math.abs(v-before.position[n]) < .001),
                           `Lap ${lap+1} stop ${i+1}: changed sample position or heading`);
-                    for (const key of ['geometries','textures','objects'])
-                        check(count[key] <= before[key],
-                              `Lap ${lap+1} stop ${i+1}: ${key} grew from ${before[key]} to ${count[key]}`);
+                    for (const key of ['geometries','textures','objects']) {
+                        if (count[key] > before[key])
+                            failures.push(`Lap ${lap+1} stop ${i+1}: ${key} ${before[key]}→${count[key]}; attached ${before.attached}→${count.attached}; terrain ${before.terrain}→${count.terrain}; camY ${before.camera[2]}→${count.camera[2]}`);
+                    }
                 }
-                warmed.push(counts);
             }
         }
-        return {baseline, measured:warmed};
+        return {laps, failures};
     } finally { info.autoReset = autoReset; }
 }"""
 
@@ -316,7 +328,10 @@ with sync_playwright() as p:
     traversal.route(url, lambda route: route.fulfill(path=root / "Hiiumaa.html", content_type="text/html"))
     traversal.goto(url, timeout=120000)
     traversal.wait_for_function("!!renderer && !!myCar && !!roadGap", timeout=120000)
-    print("island traversal resources:", traversal.evaluate(traverse_island), flush=True)
+    samples = traversal.evaluate(traverse_island)
+    for i, lap in enumerate(samples["laps"], 1):
+        print(f"island traversal lap {i}:", json.dumps(lap, separators=(",", ":")), flush=True)
+    assert not samples["failures"], samples["failures"][0]
     assert not traversal_errors, traversal_errors
     browser.close()
 
