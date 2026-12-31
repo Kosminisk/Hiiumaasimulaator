@@ -3,7 +3,10 @@ import json
 import os
 import sys
 import traceback
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
@@ -144,27 +147,33 @@ save_checks = """() => {
     return cases.length;
 }"""
 
-with sync_playwright() as p:
+class QuietGameHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+# Stable HTTP origin for storage, rather than Chromium's unspecified file:// storage.
+handler = partial(QuietGameHandler, directory=root)
+with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
+    Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 400})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("if(!localStorage.hiiu1){localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});"
                          "localStorage.hiiu1=" + json.dumps(json.dumps(old_save)) + "}")
-    page.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
+    page.goto(url, timeout=120000)
     page.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
     result = page.evaluate(check)
     assert page.evaluate(save_checks) == 18
 
     # Reload the real 3D game for each saved vehicle, not just its JSON validator.
-    page.add_init_script("""if (sessionStorage.nextDealerSave != null) {
-        localStorage.hiiu1 = sessionStorage.nextDealerSave;
-        delete sessionStorage.nextDealerSave;
-    }""")
     modern_dealer = page.evaluate("bmwShop.map(({kind, plate, colour}) => [kind, plate, colour])")
     assert {car[0] for car in modern_dealer} == {car[0] for car in old_dealer} | {"ponyche"}
     modern_spawn = page.evaluate("worldAt(210, 398)")
     modern_parked = page.evaluate("worldAt(214, 397)")
+    page.close()
     for modern, catalogue in ((False, old_dealer), (True, modern_dealer)):
         for kind, plate, colour in catalogue:
             spawn = modern_spawn if modern else [210, 398]
@@ -182,8 +191,13 @@ with sync_playwright() as p:
                     "036 HIU": {"low": 2},
                 })
             raw = " " + json.dumps(fixture) + " "
-            page.evaluate("(raw) => sessionStorage.nextDealerSave = raw", raw)
-            page.reload(timeout=120000)
+            page = browser.new_page(viewport={"width": 640, "height": 400})
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            # Seed before game scripts on this fresh, private origin context, not on reload.
+            page.add_init_script("""if (location.search === '?fixture') {
+                localStorage.hiiuSettings = JSON.stringify({opening:false,menu:false,quality:2});
+                localStorage.hiiu1 = """ + json.dumps(raw) + ";}")
+            page.goto(url + "?fixture", timeout=120000)
             try:
                 page.wait_for_function("""({kind, plate, parked, modern}) =>
                     typeof myCar !== 'undefined' && myCar?.visible &&
@@ -214,9 +228,15 @@ with sync_playwright() as p:
                     Object.keys(s.builds[plate]).length === 3 && s.builds["036 HII"]?.low === 2)""",
                 {"kind": kind, "plate": plate, "tune": tune, "parked": modern_parked,
                  "modern": modern, "raw": raw}), (modern, kind, plate)
+            if not (modern and kind == "ponyche"):
+                page.close()
 
     # Reload the last modern car again from the game's own autosave.
-    assert page.evaluate("save()")
+    assert page.evaluate("""() => {
+        if (!save()) return false;
+        history.replaceState(null, "", location.pathname);
+        return true;
+    }""")
     page.reload(timeout=120000)
     page.wait_for_function("""typeof myCar !== 'undefined' && myCar?.visible &&
         myCar.userData.look[1] === '911 HII' && myCar.userData.size === carBodies.ponyche.at &&
@@ -228,7 +248,7 @@ with sync_playwright() as p:
     invalid.on("pageerror", lambda e: errors.append(str(e)))
     invalid.add_init_script("""localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});
                               localStorage.hiiu1=' [1,2] ';""")
-    invalid.goto((root / "Hiiumaa.html").as_uri(), timeout=120000)
+    invalid.goto(url, timeout=120000)
     invalid.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
     assert invalid.evaluate("""s.stage === 0 && !Object.hasOwn(s, '0') &&
                                localStorage.hiiu1backup === ' [1,2] '""")
