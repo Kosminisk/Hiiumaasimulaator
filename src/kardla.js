@@ -82,6 +82,7 @@ function makeKardla() {
     for (const f of [-1,1]) {
       block(0x9c835c,x+f*3.1,.5,z+4,3.7,.1,.12);
       for(let j=0;j<14;j++) block(0xc9b184,x+f*(1.4+j*.25),.42,z+4,.18,.84,.075);
+      solidFence(x+f*3.1,z+4,1.8,0);
     }
     n++;
   }
