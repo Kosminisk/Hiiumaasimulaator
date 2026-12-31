@@ -658,6 +658,8 @@ with sync_playwright() as pw:
                             updateMissions(.02);
                             if(drive?.steps[drive.step]!==report||s.money!==before)throw Error('Boat report completed at the ladder foot');
                         }else if(step.work){
+                            // Not every story brings a car, so park one beside the box.
+                            if(step.load&&!s.car)s.carAt=[s.x+6,s.y,0]
                             updateMissions(.02)
                             if(drive?.steps[drive.step]!==step)throw Error('Work without E')
                             keys.e=true;updateMissions(10)
