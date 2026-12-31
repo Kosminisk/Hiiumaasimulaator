@@ -193,12 +193,13 @@ check = """() => {
     phone = false
 
     // Follow the road to all five boxes, starting the shared clock at the first one.
+    s.gems = tokens.map((_,i) => i) // Road crystals would add money unrelated to the job.
     for (let run = 0; run < 10; run++) {
         sit(places[0]); phone = true; phoneKey('h')
         const before = s.money, count = s.jobs
         if (drive?.title !== sideDrives.post.title || drive.steps.length !== 5 || drive.left !== null) stop('Post start')
         for (let i = 0; i < 5; i++) {
-            if (drive?.step !== i || s.money !== before || !mailbox.visible) stop('Post stop', i)
+            if (drive?.step !== i || s.money !== before || !mailbox.visible) stop('Post stop', i, drive?.step, s.money, before, mailbox.visible, s.x, s.y)
             const [x,z] = driveTarget()
             if (blocked(x,z) || !dryGround(x,z)) stop('Post access', i)
             go(x,z)
