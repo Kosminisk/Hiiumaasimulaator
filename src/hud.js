@@ -78,7 +78,7 @@ function mapMarks(k, turn = 0) {
   sights.forEach((one, i) => mark(one.at[0], one.at[1], 8, one.tone, one.icon, "#fffaf0"));
   for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
   for (const end of roadEnds) if (end.closed) mark(end.x,end.z,7,"#c43428","−","#fff");
-  for (const r of ramps) mark(r.x, r.z, 5, "#b98545", "");
+  jobMarks(mark);
   for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
   mark(...clothingStop, 8, "#c95287", "8");
   mark(...dealer, 8, "#25c8af", "O");
@@ -131,7 +131,8 @@ function taskLines() {
     if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
-    const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : "";
+    if (drive.kind === "trial") hint = s.car ? "P → 1   Katkesta" : "G   Istu rooli";
+    const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : jobStatus();
     return [title + status, step.text, hint];
   }
   if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
@@ -169,6 +170,7 @@ function hud() {
     box(31, 132, 245, 7, ui.dark, 3);
     if (drive.work) box(31, 132, 245 * drive.work / drive.steps[drive.step].work, 6, ui.gold, 3);
   }
+  jobHud(W);
   const left = drive?.left ?? null;
   if (race || left !== null) {
     const t = race ? (performance.now() - race.start) / 1000 : left;
@@ -293,6 +295,7 @@ function prompts(W, H) {
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
+  if (jobPrompt()) rows.push(["E", jobPrompt()]);
   if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);

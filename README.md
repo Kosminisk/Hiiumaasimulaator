@@ -78,6 +78,8 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, häälesta Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb töölaua ilma etappide vahelejätmiseta.
 
+**Sõidutööd.** Takso (jootraha sõltub kiirusest ja sujuvusest), õrna kauba kuller, kolm ajavõttu medalitega ja kuus puidust hüpet. Sõida autoga kaardimärgi rõngale ja vajuta **E**, või ava telefon: **2** kuller, **3** takso, **9** rajad.
+
 Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue katse.
 
 </details>

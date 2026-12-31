@@ -4,6 +4,7 @@ const economy = {
   courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
   jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
   mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
+  trial: [60, 120, 220], jump: 60, // Bronze, silver and gold are each paid once.
   sight: 25, drift: { points: 600, most: 40 },
   fines: [80, 250, 600], schoolFine: 80, bail: 250, planeRepair: 150,
   tune: [300, 900, 2400, 6000],
@@ -266,6 +267,7 @@ function drawFuel(W, H) {
 let crashAt = -9;
 function crashCar(speed) {
   // speed: metres per second into the obstacle. Parking bumps are free and one crash counts once.
+  jobImpact(speed);
   if (!s.car || speed < 7 || !carSpec() || clock - crashAt < 1.2) return;
   crashAt = clock;
   const loss = Math.min(55, Math.round((speed - 5) ** 2 * 0.16));

@@ -400,7 +400,9 @@ function pickSights() {
   // Runs before the trees are planted, so that nothing grows in the way.
   for (const one of [...sights, ...Object.values(gadgets)]) one.at = clearSpot(...one.at, 9, 5);
   // Ramps stand on open grass, parallel to the road.
-  for (const [road, share] of [[0, 0.3], [0, 0.72], [1, 0.5], [2, 0.45]]) {
+  // The first four stand where they always did. The rest keep clear of places and job spots.
+  for (const [road, share] of [[0, 0.3], [0, 0.72], [1, 0.5], [2, 0.45], [3, 0.2], [3, 0.6], [0, 0.55], [2, 0.75], [4, 0.5], [0, 0.15]]) {
+    if (ramps.length >= 7) break;
     const path = smoothRoads[road % smoothRoads.length], n = Math.floor(path.length * share), [x, z] = path[n], [a, b] = path[n + 1];
     const heading = Math.atan2(a - x, z - b);
     for (const side of [8.5, -8.5, 11, -11]) {
@@ -409,7 +411,7 @@ function pickSights() {
         const p = u + sin(heading) * d, q = v - cos(heading) * d;
         return inside(p, q) && !blocked(p, q) && offRoad(p, q) > 5.5;
       });
-      if (!open) continue;
+      if (!open || (ramps.length >= 4 && !jumpRoom(u, v))) continue;
       const fx = sin(heading), fz = -cos(heading);
       const low = ground(u - 4 * fx, v - 4 * fz);
       const high = ground(u + 4 * fx, v + 4 * fz) + 1.7;

@@ -1297,6 +1297,7 @@ function widerSave(game) {
       drift: 0,
       spots: [],
       jobs: 0,
+      trials: {}, jumps: {},
     });
     let s = state(),
       keys = {},
@@ -1342,6 +1343,8 @@ function widerSave(game) {
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
+      game.trials = savedTrials(game.trials);
+      game.jumps = savedJumps(game.jumps);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -2015,6 +2018,7 @@ function widerSave(game) {
       if (k === "e" && atWork()) return startWork();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
+      if (k === "e" && jobKey()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
         if (s.car) say("Väljumiseks vajuta G.");
@@ -2092,6 +2096,7 @@ const economy = {
   courier: (far) => Math.round(40 + far / (9 * WORLD_SCALE)), taxi: (far) => Math.round(45 + far / (8 * WORLD_SCALE)),
   jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90 },
   mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
+  trial: [60, 120, 220], jump: 60, // Bronze, silver and gold are each paid once.
   sight: 25, drift: { points: 600, most: 40 },
   fines: [80, 250, 600], schoolFine: 80, bail: 250, planeRepair: 150,
   tune: [300, 900, 2400, 6000],
@@ -2354,6 +2359,7 @@ function drawFuel(W, H) {
 let crashAt = -9;
 function crashCar(speed) {
   // speed: metres per second into the obstacle. Parking bumps are free and one crash counts once.
+  jobImpact(speed);
   if (!s.car || speed < 7 || !carSpec() || clock - crashAt < 1.2) return;
   crashAt = clock;
   const loss = Math.min(55, Math.round((speed - 5) ** 2 * 0.16));
@@ -2716,6 +2722,7 @@ function collect() {
 let boost = 0;
 function navigate() {
   if (race || s.jail || craft) return;
+  if (drive?.kind === "trial") return say("Ajavõtul tuleb ise sõita.");
   const mark = renderer && wayGoal();
   if (mark) {
     go(...mark);
@@ -3011,6 +3018,7 @@ function setupWorld() {
   crystals();
   player();
   buildRace();
+  setupJobs();
   makeHero();
   makeCops();
   makeMissions();
@@ -8595,6 +8603,7 @@ function carHeight(dt) {
   // Sample the climb even if a slow frame carries us across a crest or a ramp.
   const dx = s.x - ride.x, dz = s.y - ride.z;
   if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
+    jumpFrom = -1;
     ride.ramp = rampHeight(s.x, s.y);
     ride.y = ground(s.x, s.y) + ride.ramp;
     ride.vy = ride.air = ride.pitch = ride.impact = ride.rebound = 0;
@@ -8607,6 +8616,7 @@ function carHeight(dt) {
       const leftRamp = ride.ramp > 0 && ramp === 0;
       ride.ramp = ramp;
       ride.rebound += h;
+      if (leftRamp) stuntStart(x - dx / steps, z - dz / steps);
       const fly = ride.y + ride.vy * h - 4.905 * h * h;
       // The suspension absorbs small bumps at town speeds. Once airborne,
       // keep momentum until contact, even if the road drops more than 9 m.
@@ -8614,6 +8624,8 @@ function carHeight(dt) {
         ride.vy -= 9.81 * h;
         ride.y = fly;
       } else {
+        stuntLand(x, z);
+        if (ride.air > 0) jobLanding(-ride.vy);
         if (ride.air > 0 && ride.vy < -1.5 && !myCar.userData.kit?.bike) {
           ride.impact = Math.min(0.13, (-ride.vy - 1.5) * 0.022);
           ride.rebound = 0;
@@ -9908,14 +9920,8 @@ const sideDrives = {
   },
   courier: {
     title: "Kuller",
-    note: "Vii Selveri kotid kohale",
-    build: (pick) => ({
-      pay: economy.courier(pick.far),
-      steps: [
-        { text: "Võta Selverist kotid", to: 0, stop: true, say: "Kotid on peal. Kohuke on üleval!" },
-        { text: "Vii kotid: " + pick.name, to: pick.place, stop: true, time: Math.round(35 + pick.far / (9 * WORLD_SCALE)), say: "Klient • Aitäh, isegi munad on terved!" },
-      ],
-    }),
+    note: "Õrn kaup, mitu peatust",
+    build: (pick) => courierRun(pick.place),
   },
   taxi: {
     title: "Takso",
@@ -12078,10 +12084,12 @@ function nextStep() {
   rider3.off = true;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
+    if (drive.kind === "trial") return finishTrial();
+    const note = jobPay();
     s.money += drive.pay;
     if (drive.kind === "story") s.story++;
     else { s.jobs++; community.job(drive.title); }
-    banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €", until: clock + 5 };
+    banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €" + note, until: clock + 5 };
     drive = null;
     gps = null;
     bell();
@@ -12090,7 +12098,7 @@ function nextStep() {
   }
   const step = drive.steps[drive.step];
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
-  drive.left = stepTime(step, before);
+  drive.left = drive.limit = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
@@ -12171,6 +12179,7 @@ function sideJob(kind) {
   const far = Math.hypot(places[place][0] - from[0], places[place][1] - from[1]);
   const job = sideDrives[kind];
   startDrive({ title: job.title, offer: job.title + "  •  " + job.note, ...job.build({ place, start, far, name: places[place][2] }) }, "side");
+  if (drive && (kind === "taxi" || kind === "courier")) Object.assign(drive, { job: kind, care: 100 });
 }
 function startStory() {
   const spot = giverSpot();
@@ -12199,6 +12208,7 @@ function updateMissions(dt) {
     return;
   }
   carBumps();
+  jobTick(dt);
   updatePolice(dt);
   updateOfficer();
   const spot = !drive && giverSpot();
@@ -12315,6 +12325,7 @@ function setWaypoint(x, z) {
 function phoneKey(k) {
   if (!phone) return false;
   if (k === "0") { phone=false; community.open(); return true; }
+  if (jobPhone(k)) return true;
   if (k === "m") phone = false;
   if (k === "1") {
     const spot = giverSpot();
@@ -12361,6 +12372,7 @@ function driveSave(g) {
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story),
     jobs: count(g.jobs, 0, 1e6),
+    trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     car: false,
     foot: false,
     carAt: s.carAt,
@@ -13075,7 +13087,9 @@ function pickSights() {
   // Runs before the trees are planted, so that nothing grows in the way.
   for (const one of [...sights, ...Object.values(gadgets)]) one.at = clearSpot(...one.at, 9, 5);
   // Ramps stand on open grass, parallel to the road.
-  for (const [road, share] of [[0, 0.3], [0, 0.72], [1, 0.5], [2, 0.45]]) {
+  // The first four stand where they always did. The rest keep clear of places and job spots.
+  for (const [road, share] of [[0, 0.3], [0, 0.72], [1, 0.5], [2, 0.45], [3, 0.2], [3, 0.6], [0, 0.55], [2, 0.75], [4, 0.5], [0, 0.15]]) {
+    if (ramps.length >= 7) break;
     const path = smoothRoads[road % smoothRoads.length], n = Math.floor(path.length * share), [x, z] = path[n], [a, b] = path[n + 1];
     const heading = Math.atan2(a - x, z - b);
     for (const side of [8.5, -8.5, 11, -11]) {
@@ -13084,7 +13098,7 @@ function pickSights() {
         const p = u + sin(heading) * d, q = v - cos(heading) * d;
         return inside(p, q) && !blocked(p, q) && offRoad(p, q) > 5.5;
       });
-      if (!open) continue;
+      if (!open || (ramps.length >= 4 && !jumpRoom(u, v))) continue;
       const fx = sin(heading), fz = -cos(heading);
       const low = ground(u - 4 * fx, v - 4 * fz);
       const high = ground(u + 4 * fx, v + 4 * fz) + 1.7;
@@ -13516,6 +13530,7 @@ const appIcons = {
   grid: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z",
   pen: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5 17.5 10",
   cross: "M5.5 5.5l13 13M18.5 5.5l-13 13",
+  flag: "M5 21V4M5 4h13l-3 4 3 4H5",
 };
 const iconPaths = {};
 function drawIcon(name, x, y, size) {
@@ -13537,11 +13552,12 @@ function phoneApps() {
     ? [["v", "Tegevused", "grid", "#7a5bd6"], ["j", "Päevik", "pen", "#c4603a"]]
     : [["v", "Teeabi", "spanner", "#e08a2c"], ["j", "Töökoda", "cog", "#5a6b75"]];
   if (drive) return [["1", "Loobu tööst", "cross", "#c9393f"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb];
+  if (tracksPage) return trackApps();
   return [
     ["1", next ? "Lugu " + (s.story + 1) : "Lood tehtud", "star", next ? "#d9a024" : "#4b5a5e"],
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
-    ["8", "Joonas · Aku", "bolt", "#3c9869"],
+    ["8", "Joonas · Aku", "bolt", "#3c9869"], ["9", "Rajad", "flag", "#c9573a"],
     ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb,
   ];
 }
@@ -13550,8 +13566,9 @@ function phoneFrame() {
   return { w, h, x: hudWidth - w - 36, y: hudHeight - (h + 26) * phoneSlide };
 }
 function appSpot(i) {
-  const { x, y, w } = phoneFrame(), size = 56, gap = (w - 36 - size * 3) / 2;
-  return [x + 18 + (i % 3) * (size + gap), y + 200 + Math.floor(i / 3) * 86, size];
+  // A fifth row of apps needs smaller tiles.
+  const { x, y, w } = phoneFrame(), tight = phoneApps().length > 12, size = tight ? 42 : 56, gap = (w - 36 - size * 3) / 2;
+  return [x + 18 + (i % 3) * (size + gap), y + (tight ? 195 : 200) + Math.floor(i / 3) * (tight ? 71 : 86), size];
 }
 function drawPhone(W, H) {
   if (phoneSlide < 0.02) return;
@@ -13600,15 +13617,15 @@ function drawPhone(W, H) {
     shine.addColorStop(0, "rgba(255,255,255,.24)");
     shine.addColorStop(1, "rgba(0,0,0,.14)");
     box(u, v, size, size, shine, 17);
-    if (appIcons[icon]) drawIcon(icon, u + size / 2, v + size / 2, 31);
-    else txt(icon, u + size / 2, v + 40, 36, "#fff", "center", 800);
+    if (appIcons[icon]) drawIcon(icon, u + size / 2, v + size / 2, size * 0.55);
+    else txt(icon, u + size / 2, v + size * 0.72, size * 0.64, "#fff", "center", 800);
     box(u + size - 15, v - 5, 20, 19, "#fff9ed", 6);
     txt(key.toUpperCase(), u + size - 5, v + 9.5, 13, ui.solid, "center", 900);
     if (key==="0" && s.unread) {
       box(u-7,v-7,22,21,"#dc303c",8);
       txt(String(s.unread),u+4,v+9,13,"white","center",800);
     }
-    txt(name, u + size / 2, v + size + 17, 12.5, "#fff", "center", 600);
+    txt(name, u + size / 2, v + size + (size < 56 ? 14 : 17), 12.5, "#fff", "center", 600);
   });
   box(x + w / 2 - 55, y + h - 14, 110, 5, "rgba(255,255,255,.8)", 3);
   ctx.restore();
@@ -14412,7 +14429,7 @@ function mapMarks(k, turn = 0) {
   sights.forEach((one, i) => mark(one.at[0], one.at[1], 8, one.tone, one.icon, "#fffaf0"));
   for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
   for (const end of roadEnds) if (end.closed) mark(end.x,end.z,7,"#c43428","−","#fff");
-  for (const r of ramps) mark(r.x, r.z, 5, "#b98545", "");
+  jobMarks(mark);
   for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
   mark(...clothingStop, 8, "#c95287", "8");
   mark(...dealer, 8, "#25c8af", "O");
@@ -14465,7 +14482,8 @@ function taskLines() {
     if (step.speed && s.foot && !craft) hint = "B   Võta ratas, hoia Shift ja W";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
     if (step.full && drive.charge < 100 && onBicycle()) hint = "Vänta veel " + Math.ceil((100-drive.charge)*3.3) + " m";
-    const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : "";
+    if (drive.kind === "trial") hint = s.car ? "P → 1   Katkesta" : "G   Istu rooli";
+    const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : jobStatus();
     return [title + status, step.text, hint];
   }
   if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
@@ -14503,6 +14521,7 @@ function hud() {
     box(31, 132, 245, 7, ui.dark, 3);
     if (drive.work) box(31, 132, 245 * drive.work / drive.steps[drive.step].work, 6, ui.gold, 3);
   }
+  jobHud(W);
   const left = drive?.left ?? null;
   if (race || left !== null) {
     const t = race ? (performance.now() - race.start) / 1000 : left;
@@ -14627,6 +14646,7 @@ function prompts(W, H) {
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
+  if (jobPrompt()) rows.push(["E", jobPrompt()]);
   if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
@@ -15214,10 +15234,10 @@ function drawIsland() {
   if (view.zoom > 1.25)
     for (const p of list) if (!p.village && p.place === undefined && icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
   if (!classicMode && view.zoom > 1.25) roadside.map((x, z, r, tone, sign) => icon([x, z], tone, sign, 9));
+  jobMarks((x, z, r, tone, sign) => icon([x, z], tone, sign, r + 1));
   if (view.zoom > 1.6) {
     for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) icon(one.at, "#2b2f33", "✦", 8);
     for (const end of roadEnds) if (end.closed) icon([end.x,end.z], "#c43428", "−", 7);
-    for (const r of ramps) icon([r.x, r.z], "#b98545", "", 5);
     tokens.forEach((m, i) => {
       if (s.gems?.includes(i)) return;
       const [x, y] = spot([m.position.x, m.position.z]);
@@ -15452,6 +15472,270 @@ function overview(x, y, w, H) {
       setTimeout(() => (reset = false), 3500);
     }
   }, { tone: "#f1f3f2", color: reset ? "#c5362b" : sheetTone.ink, r: 10, size: 15 });
+}
+
+// Driving jobs: taxi tips, fragile courier loads, time trials and stunt jumps.
+// The jobs run as ordinary `drive` missions, so GPS, the beam and P → 1 (cancel) work as usual.
+// Medal limits are seconds: gold, silver, bronze. tests/test_jobs.py drives every route in an E36.
+const trialRoutes = [
+  { id: "kopu", name: "Kõpu maantee", limits: [33, 40, 52], way: [[548, 306], [480, 321], [404, 354], [311, 366], [232, 385]] },
+  { id: "emmaste", name: "Emmaste metsatee", limits: [42, 50, 64], way: [[488, 452], [520, 552], [511, 675], [531, 738], [590, 780]] },
+  { id: "heltermaa", name: "Heltermaa lõpp", limits: [41, 49, 63], way: [[866, 283], [919, 340], [947, 424], [975, 474]] },
+];
+for (const route of trialRoutes) route.way = route.way.map((at) => roadSpot(...worldAt(...at)));
+// Where a job starts with E, sitting in a car.
+const jobSpots = [
+  { kind: "taxi", name: "Takso peatus", text: "Takso • võta sõit", at: roadSpot(...worldAt(728, 247)), tone: "#e3b91f", sign: "T" },
+  { kind: "courier", name: "Kulleri punkt", text: "Kuller • õrn kaup", at: roadSpot(...worldAt(790, 265)), tone: "#3a7bd5", sign: "K" },
+  ...trialRoutes.map((route) => ({ kind: "trial", route, name: route.name, text: "Ajavõtt: " + route.name, at: route.way[0], tone: "#e0562f", sign: "⚑" })),
+];
+let taxiNext = 0, jobHitAt = -9, tracksPage = false, jobGate, jobGateStep = -1, jumpFrom = -1, jumpX = 0, jumpZ = 0;
+const jobRings = [], trialLast = [0, 0];
+
+function savedTrials(data) {
+  // Best time and medal per route. Older saves have neither.
+  const out = {};
+  for (const id of ["kopu", "emmaste", "heltermaa"]) {
+    const one = data?.[id];
+    if (one && Number.isFinite(one.time) && one.time > 0 && one.time < 1e5 && [0, 1, 2, 3].includes(one.medal)) out[id] = { time: one.time, medal: one.medal };
+  }
+  return out;
+}
+function savedJumps(data) {
+  // Best airborne length in metres by ramp number.
+  return Object.fromEntries(Object.entries(data && typeof data === "object" ? data : {})
+    .filter(([i, v]) => /^\d$/.test(i) && Number.isFinite(v) && v > 0 && v < 1000));
+}
+
+// ---- Taxi and courier ----
+function courierRun(first) {
+  // Two or three different places, the nearest one first.
+  const left = places.map((p, i) => i).filter((i) => i !== 0 && i !== first), drops = [first];
+  for (let n = Math.random() < 0.5 ? 1 : 2; n > 0; n--) drops.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
+  const order = [];
+  let at = jobSpots[1].at, far = 0;
+  while (drops.length) {
+    drops.sort((a, b) => Math.hypot(places[a][0] - at[0], places[a][1] - at[1]) - Math.hypot(places[b][0] - at[0], places[b][1] - at[1]));
+    const place = drops.shift(), leg = Math.hypot(places[place][0] - at[0], places[place][1] - at[1]);
+    order.push({ place, leg });
+    far += leg;
+    at = places[place];
+  }
+  return {
+    pay: economy.courier(far),
+    steps: [
+      { text: "Võta õrn kaup kulleri punktist", to: jobSpots[1].at, car: true, stop: true, say: "Munad ja klaaspurgid. Sõida ettevaatlikult!" },
+      ...order.map(({ place, leg }, i) => ({
+        text: "Kaup " + (i + 1) + "/" + order.length + ": " + places[place][2], to: place, car: true, stop: true,
+        time: Math.round(45 + leg / (7 * WORLD_SCALE)), say: i + 1 < order.length ? "Klient • Aitäh! Järgmine ootab." : "Klient • Viimane saadetis käes!",
+      })),
+    ],
+  };
+}
+function jobShock(loss) {
+  if (!drive?.job || drive.step < 1 || loss < 1 || clock - jobHitAt < 1.2) return;
+  jobHitAt = clock;
+  drive.care = Math.max(0, drive.care - loss);
+  say((drive.job === "taxi" ? "Klient • Ai! Vaata, kuhu sõidad!" : "Kaup põrutas!") + "  " + Math.round(drive.care) + "%");
+}
+// speed: metres per second into an obstacle, or downwards at a landing.
+const jobImpact = (speed) => { if (s.car && speed >= 4) jobShock(Math.min(45, Math.round((speed - 3) * 4))); };
+const jobLanding = (speed) => { if (speed > 3) jobShock(Math.min(40, Math.round((speed - 3) * 8))); };
+function jobStatus() {
+  if (drive.kind === "trial") {
+    const [gold, silver, bronze] = drive.route.limits;
+    return "   •   kuld " + gold + "  hõbe " + silver + "  pronks " + bronze + " s";
+  }
+  return drive.job ? "   •   " + (drive.job === "taxi" ? "Sõitja rahul " : "Kaup terve ") + Math.round(drive.care) + "%" : "";
+}
+function jobPay() {
+  // Called once, when a taxi or courier job is finished. Returns the note for the banner.
+  if (drive.job === "taxi") {
+    const last = drive.steps.at(-1), spare = last.time && drive.left !== null ? Math.min(1, (2 * drive.left) / drive.limit) : 0;
+    const fare = drive.pay, tip = Math.round((fare * 0.5 * Math.max(0, spare) * drive.care) / 100);
+    drive.pay = fare + tip;
+    taxiNext = clock + 25;
+    return "   •   jootraha " + tip + " €   •   E järgmine klient";
+  }
+  if (drive.job === "courier") {
+    drive.pay = Math.round(drive.pay * (0.2 + (0.8 * drive.care) / 100));
+    return "   •   kaup " + Math.round(drive.care) + "% terve";
+  }
+  return "";
+}
+
+// ---- Time trials ----
+function startTrial(route) {
+  if (!s.car || !carSpec()) return say("Ajavõtuks istu auto rooli.");
+  startDrive({
+    title: route.name, offer: "Ajavõtt: " + route.name + ". Kell käivitub, kui liikuma hakkad.", pay: 0,
+    steps: route.way.slice(1).map((to, i) => ({ text: i + 2 < route.way.length ? "Värav " + (i + 1) + " / " + (route.way.length - 1) : "Finiš!", to, car: true })),
+  }, "trial");
+  if (drive?.kind !== "trial") return;
+  drive.route = route;
+  drive.time = 0;
+  jobGateStep = -1;
+  trialLast[0] = s.x;
+  trialLast[1] = s.y;
+}
+function finishTrial() {
+  const { route, time } = drive, [gold, silver, bronze] = route.limits;
+  const medal = time <= gold ? 3 : time <= silver ? 2 : time <= bronze ? 1 : 0;
+  const old = (s.trials ??= {})[route.id] || { time: Infinity, medal: 0 };
+  const pay = economy.trial.slice(old.medal, medal).reduce((a, b) => a + b, 0);
+  s.trials[route.id] = { time: Math.min(old.time, Math.round(time * 100) / 100), medal: Math.max(old.medal, medal) };
+  s.money += pay;
+  banner = {
+    top: ["Finiš", "Pronks", "Hõbe", "Kuld"][medal],
+    low: time.toFixed(2) + " s   •   " + (time < old.time ? "uus rekord" : "rekord " + old.time.toFixed(2) + " s") + (pay ? "   •   +" + pay + " €" : ""),
+    until: clock + 6,
+  };
+  drive = null;
+  gps = null;
+  bell();
+  save();
+}
+
+// ---- Stunt jumps ----
+function jumpRoom(x, z) {
+  // Room for one of the extra ramps: away from places, mission spots and job starts.
+  const near = (a, b, r) => Math.hypot(a - x, b - z) < r;
+  const spots = [...places, ...jobSpots.map((one) => one.at), ...trialRoutes.flatMap((route) => route.way), ...stations.map((one) => one.at),
+    ...sights.map((one) => one.at), ...Object.values(gadgets).map((one) => one.at), squareStop, fishingBank,
+    ...storyDrives.flatMap((story) => story.steps.flatMap((step) => [step.to, step.from]).filter(Array.isArray))];
+  return !spots.some((at) => near(at[0], at[1], 40)) && !ramps.some((r) => near(r.x, r.z, 90)) && onTrack(x, z) > 8 &&
+    !(Math.abs(x - runway[0]) < runway[2] + 60 && Math.abs(z - runway[1]) < runway[3] + 30);
+}
+function stuntStart(x, z) {
+  const r = rampAt(x, z);
+  // Only leaving over the high end counts, not a fall off the side.
+  if (!r || route.length || (x - r.x) * r.fx + (z - r.z) * r.fz < 3) return;
+  jumpFrom = ramps.indexOf(r);
+  jumpX = x;
+  jumpZ = z;
+}
+function stuntLand(x, z) {
+  if (jumpFrom < 0) return;
+  const i = jumpFrom, far = Math.round(Math.hypot(x - jumpX, z - jumpZ) * 10) / 10;
+  jumpFrom = -1;
+  if (far < 8) return;
+  const best = (s.jumps ??= {})[i] || 0, first = best < 12 && far >= 12;
+  if (far > best) s.jumps[i] = far;
+  if (first) s.money += economy.jump;
+  banner = {
+    top: "Hüpe " + far.toFixed(1).replace(".", ",") + " m",
+    low: first ? "+" + economy.jump + " €" : far < 12 ? "Arvesse läheb alates 12 m" : far > best ? "Uus rekord" : "Rekord " + best.toFixed(1).replace(".", ",") + " m",
+    until: clock + 3,
+  };
+  bell();
+  save();
+}
+
+// ---- Keys, phone and screen ----
+function jobHere() {
+  if (!s.car || drive || race || s.jail || craft || !carSpec()) return null;
+  return jobSpots.find((one) => dist(one.at[0], one.at[1]) < 8) || null;
+}
+const taxiWaiting = () => s.car && !drive && !race && !s.jail && !craft && clock < taxiNext;
+function jobPrompt() {
+  return jobHere()?.text || (taxiWaiting() ? "Takso • järgmine klient" : "");
+}
+function jobKey() {
+  if (nearest() >= 0 && nearest() === target()) return false;
+  const here = jobHere();
+  if (!here && !taxiWaiting()) return false;
+  taxiNext = 0;
+  if (here?.kind === "trial") startTrial(here.route);
+  else sideJob(here ? here.kind : "taxi");
+  return true;
+}
+function trackApps() {
+  const medal = ["", " ●", " ●●", " ●●●"];
+  return [
+    ...trialRoutes.map((route, i) => [String(i + 1), route.name.split(" ")[0] + medal[s.trials?.[route.id]?.medal || 0], "flag", "#e0562f"]),
+    ["4", "Hüpe " + Object.values(s.jumps || {}).filter((far) => far >= 12).length + "/" + ramps.length, "bolt", "#b98545"],
+    ["9", "Tagasi", "cross", "#4b5a5e"],
+  ];
+}
+function jumpGoal() {
+  // The closest jump that has not paid yet, or the closest one. The mark is where the run-up starts.
+  let best = null, score = Infinity;
+  ramps.forEach((r, i) => {
+    const d = dist(r.x, r.z) + (s.jumps?.[i] >= 12 ? 1e6 : 0);
+    if (d < score) [best, score] = [r, d];
+  });
+  return best && [best.x - best.fx * 20, best.z - best.fz * 20];
+}
+function jobPhone(k) {
+  if (k === "9" && !drive) {
+    tracksPage = !tracksPage;
+    return true;
+  }
+  if (!tracksPage || drive || !["1", "2", "3", "4"].includes(k)) return false;
+  phone = tracksPage = false;
+  if (k === "4") {
+    const at = jumpGoal();
+    if (at) {
+      setWaypoint(...at);
+      say("Kaardil on hüppe hoovõtukoht. Kiiruta üle rambi!");
+    }
+    return true;
+  }
+  const route = trialRoutes[+k - 1];
+  if (s.car && dist(...route.way[0]) < 8) startTrial(route);
+  else {
+    setWaypoint(...route.way[0]);
+    say("Kaardil: " + route.name + ". Sõida stardiringi ja vajuta E.");
+  }
+  return true;
+}
+function jobMarks(mark) {
+  for (const one of jobSpots) mark(one.at[0], one.at[1], 8, one.tone, one.sign);
+  ramps.forEach((r, i) => mark(r.x, r.z, 6, s.jumps?.[i] >= 12 ? "#3f9a57" : "#b98545", "↗"));
+}
+function setupJobs() {
+  const ring = new T.RingGeometry(2.6, 3.4, 32).rotateX(-pi / 2);
+  for (const one of jobSpots) {
+    const mesh = new T.Mesh(ring, new T.MeshBasicMaterial({ color: one.tone, transparent: true, opacity: 0.75, depthWrite: false }));
+    mesh.position.set(one.at[0], ground(...one.at) + 0.2, one.at[1]);
+    scene.add(mesh);
+    jobRings.push(mesh);
+  }
+  // One gate is moved from checkpoint to checkpoint.
+  jobGate = new T.Group();
+  for (const side of [-1, 1]) model(jobGate, cube, 0xe0562f, side * 5, 2.2, 0, 0.3, 4.4, 0.3);
+  model(jobGate, cube, 0xfff3d0, 0, 4.6, 0, 10.3, 0.6, 0.25);
+  jobGate.visible = false;
+  scene.add(jobGate);
+}
+function jobTick(dt) {
+  if (!phone) tracksPage = false;
+  for (let i = 0; i < jobRings.length; i++) {
+    const { at } = jobSpots[i];
+    jobRings[i].visible = !drive && !race && dist(at[0], at[1]) < 150;
+  }
+  const trial = drive?.kind === "trial";
+  if (jobGate) jobGate.visible = trial;
+  if (!trial) return;
+  // The clock only trusts your own driving.
+  if (route.length) return failDrive("Automaatsõiduga aeg ei loe");
+  if (Math.hypot(s.x - trialLast[0], s.y - trialLast[1]) > 30) return failDrive("Rajalt lahkuti");
+  trialLast[0] = s.x;
+  trialLast[1] = s.y;
+  if (drive.time > 0 || Math.abs(velocity) > 0.5) drive.time += dt;
+  if (jobGate && jobGateStep !== drive.step) {
+    jobGateStep = drive.step;
+    const [x, z] = drive.route.way[drive.step + 1], [a, b] = drive.route.way[drive.step];
+    jobGate.position.set(x, ground(x, z), z);
+    jobGate.rotation.y = Math.atan2(x - a, z - b);
+  }
+}
+function jobHud(W) {
+  if (drive?.kind === "trial") shade(drive.time.toFixed(1) + " s", W / 2, 62, 40, ui.cream, "center", 900);
+  else if (drive?.job && drive.step > 0) {
+    box(31, 132, 245, 7, ui.dark, 3);
+    if (drive.care > 0) box(31, 132, (245 * drive.care) / 100, 6, drive.care < 40 ? ui.red : ui.green, 3);
+  }
 }
 
 // Things that leave the road: a small aeroplane, a parachute and motorboats, with a job for each.
@@ -21090,6 +21374,7 @@ const wildlife = (() => {
       a.hit=true;
       a.speed=9;
       const loss=Math.min(100,Math.round((a.moose?30:15)+speed*speed*(a.moose ? .24 : .15)));
+      jobImpact(speed);
       damageCar(loss,a.moose?"Põder teel":"Metskits teel");
       velocity*=.24;
       ride.side*=.3;

@@ -539,10 +539,12 @@ function nextStep() {
   rider3.off = true;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
+    if (drive.kind === "trial") return finishTrial();
+    const note = jobPay();
     s.money += drive.pay;
     if (drive.kind === "story") s.story++;
     else { s.jobs++; community.job(drive.title); }
-    banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €", until: clock + 5 };
+    banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €" + note, until: clock + 5 };
     drive = null;
     gps = null;
     bell();
@@ -551,7 +553,7 @@ function nextStep() {
   }
   const step = drive.steps[drive.step];
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
-  drive.left = stepTime(step, before);
+  drive.left = drive.limit = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
@@ -632,6 +634,7 @@ function sideJob(kind) {
   const far = Math.hypot(places[place][0] - from[0], places[place][1] - from[1]);
   const job = sideDrives[kind];
   startDrive({ title: job.title, offer: job.title + "  •  " + job.note, ...job.build({ place, start, far, name: places[place][2] }) }, "side");
+  if (drive && (kind === "taxi" || kind === "courier")) Object.assign(drive, { job: kind, care: 100 });
 }
 function startStory() {
   const spot = giverSpot();
@@ -660,6 +663,7 @@ function updateMissions(dt) {
     return;
   }
   carBumps();
+  jobTick(dt);
   updatePolice(dt);
   updateOfficer();
   const spot = !drive && giverSpot();
@@ -776,6 +780,7 @@ function setWaypoint(x, z) {
 function phoneKey(k) {
   if (!phone) return false;
   if (k === "0") { phone=false; community.open(); return true; }
+  if (jobPhone(k)) return true;
   if (k === "m") phone = false;
   if (k === "1") {
     const spot = giverSpot();
@@ -822,6 +827,7 @@ function driveSave(g) {
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story),
     jobs: count(g.jobs, 0, 1e6),
+    trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     car: false,
     foot: false,
     carAt: s.carAt,

@@ -390,6 +390,7 @@ function carHeight(dt) {
   // Sample the climb even if a slow frame carries us across a crest or a ramp.
   const dx = s.x - ride.x, dz = s.y - ride.z;
   if (ride.y === null || !Number.isFinite(dx + dz) || Math.hypot(dx, dz) > 12) {
+    jumpFrom = -1;
     ride.ramp = rampHeight(s.x, s.y);
     ride.y = ground(s.x, s.y) + ride.ramp;
     ride.vy = ride.air = ride.pitch = ride.impact = ride.rebound = 0;
@@ -402,6 +403,7 @@ function carHeight(dt) {
       const leftRamp = ride.ramp > 0 && ramp === 0;
       ride.ramp = ramp;
       ride.rebound += h;
+      if (leftRamp) stuntStart(x - dx / steps, z - dz / steps);
       const fly = ride.y + ride.vy * h - 4.905 * h * h;
       // The suspension absorbs small bumps at town speeds. Once airborne,
       // keep momentum until contact, even if the road drops more than 9 m.
@@ -409,6 +411,8 @@ function carHeight(dt) {
         ride.vy -= 9.81 * h;
         ride.y = fly;
       } else {
+        stuntLand(x, z);
+        if (ride.air > 0) jobLanding(-ride.vy);
         if (ride.air > 0 && ride.vy < -1.5 && !myCar.userData.kit?.bike) {
           ride.impact = Math.min(0.13, (-ride.vy - 1.5) * 0.022);
           ride.rebound = 0;
