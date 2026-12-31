@@ -1,0 +1,99 @@
+name: Windows release QA
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows-qa.yml
+      - tests/test_windows_launcher.ps1
+      - tests/test_windows_install_lifecycle.ps1
+      - tests/test_windows_installer_wizard.ps1
+      - launcher.zig
+      - Hiiumaa.exe
+      - tools/installer.iss
+
+permissions:
+  contents: read
+
+jobs:
+  launcher:
+    name: Launcher (${{ matrix.mode }})
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [WebView, ForcedFallback]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.mode == 'ForcedFallback'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - if: matrix.mode == 'ForcedFallback'
+        run: python -m pip install ziglang==0.13.0
+      - name: Test checked-in EXE in a Unicode data path
+        if: matrix.mode == 'WebView'
+        shell: pwsh
+        run: ./tests/test_windows_launcher.ps1 -Mode WebView
+      - name: Build a temporary launcher with an unloadable WebView2 loader
+        if: matrix.mode == 'ForcedFallback'
+        shell: pwsh
+        run: |
+          $scratch = Join-Path $env:RUNNER_TEMP 'hiiumaa-fallback-fixture'
+          $stage = 'create workspace'
+          try {
+              New-Item -ItemType Directory -Path $scratch | Out-Null
+              $stage = 'copy checked-in launcher sources and exact packed HTML'
+              foreach ($name in @('launcher.zig', 'launcher.rc', 'launcher-version.rc', 'hiiumaa.ico', 'Hiiumaa.html')) {
+                  Copy-Item -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $name) -Destination $scratch
+              }
+              $stage = 'embed the intentionally unloadable loader'
+              New-Item -ItemType Directory -Path (Join-Path $scratch 'vendor') | Out-Null
+              [IO.File]::WriteAllText((Join-Path $scratch 'vendor/WebView2Loader.dll'), 'Hiiumaa QA: deliberately unloadable WebView2 loader')
+              $stage = 'compile fixture'
+              Push-Location $scratch
+              try {
+                  $log = Join-Path $scratch 'compiler.log'
+                  python -m ziglang build-exe launcher.zig launcher.rc -target x86_64-windows -O ReleaseSmall --subsystem windows -lshell32 -luser32 -lgdi32 -lole32 '-femit-bin=Hiiumaa.exe' *> $log
+                  if ($LASTEXITCODE) { throw ('Fixture compiler exit code {0}: {1}' -f $LASTEXITCODE, ((Get-Content -LiteralPath $log -Tail 18) -join ' ')) }
+              } finally { Pop-Location }
+          } catch {
+              $message = $_.Exception.Message.Replace($env:GITHUB_WORKSPACE, '<workspace>').Replace($env:RUNNER_TEMP, '<tmp>')
+              $message = $message -replace '%', '%25' -replace '[\x00-\x1f\x7f]', ' '
+              Write-Output ('::error title=Windows fallback fixture::{0}: {1}' -f $stage, $message)
+              throw
+          }
+      - name: Verify the browser opens the game when the loader fails
+        if: matrix.mode == 'ForcedFallback'
+        shell: pwsh
+        run: |
+          $fixture = Join-Path $env:RUNNER_TEMP 'hiiumaa-fallback-fixture/Hiiumaa.exe'
+          ./tests/test_windows_launcher.ps1 -Mode ForcedFallback -LauncherPath $fixture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-qa-${{ matrix.mode }}
+          path: ${{ runner.temp }}/hiiumaa-windows-qa-report
+          if-no-files-found: warn
+
+  installer:
+    name: Per-user installer (isolated)
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile setup, install and uninstall in isolation
+        shell: pwsh
+        run: ./tests/test_windows_install_lifecycle.ps1
+      - name: Navigate the normal install and uninstall wizards
+        shell: pwsh
+        run: ./tests/test_windows_installer_wizard.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-qa-installer
+          path: ${{ runner.temp }}/hiiumaa-windows-qa-report
+          if-no-files-found: warn
