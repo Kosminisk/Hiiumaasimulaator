@@ -71,7 +71,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `bodywork.js` | Source: car details shared by all cars: interior, driver, glass, panel gaps, alloy wheels |
 | `atlas.js` | Source: villages, landmarks, airport, road numbers. Positions are real coordinates |
 | `prison.js` | Source: the prison, serving time, bail and escape |
-| `hud.js` | Source: screen texts and minimap |
+| `hud.js` | Source: screen texts, driving dashboard and minimap |
 | `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
 | `ladder.js` | Source: ladder and gallery of Kõpu lighthouse: model, climbing, camera |

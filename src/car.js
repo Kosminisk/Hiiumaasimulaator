@@ -732,6 +732,10 @@ function dieselSound() {
   engine.filter.frequency.setTargetAtTime(810 + load * 900 + rpm * 0.13, now, 0.07);
   engine.gain.gain.setTargetAtTime(0.031 + load * 0.022, now, 0.07);
 }
+function twoWheelRev(scooter, speed = Math.abs(velocity)) {
+  // 0 to 1. Motorcycles climb and drop through simple gears, scooters just wind up.
+  return scooter ? Math.min(1, speed / scooter.speed) : 0.28 + ((speed / 10) % 1) * 0.72;
+}
 function engineSound() {
   const scooter = ridingScooter();
   if (!s.car && !scooter && !craft?.tone) {
@@ -762,9 +766,7 @@ function engineSound() {
       engine.diesel = false;
     }
     // The note climbs with the revs and drops on each gear change. Motorcycles have five simple gears.
-    const v = Math.abs(velocity) / 10,
-      rev = craft ? 0.15 + craft.throttle * 0.85 : scooter ? Math.min(1, Math.abs(velocity) / scooter.speed)
-        : myCar.userData.kit?.bike ? 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72 : motorRevs() / 6600;
+    const rev = craft ? 0.15 + craft.throttle * 0.85 : scooter || myCar.userData.kit?.bike ? twoWheelRev(scooter) : motorRevs() / 6600;
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
