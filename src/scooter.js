@@ -76,12 +76,12 @@ function scooterKey(k) {
   s.scooter=true;s.ride=s.foot=false;
   route=[];velocity=0;keys={};
   save();bell();
-  say(scooters[s.chosen].name+"   •   Shift täisgaas   •   G maha");
+  say(scooters[s.chosen].name+"   •   W gaas   •   G maha");
 }
 function driveScooter(turn,gas,dt) {
   const spec=ridingScooter();
   const dirt=offRoad(s.x,s.y)>4.5 && !paved(s.x,s.y);
-  const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(keys.shift?1:.74)*(dirt ? .62 : 1);
+  const target=keys[" "]?0:gas<0?-3:gas*spec.speed*(dirt ? .62 : 1);
   const force=keys[" "]?26:gas*velocity<0?19:!gas?5:velocity>target?12:spec.accel;
   velocity+=Math.sign(target-velocity)*Math.min(Math.abs(target-velocity),force*dt);
   yaw+=turn*spec.turn*dt*Math.max(-1,Math.min(1,velocity/2))/(1+Math.abs(velocity)*.035);

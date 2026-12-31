@@ -306,6 +306,8 @@ const roadBed = 5;
 function dryGround(x, z) {
   return inside(x, z) || (roadGap && offRoad(x, z) <= roadBed && ground(x, z) > SEA);
 }
+// Knee-deep water at the shore carries walkers and vehicles, slowly.
+const shallow = (x, z) => dryGround(x, z) || (!!renderer && ground(x, z) > SEA - 0.65);
 function makeHeights() {
   roadGap = distanceTo(smoothRoads, 40);
   shoreGap = distanceTo([[...coast, coast[0]]], 70);

@@ -1248,7 +1248,8 @@
       if (s.foot) return isCrouching() ? 2 : 9;
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
-      return clock < boost ? 36 : s.ride ? 30 : 24;
+      if (s.car) return clock < boost ? 36 : 24;
+      return s.ride ? 30 : clock < boost ? 14 : 10;
     }
     function update(dt) {
       syncHeldGameKeys();
@@ -1282,7 +1283,7 @@
           yaw += turn * dt * 2.35;
           const aim =
             gas *
-            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : keys.shift ? 21 : 14);
+            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 14 : 10);
           velocity += (aim - velocity) * (1 - Math.exp(-dt * 6));
           if (Math.abs(velocity) < 0.03) velocity = 0;
           u = Math.sin(yaw) * velocity;
@@ -1309,12 +1310,18 @@
         if (route.length) route.pop();
         return;
       }
+      if (renderer && !route.length) {
+        // Water holds back more the deeper it gets.
+        const drag = Math.exp(-dt * 4 * Math.max(0, SEA - ground(s.x, s.y)));
+        if (drag < 1 && !manualFoot) velocity *= drag;
+        if (drag < 1 && s.car) ride.side *= drag;
+      }
       const step = route.length ? Math.min(d, dt * routeSpeed()) : dt * (mapOpen ? routeSpeed() : d);
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
       const caught = blocked(s.x, s.y);
-      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
+      const free = (a, b) => (route.length ? dryGround : shallow)(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
         !rampBlocks(s.x, s.y, a, b, s.car ? 0.95 : 0.25);
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.
@@ -1326,7 +1333,8 @@
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
           else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
-          if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
+          if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
+          else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;

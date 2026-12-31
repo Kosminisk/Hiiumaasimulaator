@@ -299,7 +299,7 @@ with sync_playwright() as pw:
             page.keyboard.press("y")
             assert page.evaluate("""() => {
                 const t=s.islandSeconds
-                s.islandSeconds=82;atmosphereTick(0)
+                s.islandSeconds=394;atmosphereTick(0)
                 const rain=rainAmount.value
                 s.islandSeconds=t;wetness.value=0;atmosphereTick(0)
                 return rain>.95 && !renderer.getContext().getError()
@@ -991,7 +991,7 @@ with sync_playwright() as pw:
                             for(let i=0;i<180;i++)driveCar(0,1,1/180)
                             if(velocity*3.6>20)throw Error('Motorcycle launch')
                             for(let i=0;i<2000;i++)driveCar(0,1,.02)
-                            const limit=shift?125:90
+                            const limit=125 // Shift adds nothing.
                             if(Math.abs(velocity*3.6-limit)>1)throw Error('Motorcycle top speed')
                         }
                         Object.assign(s,saved)

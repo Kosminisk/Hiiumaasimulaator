@@ -317,7 +317,7 @@ def test_tour():
         }""")
         assert ev("""() => {
             const saved=s.islandSeconds, r=z3Route
-            const at=h=>{s.islandSeconds=(h+24-15-1/3)*25;updateZ3Route(0)}
+            const at=h=>{s.islandSeconds=(h+24-15-1/3)*120;updateZ3Route(0)}
             at(21.99)
             const ready=r.parked && obstacles.includes(r.wall) && !r.car.userData.driver.visible
             at(23)
@@ -650,7 +650,7 @@ def test_tour():
             velocity=12
             community.tick(3)
             if(s.quietUntil)throw Error('Daytime complaint')
-            s.islandSeconds=200;velocity=0
+            s.islandSeconds=960;velocity=0
             community.tick(3)
             if(s.quietUntil)throw Error('Parked complaint')
             velocity=11
