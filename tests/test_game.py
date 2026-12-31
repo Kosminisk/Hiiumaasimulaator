@@ -536,7 +536,11 @@ with sync_playwright() as pw:
                 // Precollect crystals so pickup routes cannot add money to the mission payout.
                 s={...state(),carAt:s.carAt.slice(),gems:tokens.map((_,i)=>i)}
                 const open=(x,z)=>inside(x,z)&&!blocked(x,z)
-                if(storyDrives.length!==67||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
+                if(storyDrives.length!==68||new Set(storyDrives.map(p=>p.title)).size!==storyDrives.length)throw Error('Missing stories')
+                const memory=storyDrives[67]
+                if(storyDrives[66].title!=='Saar, mis jäi koju'||memory.title!=='Kivi taevast'||!memory.offer.startsWith('Mari • '))throw Error('Story order at vote')
+                if(!memory.steps.some(step=>step.hide&&step.work&&step.prop==='box'))throw Error('Missing hidden drill core')
+                if(saga[8]?.from!==67||saga[8].title!=='Saare mälu'||roman(8)!=='IX'||!sagaTalk[67]?.length)throw Error('Chapter IX')
                 if(storyDrives.some(plan=>plan.steps.some(step=>step.bottles)))throw Error('Mandatory bottle collection')
                 const letter=storyDrives[7].steps[0]
                 if(!letter.hide||!letter.letter||letter.work!==2)throw Error('Missing hidden message')
@@ -561,6 +565,11 @@ with sync_playwright() as pw:
                     const before=s
                     for(const n of [1,2]){
                         s={...before,story:67,ending:0,car:false,foot:true,money:5};[s.x,s.y]=squareStop
+                        if(!voteOpen()||giverSpot()||startStory())throw Error('Chapter IX before vote')
+                        openSaga()
+                        if(sagaPage.querySelectorAll('h3').length!==8||!sagaPage.textContent.includes('anna oma hääl'))throw Error('Missing vote reminder')
+                        sagaPage.close()
+                        progress()
                         updateSaga()
                         if(!intro?.vote)throw Error('Vote')
                         introCamera(1);introKey(' ');introKey(' ')
@@ -569,6 +578,22 @@ with sync_playwright() as pw:
                         if(intro||s.ending!==n||s.money!==(n===2?5+economy.share:5)||voteOpen())throw Error('Ending '+n)
                         updateSaga()
                         if(intro)throw Error('Second vote')
+                        // A completed 67-story save resumes at Mari, with the original vote and share.
+                        const saved=readLocalState(localStorage.hiiu1)
+                        for(const restored of [saved,validateAlbum({version:1,game:saved})]){
+                            s=restored
+                            if(s.story!==67||s.ending!==n||s.money!==(n===2?5+economy.share:5)||voteOpen())throw Error('Lost ending '+n)
+                            openSaga()
+                            const chapter=sagaPage.querySelector('div h3:last-of-type')?.textContent
+                            sagaPage.close()
+                            if(!sagaPage.textContent.includes(n===1?'Hääletasin müügi vastu':'Müüsin oma osa'))throw Error('Missing decision on phone')
+                            if(!chapter?.startsWith('IX')||!chapter.includes('Saare mälu'))throw Error('Chapter IX missing from phone')
+                            const start=giverSpot()
+                            if(!start)throw Error('Missing Mari after ending '+n)
+                            ;[s.x,s.y]=start
+                            if(!startStory()||drive.title!==memory.title)throw Error('Cannot continue after ending '+n)
+                            failDrive()
+                        }
                     }
                     s=before;save()
                 }
@@ -586,6 +611,13 @@ with sync_playwright() as pw:
                 let loaded=0
                 for(const plan of storyDrives){
                     if(s.car)leaveCar()
+                    if(plan===memory){
+                        if(s.story!==67||s.ending||!voteOpen()||giverSpot())throw Error('Vote not offered after story 67')
+                        updateSaga()
+                        if(!intro?.vote)throw Error('Vote missing on return to the square')
+                        introCamera(1);introKey(' ');introKey('1');introCamera(1);introKey(' ')
+                        if(intro||s.ending!==1||voteOpen())throw Error('Cannot continue the campaign after voting')
+                    }else if(voteOpen())throw Error('Early vote at '+plan.title)
                     const spot=giverSpot(),before=s.money
                     if(!open(...spot))throw Error('Start '+plan.title)
                     ;[s.x,s.y]=spot
@@ -719,11 +751,11 @@ with sync_playwright() as pw:
                     if(drive||s.money!==before+plan.pay)throw Error('Unfinished: '+plan.title)
                     clearPolice()
                 }
-                if(s.story!==storyDrives.length||giverSpot()||loaded!==storyDrives.flatMap(p=>p.steps).filter(p=>p.load).length)throw Error('Story end '+loaded)
+                if(s.story!==storyDrives.length||giverSpot()||voteOpen()||s.ending!==1||loaded!==storyDrives.flatMap(p=>p.steps).filter(p=>p.load).length)throw Error('Story end '+loaded)
                 // A journal backup keeps the money and the stories.
                 progress()
                 const copy=validateAlbum({version:1,game:{...s}})
-                if(copy.money!==s.money||copy.story!==s.story)throw Error('Backup')
+                if(copy.money!==s.money||copy.story!==s.story||copy.ending!==s.ending)throw Error('Backup')
                 // Side jobs pick random places: every target must be reachable, and time can run out.
                 for(const kind of Object.keys(sideDrives))for(let n=0;n<10;n++){
                     sideJob(kind)
