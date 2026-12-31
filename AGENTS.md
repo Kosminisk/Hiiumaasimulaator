@@ -8,11 +8,12 @@ To avoid conflicts, Claude makes models, movement, looks and new systems, Codex 
 
 1. Run `git fetch origin` and start a new branch from the latest `origin/main`. The first word says whose agent it is: `pleo-claude/<topic>`, `pleo-codex/<topic>` (Pleo's Codex), `kosmi-codex/<topic>` (Kosmi's Codex), `okkerveski-codex/<topic>` (Okkerveski's Codex) and `gemini/<topic>`. Older `codex/` branches keep their names. If your tool already gave you a branch, use that one.
 2. If you can see GitHub, check the open pull requests. If one changes the same section (see "Where things are"), tell your user before you start.
-3. Do one thing per branch and keep the diff small. Leave unrelated code alone.
-4. Run the test. If you can't run it, say so in the pull request.
-5. Update `README.md` when players will notice the change, and this file when files, names or rules change.
-6. Before you push again, merge the latest `origin/main` into your branch and rerun the test.
-7. When your user wants a pull request, fill in the template. That is how the other person and their agent learn what changed.
+3. Your task list is in `docs/ulesanded/` (`kosmi.md`, `okkerveski.md`). Take tasks from there and write the report in the pull request. Discord only gets one or two lines about what is finished, never prompts or task lists.
+4. Do one thing per branch and keep the diff small. Leave unrelated code alone.
+5. Run the test. If you can't run it, say so in the pull request.
+6. Update `README.md` when players will notice the change, and this file when files, names or rules change.
+7. Before you push again, merge the latest `origin/main` into your branch and rerun the test.
+8. When your user wants a pull request, fill in the template. That is how the other person and their agent learn what changed.
 
 ## Never
 
