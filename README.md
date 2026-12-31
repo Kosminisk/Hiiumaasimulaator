@@ -114,7 +114,7 @@ Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. K
 
 **Hiiu Konsumi ees Keskväljakul.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
 
-**Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
+**Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Loomad alustavad ületust väljaspool kaamera vaatevälja. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
 
 **Kadunud lammas.** Kui näed tee ääres punase kaelarihmaga lammast, mine jalgsi tema juurde ja vajuta **E**, et karjasele helistada.
 
