@@ -68,7 +68,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 <p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
 
-Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
+Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid.
 
 Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade elu ja sinu sammud muutuvad koha, kellaaja ja ilmaga. Looduse tugevust muudad seadetes valikust „Loodus“.
 
@@ -117,7 +117,7 @@ Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib va
 
 **W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
-3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot ja jätab kerele mõlgi sinna, kuhu see tabas; remont teeb kere sirgeks; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
+3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot ja jätab kerele mõlgi sinna, kuhu see tabas; remont teeb kere sirgeks; oksad ja kadakad läbi sõitmist ei takista. 3D-vaates näitab R-klahv kaardil teed sihtkohta, kuid sõidad ise. 2D-vaates jääb automaatne liikumine alles.
 
 Teised juhid pööravad ristmikel, annavad teed ja keeravad tee lõpus kolme võttega ümber. Kui võtad neilt auto, tuleb juht välja, vehib rusikaga ja helistab politseisse.
 
