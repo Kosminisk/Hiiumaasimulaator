@@ -46,7 +46,8 @@ function makeHero() {
 }
 function animateHero(dt) {
   const kit = rideKit();
-  hero.visible = !s.car || !!kit;
+  const seat = carSeat();
+  hero.visible = !s.car || !!kit || !!seat;
   for (const h of helmets) h.visible = !!kit;
   if (kit || !hero.visible || intro) crouchAmount = 0;
   else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
@@ -61,13 +62,18 @@ function animateHero(dt) {
   }
   hero.rotation.set(0, 0, 0);
   heroHead.rotation.set(0, 0, 0);
-  hero.position.z = 0;
+  if (seat) return heroInCar(seat, dt);
+  hero.position.x = hero.position.z = 0;
   for (const { f, leg, arm } of hero.userData.limbs) {
     leg.rotation.z = 0;
     arm.rotation.z = f * 0.08;
   }
   if (!hero.visible) return;
-  if (s.foot && !craft && crouchAmount < 0.001) return strideHero(dt);
+  if (s.foot && !craft && crouchAmount < 0.001) {
+    strideHero(dt);
+    if (boarding.out) heroOutOfCar(dt);
+    return;
+  }
   const moving = route.length ? 9 : Math.abs(velocity);
   strideTime += dt * (moving ? 3.4 + moving * 0.95 : 0);
   const reach = Math.min(1, moving / 6) * 0.8;
@@ -168,6 +174,7 @@ function takeCar(found) {
     const planned = (step?.take || step?.plate) === car.userData.look[1];
     if (!planned && !ownedAuto(car) && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
   }
+  const stood = s.foot && [s.x, s.y];
   s.scooter = false;
   s.car = true;
   resetCarMotion();
@@ -177,6 +184,7 @@ function takeCar(found) {
   velocity = 0;
   [s.x, s.y] = s.carAt;
   yaw = camYaw = s.carAt[2];
+  if (stood) getIn(...stood);
   // G and R can arrive between two simulation ticks. Set the destination now.
   const pickup = drive?.steps[drive.step];
   if (pickup?.take === car.userData.look[1]) {
@@ -808,7 +816,7 @@ function driveSave(g) {
     ...scooterSave(g), scooter: false,
     ...wardrobeSave(g), ...bmwSave(g),
     damage: savedDamage(g.damage), fuel: savedFuel(g.fuel),
-    tune: count(g.tune, 0, 4), repairs: count(g.repairs, 0, 1e6),
+    tune: count(g.tune, 0, 4), builds: savedBuilds(g.builds), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
     given: count(g.given, 0, 1e6),

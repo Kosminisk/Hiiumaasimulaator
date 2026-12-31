@@ -217,6 +217,7 @@ function leaveCar() {
   s.carAt = [s.x, s.y, yaw];
   velocity = 0;
   route = [];
+  getOut();
   for (const side of [-1.9, 1.9, 3]) {
     const x = s.x + cos(yaw) * side,
       z = s.y + sin(yaw) * side;
@@ -446,6 +447,10 @@ function dieselSound() {
   engine.filter.frequency.setTargetAtTime(810 + load * 900 + rpm * 0.13, now, 0.07);
   engine.gain.gain.setTargetAtTime(0.031 + load * 0.022, now, 0.07);
 }
+function twoWheelRev(scooter, speed = Math.abs(velocity)) {
+  // 0 to 1. Motorcycles climb and drop through simple gears, scooters just wind up.
+  return scooter ? Math.min(1, speed / scooter.speed) : 0.28 + ((speed / 10) % 1) * 0.72;
+}
 function engineSound() {
   const scooter = ridingScooter();
   if (!s.car && !scooter && !craft?.tone) {
@@ -476,9 +481,7 @@ function engineSound() {
       engine.diesel = false;
     }
     // The note climbs with the revs and drops on each gear change. Motorcycles have five simple gears.
-    const v = Math.abs(velocity) / 10,
-      rev = craft ? 0.15 + craft.throttle * 0.85 : scooter ? Math.min(1, Math.abs(velocity) / scooter.speed)
-        : myCar.userData.kit?.bike ? 0.28 + (v < 4 ? v % 1 : v - 4) * 0.72 : motorRevs() / 6600;
+    const rev = craft ? 0.15 + craft.throttle * 0.85 : scooter || myCar.userData.kit?.bike ? twoWheelRev(scooter) : motorRevs() / 6600;
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = 260 + rev * 900;
@@ -488,20 +491,20 @@ function engineSound() {
 function settleBody(car) {
   const shell = car.userData.shell;
   shell.rotation.x = shell.rotation.z = 0;
-  if (!car.userData.kit?.bike) shell.position.y = 0;
+  if (!car.userData.kit?.bike) shell.position.y = -(car.userData.drop || 0);
 }
 function suspendBody(shell, dt) {
   // Signed lateral acceleration also rolls the body correctly in reverse.
   // Route following supplies no tyre forces. Let the body settle on autopilot.
   const loaded = !route.length && ride.air < 0.1;
   const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
-  const soft = carSpec()?.soft || 1, pitch = loaded ? ride.push * 0.0042 * soft : 0;
+  const soft = (carSpec()?.soft || 1) * tuning.soft, pitch = loaded ? ride.push * 0.0042 * soft : 0;
   shell.rotation.z += (lateral * 0.006 * soft - shell.rotation.z) * (1 - Math.exp(-dt * 7));
   shell.rotation.x += (pitch - shell.rotation.x) * (1 - Math.exp(-dt * 9));
   // Damped impulse on the sprung mass only. Wheel contact and the ramp
   // trajectory stay independent of frame rate and suspension travel.
   const t = ride.rebound;
-  shell.position.y = t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0;
+  shell.position.y = (t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0) - (myCar.userData.drop || 0);
 }
 let lastSpot = null;
 function updateCars(dt) {

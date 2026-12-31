@@ -244,8 +244,9 @@ function animatePlayer(dt) {
   const deck = rampDeckLift(dt);
   avatar.position.set(s.x, floor + deck + 0.08 + hop, s.y);
   const kit = rideKit();
-  avatar.visible = !s.car || !!kit;
-  if (s.car && kit) {
+  const inCar = !!(s.car && (kit || carSeat()));
+  avatar.visible = !s.car || inCar;
+  if (inCar) {
     avatar.position.copy(myCar.position);
     avatar.rotation.set(myCar.rotation.x, myCar.rotation.y, myCar.rotation.z, "YXZ");
   } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -(heroControlsLocked() ? heroFall.turn : heroYaw(dt)), 0, "YXZ");

@@ -87,11 +87,7 @@ const wildlife = (() => {
   }
   function hud(W,H){
     if(!s.car)return;
-    const damage=carDamage();
     if(clock<warning)shade("⚠  Metsloom teel! Pidurda!",W/2,H*.22,24,ui.gold,"center");
-    if(!damage)return;
-    const label=damage===100?"Mootor seiskus":"Auto seisukord "+(100-damage)+"%";
-    shade(label+"   •   9  Teeabi",W-30,H-103,18,damage>=70?ui.red:ui.gold,"right");
   }
   return {setup,tick,hud,animals,spawn,crossing};
 })();

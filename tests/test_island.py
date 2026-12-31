@@ -163,22 +163,40 @@ with sync_playwright() as p:
             }
             if modern:
                 # Later synthetic fixture; no released v1.1.0 is available.
-                fixture.update(map=2, fuel={plate: 28})
+                fixture.update(map=2, fuel={plate: 28}, builds={
+                    plate: {"tyres": 2, "brakes": 4, "low": 1, "rims": 2, "unknown": 1},
+                    "036 HIU": {"low": 2},
+                })
             raw = " " + json.dumps(fixture) + " "
             page.evaluate("(raw) => sessionStorage.nextDealerSave = raw", raw)
             page.reload(timeout=120000)
-            page.wait_for_function("""({kind, plate, parked}) =>
+            page.wait_for_function("""({kind, plate, parked, modern}) =>
                 typeof myCar !== 'undefined' && myCar?.visible &&
                 myCar.userData.look[1] === plate && myCar.userData.look[2] === kind &&
+                myCar.userData.size === carBodies[kind].at && myCar.userData.kit === dealerFleet[kind] &&
+                (!modern || (myCar.userData.dressed === s.builds[plate] &&
+                    myCar.userData.drop === 0.025 && myCar.userData.rims === "double")) &&
                 Math.hypot(myCar.position.x - parked[0], myCar.position.z - parked[1]) < 0.05""",
-                arg={"kind": kind, "plate": plate, "parked": modern_parked}, timeout=30000)
+                arg={"kind": kind, "plate": plate, "parked": modern_parked, "modern": modern}, timeout=30000)
             assert page.evaluate("""({kind, plate, tune, parked, modern, raw}) =>
                 s.map === 2 && s.bmws.includes(kind) && s.carLook[1] === plate &&
                 s.tune === tune && Math.hypot(s.carAt[0] - parked[0], s.carAt[1] - parked[1]) < 0.01 &&
                 s.carAt[2] === 0.6 && s.story === 6 &&
-                (!modern ? localStorage.hiiu1backup === raw : s.fuel[plate] === 28)""",
+                (!modern ? localStorage.hiiu1backup === raw && !Object.keys(s.builds).length :
+                    s.fuel[plate] === 28 && s.builds[plate]?.tyres === 2 &&
+                    s.builds[plate]?.low === 1 && s.builds[plate]?.rims === 2 &&
+                    Object.keys(s.builds[plate]).length === 3 && s.builds["036 HII"]?.low === 2)""",
                 {"kind": kind, "plate": plate, "tune": tune, "parked": modern_parked,
                  "modern": modern, "raw": raw}), (modern, kind, plate)
+
+    # Reload the last modern car again from the game's own autosave.
+    assert page.evaluate("save()")
+    page.reload(timeout=120000)
+    page.wait_for_function("""typeof myCar !== 'undefined' && myCar?.visible &&
+        myCar.userData.look[1] === '911 HII' && myCar.userData.size === carBodies.ponyche.at &&
+        s.fuel['911 HII'] === 28 && s.builds['911 HII']?.tyres === 2 &&
+        myCar.userData.dressed === s.builds['911 HII'] && myCar.userData.rims === "double" """,
+        timeout=30000)
 
     invalid = browser.new_page(viewport={"width": 640, "height": 400})
     invalid.on("pageerror", lambda e: errors.append(str(e)))
