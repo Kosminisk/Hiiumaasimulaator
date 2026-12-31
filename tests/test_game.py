@@ -858,6 +858,11 @@ with sync_playwright() as pw:
                 let seaRejected=false
                 try{validateAlbum({version:1,game:{...s,x:1,y:1}})}catch{seaRejected=true}
                 if(!seaRejected)throw Error('Sea save')
+                for(const [text,width,size,weight] of [['W'.repeat(24)+'|',PANEL-124,18,500],['Rudolf Tobiase majamuuseum',PANEL-44,25,800],['Kõpu',PANEL-44,25,800]]){
+                    const fitted=mapLabelSize(text,width,size,weight)
+                    ctx.font=weight+' '+fitted+'px '+uiFont
+                    if(fitted<=0||ctx.measureText(text).width>width||(text==='Kõpu'&&fitted!==size))throw Error('Map label '+text)
+                }
                 // Every place on the map can be found, reached and measured.
                 for(const p of atlas()){
                     finder.text=p.name
