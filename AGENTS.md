@@ -55,7 +55,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `vehicle.js` | Surf wagon and Liis's driving mission, loaded after missions.js |
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama and scanned coastal rocks with two levels of detail |
-| `soil.js` | CC0 photographs of the ground and the asphalt, unpacked by `photoTexture` in `look.js` and blended in `makeTerrain` and `makeAsphalt` |
+| `soil.js` | CC0 photographs of the ground, the asphalt and pine bark, unpacked by `photoTexture` in `look.js` and blended in `makeTerrain` and `makeAsphalt` |
 | `look.js` | Source: height map, terrain, water, roads, trees, meadow, sky, post effects |
 | `tree-contact.js` | Trunks, stone walls (`stoneCells`) and boulders: `trunkHit` stops cars and motorcycles, `passTrunks` leads walkers and riders around. The automatic ride ignores them |
 | `byways.js` | Gravel roads (`gravelRoads`), forest `tracks`, `fields`, bus stops, signposts, the ferry queue and Sääretirp. All boards share one picture |
