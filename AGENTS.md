@@ -54,6 +54,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `patrol.js`, `liida.js`, `signs.js` | Police models, school patrol and road-end signs |
 | `saga.js` | The plot over all story missions: chapters, conversations before a mission, talk on the way, the vote at the end and the page „Minu lugu“. Works by mission index |
 | `saarelood.js`, `cargo.js`, `coastlife.js` | Stories 8 onward, 3D objectives, fishing and Pitsu |
+| `saaremalu.js` | Chapter IX after the vote at 67 completed missions. Append stories before saga.js and use economy.story for each reward |
 | `scooter.js`, `scooter-model.js` | Kärdla shop (`buildDealer`, placed and turned by `shopPlan`), garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and `classicMode` (journal and minigames, only on the 2D map; tests set it by hand) |
 | `traffic.js` | Pedestrians, their greetings (`hellos`), how the player's vehicle knocks them over (`walkerFalls`, unhurt every time), how they step aside or run from it (`avoid`) and ferries |
