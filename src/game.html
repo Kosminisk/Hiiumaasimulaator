@@ -1704,12 +1704,6 @@
         if (!e.repeat) scooterKey(k);
         return;
       }
-      if (!e.repeat && k === "f9" && renderer && !drive && !race) {
-        classicMode = !classicMode;
-        phone = false;
-        say(classicMode ? "Album • J päevik, V minimängud" : "Vaba saar • N lugu, P telefon");
-        return;
-      }
       if (!classicMode && renderer && (k === "v" || k === "j")) {
         if (!e.repeat) islandKey(k);
         return;
@@ -1880,7 +1874,9 @@
     beginMenu();
     let last = 0;
     function frame(ms) {
-      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
+      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
+      // The island goes on around the player while a work window is open.
+      else if (workPanel) { vehicleSounds.quiet(); ambience.tick(); }
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
       if (menuFrame(ms)) { requestAnimationFrame(frame); return; }

@@ -5,7 +5,7 @@ const eyeLook = { id: null, azimuth: 0, pitch: 0 };
 const orbitLook = { azimuth: 0, pitch: 0, toAzimuth: 0, toPitch: 0 };
 let mouseLookRequest = null, mouseLookOwned = false, mouseLookLeaving = false, mouseLookFallback = false;
 function isCrouching() {
-  return !!(renderer && !craft && keys.u && s.foot && !s.car && !s.scooter &&
+  return !!(renderer && !craft && (keys.u || kneeling()) && s.foot && !s.car && !s.scooter &&
     !mapOpen && !s.jail && !intro && !shopping && !shop.open && !aid.open && !book.open && !hop);
 }
 function useEyeView() {

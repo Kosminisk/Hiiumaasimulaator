@@ -35,7 +35,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 |---|---|
 | `wildlife.js`, `wildlife-model.js` | Road crossings, animated moose and deer, vehicle damage per plate and roadside repairs |
 | `jobs.js` | Taxi tips and fragile courier loads (impacts come from `jobImpact` and `jobLanding`), time trials (`trialRoutes`, saved in `trials`) and stunt jumps on the `ramps` (saved in `jumps`). Trials are `drive` missions of the kind `trial` |
-| `work.js`, `workbench.js`, `shoproom.js` | Mission task dialog, controls and Selver checkout scenery. Browser tests use `tests/solve_bench.js` |
+| `work.js`, `workbench.js`, `shoproom.js` | `handWork`: the hero walks up to the object of a `work` step and does it by hand. Only the Selver checkout, the fishing strike and roadside repairs open a window (`openBench`). Don't add new windows. Browser tests solve them with `tests/solve_bench.js` |
 | `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
 | `opening.js` | Startup film, isolated from the mission intro and the game clock; original WebAudio sound when autoplay is allowed |
 | `menu.html`, `menu.js` | Main menu after the startup film. The game clock starts when it closes. Tests turn it off with `menu:false` in `localStorage.hiiuSettings` |
@@ -52,7 +52,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `saga.js` | The plot over all story missions: chapters, conversations before a mission, talk on the way, the vote at the end and the page „Minu lugu“. Works by mission index |
 | `saarelood.js`, `cargo.js`, `coastlife.js` | Stories 8 onward, 3D objectives, fishing and Pitsu |
 | `scooter.js`, `scooter-model.js` | Kärdla shop (`buildDealer`, placed and turned by `shopPlan`), garage, handling, display camera and five scooter builds |
-| `island.js` | Open world controls, roadside events, engine upgrades and album mode switch |
+| `island.js` | Open world controls, roadside events, engine upgrades and `classicMode` (journal and minigames, only on the 2D map; tests set it by hand) |
 | `traffic.js` | Pedestrians, their greetings (`hellos`) and ferries |
 | `atmosphere.js` | Island clock, weather and night lighting |
 | `vehicle.js` | Surf wagon and Liis's driving mission, loaded after missions.js |
