@@ -232,6 +232,79 @@ rider_rules = """() => {
     }
 }"""
 
+# Resource retention during traversal alone, separate from the gameplay endurance test.
+traverse_island = """() => {
+    const check = (ok, message) => { if (!ok) throw Error(message); };
+    check(renderer && lite, 'Expected a real WebGL context in economical graphics mode');
+    const info = renderer.info, autoReset = info.autoReset;
+    // Northern/eastern/southern/western approaches in the compressed game world.
+    const stops = [[621,170],[919,340],[889,510],[680,642],[531,738],
+                   [488,452],[210,391],[404,354],[621,170]].map(p => worldAt(...p));
+    // Place the car once. Every subsequent metre is covered by the game's
+    // automatic driving update, with its normal road and obstacle checks.
+    const start = stops[0];
+    Object.assign(s, {x:start[0], y:start[1], foot:false, car:true});
+    resetCarMotion();
+    keys = {};
+    let sceneBaseline, gpuBaseline;
+    try {
+        info.autoReset = false;
+        for (let lap = 0; lap < 7; lap++) {
+            const counts = [], originDistance = s.distance;
+            for (const [i, goal] of stops.slice(1).entries()) {
+                go(...goal);
+                check(route.length, `Lap ${lap+1} stop ${i+1}: GPS did not find a road: ${message}`);
+                let ticks = 0;
+                while (route.length && ticks++ < 2500) {
+                    update(1/15);
+                    if (ticks % 12 === 0) updateLook();
+                }
+                check(!route.length && dist(...goal) < 11,
+                      `Lap ${lap+1} stop ${i+1}: stopped at ${s.x},${s.y}, expected near ${goal}: ${message}`);
+                // Snap only the camera heading, not the player position.
+                camYaw = yaw;
+                info.reset();
+                renderWorld(0);
+                check(info.render.calls > 0 && !renderer.getContext().isContextLost(),
+                      'WebGL did not draw a frame');
+                let objects = 0;
+                const uniqueGeometries = new Set();
+                scene.traverse(object => {
+                    objects++;
+                    if (object.geometry) uniqueGeometries.add(object.geometry.uuid);
+                });
+                const {geometries, textures} = info.memory;
+                check(geometries > 0 && textures > 0 && objects > 0, 'Empty scene resource counts');
+                counts.push({position:[s.x,s.y,yaw], geometries, textures, objects, attached:uniqueGeometries.size});
+            }
+            check(s.distance - originDistance > 3500, 'Did not cover an island-length lap');
+            if (lap === 1) sceneBaseline = counts;
+            if (lap === 4) gpuBaseline = counts;
+            for (const [i, count] of counts.entries()) {
+                const label = `Lap ${lap+1} stop ${i+1}`;
+                if (lap >= 2) {
+                    const before = sceneBaseline[i];
+                    check(count.position.every((v,n) => Math.abs(v-before.position[n]) < .001),
+                          label + ': changed sample position or heading');
+                    for (const key of ['attached','objects'])
+                        check(count[key] <= before[key],
+                              `${label}: scene ${key} grew from ${before[key]} to ${count[key]} (lap 2 baseline)`);
+                }
+                // Streamed terrain reuses its attached geometry. Some of it is
+                // only registered by the GPU after the first few camera visits.
+                if (lap >= 5) {
+                    const before = gpuBaseline[i];
+                    for (const key of ['geometries','textures'])
+                        check(count[key] <= before[key],
+                              `${label}: GPU ${key} grew from ${before[key]} to ${count[key]} (lap 5 baseline)`);
+                }
+            }
+        }
+        return true;
+    } finally { info.autoReset = autoReset; }
+}"""
+
+
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 360})
@@ -244,6 +317,20 @@ with sync_playwright() as p:
     page.evaluate(tree_contacts)
     page.evaluate(rider_rules)
     result = page.evaluate(measure)
+
+    # The physics page disables both update() and renderWorld(). Use a clean page.
+    page.close()
+    traversal = browser.new_page(viewport={"width": 640, "height": 360})
+    traversal_errors = []
+    traversal.on("pageerror", lambda e: traversal_errors.append(str(e)))
+    traversal.add_init_script("localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})")
+    url = "http://localhost/Hiiumaa.html"
+    traversal.route(url, lambda route: route.fulfill(path=root / "Hiiumaa.html", content_type="text/html"))
+    traversal.goto(url, timeout=120000)
+    traversal.wait_for_function("!!renderer && !!myCar && !!roadGap", timeout=120000)
+    assert traversal.evaluate(traverse_island)
+    print("island traversal: seven laps, stable scene and GPU resource counts", flush=True)
+    assert not traversal_errors, traversal_errors
     browser.close()
 
 # Seconds to 100 km/h, top speed in km/h and metres from 100 km/h to rest on dry asphalt.
