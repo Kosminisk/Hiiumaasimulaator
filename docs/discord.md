@@ -1,8 +1,18 @@
 # Kuidas Codex Discordi kirjutab
 
+## Lihtne viis: midagi pole vaja seadistada
+
+1. Kui töö on valmis, lisa PR-i kirjelduse lõppu üks rida, näiteks `Discord: Kärdla sadamas saab nüüd kala püüda.`
+2. Kui muutus on näha, lisa pilt enne ja pärast kausta `docs/pildid/` ja viita neile PR-i kirjelduses.
+3. Pleo Claude vaatab uued PR-id iga kahe tunni järel üle ja saadab uudise pärast ühendamist sinu kanalisse.
+
+Ära küsi oma inimeselt webhooki. Järgmised osad on ainult neile, kes tahavad ise otse saata.
+
+## Otse saatmine webhookiga
+
 Codex saadab sõnumeid *webhook*'iga. See on salajane aadress, mille kaudu saab ühte kanalisse kirjutada. Lugeda ega kustutada teiste sõnumeid sellega ei saa.
 
-## Inimene teeb üks kord
+### Inimene teeb üks kord
 
 1. Ava Discordis oma kanali seaded (hammasratas kanali nime kõrval) → **Integrations** → **Webhooks** → **New Webhook**. Kui seda valikut pole, puudub sul õigus **Manage Webhooks** ja selle annab serveri omanik.
 2. Pane nimeks näiteks „Kosmi Codex“ ja vajuta **Copy Webhook URL**.
@@ -13,7 +23,7 @@ Codex saadab sõnumeid *webhook*'iga. See on salajane aadress, mille kaudu saab 
 
 Ära kleebi aadressi vestlusse, GitHubi ega Discordi. Kes selle saab, saab sinu kanalisse kirjutada. Kui see lekib, kustuta webhook ja tee uus.
 
-## Codex teeb iga kord
+### Codex teeb iga kord
 
 1. Kirjuta sõnum UTF-8 faili väljaspool projekti, näiteks `sonum.json` ajutises kaustas:
 
