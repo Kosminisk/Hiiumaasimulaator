@@ -1,8 +1,10 @@
-// Buildings, townspeople and the men outside Selver who ask for change.
+// Buildings, townspeople and the men outside Hiiu Konsum who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
+// Driveways by 40 m squares, because the terrain asks about every spot of the island.
+const drives = new Map(), driveKey = (x, z) => Math.floor(x / 40) + ":" + Math.floor(z / 40);
 function paved(x, z) {
   return (
-    stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
+    drives.get(driveKey(x, z))?.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d) || stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
   );
 }
 const gable = (() => {
@@ -348,7 +350,7 @@ function town() {
         let a = homeX + j * (14 + n * 9),
           d = b + 1 + rnd() * 3;
         if (
-          (a > 724 && a < 762 && d > 223 && d < 246) ||
+          i === 1 ||
           !inside(a, d) ||
           sample(shoreGap, a, d) < 9 ||
           offRoad(a, d) < 8 ||
@@ -358,11 +360,13 @@ function town() {
         )
           continue;
         const [wall, look, roof] = homes[(n + i) % 3];
+        plan = homestead(a, d, 6.6, 5.4);
         house(a, d, 6.6, 5.4, 2.9, wall, look, roof, n === 2 ? "metal" : "tiles");
         fixed(cube, 0x8d5040, a + 1.6, 5.3, d - 0.4, 0.62, 1.7, 0.62, 0, surfaces.brick);
         for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.7, 1.15, 1.25);
         doorAt(a - 0.45, d + 2.72, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][n]);
-        obstacles.push([a, d, 3.8, 3.2]);
+        obstacles.push([a, d, ...(plan.odd ? [3.2, 3.8] : [3.8, 3.2])]);
+        plan = null;
       }
   });
   bench(beggars[0].x + 0.4, beggars[0].z - 0.9);
@@ -519,31 +523,41 @@ function local(x, z, coat, i) {
   person(x, z, { coat, ...(looks[i] || { hair: 0x6b3a22, beard: 0x6b3a22 }) });
 }
 
-// ---- Men asking for change outside Selver ----
+// ---- Men asking for change outside Hiiu Konsum ----
 const beggars = [
   {
-    x: 762.6, z: 253.4, name: "Vello",
+    x: 630, z: 133, name: "Vello",
     // Sits on his bench until somebody comes by. The seat is given from x and z.
     rest: { loop: "sit", down: "sitDown", up: "standUp", face: 0, seat: [0.4, -0.94] },
     look: { coat: 0x4d4a35, legs: 0x3a3630, hair: 0x7c7263, beard: 0x8d8475, cap: 0x3b2f2b, tone: 0xbd7d62, worn: true, bottle: true },
     ask: ["Kuule, sul paar senti ei oleks?", "Bussiraha on puudu… aus sõna!", "Üks euro, sõber. Ainult üks."],
   },
   {
-    x: 765.2, z: 254.2, name: "Kalju",
+    x: 633, z: 134, name: "Kalju",
     look: { coat: 0x33475a, legs: 0x4a4335, hair: 0x4a3b2e, beard: 0x5b4636, tone: 0xc08568, worn: true, bottle: true },
     ask: ["Tere-tere! Leiba tahaks osta.", "Leib… noh, vedel leib.", "Ega sul eurot üle ei ole?"],
   },
   {
-    x: 767.4, z: 256.4, name: "Uudo",
+    x: 635.5, z: 133.6, name: "Uudo",
     rest: { loop: "sleep", down: "lieDown", up: "getUpBack", face: 2.6, seat: [0, 0] },
     look: { coat: 0x6a3a32, legs: 0x2f3133, hair: 0x9b9487, cap: 0x55603f, tone: 0xc48a6c, worn: true, bottle: true },
     ask: ["Noormees, anna taara jaoks raha!", "Praam läks ära, raha ka läks…", "Ma maksan esmaspäeval tagasi!"],
   },
 ];
 let bubble = null;
+// Talking distance from the person of a place, or from the mark itself. A driver talks through the window.
+const placePeople = [];
+function withinTalk(i) {
+  const [x, z] = places[i], far = s.car ? 7 : 4.5;
+  const p = (placePeople[i] ??= people.find((q) => !q.look.bottle && Math.hypot(q.x - x, q.z - z) < 14));
+  return dist(x, z) < far || (!!p && dist(p.g.position.x, p.g.position.z) < far);
+}
+// Real time, so the promise also holds after a break. A clock that was set back never silences them for longer.
+const hushTime = 30 * 60e3;
+const hushed = () => s.hush > Date.now() && s.hush <= Date.now() + hushTime;
 function nearBeggar() {
-  if (!renderer || mapOpen || race || s.car) return null;
-  return beggars.find((b) => b.body && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
+  if (!renderer || mapOpen || race || s.car || hushed()) return null;
+  return beggars.find((b) => b.body && !b.body.off && dist(b.body.g.position.x, b.body.g.position.z) < 2.9) || null;
 }
 function giveCoin(b) {
   route = [];
@@ -554,6 +568,7 @@ function giveCoin(b) {
   }
   s.money--;
   s.given++;
+  s.hush = Date.now() + hushTime;
   b.thanks = clock + 6;
   const thanks = ["Oled kuldne inimene!", "Terviseks! Ma mõtlen, aitäh.", "Kõpu tuletornist näeb Rootsit. Peaaegu.", "Lauluga maksan: oi, Hiiumaa…"];
   b.line = thanks[s.given % thanks.length];
@@ -622,7 +637,7 @@ const admireCar = (() => {
       speaker = 0;
       lines = praise.map(group => Math.floor(Math.random()*group.length));
     }
-    const distance = dist(765,255);
+    const distance = dist(beggars[1].x,beggars[1].z);
     if (distance > 24) visit = null;
     if (!s.car || s.tune !== 4 || myCar.userData.kit?.bike || carDamage() === 100 || race || intro || s.jail) return false;
     if (!visit && distance < 16 && clock >= ready && bubble?.d !== 0) {
@@ -689,7 +704,7 @@ function updatePeople(dt) {
     if (clock < (b.thanks || 0)) feel(b.body, "glad");
     // Recorded movement: wait unsteadily, take a sip now and then, and stagger towards someone close by.
     const d = dist(g.position.x, g.position.z),
-      asks = d < 8 && !race;
+      asks = d < 8 && !race && (!hushed() || clock < (b.thanks || 0));
     if (restBeggar(b, d, asks, dt)) continue;
     const [hx, hz] = b.home, home = Math.hypot(g.position.x - hx, g.position.z - hz);
     let step = [0, 0];

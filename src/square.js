@@ -1,13 +1,13 @@
 // A compressed Keskväljak, with the harbour to the north and Selver to the south.
-const squareStop = [743, 238], clothingStop = [733, 235];
+const squareStop = townPoint(638,143), clothingStop = townPoint(640,140);
 const { setupSquare, updateSquare } = (() => {
   const brass = 0xc49b56, steel = 0x25373c, cream = 0xfff4d8, cedar = 0x9a5832;
   const leaf = new T.IcosahedronGeometry(1, 1);
   let animate;
 
   function paving() {
-    // Cut limestone with darker courses and an inlaid brass compass rose.
-    for (const [x, z, w, d] of [[743, 234.5, 30, 15], [740, 246.5, 4, 9]]) {
+    // Cut limestone with darker courses around the fountain.
+    for (const [x, z, w, d] of [[636.5, 139.5, 35, 21]]) {
       pavements.push([x, z, w/2, d/2]);
       const map = canvasTexture(w*64, d*64, (g, width, height) => {
         g.fillStyle = "#776e65";
@@ -22,32 +22,14 @@ const { setupSquare, updateSquare } = (() => {
           g.lineWidth = inset===14 ? 14 : 4;
           g.strokeRect(inset,inset,width-2*inset,height-2*inset);
         }
-        if(w===4) return;
-        g.translate(width/2, 11*64);
-        for (const [r,color] of [[184,"#59666a"],[178,"#d4aa6d"],[174,"#375a63"],[144,"#d4aa6d"],[140,"#e3cfac"]]){
-          g.fillStyle=color;
+        // Concentric courses of darker stone around the jets.
+        g.translate((634.6-619)*64,(141.7-129)*64);
+        g.strokeStyle="#827c73";
+        g.lineWidth=7;
+        for(const radius of [92,113,134]){
           g.beginPath();
-          g.arc(0,0,r,0,2*pi);
-          g.fill();
-        }
-        for(let i=0;i<16;i++){
-          const len=i%2 ? 80 : i%4 ? 108 : 136;
-          for(const f of [-1,1]){
-            g.fillStyle=f<0 ? "#215568" : "#bc733d";
-            g.beginPath();
-            g.moveTo(0,0);
-            g.lineTo(f*19,-34);
-            g.lineTo(0,-len);
-            g.fill();
-          }
-          if(i%4===0) letteringAt(["N","E","S","W"][i/4]);
-          g.rotate(pi/8);
-        }
-        function letteringAt(text) {
-          g.fillStyle="#ffe1a3";
-          g.font="bold 23px serif";
-          g.textAlign="center";
-          g.fillText(text,0,-151);
+          g.arc(0,0,radius,0,2*pi);
+          g.stroke();
         }
       });
       const floor=model(scene,new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map}),x,.033,z);
@@ -56,19 +38,19 @@ const { setupSquare, updateSquare } = (() => {
     }
   }
 
-  function shop(x, w, color, name, sign, type) {
-    const modern=type===2, h=modern ? 4.3 : 6, z=232;
-    obstacles.push([x,229.65,w/2+.24,2.95]);
-    fixed(cube,color,x,h/2,229.5,w,h,5,0,modern?surfaces.brick:surfaces.planks);
+  function shop(x, z, w, color, name, sign, type) {
+    const modern=type===2, h=modern ? 4.3 : 6;
+    obstacles.push([x,z-2.35,w/2+.24,2.95]);
+    fixed(cube,color,x,h/2,z-2.5,w,h,5,0,modern?surfaces.brick:surfaces.planks);
     block(steel,x,.22,z,w,.36,.19);
     if(modern) {
-      block(steel,x,h,229.5,w+.44,.32,5.6);
+      block(steel,x,h,z-2.5,w+.44,.32,5.6);
       for(let j=0;j<20;j++) block(cedar,x-w/2+.2+j*w/20,3.98,z+.13,.14,.57,.21);
     } else {
-      fixed(gable,0xa4482f,x,h,229.5,w+.24,2,5.8,0,surfaces.tiles);
+      fixed(gable,0xa4482f,x,h,z-2.5,w+.24,2,5.8,0,surfaces.tiles);
       block(cream,x,h-.14,z+.18,w+.25,.22,.35);
-      fixed(cube,0x964a35,x-w*.32,h+1.6,229.6,.59,1.8,.61,0,surfaces.brick);
-      block(steel,x-w*.32,h+2.55,229.6,.75,.12,.76);
+      fixed(cube,0x964a35,x-w*.32,h+1.6,z-2.4,.59,1.8,.61,0,surfaces.brick);
+      block(steel,x-w*.32,h+2.55,z-2.4,.75,.12,.76);
       for(const f of [-1,0,1]) windowAt(x+f*w*.32,4.7,z,1.24,1.47,cream);
       for(const f of [-1,1]) block(cream,x+f*(w/2-.14),3,z,.21,6,.22);
     }
@@ -111,8 +93,8 @@ const { setupSquare, updateSquare } = (() => {
   }
 
   function terrace() {
-    for(const x of [739,747]){
-      const z=234.8;
+    for(const x of [646,650]){
+      const z=139.5;
       obstacles.push([x,z,1.08,1.07]);
       fixed(trunk,steel,x,1.26,z,.045,2.5,.045);
       fixed(cone,0xb44033,x,2.49,z,1.36,.56,1.36);
@@ -125,8 +107,8 @@ const { setupSquare, updateSquare } = (() => {
         fixed(trunk,cream,x+f*.42,.919,z,.088,.16,.088);
       }
     }
-    for(const x of [731,755]){
-      const z=240.3;
+    for(const x of [626,650]){
+      const z=145.3;
       bench(x,z);
       obstacles.push([x,z,2.48,.88]);
       for(const f of [-1,1]){
@@ -146,10 +128,10 @@ const { setupSquare, updateSquare } = (() => {
   }
 
   function clock() {
-    const x=743,z=232.54;
+    const x=648,z=136.54;
     // A small street clock on the cafe gable, showing the actual island time.
-    block(cream,x,6.64,231.7,2.05,2.54,1.36);
-    block(steel,x,7.99,231.7,2.37,.19,1.62);
+    block(cream,x,6.64,135.7,2.05,2.54,1.36);
+    block(steel,x,7.99,135.7,2.37,.19,1.62);
     board(x,6.82,z,1.84,1.84,(g,w,h)=>{
       g.fillStyle="#fff4d8";
       g.fillRect(0,0,w,h);
@@ -185,8 +167,8 @@ const { setupSquare, updateSquare } = (() => {
     scene.add(strings,lights);
     const bulbs=[0xffad48,0x40b8ff,0xff5572,0xffeda2].map(color=>new T.MeshBasicMaterial({color}));
     const wire=new T.MeshBasicMaterial({color:steel});
-    for(const z of [236.9,240.35]) {
-      for(const x of [728.37,757.63]){
+    for(const z of [141.9,145.35]) {
+      for(const x of [623.37,652.63]){
         obstacles.push([x,z,.39,.39]);
         fixed(trunk,steel,x,2.82,z,.079,5.64,.079);
         fixed(trunk,steel,x,.37,z,.196,.74,.196);
@@ -195,7 +177,7 @@ const { setupSquare, updateSquare } = (() => {
       }
       const curve=[];
       for(let i=0;i<=44;i++){
-        const a=728.37+29.26*i/44, b=5.28-1.44*sin(pi*i/44);
+        const a=623.37+29.26*i/44, b=5.28-1.44*sin(pi*i/44);
         curve.push(new T.Vector3(a,b,z));
         if(i>0 && i<44) {
           model(strings,trunk,wire,a,b-.055,z,.029,.11,.029);
@@ -217,21 +199,26 @@ const { setupSquare, updateSquare } = (() => {
 
   function setupSquare() {
     paving();
-    shop(733,9.7,0x8db7a5,"SAMAARIA","#175750",0);
-    shop(743,9.7,0xeebc73,"Väljaku kohvik","#93382d",1);
-    shop(753,9.7,0xcab599,"Hiiu Konsum","#145294",2);
+    shop(640,138,7.6,0x8db7a5,"SAMAARIA","#175750",0);
+    shop(648,136,7.6,0xeebc73,"Kohvik Gahwa","#93382d",1);
+    shop(634,129.8,14,0xcab599,"Hiiu Konsum","#145294",2);
     terrace();
-    block(steel,743,4.72,232.29,3.41,1.32,.19);
-    board(743,4.72,232.4,3.26,1.17,(g,w,h)=>{
+    block(steel,640,4.72,138.29,3.41,1.32,.19);
+    board(640,4.72,138.4,3.26,1.17,(g,w,h)=>{
       lettering("K Ä R D L A","#17414a","#fff0c8")(g,w,h*.65);
       g.translate(0,h*.65);
       lettering("K E S K V Ä L J A K","#17414a","#f2bb61")(g,w,h*.35);
     });
-    const tick=clock(), flash=festoon();
-    animate=dt=>{tick();flash(dt);};
+    for (const x of [629.8,632]) {
+      fixed(trunk,steel,x,1.35,145.7,.045,2.7,.045);
+      board(x,2.35,145.76,1.9,.51,lettering("KESKVÄLJAK","#185696","#ffffff"));
+      obstacles.push([x,145.7,.12,.12]);
+    }
+    const tick=clock(), flash=festoon(), spray=makeSquareArt();
+    animate=dt=>{tick();flash(dt);spray(dt);};
   }
   function updateSquare(dt) {
-    if(animate && Math.hypot(camera.position.x-743,camera.position.z-238)<180) animate(dt);
+    if(animate && Math.hypot(camera.position.x-638,camera.position.z-143)<180) animate(dt);
   }
   return { setupSquare, updateSquare };
 })();

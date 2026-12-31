@@ -117,6 +117,7 @@ function makeCars() {
 }
 function resetCars() {
   resetBMW();
+  clearRobbed();
   // Reuse every model by plate, including cars swapped into traffic.
   const cars = [myCar, ...parked, ...traffic.map((t) => t.car)];
   const byPlate = new Map(cars.map((car) => [car.userData.look[1], car]));
@@ -210,19 +211,21 @@ function toggleCar() {
     route = [];
   }
 }
-function leaveCar() {
+function leaveCar(fall = 0) {
   if (!s.car) return;
   settleBody(myCar);
+  clearWheelie();
   s.car = false;
   s.foot = true;
   s.carAt = [s.x, s.y, yaw];
   velocity = 0;
   route = [];
   getOut();
-  for (const side of [-1.9, 1.9, 3]) {
-    const x = s.x + cos(yaw) * side,
-      z = s.y + sin(yaw) * side;
-    if (inside(x, z) && !blocked(x, z)) {
+  // The driver's side first: squeeze out beside a neighbour or step past it before using the other door.
+  for (const [side, back] of fall ? [[fall * 1.2, 0], [-fall * 1.2, 0]] : [[-1.9, 0], [-1.5, 0], [-1.25, 0], [-1.5, 3], [-1.5, -3], [1.9, 0], [3, 0]]) {
+    const x = s.x + cos(yaw) * side - sin(yaw) * back,
+      z = s.y + sin(yaw) * side + cos(yaw) * back;
+    if (shallow(x, z) && !blocked(x, z)) {
       s.x = x;
       s.y = z;
       break;
@@ -230,24 +233,34 @@ function leaveCar() {
   }
   save();
 }
+function dropBike(speed) {
+  // The bike stays on its side. The rider tumbles, gets up and can ride on.
+  const side = Math.sign(ride.lean) || 1;
+  leaveCar(side);
+  ride.down = side;
+  ride.tip = 0;
+  startHeroFall(sin(yaw), -cos(yaw), Math.min(7, 2 + speed * 0.25), true);
+}
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
 function resetCarMotion() {
+  clearWheelie();
   steerNow = ride.stuck = 0;
   lastSpot = null;
-  Object.assign(ride, { side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  Object.assign(ride, { tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
 }
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
-  if (ride.air > 0.12) return; // No grip in the air.
   const spec = carSpec();
+  if (ride.air > 0.12) return spinFree(spec, gas, dt); // No grip in the air.
+  ride.free *= Math.exp(-dt * 8);
   if (spec) return driveFourWheels(spec, turn, gas, dt);
   const kit = myCar.userData.kit,
     rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
     brake = keys[" "],
-    top = kit.top * (keys.shift ? 1.39 : 1) * (rough ? 0.62 * (kit.grip || 1) : 1),
+    top = kit.top * (rough ? 0.62 * (kit.grip || 1) : 1),
     speed = Math.abs(velocity),
-    pull = kit.pull * (keys.shift ? 1.3 : 1);
+    pull = kit.pull;
   // Opposite throttle brakes to a full stop before engaging the other
   // direction. A held handbrake must never pull a stopped vehicle backwards.
   const changing = velocity * gas < 0;
@@ -267,16 +280,32 @@ function driveCar(turn, gas, dt) {
   const next = velocity + force * dt;
   velocity = (changing || brake || !gas) && next * velocity <= 0 ? 0 : next;
   if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
+  if (kit.bike) turn *= wheelieSteering();
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
   const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
+  // The bike first has to lean, and at speed it turns only as much as it leans.
+  const aim = within(Math.atan((velocity * rate) / 9.8), 0.75);
+  ride.lean += within(aim - ride.lean, dt * 1.5);
+  if (speed > 4) rate += (Math.tan(ride.lean) * 9.8 / velocity - rate) * smooth(4, 8, speed);
+  // Holding a full lean at speed ends on the side, sooner on loose or wet ground.
+  if (speed > 14 && Math.abs(ride.lean) > 0.7 && turn * ride.lean * velocity > 0) ride.tip += dt * (rough || wetness.value > 0.4 ? 1.5 : 1);
+  else ride.tip = Math.max(0, ride.tip - dt * 2);
   ride.spin += (rate - ride.spin) * Math.min(1, dt * 12);
   if (speed < 1) ride.spin = rate;
   slideBody(dt);
-  ride.lean = Math.max(-0.75, Math.min(0.75, Math.atan((velocity * rate) / 9.8)));
   ride.side *= Math.exp(-dt * (brake ? 3 : 11));
   settleSlide(dt);
+  if (ride.tip > 1.6) dropBike(speed);
+}
+function spinFree(spec, gas, dt) {
+  // Without load the engine races to the limiter within moments, and drops just as fast off the throttle.
+  const pull = gas && !outOfFuel() && !keys[" "] ? 1 : 0;
+  ride.free += (pull - ride.free) * (1 - Math.exp(-dt * (pull ? 7 : 4)));
+  if (!spec || motor.car !== myCar) return;
+  motor.rev = pull ? Math.max(motor.rev, ride.free) : Math.max(0.14, motor.rev * Math.exp(-dt * 2));
+  telemetry.rpm = motorRevs();
 }
 function slideBody(dt) {
   // Turning leaves some of the old direction as a slide.
@@ -460,7 +489,7 @@ function roadEngineCutoff() {
 }
 function roadRevs(scooter, spec, speed = route.length ? routeSpeed() : Math.abs(velocity)) {
   if (roadEngineCutoff()) return 0;
-  if (!spec) return twoWheelRev(scooter, speed);
+  if (!spec) return Math.max(twoWheelRev(scooter, speed), scooter ? 0 : ride.free);
   if (route.length) return motorRevs();
   // Before the new car gets its first physics tick, the old car still owns motor and telemetry.
   if (motor.car !== myCar) return 820;
@@ -528,7 +557,6 @@ let lastSpot = null;
 function updateCars(dt) {
   for (const [slot, due] of pendingTraffic) if (clock >= due) refillTraffic(slot);
   showDrivers();
-  vehicleTick(dt);
   fuelTick(dt);
   engineSound();
   if (s.car) {
@@ -538,6 +566,7 @@ function updateCars(dt) {
     const shell = myCar.userData.shell;
     const lift = carHeight(dt);
     if (!myCar.userData.kit?.bike) suspendBody(shell, dt);
+    showDents();
     myCar.position.y += lift;
     const slope = ride.air > 0.1 ? Math.max(-0.3, Math.min(0.3, ride.vy * 0.035)) : rampPitch(s.x, s.y, yaw);
     ride.pitch += (slope - ride.pitch) * Math.min(1, dt * 7);
@@ -555,7 +584,8 @@ function updateCars(dt) {
       myCar.position.y += lift;
       myCar.rotation.x = rampPitch(...s.carAt);
     }
-    myCar.rotation.z = myCar.userData.kit?.bike ? 0.15 : 0;
+    myCar.rotation.z = myCar.userData.kit?.bike ? (ride.down ? -ride.down * 1.35 : 0.15) : 0;
+    if (ride.down) myCar.position.y += 0.2;
     ride.y = null;
     ride.air = ride.vy = 0;
     ride.side = 0;

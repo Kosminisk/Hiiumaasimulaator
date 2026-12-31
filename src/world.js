@@ -42,6 +42,8 @@ function model(parent, geo, color, x, y, z, w = 1, h = 1, d = 1) {
   return obj;
 }
 // Batch repeated scenery by region to keep the number of draw calls low.
+// While a homestead is set, everything fixed is built turned around its middle.
+let plan = null;
 function fixed(
   geo,
   color,
@@ -54,10 +56,14 @@ function fixed(
   rot = 0,
   material = mat(0xffffff),
 ) {
+  if (plan) {
+    [x, z] = plan.at(x - plan.x, z - plan.z);
+    rot += plan.turn;
+  }
   const key =
     geo.id + ":" + material.id + ":" + Math.floor(x / 60) + ":" + Math.floor(z / 60);
   if (!batches.has(key)) batches.set(key, { geo, material, instances: [] });
-  tmp.position.set(x, y + ground(x, z), z);
+  tmp.position.set(x, y + (plan?.level ?? ground(x, z)), z);
   tmp.rotation.set(0, rot, 0);
   tmp.scale.set(w, h, d);
   tmp.updateMatrix();
@@ -252,6 +258,7 @@ function animatePlayer(dt) {
   } else avatar.rotation.set(deck && !s.foot ? rampPitch(s.x, s.y, camYaw) : 0, -(heroControlsLocked() ? heroFall.turn : heroYaw(dt)), 0, "YXZ");
   bike.visible = !s.ride && !s.foot && !s.car;
   mount.visible = s.ride && !s.foot && !s.car;
+  poseWheelie(kit, dt);
   animateHero(dt);
   poseHeroFall(dt);
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
@@ -430,21 +437,42 @@ function resize() {
   resizePost(renderer.domElement.width, renderer.domElement.height);
   hudWidth = Math.max(1280, 850 * aspect) / prefs.hud;
   hudHeight = hudWidth / aspect;
+  // One canvas dot per dot of the screen. Setting the size also clears it, so only when it changes.
+  const wide = Math.round(Math.min(2880, innerWidth * devicePixelRatio)), high = Math.round(wide / aspect);
+  if (canvas.width !== wide || canvas.height !== high) Object.assign(canvas, { width: wide, height: high });
+}
+// Send every model, texture and shader to the graphics card before play, not when it first comes into view.
+function warmUp() {
+  const before = [], lit = new Set();
+  scene.traverseVisible((o) => o.isLight && lit.add(o));
+  scene.traverse((o) => before.push([o, o.visible, o.frustumCulled]));
+  // The number of lights is part of a shader, so hidden lights stay out.
+  for (const [o] of before) Object.assign(o, { visible: !o.isLight || lit.has(o), frustumCulled: false });
+  const spot = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });
+  renderer.setRenderTarget(spot);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  spot.dispose();
+  for (const [o, visible, frustumCulled] of before) Object.assign(o, { visible, frustumCulled });
 }
 function quality(low) {
   lite = low;
   renderer.shadowMap.enabled = !lite;
   scene.fog.density = lite ? 0.0062 : 0.0042;
-  for (const m of [grassMesh, flowerMesh])
+  for (const m of [grassMesh, lawnMesh, flowerMesh])
     m.geometry.instanceCount = m.userData.count * (lite ? 0.25 : 1);
   resize();
 }
 function renderWorld(dt) {
   if (bmwOpen) return drawBMW();
   if (wardrobeOpen) return drawWardrobe();
-  if (dt > 0.055 && slowFrames >= 0 && ++slowFrames === 12) {
-    quality(true);
-    slowFrames = -1;
+  // Steady slowness lowers the graphics. Single hitches fade from the count.
+  if (slowFrames >= 0) {
+    slowFrames = Math.max(0, slowFrames + (dt > 0.055 ? 1 : -0.2));
+    if (slowFrames >= 12) {
+      quality(true);
+      slowFrames = -1;
+    }
   }
   raceUpdate();
   // Move the shadow area in whole steps so shadow edges do not shimmer.
@@ -542,7 +570,7 @@ function raceKey() {
     say("Ajavõtt peatatud");
     return;
   }
-  if (nearest() !== 0) {
+  if (dist(...places[0]) >= 16) {
     go(...places[0]);
     say("Stardiks vajuta Selveri juures T");
     return;
@@ -631,11 +659,13 @@ function setupWorld() {
   makeSurfaces();
   town();
   setupSquare();
+  makeKardla();
   makeStations();
   makeCars();
   setupSigns();
   pickSights();
   makeByways();
+  makeIslandPins();
   makeTerrain();
   makeRoads();
   makeTrees();
@@ -661,8 +691,10 @@ function setupWorld() {
   makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {
-    if (!safe[k]) continue;
     const [x, z] = navAt(k);
+    // Where the coast cuts into a road, the asphalt still counts.
+    if (!safe[k] && offRoad(x, z) < 3.8 && dryGround(x, z)) safe[k] = 1;
+    if (!safe[k]) continue;
     onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
   for (const [x, z, w, d] of obstacles)
@@ -670,7 +702,7 @@ function setupWorld() {
       for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
         if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y) || !dryGround(s.x, s.y)) {
+  if (blocked(s.x, s.y) || !shallow(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }

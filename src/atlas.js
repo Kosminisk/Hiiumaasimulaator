@@ -22,11 +22,12 @@ const landmarks = [
 ];
 landmarks.forEach(({ at }) => widen(at));
 const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]].map(([n, x, z]) => [n, ...worldAt(x, z)]);
-const runway = [829, 246, 28, 4.5]; // Middle and half size.
+const runway = [901, 246, 100, 4.5]; // Middle and half size.
+const takeOff = [829, 1059]; // Open ground without forest along the runway.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
 const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
-const flatSpots = [...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
+const flatSpots = [[660,110,66], [660,40,45], [615,182,32],...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
 const pavements = [[...runway], [...jailhouse, 21.5, 16.5]];
 
 function roomFor(x, z, w, d, gap = 3) {
@@ -90,7 +91,6 @@ function villageSign(name, x, z) {
   for (const f of [-0.85, 0.85]) model(g, trunk, 0x8b9094, f, 0.95, 0, 0.035, 1.9, 0.035);
 }
 function makeVillages() {
-  const paints = [[0xd9a94e, 0x7a3b2b], [0xb8463a, 0x3f4548], [0xe6e0cf, 0x54412f], [0x6c8c7a, 0x3f4548], [0x8fa9b8, 0x6b3a2c], [0x8a6a48, 0x4b4f45]];
   const flat = (x, z, w, d, tone, look, y = 0.04) => {
     const m = model(scene, cube, look, x, y, z, w * 2, 0.04, d * 2);
     m.castShadow = false;
@@ -158,7 +158,7 @@ function makeVillages() {
     // Airport: runway with markings and terminal. The aeroplane is in craft.js.
     const [rx, rz, w, d] = runway;
     flat(rx, rz, w, d, 0, mat(0x3c3f42));
-    for (let i = -5; i <= 5; i++) flat(rx + i * 4.6, rz, 1.1, 0.12, 0, mat(0xecebe4), 0.07);
+    for (let i = -20; i <= 20; i++) flat(rx + i * 4.6, rz, 1.1, 0.12, 0, mat(0xecebe4), 0.07);
     for (const f of [-1, 1]) for (let i = -3; i <= 3; i++) flat(rx + f * (w - 2.4), rz + i * 1.1, 1.5, 0.28, 0, mat(0xecebe4), 0.07);
     const [x, z] = put(lennujaam, 6.5, 3);
     hall(x, z, 11, 4.8, 3.1, 0xdfe5e8, "metal", 0x3e5c74, "metal");
@@ -198,19 +198,9 @@ function makeVillages() {
     }
   }
   makePrison();
-  villages.forEach(([name, x, z], n) => {
+  villages.forEach(([name, x, z]) => {
     villageSign(name, x, z);
-    for (let i = 0; i < 4; i++) {
-      const spot = plot(x + cos(i * 1.7 + n) * 11, z + sin(i * 1.7 + n) * 11, 4.4, 4, 4.5);
-      if (!spot) continue;
-      const [a, d] = spot, [wall, roof] = paints[(i * 2 + n) % paints.length], w = i === 3 ? 4.6 : 6.4;
-      house(a, d, w, i === 3 ? 4 : 5.2, i === 3 ? 2.3 : 2.9, i === 3 ? 0x7d3a2c : wall, (n + i) % 3 === 2 ? "plaster" : "planks", roof, i % 2 ? "metal" : "tiles");
-      if (i < 3) {
-        fixed(cube, 0x8d5040, a + 1.5, 5.2, d - 0.4, 0.6, 1.6, 0.6, 0, surfaces.brick);
-        for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.6, 1.1, 1.2);
-        doorAt(a - 0.45, d + 2.62, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][i]);
-      } else doorAt(a, d + 2.02, 1.7, 2, 0x4a2a20);
-      obstacles.push([a, d, w / 2 + 0.6, 3.2]);
-    }
   });
+  makeLots();
+  makeYards();
 }

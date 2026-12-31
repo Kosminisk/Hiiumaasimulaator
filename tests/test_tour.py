@@ -317,7 +317,7 @@ def test_tour():
         }""")
         assert ev("""() => {
             const saved=s.islandSeconds, r=z3Route
-            const at=h=>{s.islandSeconds=(h+24-15-1/3)*25;updateZ3Route(0)}
+            const at=h=>{s.islandSeconds=(h+24-15-1/3)*120;updateZ3Route(0)}
             at(21.99)
             const ready=r.parked && obstacles.includes(r.wall) && !r.car.userData.driver.visible
             at(23)
@@ -357,6 +357,7 @@ def test_tour():
         right_drag(245, 0)
         ev("finishLook()")
         assert ev("s.car && orbitLook.azimuth > 1.4") and ev("yaw") == heading
+        ev("honkAt=clock+2")
         press("F1")
         ev("animatePlayer(.1)")
         assert ev("useEyeView() && !!cockpit && camera.position.distanceTo(myCar.position) < 2")
@@ -583,7 +584,7 @@ def test_tour():
         assert ev("s.jobs === 4 && !s.story")
         ev("""() => {
             newGame()
-            Object.assign(s, {x:698, y:240, car:true, money:120})
+            Object.assign(s, {x:places[1][0], y:places[1][1] + 2, car:true, money:120})
             velocity=50/3.6
             updateLiida(.1)
             if(liida.speed !== 50 || s.money !== 120) throw Error('School speed limit')
@@ -648,9 +649,15 @@ def test_tour():
         ev("""() => {
             Object.assign(s,{chosen:0,garage:[0],scooter:true,foot:false,car:false,ride:false,islandSeconds:0})
             velocity=12
+            keys={w:true,u:true}
+            for(let i=0;i<60;i++) animatePlayer(1/60)
+            if(wheelie.angle < .5) throw Error("Front wheel stayed down")
+            keys={}
+            for(let i=0;i<60;i++) animatePlayer(1/60)
+            if(wheelie.angle !== 0) throw Error("Front wheel did not settle")
             community.tick(3)
             if(s.quietUntil)throw Error('Daytime complaint')
-            s.islandSeconds=200;velocity=0
+            s.islandSeconds=960;velocity=0
             community.tick(3)
             if(s.quietUntil)throw Error('Parked complaint')
             velocity=11
@@ -683,11 +690,11 @@ def test_tour():
             newGame()
             if(s.feed || s.quietUntil)throw Error('Feed not reset')
         }""")
-        # Drive by Selver repeatedly with the three speakers awake.
+        # Drive by Hiiu Konsum repeatedly with the three speakers awake.
         ev("""async () => {
             const muted=voiceOff
             voiceOff=true
-            Object.assign(s,{car:true,foot:false,x:754,y:258,tune:3})
+            Object.assign(s,{car:true,foot:false,x:633,y:137,tune:3})
             velocity=0
             updatePeople(.01)
             if(bubble?.shout)throw Error('Praise before level four')
@@ -707,7 +714,7 @@ def test_tour():
                     clock+=20
                     updatePeople(.01)
                     if(bubble?.shout)throw Error('Repeated while parked')
-                    s.x=700;updatePeople(.01);s.x=754
+                    s.x=700;updatePeople(.01);s.x=633
                 }
                 s.car=false;s.foot=true;updatePeople(.01)
                 if(bubble?.shout)throw Error('Praise on foot')

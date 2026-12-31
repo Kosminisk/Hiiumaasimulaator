@@ -1,9 +1,9 @@
 // Mix the existing sound envelopes through one shared set of gain nodes.
 // Settings can change before the player makes the first sound.
-const audioLevels = { master: 1, engine: 1, effects: 1, speech: 1 };
+const audioLevels = { master: 1, engine: 1, effects: 1, speech: 1, nature: 0.7 };
 let audioGroups = null, audioEnabled = false;
-function applyVolume(master, engineVolume, effects, speech) {
-  Object.assign(audioLevels, { master, engine: engineVolume, effects, speech });
+function applyVolume(master, engineVolume, effects, speech, nature = audioLevels.nature) {
+  Object.assign(audioLevels, { master, engine: engineVolume, effects, speech, nature });
   if (audioGroups)
     for (const group in audioLevels) audioGroups[group].gain.value = audioLevels[group];
 }
@@ -22,7 +22,7 @@ function startAudio() {
   master.gain.value = audioLevels.master;
   master.connect(audioCtx.destination);
   audioGroups = { master };
-  for (const group of ["engine", "effects", "speech"]) {
+  for (const group of ["engine", "effects", "speech", "nature"]) {
     const node = audioCtx.createGain();
     node.gain.value = audioLevels[group];
     node.connect(master);

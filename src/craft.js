@@ -5,7 +5,7 @@ const crafts = [], drops = [], nets = [];
 let wakeMesh, wakeAt = 0, wakeDue = 0, goalRing, canopy, footShade;
 const wakes = [], craftPoint = new T.Vector3();
 const craftRules = {
-  plane: { name: "Lennuk", reach: 7, tone: 1.7, top: 48, lift: 14, ceiling: 140, repair: economy.planeRepair },
+  plane: { name: "Lennuk", reach: 7, tone: 1.7, lift: 16, stall: 13.5, ceiling: 140, repair: economy.planeRepair },
   boat: { name: "Mootorpaat", reach: 9, tone: 0.75, top: 17 },
 };
 const craftSeat = { seat: [0.66, 0.42], feet: [0.15, 0.24, -0.22], hands: [0.17, 1.06, -0.12], lean: 0.02 };
@@ -163,7 +163,7 @@ function chuteModel() {
 
 // ---- Where they wait ----
 function addCraft(kind, obj, x, z, heading) {
-  const one = { kind, obj, x, z, heading, alt: 0, speed: 0, slip: 0, vy: 0, pitch: 0, roll: 0, throttle: 0, air: 0, start: [x, z, heading], ...craftRules[kind] };
+  const one = { kind, obj, x, z, heading, alt: 0, speed: 0, slip: 0, vy: 0, pitch: 0, roll: 0, pitchRate: 0, rollRate: 0, throttle: 0, power: 0, air: 0, start: [x, z, heading], ...craftRules[kind] };
   scene.add(obj);
   if (kind === "plane") obstacles.push((one.wall = [x, z, 3.4, 3.4]));
   crafts.push(one);
@@ -172,7 +172,7 @@ function addCraft(kind, obj, x, z, heading) {
 }
 function restCraft(one) {
   // Stand still where it is now.
-  one.speed = one.slip = one.vy = one.pitch = one.roll = one.throttle = one.air = 0;
+  one.speed = one.slip = one.vy = one.pitch = one.roll = one.pitchRate = one.rollRate = one.throttle = one.power = one.air = 0;
   one.alt = one.kind === "plane" ? ground(one.x, one.z) + 0.07 : SEA;
   if (one.wall) [one.wall[0], one.wall[1]] = [one.x, one.z];
   poseCraft(one, 0);
@@ -372,40 +372,62 @@ function treeAt(x, z, y) {
   return false;
 }
 function flyPlane(turn, dt) {
+  // Short equal steps, so that a slow computer flies the same plane. A crash ends the flight halfway.
+  const c = craft, steps = Math.ceil(dt * 120 - 1e-6);
+  for (let i = 0; i < steps && craft === c; i++) flyStep(turn, dt / steps);
+}
+function flyStep(turn, dt) {
   const c = craft, up = +!!(keys[" "] || keys.arrowup) - +!!(keys.shift || keys.arrowdown);
   c.throttle = Math.max(0, Math.min(1, c.throttle + (+!!keys.w - +!!keys.s) * dt * 0.75));
+  c.power += (c.throttle - c.power) * (1 - Math.exp(-dt * 1.3));
+  // The propeller pulls less the faster it flies. At idle it brakes, which keeps landings short.
+  const pull = c.power * 5 * (1 - c.speed * 0.0065), drag = c.speed * c.speed * 0.0008 + 1.5 * (1 - c.power) ** 2;
   const floor = ground(c.x, c.z) + 0.07;
   if (!c.air) {
     // Rolling. S brakes, then backs away slowly from whatever is in the way.
-    const goal = c.throttle * 32 - (keys.s && !c.throttle ? 2.5 : 0);
-    c.speed += Math.max(-dt * (keys.s ? 11 : 4), Math.min(dt * 7.5, goal - c.speed));
+    const paved = Math.abs(c.x - runway[0]) < runway[2] && Math.abs(c.z - runway[1]) < runway[3];
+    if (keys.s && !c.throttle && c.speed <= 0) c.speed = Math.max(-2.5, c.speed - dt * 2);
+    else {
+      const rest = (drag + (paved ? 0.2 : 0.9) + (keys.s ? 6.5 : 0)) * dt, next = c.speed + pull * dt;
+      c.speed = Math.sign(next) * Math.max(0, Math.abs(next) - rest);
+    }
     c.heading += turn * dt * Math.min(1.1, Math.abs(c.speed) * 0.22) * (c.speed < 0 ? -1 : 1);
     const x = c.x + sin(c.heading) * c.speed * dt, z = c.z - cos(c.heading) * c.speed * dt;
     if (!dryGround(x, z) || blocked(x, z) || (Math.abs(c.speed) > 6 && treeAt(x, z, floor + 1))) {
       if (Math.abs(c.speed) > 13) return craftTrouble("Lennuk vajab remonti", "Sina oled terve. Mehaanik viis lennuki lennujaama  •  −" + c.repair + " €");
-      c.speed = c.throttle = 0;
+      c.speed = c.throttle = c.power = 0;
     } else [c.x, c.z] = [x, z];
     c.alt = ground(c.x, c.z) + 0.07;
-    c.vy = 0;
+    c.vy = c.pitchRate = c.rollRate = 0;
     const nose = (ground(c.x + sin(c.heading) * 2, c.z - cos(c.heading) * 2) - ground(c.x - sin(c.heading) * 2, c.z + cos(c.heading) * 2)) / 4;
-    c.pitch += (nose + (up > 0 && c.speed > c.lift * 0.8 ? 0.1 : 0) - c.pitch) * Math.min(1, dt * 6);
+    c.pitch += (nose + (up > 0 && c.speed > c.lift * 0.8 ? 0.1 : 0) - c.pitch) * (1 - Math.exp(-dt * 6));
     c.roll *= Math.exp(-dt * 6);
-    // At full speed it leaves the ground by itself, so nobody runs off the end.
-    if (c.speed > c.lift && (up > 0 || (c.speed > 23 && c.throttle > 0.6 && up > -1))) {
+    // A little faster it leaves the ground by itself: a light push is enough.
+    // Raising the nose without power is the end of a landing, not a new take-off.
+    if (c.speed > c.lift && c.throttle > 0.3 && (up > 0 || (c.speed > c.lift + 1 && c.throttle > 0.6 && !up))) {
       c.air = 0.001;
       c.vy = 1.5;
     }
     return;
   }
   c.air += dt;
-  const slow = Math.max(0, c.lift - c.speed);
-  c.speed += (12 + c.throttle * (c.top - 12) - c.pitch * 15 - c.speed) * Math.min(1, dt * 0.55);
+  // Climbing costs speed and diving gives it back.
+  // Holding S after the throttle has closed lowers the flaps, but never slows the plane into a stall.
+  const flaps = keys.s && !c.throttle && c.speed > c.lift + 1 ? 3 : 0;
+  c.speed = Math.max(6, c.speed + (pull - drag - flaps - (9.8 * c.vy) / Math.max(12, c.speed)) * dt);
+  const stall = Math.min(1, Math.max(0, c.stall - c.speed) / 3);
   // With full throttle and no other key it still climbs clear of the ground.
-  const lift = !up && c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : 0;
-  c.pitch += (up * 0.42 + lift - slow * 0.05 - c.pitch) * Math.min(1, dt * 2.2);
-  c.roll += (turn * 0.85 - c.roll) * Math.min(1, dt * 2.6);
-  c.heading += sin(c.roll) * dt * 1.05;
-  c.vy += (sin(c.pitch) * c.speed - slow * 1.5 - (c.throttle < 0.05 ? 1.6 : 0) - c.vy) * Math.min(1, dt * 3);
+  // Otherwise a slow plane lowers its own nose and glides, so letting go of the keys is safe.
+  const trim = up ? 0 : c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : Math.min(0, c.speed - 21) * 0.04;
+  // Near the ground the air under the wings holds an idling plane up, so Shift can't slam it down.
+  const dive = c.throttle < 0.3 ? 0.38 * Math.min(1, 0.25 + (c.alt - floor) / 16) : 0.38;
+  const nose = up * (up > 0 ? 0.3 * (1 - stall) : dive) + trim * (1 - stall) - stall * 0.45;
+  c.pitchRate += ((nose - c.pitch) * 12 - c.pitchRate * 6.5) * dt;
+  c.pitch += c.pitchRate * dt;
+  c.rollRate += ((turn * 0.85 - c.roll) * 12 - c.rollRate * 6.5) * dt;
+  c.roll += c.rollRate * dt;
+  c.heading += sin(c.roll) * dt * 1.05 * Math.min(1, 38 / c.speed);
+  c.vy += (sin(c.pitch) * c.speed - stall * 4.5 - c.vy) * (1 - Math.exp(-dt * 3));
   if (c.alt > c.ceiling) c.vy = Math.min(c.vy, (c.ceiling - c.alt) * 0.5);
   c.x += sin(c.heading) * Math.cos(c.pitch) * c.speed * dt;
   c.z -= cos(c.heading) * Math.cos(c.pitch) * c.speed * dt;
@@ -590,8 +612,8 @@ function poseCraft(one, dt) {
   obj.position.set(one.x, one.alt, one.z);
   obj.rotation.set(one.pitch, -one.heading, -one.roll);
   const { prop, blur, beacon } = obj.userData, on = craft === one;
-  prop.rotation.z += dt * (on ? 9 + one.throttle * 60 : 0);
-  blur.visible = on && one.throttle > 0.15;
+  prop.rotation.z += dt * (on ? 9 + one.power * 60 : 0);
+  blur.visible = on && one.power > 0.15;
   beacon.visible = on && Math.floor(clock * 2.2) % 2 === 0;
 }
 function updateWake(dt) {
@@ -739,7 +761,7 @@ function craftRows() {
     if (!errand && !c.air && Math.abs(c.speed) < 4) rows.push(["E", "Võta õhupost peale"]);
     if (!c.air && c.speed > c.lift) rows.push(["␣", "Tõuse õhku"]);
     else if (!c.air && Math.abs(c.speed) < 3) rows.push(["G", "Välju"]);
-    if (c.air && c.speed < c.lift + 1) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
+    if (c.air && c.speed < c.stall + 1.5) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
     if (help) rows.push(["W", "Gaas   •   S vähem   •   Tühik üles   •   Shift alla   •   A D pööra"]);
     return rows;
   }

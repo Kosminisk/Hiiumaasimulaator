@@ -41,7 +41,7 @@ storyDrives.push(
     ],
   },
   {
-    title: "Uudo merekott", at: 0, pay: 110,
+    title: "Uudo merekott", at: townPoint(635.5,133.6), pay: 110,
     offer: "Uudo • Mu vana merekott jäi Lehtma sadamasse. Seal on paadi logiraamat.",
     steps: [
       { text: "Sõida Tahkuna teeristile", to: [621,170], time: 120 },
@@ -152,7 +152,7 @@ storyDrives.push(
     ],
   },
   {
-    title: "Lehtma ahvenad", at: 0, pay: 185,
+    title: "Lehtma ahvenad", at: townPoint(635.5,133.6), pay: 185,
     offer: "Uudo • Lähme öngitsema! Lehtma kai ääres näkkab, kui kannatust jätkub.",
     steps: [
       { text: "Võta Lehtmast õng", to: [674,122], prop: "box", work: 2, say: "Uudo • Astu kaldale. Hoia õng paigal, kuni kork vee alla kaob." },

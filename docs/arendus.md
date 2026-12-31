@@ -13,7 +13,7 @@ Kampaania kontrollimiseks käivita pärast pakkimist `python3 tests/test_arcade.
 
 ## Taevas ja rannakivid
 
-Mäng kasutab Poly Haveni [CC0-litsentsiga](https://polyhaven.com/license) materjale. [Kloofendal 48d Partly Cloudy PureSky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) annab taevavärvid ja ümbritseva valguse. Ülemine poolkera on failis `sky.js` mõõdus 512 × 128. [Coast Rocks 01](https://polyhaven.com/a/coast_rocks_01) on lihtsustatud kaheks mudeliks, mida näeb Ristna ja Tahkuna lähedal. Mõlemad on failis `shore.js`.
+Mäng kasutab Poly Haveni [CC0-litsentsiga](https://polyhaven.com/license) materjale. Maapinna fotod on [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) ja [Gravelly Sand](https://polyhaven.com/a/gravelly_sand), asfaldi foto on [Asphalt 02](https://polyhaven.com/a/asphalt_02), männikoore foto on [Pine Bark](https://polyhaven.com/a/pine_bark). [Kloofendal 48d Partly Cloudy PureSky](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) annab taevavärvid ja ümbritseva valguse. Ülemine poolkera on failis `sky.js` mõõdus 512 × 128 valguse ja 4096 × 1024 nähtava taeva jaoks. [Coast Rocks 01](https://polyhaven.com/a/coast_rocks_01) on lihtsustatud kaheks mudeliks, mida näeb Ristna ja Tahkuna lähedal. Mõlemad on failis `shore.js`.
 
 Detailvaates kasutab mäng sügavuskaarti kontaktvarjude ja liikumishägu jaoks. Päikese varjukaart määrab, kui palju valgust läbi udu paistab. Lehtedest läbikumav valgus on ligikaudne. Merel peegeldub ranniku lähedal teine kaameravaade kuni 24 korda sekundis. Säästlik vaade jätab need lisaarvutused ära ja vähendab vihmapiiskade hulka.
 
@@ -23,4 +23,4 @@ Hiiumaa rannajoon pärineb Wesseli ja Smithi [GSHHG andmestikust](https://www.so
 
 ## Kärdla kaardi lähtekohad
 
-Keskväljaku asukoha ja Selveri suuna võrdluseks kasutasime [Eesti poodide asukohapunkte](https://github.com/GpxFeed/campgrounds/blob/bf909deb686a3087353c803fc1749e0ab62f5455/gpx-stripped/estonia-supermarkets.gpx) ja [avalikke aadressiandmeid](https://github.com/okestonia/opendata.riik.ee/tree/HEAD/_orgregister). [© OpenStreetMapi kaastöölised, ODbL](https://www.openstreetmap.org/copyright). Hiiu Konsumi lähtepunkt on ligikaudu 58,99856° N, 22,74699° E. Väljakut nihutati veidi läände, et see mahuks mängus kooli ja Selveri vahele. Vahemaad, hooned, kalakai ning Samaaria asukoht on mängu jaoks kohandatud. Dialoogides on hiiu kõnepruugist inspireeritud vorme.
+Kärdla tänavate, sadama ja saare teeviitade lähteandmed ning mõõtkava on kirjas [kaardi kirjelduses](kaart.md).

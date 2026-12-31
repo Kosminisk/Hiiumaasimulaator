@@ -571,7 +571,16 @@
       fn();
       ctx.restore();
     }
+    // The local shore replaces the old straight cut through town. Leave the
+    // rest of the coast in the same grid as earlier saves.
     const coast = widePath([...mapCoast, mapCoast[0]]).slice(0, -1);
+    const eastBay = coast.findIndex(p => p.map[0]===785 && p.map[1]===228);
+    const westBay = coast.findIndex(p => p.map[0]===692 && p.map[1]===156);
+    coast.splice(eastBay+1,westBay-eastBay-1,
+      [820,182],[800,154],[780,119],[754,74],[738,51],[725,32],[710,24],
+      [696,19],[687,3],[686,-20],[682,-20],[682,-1],[661,-1],[661,-25],
+      [654,-25],[654,4],[637,16],[618,17],[595,10]);
+    /* KARDLA */
     const land = new Path2D(), sheetLand = new Path2D();
     for (let p of mapCoast) sheetLand.lineTo(...p);
     sheetLand.closePath();
@@ -593,7 +602,7 @@
     const places = [
       // In map units, like the roads.
       [754, 258, "Selver", "Joonas Teller", "Selveri töötaja"],
-      [698, 238, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"],
+      townPoint(666, 146, "Kärdla Põhikool", "Õpetaja Mari", "Kärdla Põhikool"),
       [570, 300, "Pompsud", "Pompsud", "Sass ja Volli"],
       [775, 553, "Käina tall", "Tallimees Aadu", "Käina"],
       [210, 391, "Kõpu", "Majakavaht", "Kõpu tuletorn"],
@@ -665,7 +674,9 @@
       [[749, 427], [812, 411], [893, 394]], // Prison
       [[745, 563.5], [745, 590], [749, 613], [764, 621], [779, 637], [802, 645], [830, 626], [850, 612], [866, 594], [873, 580], [866, 556], [866, 518.7]], // Kassari
     ];
+    // Keep the original crystal IDs. The new streets join the same traffic and GPS network.
     const roads = mapRoads.map((road) => widePath(road, true));
+    for (const [, ...path] of townStreets) roads.push(widePath(path,true,true));
     // Causeways carry the Kassari road over shallow water, 7 units to each side.
     const dams = new Path2D();
     for (const [x, z, a, b] of [[745, 588, 749, 613], [749, 613, 766, 622], [766, 622, 781, 638], [868, 591, 873, 580], [873, 580, 865, 550]])
@@ -940,6 +951,7 @@
       money: 3,
       garage: [], chosen: null, scooter: false,
       given: 0,
+      hush: 0,
       car: false,
       damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
@@ -948,7 +960,7 @@
       bmws: [], outfits: [0], outfit: 0,
       arms: [],
       ammo: 0,
-      jail: 0,
+      jail: 0, escape: 0,
       drift: 0,
       spots: [],
       jobs: 0,
@@ -1026,7 +1038,9 @@
     function nearest() {
       let best = -1,
         d = mapOpen ? 32 * WORLD_SCALE : 16;
+      const close = renderer && !mapOpen;
       places.forEach(([x, y], i) => {
+        if (close && !withinTalk(i)) return;
         if (dist(x, y) < d) {
           best = i;
           d = dist(x, y);
@@ -1245,7 +1259,8 @@
       if (s.foot) return isCrouching() ? 2 : 9;
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
-      return clock < boost ? 36 : s.ride ? 30 : 24;
+      if (s.car) return clock < boost ? 36 : 24;
+      return s.ride ? 30 : 14;
     }
     function update(dt) {
       syncHeldGameKeys();
@@ -1279,7 +1294,7 @@
           yaw += turn * dt * 2.35;
           const aim =
             gas *
-            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 32 : keys.shift ? 21 : 14);
+            (s.foot ? (isCrouching() ? 2 : keys.shift ? 9 : 4.5) : s.ride ? 24 : clock < boost ? 14 : 10);
           velocity += (aim - velocity) * (1 - Math.exp(-dt * 6));
           if (Math.abs(velocity) < 0.03) velocity = 0;
           u = Math.sin(yaw) * velocity;
@@ -1306,12 +1321,18 @@
         if (route.length) route.pop();
         return;
       }
+      if (renderer && !route.length) {
+        // Water holds back more the deeper it gets.
+        const drag = Math.exp(-dt * 4 * Math.max(0, SEA - ground(s.x, s.y)));
+        if (drag < 1 && !manualFoot) velocity *= drag;
+        if (drag < 1 && s.car) ride.side *= drag;
+      }
       const step = route.length ? Math.min(d, dt * routeSpeed()) : dt * (mapOpen ? routeSpeed() : d);
       let x = s.x + (u / d) * step,
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
       const caught = blocked(s.x, s.y);
-      const free = (a, b) => dryGround(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
+      const free = (a, b) => shallow(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
         !rampBlocks(s.x, s.y, a, b, s.car ? 0.95 : 0.25);
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.
@@ -1323,7 +1344,8 @@
         if (route.length || !(side || along)) {
           if (route.length) say("Vali uus siht kaardilt.");
           else if (pressing) ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
-          if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
+          if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
+          else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
           velocity = 0;
           if (s.car) ride.side = ride.spin = 0;
@@ -1335,9 +1357,9 @@
         if (s.car) ride.side *= Math.exp(-dt * 2.5);
       }
       // Tree trunks are a manual 3D driving obstacle, not a GPS or quest barrier.
-      if (renderer && s.car && !myCar.userData.kit?.bike && !route.length && dt > 0 &&
+      if (renderer && s.car && !route.length && dt > 0 &&
           Math.abs(ride.air + (ride.ramp || 0)) < 0.4) {
-        const w = 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + 0.91;
+        const bike = myCar.userData.kit?.bike, w = bike ? 0.35 : 1.04, l = (myCar.userData.kit?.base || 2.7) / 2 + (bike ? 0.3 : 0.91);
         const hit = trunkHit(s.x, s.y, x, y, yaw, w, l);
         if (hit) {
           const { approach, sideways, t } = hit;
@@ -1355,7 +1377,15 @@
             } else velocity = 0;
           } else velocity = 0;
           ride.side = ride.spin = 0;
-          crashCar(approach / dt);
+          crashCar(approach / dt, [dx * cos(yaw) + dy * sin(yaw), dx * sin(yaw) - dy * cos(yaw)]);
+          if (bike && approach / dt > 7) return dropBike(approach / dt);
+        }
+      } else if (renderer && !s.car && !route.length && !inShop()) {
+        const [a, b] = passTrunks(x, y, s.foot ? 0.25 : 0.35, hop);
+        if (a !== x || b !== y) {
+          if (free(a, b)) [x, y] = [a, b];
+          else [x, y] = [s.x, s.y];
+          if (!manualFoot) velocity *= Math.min(1, Math.hypot(x - s.x, y - s.y) / step);
         }
       }
       let reached = step === d;
@@ -1737,6 +1767,7 @@
       if (k === "h") bell();
       if (k === "x") route = [];
 
+      if (k === "e" && atPrisonGate()) return;
       if (k === "e" && atWork()) return startWork();
       if (k === "e" && roadside.near()) return roadside.fix();
       if (k === "e" && shopUse()) return;
@@ -1844,11 +1875,12 @@
     setupOptions();
     restorePrison();
     applyHelmet();
+    if (renderer) warmUp();
     beginOpening();
     beginMenu();
     let last = 0;
     function frame(ms) {
-      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) vehicleSounds.quiet();
+      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || workPanel || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
       syncMouseLook();
       if (openingFrame(ms)) { requestAnimationFrame(frame); return; }
       if (menuFrame(ms)) { requestAnimationFrame(frame); return; }
@@ -1865,7 +1897,7 @@
       else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
-      else { renderWorld(dt); vehicleSounds.tick(); }
+      else { renderWorld(dt); vehicleSounds.tick(); ambience.tick(); }
       drawOpeningFade(ms);
       requestAnimationFrame(frame);
     }

@@ -21,7 +21,7 @@
 </tr>
 <tr>
 <td width="50%"><img src="docs/pildid/kaina.jpg" alt="Ratsanik Käina talli ees"><br><b>Ratsuta Käinast läbi</b></td>
-<td width="50%"><img src="docs/pildid/selver.jpg" alt="Vello ja Kalju Kärdla Selveri ees"><br><b>Kohtu Selveri meestega</b></td>
+<td width="50%"><img src="docs/pildid/konsum.jpg" alt="Vello, Kalju ja Uudo Hiiu Konsumi ees"><br><b>Kohtu Vello, Kalju ja Uudoga</b></td>
 </tr>
 </table>
 
@@ -50,7 +50,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 | | |
 |---|---|
 | **67 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
-| **19 küla** | 2,7 km lai saar ja üle 10 km teid, päris rannajoon, kruusateed ja metsarajad, tuletornid, sadamad ja kaart koos teejuhistega |
+| **19 küla** | Viit tüüpi majad oma hoovi ja sissesõiduga, 2,7 km lai saar ja üle 10 km teid, päris rannajoon, kruusateed ja metsarajad, tuletornid, sadamad ja kaart koos teejuhistega |
 | **Sõidukid** | WMB E36, E46, E60 ja E92, Obel Omega, Wolksvagen Passat, Ponyche 911, rollerid, mootorrattad, ratas ja hobune |
 | **Õhk ja meri** | Lennuk, langevari, mootorpaadid, õhupost ja kalavõrgud |
 | **Politsei ja vangla** | Tagaotsimistärnid, põgenemine, kautsjon ja saag trellide jaoks |
@@ -58,14 +58,16 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 <p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
 
-Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning mängija suunatule ja teeabi auto ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
+Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid ka automaatsõidul.
+
+Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade elu ja sinu sammud muutuvad koha, kellaaja ja ilmaga. Looduse tugevust muudad seadetes valikust „Loodus“.
 
 ## Klahvid
 
 | Klahv | Tegevus | Klahv | Tegevus |
 |---|---|---|---|
 | **W A S D** | Liigu | **M** | Saarekaart |
-| **Shift** | Jookse või vänta | **P** | Telefon ja tööd |
+| **Shift** | Jookse | **P** | Telefon ja tööd |
 | **Tühik** | Hüppa, autos käsipidur | **N** | Alusta lugu |
 | **G** | Sisse ja välja, redelile | **R** | Sõida ise kohale |
 | **E** | Räägi, osta, tegutse | **F1** | Esimese isiku vaade |
@@ -95,15 +97,17 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 
 Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Hiire tundlikkust saad muuta menüüs **Esc → Juhtimine**. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on WMB E36, E46, E60 ja E92, Obel Omega ning Wolksvagen Passat.
 
-**W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Mootorrattal annab **Shift** lisahoogu. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
+**W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 
-3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
+3D-s käsitsi autot juhtides peavad männi, kuuse ja kase tüved auto kinni. Kiire löök kahjustab autot ja jätab kerele mõlgi sinna, kuhu see tabas; remont teeb kere sirgeks; oksad ja kadakad läbi sõitmist ei takista. Kaardi automaatne teekond, 2D-režiim ja muud sõidukid ei muutu.
+
+Teised juhid pööravad ristmikel, annavad teed ja keeravad tee lõpus kolme võttega ümber. Kui võtad neilt auto, tuleb juht välja, vehib rusikaga ja helistab politseisse.
 
 Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. Kerge müks paneb ainult taaruma. Oota, kuni tegelane ise püsti tõuseb.
 
 **Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Seal on mootor, rehvid, pidurid, kergendus, vedrustus, madaldus, veljed, toonklaasid, tagatiib ja värv. Mootori tasemed maksavad 300, 900, 2400 ja 6000 € ning kehtivad kõigile autodele. Muud osad jäävad autole, millele need ostsid.
 
-**Selveri ees.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
+**Hiiu Konsumi ees Keskväljakul.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
 
 **Metsloomad teel.** Põdrad ja metskitsed võivad maanteed ületada. Märjal teel ja kruusal pidurda varem. Avarii järel peatu ja vajuta **9**.
 
@@ -123,11 +127,15 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdu
 <details>
 <summary><b>Kaart, politsei, ilm ja inimesed</b></summary>
 
-**M** avab 19 külaga saarekaardi. Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida.
+**M** avab saarekaardi. Kärdlas saad sõita Keskväljakult mööda linnaparki ja Pikka maja kuni sadama muulideni. Suurenda kaarti tänavanimede nägemiseks. Mujal Hiiumaal otsi näiteks Mihkli talumuuseumi või Reigi kirikut. [Mõõtkava ja kaardi allikad](docs/kaart.md).
+
+Mopeedil või mootorrattal hoia sõidu ajal **W + U**, et tõsta esiratas üles. **Shift** tõstab ratast kõrgemale. U vabastamisel või pidurdamisel laskub ratas teele.
+
+Vajuta **/**, otsi näiteks Orjaku sadamat ja vali **Juhised**. Kahe või kolme tagaotsimistärniga võib väljaspool missiooni sattuda Kärdla vanglasse. Seal saad oodata, maksta **1**-ga 250 € kautsjonit või hoida **E**-d, et trellid läbi saagida. Seejärel tuleb valvurite eest hiilida ja värava lukk lahti muukida. Väljas otsib põgenejat politsei kolme tähega.
 
 **Y** vahetab vihma, selget taevast ja automaatset ilma. Rannas näed vees peegelduvaid laevu ning Ristna ja Tahkuna lähedal kaljusid. **Q** lülitab sisse säästliku graafika.
 
-Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Selveri ees istub Vello pingil ja Uudo puhkab murul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
+Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Hiiu Konsumi ees istub Vello pingil ja Uudo puhkab väljakul. Lähenedes tõusevad nad püsti. Jalgsi saad teistest inimestest mööda liikuda ja nende kõrval peatuda. Mänguasjade tabamused järgivad tegelase kehaasendit.
 
 **Facebook.** Vajuta **P → 0** ja loe gruppi „Hiiumaa heaks“. Kui sõidad öösel rolleriga, võid hommikul enda kohta kaebust lugeda. Postitused on väljamõeldud ja jäävad mängu sisse.
 

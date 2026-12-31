@@ -53,6 +53,9 @@ function animateHero(dt) {
   else crouchAmount += ((isCrouching() ? 1 : 0) - crouchAmount) * Math.min(1, dt * 13);
   if (kit || !hero.visible || !s.foot || craft || crouchAmount >= 0.001) gait.active = false;
   if (kit || !hero.visible || !s.foot || craft) {
+    // A horn heard from the driver's seat must not make us duck on dismount.
+    gait.heard = honkAt;
+    gait.flinch = 0;
     gait.yaw = null;
     gait.turn = 0;
   }
@@ -102,6 +105,7 @@ function animateHero(dt) {
 }
 function mountBike() {
   if (s.car || race) return;
+  if (breakingOut()) return say("Vangla hoovist pead jalgsi välja saama.");
   s.scooter = false;
   s.foot = false;
   velocity = 0;
@@ -173,6 +177,7 @@ function takeCar(found) {
     const step = drive?.steps[drive.step];
     const planned = (step?.take || step?.plate) === car.userData.look[1];
     if (!planned && !ownedAuto(car) && !car.userData.kit?.bike) crime(kind === "traffic" ? 2 : 1, kind === "traffic" ? "Juht • Hei! Mu auto!" : "Kellegi auto… politsei sai teate!");
+    if (kind === "traffic") robDriver(car, !planned);
   }
   const stood = s.foot && [s.x, s.y];
   s.scooter = false;
@@ -266,7 +271,7 @@ function carBumps() {
     const lateral = nx * body.side[0] + nz * body.side[1];
     const closing = -(velocity * forward + ride.side * lateral);
     if (closing <= 0) return;
-    crashCar(closing);
+    crashCar(closing, [-lateral, -forward]);
     const impulse = closing * (moving && closing > 6 ? 1.16 : 1);
     velocity += impulse * forward;
     ride.side += impulse * lateral;
@@ -486,7 +491,7 @@ function updatePolice(dt) {
     held = closest < 5.5 && Math.abs(velocity) < 2.5 && !route.length ? held + dt : 0;
     if (held > 3.4) busted();
   }
-  sirenSound(wanted ? Math.max(0, 1 - closest / 90) : 0);
+  sirenSound(Math.max(wanted ? 1 - closest / 90 : 0, breakingOut() && prison.alarm > clock ? 0.6 : 0));
 }
 function sirenSound(level) {
   if (!level && !siren) return;
@@ -514,6 +519,7 @@ function giverSpot() {
   // Where the next story mission starts: on the grass opposite the building.
   const next = storyDrives[s.story];
   if (!next) return null;
+  if (Array.isArray(next.at)) return next.at;
   const [x, z] = places[next.at];
   return (giverSpots[next.at] ??= clearSpot(x - 6, z + 5, 4.8, 1.2));
 }
@@ -772,6 +778,16 @@ function wayGoal() {
   }
   return waypoint;
 }
+function followGps(path) {
+  // Drop the part already driven. Search again only after leaving the line.
+  let near = -1, best = 14;
+  for (let i = 0; i < path.length && i < 40; i++) {
+    const d = dist(...path[i]);
+    if (d < best) [near, best] = [i, d];
+  }
+  if (near > 0) path.splice(0, near);
+  return near >= 0;
+}
 function updateGps() {
   // Craft use the heading marker. A road route is only useful after disembarking.
   if (craft) return;
@@ -782,12 +798,12 @@ function updateGps() {
     return;
   }
   const moved = gps && Math.hypot(gps.goal[0] - goal[0], gps.goal[1] - goal[1]) > 6;
-  if (gps && !moved && clock - gpsAt < 4) return;
+  if (gps && !moved && (followGps(gps.path) || clock - gpsAt < 4)) return;
   gpsAt = clock;
   // Borrow the path finder without starting the automatic ride or its messages.
   const words = [message, until];
   go(...goal);
-  gps = { goal: goal.slice(), path: route.slice().reverse() };
+  gps = { goal: goal.slice(), path: onAsphalt(route.slice().reverse()) };
   route = [];
   [message, until] = words;
 }
@@ -861,9 +877,10 @@ function driveSave(g) {
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: Number.isInteger(g.money) && Math.abs(g.money) <= 1e6 ? g.money : 3,
     given: count(g.given, 0, 1e6),
+    hush: count(g.hush, 0, 1e14),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),
-    jail: count(Math.floor(g.jail), 0, 99),
+    jail: count(Math.floor(g.jail), 0, 99), escape: count(g.escape, 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story), ending: count(g.ending, 0, 2),

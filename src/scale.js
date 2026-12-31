@@ -9,7 +9,7 @@ const MAP = {
   x: mapHeart[0] * (1 - WORLD_SCALE), z: mapHeart[1] * (1 - WORLD_SCALE),
   w: 1100 * WORLD_SCALE, h: 890 * WORLD_SCALE,
 };
-const { worldAt, widen, widePath, mapDistance } = (() => {
+const { worldAt, widen, widePath, mapDistance, townPoint } = (() => {
   const K = WORLD_SCALE;
   // Circles that keep their size: x, z, radius. Close ones move together.
   const circles = [
@@ -68,13 +68,13 @@ const { worldAt, widen, widePath, mapDistance } = (() => {
     return old < 1 ? 1 : Math.max(1, Math.min(2 * K, Math.hypot(a[0] - b[0], a[1] - b[1]) / old));
   }
   // A line in map units as a line in the game. `round` cuts the corners of a road.
-  function widePath(points, round = false) {
+  function widePath(points, round = false, local = false) {
     let line = points;
     if (round) {
       // Round the corners a little so the asphalt has no sharp kinks.
       line = [points[0]];
       for (let i = 1; i < points.length - 1; i++) {
-        const [x, z] = points[i], most = inPlace(x, z) ? 9 : 5;
+        const [x, z] = points[i], most = local ? 5 : inPlace(x, z) ? 9 : 5;
         const cut = ([a, b]) => {
           const L = Math.hypot(a - x, b - z), t = Math.min(most, L * 0.35) / L;
           return [x + (a - x) * t, z + (b - z) * t];
@@ -87,6 +87,7 @@ const { worldAt, widen, widePath, mapDistance } = (() => {
       }
       line.push(points.at(-1));
     }
+    if (local) return line;
     const put = (p) => Object.assign(worldAt(...p), { map: p }), out = [put(line[0])];
     // Add points only where the island stretches unevenly.
     const split = (p, q, a, b, depth) => {
@@ -105,7 +106,14 @@ const { worldAt, widen, widePath, mapDistance } = (() => {
     for (let i = 1; i < line.length; i++) split(line[i - 1], line[i], out.at(-1), put(line[i]), 0);
     return out;
   }
-  return { worldAt, widen, widePath, mapDistance };
+  // Within Kärdla the street survey uses its own metre grid. Register it so
+  // shared mission pins are not projected a second time by widenStories().
+  function townPoint(x,z,...rest) {
+    const p = [x,z,...rest];
+    source.set(p, [736+(x-736)/K,248+(z-248)/K]);
+    return p;
+  }
+  return { worldAt, widen, widePath, mapDistance, townPoint };
 })();
 // Older saves hold positions in map units.
 function widerSave(game) {

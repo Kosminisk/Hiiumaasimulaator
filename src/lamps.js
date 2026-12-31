@@ -63,26 +63,21 @@ const { lampTick, setLamps } = (() => {
     for (const m of set.left) m.visible = left;
     for (const m of set.right) m.visible = right;
   }
-  let side = 0, held = 0, last = null;
-  function lampTick(dt) {
+  let last = null;
+  function lampTick() {
     if (last && last !== myCar) setLamps(last, false, false, false, false);
     last = myCar;
     const on = clock % 0.8 < 0.45;
     if (!s.car) {
-      side = held = 0;
       setLamps(myCar, false, false, false, false);
       vehicleSounds.indicator(false, Infinity, true);
     } else {
       const go = +!!(keys.w || keys.arrowup), stop = +!!(keys.s || keys.arrowdown), speed = Math.abs(velocity);
-      // The indicator follows a slow, steady turn and ends when the wheel is straight again.
-      const turning = speed < 13 && Math.abs(steerNow) > 0.45 ? Math.sign(steerNow) : 0;
-      held = turning ? Math.min(0.5, held + dt) : Math.max(0, held - dt * 1.5);
-      if (turning && held > 0.18) side = turning;
-      else if (!held) side = 0;
+      // Steering alone never signals. Only a stranded car blinks.
       const hazard = outOfFuel() || Math.abs(ride.stuck) > 1.5;
       setLamps(myCar, !!keys[" "] || (stop && velocity > 0.4) || (go && velocity < -0.4) || (!go && !stop && speed < 0.1),
-        velocity < -0.2 && !!stop, on && (hazard || side < 0), on && (hazard || side > 0));
-      const audible = (hazard || side !== 0) && !myCar.userData.kit?.bike && myCar.userData.shell;
+        velocity < -0.2 && !!stop, on && hazard, on && hazard);
+      const audible = hazard && !myCar.userData.kit?.bike && myCar.userData.shell;
       vehicleSounds.indicator(on, audible ? 0 : Infinity, true);
     }
     for (const t of traffic) {

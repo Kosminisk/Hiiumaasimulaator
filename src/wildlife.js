@@ -1,7 +1,7 @@
 // Pick a stretch of country road with dry, unobstructed verges on both sides.
 const wildlife = (() => {
   const animals = [], smoke = [];
-  let delay = 3, warning = 0;
+  let delay = 120, warning = 0;
   function setup() {
     for (const moose of [true,false,false]) {
       const model = makeWildAnimal(moose);
@@ -59,7 +59,7 @@ const wildlife = (() => {
     });
     if(!intro && !craft && !mapOpen && Math.abs(velocity)>4 && (delay-=dt)<=0){
       const site=crossing();
-      if(site){spawn(site);delay=16+Math.random()*27}
+      if(site){spawn(site);delay=240+Math.random()*300}
       else delay=1.5;
     }
     for(const a of animals){

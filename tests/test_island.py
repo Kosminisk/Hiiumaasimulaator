@@ -43,6 +43,15 @@ check = """() => {
         if (!near([b[0] - a[0], b[1] - a[1]], [9, -7])) stop('Place stretched', x, z)
     }
     const dry = (name, x, z) => { if (!dryGround(x, z)) stop(name, 'is in the sea') }
+    const shop = townPins.find(([name]) => name === 'Hiiu Konsum').slice(1,3)
+    if (!(shop[1] < squareStop[1] && squareStop[0] < places[1][0] && places[1][1] < places[0][1])) stop('Kärdla layout')
+    for (const [name,x,z] of [...townPins, ['Keskväljak',...squareStop], ['Samaaria',...clothingStop], ...islandPins.map(p=>[p.name,...p.at])]) {
+        dry(name,x,z)
+        if (blocked(x,z)) stop('Blocked entrance',name)
+    }
+    for (const b of beggars) {
+        if (!near([b.x,b.z],shop,5) || blocked(b.x,b.z)) stop('Away from Hiiu Konsum',b.name)
+    }
     for (const [x, z, name] of places) dry(name, x, z)
     for (const [name, x, z] of villages) dry(name, x, z)
     for (const one of [...landmarks, ...sights, ...stations]) dry(one.name, ...one.at)
@@ -54,6 +63,19 @@ check = """() => {
         if (!dryGround(x, z) || blocked(x, z)) stop('Blocked track', x, z)
         if (i > 3 && i < line.length - 3 && offRoad(x, z) > 8 && getSurfaceAt(x, z, {}).name !== 'gravel') stop('Track surface', x, z)
     })
+    // Village homes face their road, stand on level dry land and a car can drive from the road into the yard.
+    if (lots.length < 50) stop('Few homes', lots.length)
+    for (const one of lots) {
+        const {w, d, gate} = homeKinds[one.kind], [fx, fz] = one.at(0, d / 2), [bx, bz] = one.at(0, -d / 2)
+        if (offRoad(fx, fz) >= offRoad(bx, bz) && offRoad(bx, bz) < 39) stop('Back to the road', one.kind, one.x, one.z)
+        for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) {
+            const [x, z] = one.at(a * w / 2, b * d / 2), y = ground(x, z)
+            dry('Home', x, z)
+            if (y > one.level + .3 || y < one.level - 1.4) stop('Home on a slope', one.kind, x, z, one.level - y)
+        }
+        for (let v = d / 2 + 3; v <= one.road; v++) for (const u of [-1, 1]) if (blocked(...one.at(gate + u, v))) stop('Blocked yard', one.kind, one.x, one.z)
+        if (offRoad(...one.at(gate, one.road)) > 3.3) stop('Driveway misses the road', one.x, one.z)
+    }
     if (stopSpots.length !== busStops.length || postSpots.length !== signposts.length || !queueYard) stop('Missing road sign or ferry queue')
     for (const i of gravelRoads) if (getSurfaceAt(...roads[i][Math.floor(roads[i].length / 2)], {}).name !== 'gravel') stop('Gravel road', i)
     // Ferries stay on the water all the way, and every harbour has its boat.
@@ -74,17 +96,23 @@ check = """() => {
         let seed = 7919
         Math.random = () => (seed = Math.imul(seed, 1103515245) + 12345 & 0x7fffffff) / 0x7fffffff
         let crashes = 0, frames = 0
+        const last = new Map()
         for (const spot of [[754, 275], worldAt(720, 342), worldAt(620, 565)]) {
             ;[s.x, s.y] = spot
+            last.clear() // The player was moved, so cars left behind are placed anew.
             while (offRoad(s.x, s.y) < 9) { s.x += 3; s.y += 3 }
             for (let n = 0; n < 3000; n++) {
                 clock += 1 / 50
                 driveTraffic(1 / 50)
                 for (const t of traffic) {
-                    if (!t.car.visible) { still.delete(t); continue }
-                    const p = t.car.position
+                    if (!t.car.visible) { still.delete(t); last.delete(t); continue }
+                    const p = t.car.position, was = last.get(t)
+                    // Lanes, bends, junctions and dead ends are driven, never jumped.
+                    if (was && Math.hypot(p.x - was[0], p.z - was[1]) > Math.max(t.speed, was[3]) / 50 + .15) stop('Driver jumped', p.x, p.z, was, t.road)
+                    if (was && Math.abs(angleGap(t.car.rotation.y, was[2])) > 3 / 50) stop('Driver spun', p.x, p.z, t.road)
+                    last.set(t, [p.x, p.z, t.car.rotation.y, t.speed])
                     frames++
-                    if (offRoad(p.x, p.z) > (Math.hypot(t.off, t.offZ) > .5 ? 9 : 3)) stop('Driver off the road', p.x, p.z, t.road)
+                    if (offRoad(p.x, p.z) > (t.arc ? 4 : 3)) stop('Driver off the road', p.x, p.z, t.road)
                     still.set(t, t.speed < .3 ? (still.get(t) || 0) + 1 / 50 : 0)
                     if (still.get(t) > 20) stop('Driver stuck', p.x, p.z)
                 }
@@ -93,9 +121,34 @@ check = """() => {
         }
         Math.random = chance
         if (frames < 9000 || crashes > 40) stop('Traffic', frames, crashes)
+        // A dead end takes a three-point turn on the road, in steps the eye can follow.
+        {
+            const one = traffic.splice(1), t = traffic[0], end = driveLines[8].length, at = driveLines[8].x.length - 1
+            ;[s.x, s.y] = [driveLines[8].x[at], driveLines[8].z[at]]
+            Object.assign(t, { road: 8, at: end - 45, way: 1, speed: 8, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
+            let n = 0, reversed = false, turned = 0, x, z, h
+            for (; n < 1500 && !(t.way < 0 && !t.arc); n++) {
+                clock += 1 / 50; driveTraffic(1 / 50)
+                const p = t.car.position, turn = -t.car.rotation.y
+                if (n && Math.hypot(p.x - x, p.z - z) > .35) stop('Jump in a dead end', p.x, p.z)
+                if (n) { turned += angleGap(turn, h); if ((p.x - x) * sin(turn) - (p.z - z) * cos(turn) < -.01) reversed = true }
+                ;[x, z, h] = [p.x, p.z, turn]
+            }
+            const bend = poseOn(driveLines[8], t.at, {}).h - poseOn(driveLines[8], end - 45, {}).h
+            if (n >= 1500 || !reversed || Math.abs(turned - bend + pi) > .3 || Math.abs(t.at - end) > 80) stop('No turn at a dead end', n, reversed, turned, t.at)
+            // A GPS ride that is stuck in front of the turning car must not make both wait forever.
+            const {x: gx, y: gy, car: driving} = s, arc = driveLines[8].around[1], spot = poseOn(arc, arc.length * .1, {})
+            Object.assign(t, { road: 8, at: end - 45, way: 1, speed: 8, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
+            ;[s.x, s.y, s.car, yaw] = [spot.x, spot.z, true, spot.h + pi]
+            route = [[driveLines[8].x[0], driveLines[8].z[0]]]
+            for (n = 0; n < 2400 && !(t.way < 0 && !t.arc); n++) { clock += 1 / 50; driveTraffic(1 / 50) }
+            if (n >= 2400) stop('Waits for a GPS ride forever', t.at, t.holds, t.waits)
+            ;[s.x, s.y, s.car, route] = [gx, gy, driving, []]
+            traffic.push(...one)
+        }
         // A car left standing on the lane is overtaken, and a hit driver stops for a while.
         const t = traffic[0], others = traffic.splice(1), path = smoothRoads[0]
-        Object.assign(t, { road: 0, at: t.total / 2 - 40, way: 1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0, off: 0, offZ: 0 })
+        Object.assign(t, { road: 0, at: t.total / 2 - 40, way: 1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
         const [x, z, dx, dz] = along(path, t.total / 2)
         s.carAt = [x - dz * lane, z + dx * lane, 0]
         ;[s.x, s.y] = [x + dz * 30, z - dx * 30]
@@ -108,7 +161,7 @@ check = """() => {
         for (let n = 0; n < 700; n++) { clock += 1 / 50; driveTraffic(1 / 50) }
         if (t.speed < 5) stop('Driver never leaves', t.speed)
         // Autopilot drives in the middle of the road: oncoming drivers pull over, nobody touches.
-        Object.assign(t, { road: 0, at: t.total / 2 + 60, way: -1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0, off: 0, offZ: 0 })
+        Object.assign(t, { road: 0, at: t.total / 2 + 60, way: -1, speed: 12, side: lane, turn: null, stall: 0, hit: 0, waits: 0, pass: 0 })
         const line = route
         s.car = true; s.foot = false; route = [[0, 0]]
         for (let at = t.total / 2 - 60; at < t.total / 2 + 80; at += 24 / 50) {
