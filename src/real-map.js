@@ -3,10 +3,12 @@
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set(), sky=0xb6d5e4;
-  let x=-10.7,z=-5.8,angle=Math.PI,zoom=22,last=0,speed=0,driving=false;
+  let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
-  const views={"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
+  const views={"Kärdla Keskväljak":[x,z,angle,zoom],
+    "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
+    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0],"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
@@ -45,7 +47,9 @@ const realIsland = (() => {
     addMarinas(area,T,data,roads,isDeck,views,canStand);
     car=openingClone(myCar);
     area.add(car);
-    delete data.names["Kärdla keskväljak"]; // bus stop with the same name
+    delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
+    for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
+      data.names[key]=views[key].slice(0,2);
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
     // Keep the villages searchable even when a short search picks the ferry.
@@ -191,11 +195,14 @@ const realIsland = (() => {
       sun.position.set(x-80,125,z+62);
       sun.shadow.needsUpdate=true;
     }
-    const distance=zoom*(zoom>45?.6:1);
-    const y=1.69+zoom*(zoom>45?1:.59);
+    const overhead=T.MathUtils.smoothstep(zoom,30,80);
+    const distance=zoom*(1-.4*overhead);
+    const y=1.69+zoom*(.59+.41*overhead);
     eye.position.set(x-dx*distance,y,z-dz*distance);
-    if(beaconView&&zoom>10)eye.lookAt(x+dx*32,19,z+dz*32);
-    else eye.lookAt(x+dx*(zoom?18:10),zoom?0:1.55,z+dz*(zoom?18:10));
+    const raised=T.MathUtils.smoothstep(zoom,0,6);
+    const beacon=beaconView?T.MathUtils.smoothstep(zoom,6,16):0;
+    const ahead=10+8*raised+14*beacon;
+    eye.lookAt(x+dx*ahead,1.55*(1-raised)+19*beacon,z+dz*ahead);
     if(eye.aspect!==w/h){eye.aspect=w/h;eye.updateProjectionMatrix();}
     car.visible=driving&&zoom>1;
     car.position.set(x,.12,z);car.rotation.set(0,-angle,0);
