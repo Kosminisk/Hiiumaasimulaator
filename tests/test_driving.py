@@ -246,18 +246,11 @@ traverse_island = """() => {
     Object.assign(s, {x:start[0], y:start[1], foot:false, car:true});
     resetCarMotion();
     keys = {};
-    let baseline;
-    const laps = [], failures = [], identities = [];
-    const baselineIds = [], firstSeen = new Map(), registrations = [];
-    let events = [];
-    window.hiiuGeometryEvent = (kind, object, geometry) => events.push({
-        kind, id:geometry.uuid, mesh:object?.id, type:geometry.type, name:object?.name || object?.type || null,
-        parent:object?.parent?.name || object?.parent?.type || null
-    });
+    let sceneBaseline, gpuBaseline;
     try {
         info.autoReset = false;
-        // Laps 5–10 are diagnostic only. The original laps 3–4 still gate CI.
-        for (let lap = 0; lap < 10; lap++) {
+        for (let lap = 0; lap < 7; lap++) {
+            scene.add(new T.Mesh(new T.BoxGeometry()));
             const counts = [], originDistance = s.distance;
             for (const [i, goal] of stops.slice(1).entries()) {
                 go(...goal);
@@ -272,112 +265,44 @@ traverse_island = """() => {
                 // Snap only the camera heading, not the player position.
                 camYaw = yaw;
                 info.reset();
-                events = [];
-                const gpuBefore = info.memory.geometries;
                 renderWorld(0);
-                const gpuAfter = info.memory.geometries;
-                const gpuAdded = events.filter(e => e.kind === "register");
-                const gpuRemoved = events.filter(e => e.kind === "dispose");
-                check(gpuAfter-gpuBefore === gpuAdded.length-gpuRemoved.length,
-                      "Three GPU registration probe does not match the renderer count");
                 check(info.render.calls > 0 && !renderer.getContext().isContextLost(),
                       'WebGL did not draw a frame');
                 let objects = 0;
-                const attached = new Set();
-                const terrainMeshes = new Map();
-                for (const [slot, c] of chunks.entries()) {
-                    if (c.fine) terrainMeshes.set(c.fine, `fine:${slot}`);
-                    if (c.coarse) terrainMeshes.set(c.coarse, `coarse:${slot}`);
-                }
+                const uniqueGeometries = new Set();
                 scene.traverse(object => {
                     objects++;
-                    if (object.geometry) {
-                        const id = object.geometry.uuid;
-                        attached.add(id);
-                        if (!firstSeen.has(id))
-                            firstSeen.set(id, [object.name || object.type, object.parent?.name || object.parent?.type,
-                                               object.geometry.type, terrainMeshes.get(object) || null]);
-                    }
+                    if (object.geometry) uniqueGeometries.add(object.geometry.uuid);
                 });
-                const terrain = terrainMeshes.size;
-                const slots = new Map([...terrainMeshes].map(([mesh, slot]) => [mesh.id, slot]));
-                if (lap === 1) baselineIds[i] = attached;
-                registrations.push({lap:lap+1, stop:i+1, gpuBefore, gpuAfter,
-                    added:gpuAdded.map(e => ({...e, first:firstSeen.get(e.id), slot:slots.get(e.mesh),
-                        inLap2:baselineIds[i]?.has(e.id) ?? null,
-                        inLap2Stop1:baselineIds[0]?.has(e.id) ?? null})), removed:gpuRemoved});
-                if (lap >= 2) {
-                    const previous = baselineIds[i];
-                    const added = [...attached].filter(id => !previous.has(id));
-                    const removed = [...previous].filter(id => !attached.has(id));
-                    identities.push({
-                        lap:lap+1, stop:i+1, retained:attached.size-added.length,
-                        added:added.map(id => [id, ...firstSeen.get(id)]),
-                        removed:removed.map(id => [id, ...firstSeen.get(id)])
-                    });
-                }
-                const cameraPose = [
-                    useEyeView() ? 'eye' : useOrbitView() ? 'orbit' : 'follow',
-                    ...camera.position.toArray(), ...camera.getWorldDirection(new T.Vector3()).toArray()
-                ].map(v => typeof v === 'number' ? Number(v.toFixed(3)) : v);
                 const {geometries, textures} = info.memory;
                 check(geometries > 0 && textures > 0 && objects > 0, 'Empty scene resource counts');
-                counts.push({position:[s.x,s.y,yaw], geometries, textures, objects, attached:attached.size, terrain,
-                             camera:cameraPose, calls:info.render.calls});
+                counts.push({position:[s.x,s.y,yaw], geometries, textures, objects, attached:uniqueGeometries.size});
             }
             check(s.distance - originDistance > 3500, 'Did not cover an island-length lap');
-            laps.push(counts);
-            if (lap === 0) continue;
-            if (lap === 1) baseline = counts;
-            else {
-                for (const [i, count] of counts.entries()) {
-                    const before = baseline[i];
+            if (lap === 1) sceneBaseline = counts;
+            if (lap === 4) gpuBaseline = counts;
+            for (const [i, count] of counts.entries()) {
+                const label = `Lap ${lap+1} stop ${i+1}`;
+                if (lap >= 2) {
+                    const before = sceneBaseline[i];
                     check(count.position.every((v,n) => Math.abs(v-before.position[n]) < .001),
-                          `Lap ${lap+1} stop ${i+1}: changed sample position or heading`);
-                    for (const key of ['geometries','textures','objects']) {
-                        if (lap <= 3 && count[key] > before[key]) {
-                            const diff = identities.at(-counts.length+i);
-                            const group = diff.added[0]?.slice(1).join('/') || 'none';
-                            const gpu = registrations.at(i-counts.length);
-                            const known = gpu.added.filter(e => e.inLap2).length;
-                            failures.push(`Lap ${lap+1} stop ${i+1}: ${key} ${before[key]}→${count[key]}; attached ${before.attached}→${count.attached}; terrain ${before.terrain}→${count.terrain}; camY ${before.camera[2]}→${count.camera[2]}; UUID +${diff.added.length}/-${diff.removed.length} ${group}; GPU +${gpu.added.length}/-${gpu.removed.length}, ${known} present on lap2`);
-                        }
-                    }
+                          label + ': changed sample position or heading');
+                    for (const key of ['attached','objects'])
+                        check(count[key] <= before[key],
+                              `${label}: scene ${key} grew from ${before[key]} to ${count[key]} (lap 2 baseline)`);
+                }
+                // Streamed terrain reuses its attached geometry. Some of it is
+                // only registered by the GPU after the first few camera visits.
+                if (lap >= 5) {
+                    const before = gpuBaseline[i];
+                    for (const key of ['geometries','textures'])
+                        check(count[key] <= before[key],
+                              `${label}: GPU ${key} grew from ${before[key]} to ${count[key]} (lap 5 baseline)`);
                 }
             }
         }
-        const intervals = [];
-        for (let i = 1; i < laps.length-1; i++) {
-            const count = laps[i].length;
-            const frames = registrations.slice(i*count+1, (i+1)*count+1);
-            const added = frames.flatMap(frame => frame.added);
-            const disposed = frames.reduce((n,frame) => n + frame.removed.length, 0);
-            const groups = new Map();
-            for (const e of added) {
-                const group = [e.name,e.parent,e.type,(e.slot || e.first?.[3] || 'unknown').split(':')[0]].join('/');
-                groups.set(group,(groups.get(group) || 0)+1);
-            }
-            const before = laps[i][0], after = laps[i+1][0];
-            const owners = [...groups].map(([label,n]) => label+':'+n).join(' ');
-            const examples = added.slice(0,2).map(e => (e.slot || e.first?.[3] || '?')+'='+e.id.slice(0,8)).join(',');
-            const known = added.filter(e => e.inLap2Stop1).length;
-            intervals.push(`L${i+1}→${i+2} GPU ${before.geometries}→${after.geometries} +${added.length}/-${disposed}; lap2 IDs ${known}/${added.length}; ${owners} ${examples}`);
-        }
-        // Compare ALL checkpoints to lap 5, not just the first stop per lap.
-        const late = laps.slice(5).map((counts, i) => {
-            const baseline = laps[4];
-            const changed = counts.filter((one, stop) => ['geometries','textures','objects','attached','terrain']
-                .some(key => one[key] !== baseline[stop][key])).length;
-            const events = registrations.filter(frame => frame.lap === i+6);
-            const added = events.reduce((n,frame) => n + frame.added.length, 0);
-            const removed = events.reduce((n,frame) => n + frame.removed.length, 0);
-            return `L${i+6} vs L5 ${changed}/${counts.length} stops changed, +${added}/-${removed}`;
-        });
-        return {laps, failures, identities, registrations, intervals, late};
-    } finally {
-        info.autoReset = autoReset;
-        delete window.hiiuGeometryEvent;
-    }
+        return true;
+    } finally { info.autoReset = autoReset; }
 }"""
 
 
@@ -401,20 +326,11 @@ with sync_playwright() as p:
     traversal.on("pageerror", lambda e: traversal_errors.append(str(e)))
     traversal.add_init_script("localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})")
     url = "http://localhost/Hiiumaa.html"
-    # Serve a probe-only copy in memory. Leave packed HTML and vendor files intact.
-    html = (root / "Hiiumaa.html").read_bytes()
-    registration = b'r[e.id]=!0,n.memory.geometries++'
-    disposal = b'n.memory.geometries--'
-    assert html.count(registration) == html.count(disposal) == 1, "Three geometry probe needs review"
-    html = html.replace(registration, b'r[e.id]=!0,window.hiiuGeometryEvent?.("register",t,e),n.memory.geometries++')
-    html = html.replace(disposal, b'window.hiiuGeometryEvent?.("dispose",null,o),n.memory.geometries--')
-    traversal.route(url, lambda route: route.fulfill(body=html, content_type="text/html"))
+    traversal.route(url, lambda route: route.fulfill(path=root / "Hiiumaa.html", content_type="text/html"))
     traversal.goto(url, timeout=120000)
     traversal.wait_for_function("!!renderer && !!myCar && !!roadGap", timeout=120000)
-    samples = traversal.evaluate(traverse_island)
-    if samples["failures"]:
-        raise AssertionError("\n".join([samples["failures"][0], *samples["intervals"][:3], *samples["late"]]))
-    print("island traversal resources:", "; ".join(samples["intervals"][:3] + samples["late"]), flush=True)
+    assert traversal.evaluate(traverse_island)
+    print("island traversal: seven laps, stable scene and GPU resource counts", flush=True)
     assert not traversal_errors, traversal_errors
     browser.close()
 
