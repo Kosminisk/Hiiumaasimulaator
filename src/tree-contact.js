@@ -1,6 +1,11 @@
 // The existing 24 m scenery bins are independent of tree mesh LOD. Stone walls and boulders share them.
 const trunkWidth = [0.0195, 0.019, 0.0145, 0.12];  // Pine, spruce, birch, juniper.
 const stoneCells = new Map();
+function solidStone(x, z, r) {
+  const cell = Math.floor(x / 24) + ":" + Math.floor(z / 24);
+  if (!stoneCells.has(cell)) stoneCells.set(cell, []);
+  stoneCells.get(cell).push({ x, z, r });
+}
 const trunkRadius = (t) => t.r ?? trunkWidth[t.type] * t.h * (0.86 + 0.3 * (t.turn % 1));
 const trunkContact = { t: 1, approach: 0, sideways: false };
 function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
