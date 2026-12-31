@@ -8971,8 +8971,8 @@ function driveTraffic(dt) {
     // side and keep the choice stable unless we are still nose to nose.
     if (s.car && route.length && dist(px, pz) < 10) {
       const across = (s.y - z) * dx - (s.x - x) * dz;
-      // Near the centreline, keep our lane instead of cutting across the player.
-      if (!t.yieldSide || t.waits > .5) t.yieldSide = Math.abs(across) < .25 ? (t.side < 0 ? -3 : 3) : across > 0 ? -3 : 3;
+      // Near the centreline, or once pulled over, keep our side instead of cutting across the player.
+      if (!t.yieldSide || t.waits > .5) t.yieldSide = Math.abs(across) < .25 || (Math.abs(across) < 1.3 && Math.abs(t.side) > 2 && !(t.waits > .5)) ? (t.side < 0 ? -3 : 3) : across > 0 ? -3 : 3;
       t.pass = 0;
     } else t.yieldSide = null;
     // Further away, pull over to the verge in good time.
