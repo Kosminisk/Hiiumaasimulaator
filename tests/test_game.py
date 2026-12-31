@@ -596,6 +596,14 @@ with sync_playwright() as pw:
                             route=[]
                             ;[s.x,s.y]=goal
                         }
+                        if(step.hide){
+                            // Out of reach at the mark, but close by, open and on dry land.
+                            if(!drive.spot||atWork()||dist(...drive.spot)>24||!open(...drive.spot))throw Error('Badly hidden: '+step.text)
+                            go(...drive.spot)
+                            if(!route.length)throw Error('No way to the hidden object: '+step.text)
+                            route=[]
+                            ;[s.x,s.y]=drive.spot
+                        }
                         if(step.car&&!s.car){
                             s.carAt=[s.x,s.y,0]
                             takeCar({car:myCar,x:s.x,z:s.y,kind:'own'})
@@ -660,7 +668,18 @@ with sync_playwright() as pw:
                                 velocity=0;startWork();updateMissions(.1)
                                 if(s.car||drive.steps[drive.step]!==step)throw Error('Instant work: '+step.text)
                             }
-                            for(let t=0;t<step.work*10+45&&drive?.steps[drive.step]===step;t++)updateMissions(.1)
+                            if(drive?.ring){
+                                // The lamp or the radio waits for well-timed presses; a miss costs nothing.
+                                for(let t=0;t<100;t++)updateMissions(.1)
+                                while(ringReady())clock+=.05
+                                startWork()
+                                if(drive?.steps[drive.step]!==step||drive.ring.hits)throw Error('Ring: '+step.text)
+                            }
+                            for(let t=0;t<step.work*10+150&&drive?.steps[drive.step]===step;t++){
+                                clock+=.05
+                                if(drive.ring&&ringReady())startWork()
+                                updateMissions(.1)
+                            }
                             keys.e=false
                             if(drive?.steps[drive.step]===step)throw Error('Cannot work '+step.text)
                         }else updateMissions(.02)

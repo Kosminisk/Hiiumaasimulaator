@@ -566,6 +566,9 @@ function startDrive(plan, kind) {
 function nextStep() {
   drive.step++;
   drive.work = 0;
+  drive.ring = null;
+  const next = drive.steps[drive.step];
+  drive.spot = next?.hide ? hidingPlace(spotOf(next.to)) : null;
   rider3.off = true;
   bottles.forEach((b) => (b.visible = false));
   if (drive.step === drive.steps.length) {
@@ -678,7 +681,7 @@ function startStory() {
 }
 function atWork() {
   const step = drive?.steps[drive.step];
-  return !!step?.work && (!step.shop || inShop()) && dist(...spotOf(step.to)) < 6;
+  return !!step?.work && (!step.shop || inShop()) && dist(...workSpot(step)) < 6;
 }
 function onBicycle() {
   return !s.foot && !s.ride && !s.car && !s.scooter;
@@ -710,7 +713,7 @@ function updateMissions(dt) {
   showLostBoat(step?.scopeBoat || step?.reportBoat);
   if (!step) return;
   const goal = driveTarget();
-  if (goal && !step.bottles && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
+  if (goal && !step.bottles && !(drive.spot && dist(...goal) < searchRange) && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }

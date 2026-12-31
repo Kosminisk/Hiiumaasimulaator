@@ -557,6 +557,7 @@ def test_tour():
                     }
                     if(step.dog && !pitsu.dog.visible) throw Error('Dog missing')
                     if(step.full && drive.charge !== 100) throw Error("No bicycle current")
+                    if(step.hide)[s.x,s.y]=drive.spot
                     if(step.work && !atWork()) throw Error('Missed '+step.text)
                 }""")
                 if ev("atWork()"):
@@ -572,8 +573,9 @@ def test_tour():
                     ev("""() => {
                         if(!drive?.work)return;
                         const step = drive.steps[drive.step]
-                        for(let i=0;i<step.work*20+90 && drive?.steps[drive.step]===step;i++){
+                        for(let i=0;i<step.work*20+300 && drive?.steps[drive.step]===step;i++){
                             clock+=.05
+                            if(drive.ring && ringReady()) startWork()
                             updateMissions(.05)
                             updateCompanions(.05)
                             if(step.fish && i===10 && !angling.fish.visible) throw Error('No catch')
