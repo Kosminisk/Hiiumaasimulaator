@@ -6365,7 +6365,7 @@ function verge(x, z, side, room, accept = () => true) {
         for (const f of [1, -1]) {
           const px = a + (u * t) / L - (v / L) * side * f, pz = b + (v * t) / L + (u / L) * side * f, d = Math.hypot(px - x, pz - z);
           if ((best && d >= best.d) || d > 90 || !accept(px, pz)) continue;
-          if (!inside(px, pz) || sample(shoreGap, px, pz) < 5 || offRoad(px, pz) < side - 0.4 || onTrack(px, pz) < 4 + room || paved(px, pz)) continue;
+          if (!inside(px, pz) || sample(shoreGap, px, pz) < 5 || offRoad(px, pz) < side - 0.4 || onTrack(px, pz) < 4 + room || [-room, 0, room].some((m) => [-room, 0, room].some((n) => paved(px + m, pz + n)))) continue;
           if (obstacles.some(([p, q, w, h]) => Math.abs(p - px) < w + room && Math.abs(q - pz) < h + room)) continue;
           if (parked.some((c) => Math.hypot(c.position.x - px, c.position.z - pz) < room + 4)) continue;
           if (busy.some(([p, q]) => Math.hypot(p - px, q - pz) < room + 6)) continue;
