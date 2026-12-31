@@ -46,9 +46,9 @@ with sync_playwright() as pw:
           vehicleSounds.quiet(); await after(120);
           const quiet=rms();
           s.car=true; velocity=2; steerNow=-.65; clock=.3; lampTick(.2);
-          const steeringBlink=myCar.userData.lamps.left[0].visible;
+          const steeringBlink=myCar.userData.lamps.amber.x > 0;
           emptyTank=true; lampTick(.01);
-          const visualBlink=myCar.userData.lamps.left[0].visible;
+          const visualBlink=myCar.userData.lamps.amber.x > 0;
           let indicator=0; for(let i=0;i<4;i++){await after(12); indicator=Math.max(indicator,rms());}
           vehicleSounds.quiet();
           return {driving,muted,paused,totaled,roadsideHelp,impact,quiet,indicator,visualBlink,steeringBlink,state:audioCtx.state};

@@ -1,7 +1,7 @@
 // Shared car details: bodies from Blender, interior, driver and wheel arches. blenderCar in fleet.js puts them together.
 let clearGlass, cabinTone;
 // Shiny parts of a car reflect a line of forest and the ground, not only the sky. The mirror image follows from the light of the sky, so nights stay dark.
-// kind: "paint" with fine metal flakes, "glass" that keeps its reflections however clear it is, "lamp" with ribs moulded into the glass.
+// kind: "paint" with fine metal flakes, "glass" that keeps its reflections however clear it is, "lamp" with ribs moulded into the glass and a bulb behind it: lamps.js sets how bright it burns on the left and right.
 function carGloss(material, kind) {
   const horizon = `
         vec3 mirror=inverseTransformDirection(reflect(-geometryViewDir,FACE),viewMatrix);
@@ -10,11 +10,16 @@ function carGloss(material, kind) {
         RADIANCE*=1.-.84*trees;`;
   const metal = "vec3 grit=floor(vCar*900.);normal=normalize(normal+.1*(1.-smoothstep(2.,7.,vViewPosition.z))*(fract(sin(vec3(dot(grit,vec3(12.9,78.2,37.7)),dot(grit,vec3(39.3,11.1,83.2)),dot(grit,vec3(73.1,52.2,9.1))))*43758.5)-.5));";
   // Ribs lie across the lamp and small prisms sit between them.
-  const ribs = "float rib=abs(fract(vCar.y*38.)-.5)*2.,prism=abs(fract((abs(vCar.x)>abs(vCar.z)*.1?vCar.x+vCar.z:vCar.z)*46.)-.5)*2.;float cut=mix(.75,.42+.5*rib*prism+.5*smoothstep(.75,1.,rib*prism),1.-smoothstep(4.,16.,vViewPosition.z));diffuseColor.rgb*=cut;totalEmissiveRadiance*=cut;";
+  const ribs = "float rib=abs(fract(vCar.y*38.)-.5)*2.,prism=abs(fract((abs(vCar.x)>abs(vCar.z)*.1?vCar.x+vCar.z:vCar.z)*46.)-.5)*2.;float cut=mix(.75,.42+.5*rib*prism+.5*smoothstep(.75,1.,rib*prism),1.-smoothstep(4.,16.,vViewPosition.z));diffuseColor.rgb*=cut;totalEmissiveRadiance*=cut;" +
+    "vec2 off=vec2(abs(vCar.x),vCar.y)-bulb.xy;if(vCar.y<bulb.z)totalEmissiveRadiance+=shine*(vCar.x<0.?lit.x:lit.y)*(.35+.65*cut)*(.4+1.6*exp(-dot(off,off)*170.));";
+  // bulb: distance from the middle of the car, height, and the roof: a load on top never lights up.
+  const lamp = kind === "lamp" ? { lit: { value: new T.Vector2() }, shine: { value: new T.Color() }, bulb: { value: new T.Vector3() } } : null;
+  material.userData.lamp = lamp;
   material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, lamp);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar=position;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vCar;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCar;" + (lamp ? "uniform vec2 lit;uniform vec3 shine,bulb;" : ""))
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (kind === "paint" ? metal : ""))
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (kind === "lamp" ? ribs : ""))
       .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n" + (kind === "paint" ? horizon.replace("FACE", "geometryClearcoatNormal").replace("RADIANCE", "clearcoatRadiance") : horizon.replace("FACE", "geometryNormal").replace("RADIANCE", "radiance")))
@@ -26,7 +31,7 @@ function carGloss(material, kind) {
 function detailMaterials() {
   // Tinted but see-through, so that seats and driver show behind the reflections.
   clearGlass ??= carGloss(new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide }), "glass");
-  cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
+  cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), bulb: new T.MeshStandardMaterial({ color: 0xdfe3e4, roughness: 0.12, metalness: 0.6 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
 }
 const bodyShapes = new Map();
 function modelledBody(shell, kind, paint) {
@@ -43,7 +48,7 @@ function modelledBody(shell, kind, paint) {
     bodyShapes.set(kind, parts);
   }
   detailMaterials();
-  const looks = { ...carParts, paint, steel: carParts.chrome, glass: clearGlass, lens: cabinTone.lens };
+  const looks = { ...carParts, paint, steel: carParts.chrome, glass: clearGlass, lens: cabinTone.lens, lamp: cabinTone.bulb };
   for (const [name, geo] of Object.entries(bodyShapes.get(kind))) {
     const m = model(shell, geo, looks[name], 0, 0, 0);
     m.castShadow = name !== "glass" && name !== "lens";
