@@ -474,7 +474,13 @@ with sync_playwright() as pw:
                     steerNow=ride.side=ride.spin=0
                 }
                 ;[s.x,s.y]=s.carAt;yaw=originalYaw;ride.y=null;velocity=0;keys={}
-                if(!carDamage())throw Error('Walls and parked cars cost nothing')
+                // The shore no longer dents the car, a wall still does.
+                ;[s.x,s.y]=[1230,586];yaw=0;velocity=25;clock+=2
+                const barrier=[1230,572,3,.3],spotless=carDamage();obstacles.push(barrier)
+                for(let i=0;i<120;i++)update(1/60)
+                obstacles.splice(obstacles.indexOf(barrier),1)
+                if(carDamage()<=spotless)throw Error('Walls and parked cars cost nothing')
+                ;[s.x,s.y]=s.carAt;yaw=originalYaw;velocity=0;resetCarMotion()
                 s.damage={}
                 // Straight ahead from the parking space must lead to the road, not into the sea.
                 if(!s.car)throw Error('car')
