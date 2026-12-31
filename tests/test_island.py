@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import traceback
+from time import perf_counter
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -290,6 +291,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.add_init_script("if(!localStorage.hiiu1){localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});"
                          "localStorage.hiiu1=" + json.dumps(json.dumps(old_save)) + "}")
+    started = perf_counter()
     page.goto(url, timeout=120000)
     page.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
     result = page.evaluate(check)
@@ -308,6 +310,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     modern_spawn = page.evaluate("worldAt(210, 398)")
     modern_parked = page.evaluate("worldAt(214, 397)")
     page.close()
+    print(f"island initial world: {perf_counter() - started:.1f} s", flush=True)
+    started = perf_counter()
     for modern, catalogue in ((False, old_dealer), (True, modern_dealer)):
         for kind, plate, colour in catalogue:
             spawn = modern_spawn if modern else [210, 398]
@@ -365,6 +369,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
             if not (modern and kind == "ponyche"):
                 page.close()
 
+    print(f"island car fixtures: {perf_counter() - started:.1f} s", flush=True)
+    started = perf_counter()
     # Reload the last modern car again from the game's own autosave.
     assert page.evaluate("""() => {
         if (!save()) return false;
@@ -378,6 +384,9 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
         myCar.userData.dressed === s.builds['911 HII'] && myCar.userData.rims === "double" """,
         timeout=30000)
 
+    page.close()
+    print(f"island final reload: {perf_counter() - started:.1f} s", flush=True)
+    started = perf_counter()
     invalid = browser.new_page(viewport={"width": 640, "height": 400})
     invalid.on("pageerror", lambda e: errors.append(str(e)))
     invalid.add_init_script("""localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2});
@@ -387,5 +396,6 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     assert invalid.evaluate("""s.stage === 0 && !Object.hasOwn(s, '0') &&
                                localStorage.hiiu1backup === ' [1,2] '""")
     assert not errors, errors
+    print(f"island invalid fixture: {perf_counter() - started:.1f} s", flush=True)
     browser.close()
 print(f"{result['length']} m of road, slowest route {result['slow']} ms, at most {result['most']} pieces of ground, island ok")
