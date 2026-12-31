@@ -108,18 +108,20 @@ const { worldAt, widen, widePath, mapDistance, townPoint } = (() => {
     return round ? soften(out) : out;
   }
   // Stretching bends a road sharply in a few places. Walk it in even steps of
-  // about 3 m and average the neighbours, so the edge line has no kinks. Ends stay.
+  // about 3 m and average the neighbours, so the edge line has no kinks. Ends stay,
+  // and every point keeps its place in map units in `map`.
   function soften(path) {
     let line = [path[0]], left = 3;
     for (let i = 1; i < path.length; i++) {
-      const [a, b] = path[i - 1], [c, d] = path[i], L = Math.hypot(c - a, d - b);
-      for (; left < L; left += 3) line.push([a + ((c - a) * left) / L, b + ((d - b) * left) / L]);
+      const p = path[i - 1], q = path[i], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const mix = (a, b) => [0, 1].map((k) => a[k] + ((b[k] - a[k]) * left) / L);
+      for (; left < L; left += 3) line.push(Object.assign(mix(p, q), { map: mix(p.map, q.map) }));
       left -= L;
     }
     if (left > 1.5 && line.length > 1) line.pop();
     line.push(path.at(-1));
     for (let n = 0; n < 6; n++)
-      line = line.map((p, i) => (i && i < line.length - 1 ? [0, 1].map((k) => (line[i - 1][k] + 2 * p[k] + line[i + 1][k]) / 4) : p));
+      line = line.map((p, i) => (i && i < line.length - 1 ? Object.assign([0, 1].map((k) => (line[i - 1][k] + 2 * p[k] + line[i + 1][k]) / 4), { map: p.map }) : p));
     return line;
   }
   // Within Kärdla the street survey uses its own metre grid. Register it so
