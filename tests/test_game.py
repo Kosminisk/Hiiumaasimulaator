@@ -946,17 +946,24 @@ with sync_playwright() as pw:
                 }
                 s.foot=true
                 const funds=s.money
+                let verge
                 const helped=funds+10*economy.jobs.roadside
                 for(let i=0;i<10;i++){
                     islandKey('v')
                     const [x,z]=waypoint
                     go(x,z)
+                    if(i===3)verge=[x,z]
                     if(!route.length)throw Error('No route to repair '+i)
                     route=[];s.x=x;s.y=z;keys.e=true;roadside.fix();solveBench()
                     for(let j=0;j<30;j++)roadside.tick(.1)
                     if(s.repairs!==i+1||s.money!==funds+economy.jobs.roadside*(i+1))throw Error('Repair '+i)
                     keys={};roadside.tick(9)
                 }
+                ;[s.x,s.y]=verge
+                roadside.tick(.02)
+                if(!roadside.nearStray())throw Error('Missing sheep')
+                roadside.reportStray()
+                if(roadside.nearStray()||workPanel||s.money!==helped||banner.top!=='Kadunud lammas leitud')throw Error('Sheep call')
                 s.foot=false;s.car=true
                 // Both the J key and phone workshop must use the marked garage bays.
                 const shopApp=()=>{
