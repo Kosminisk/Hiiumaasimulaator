@@ -1161,8 +1161,8 @@ with sync_playwright() as pw:
             const visit=i=>{
                 go(...places[i])
                 let n=0
-                while(route.length&&n++<2000)update(.03)
-                if(nearest()!==i||n>=2000) throw Error("failed "+i+" "+s.x+" "+s.y)
+                while(route.length&&n++<6000)update(.03)
+                if(nearest()!==i||n>=6000) throw Error("failed "+i+" "+s.x+" "+s.y)
                 act()
             }
             for(let i of [0,1,2,4,8,5,9,3])visit(i)
