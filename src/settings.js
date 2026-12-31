@@ -14,19 +14,21 @@ const keyProfiles = [
 ];
 const keyActions = Object.fromEntries(keyProfiles.map(([mode,,actions]) => [mode,actions]));
 const takenKeys = new Set("bcefghijklmnopqrtvxyz0123456789,ä");
-function assignableKey(key) {
+function assignableKey(key, mode) {
+  if (mode === "car" && key === "shift") return false;
   return typeof key === "string" && !takenKeys.has(key) &&
     (key === "shift" || /^[a-zõöü ;./\[\]\\=\-]$/.test(key));
 }
 function loadBindings(saved) {
   return Object.fromEntries(keyProfiles.map(([mode,,actions]) => {
-    const read = actions.map(([name,,slot]) => [name, assignableKey(saved?.[mode]?.[name]) ? saved[mode][name] : slot]);
+    const read = actions.map(([name,,slot]) => [name, assignableKey(saved?.[mode]?.[name], mode) ? saved[mode][name] : slot]);
     return [mode, Object.fromEntries(new Set(read.map(([,key]) => key)).size === actions.length
       ? read : actions.map(([name,,slot]) => [name,slot]))];
   }));
 }
 function boundGameKey(mode, physical) {
   if (!mode) return physical;
+  if (mode === "car" && physical === "shift") return null;
   const actions = keyActions[mode], bindings = prefs.bindings[mode];
   const active = actions.find(([name]) => bindings[name] === physical);
   if (active) return active[2];
@@ -34,6 +36,10 @@ function boundGameKey(mode, physical) {
 }
 function bindingLabel(key) {
   return key === " " ? "Tühik" : key === "shift" ? "Shift" : key.toUpperCase();
+}
+function drivingLabel(action) {
+  if (myCar?.userData.kit?.bike) return action === "accelerate" ? "W" : "S";
+  return bindingLabel(prefs.bindings.car[action]);
 }
 function shortBinding(k) { return k === "shift" ? "⇧" : k === " " ? "␣" : bindingLabel(k); }
 function movementLabel(mode) {
@@ -82,7 +88,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["voices", "Tegelaste hääled", true, "Lülita tegelaste kõne sisse või välja. Mängus teeb sama klahv K."],
     ], [
       ["steering", "Rooli tundlikkus", 1, "Suurem väärtus muudab sõidukiga pööramise kiiremaks. Jalgsi liikumine ei muutu.", .7, 1.3],
-      ["invert", "Vaheta vasak ja parem", false, "Vaheta sõidukit juhtides A ja D ning nooleklahvide suunad."],
+      ["invert", "Vaheta vasak ja parem", false, "Vaheta roolimis- ja nooleklahvide suunad."],
       ["distance", "Kaamera kaugus", 1, "Muuda selja tagant vaate kaugust. Seina ees liigub kaamera ise lähemale. F1 vahetab vaadet.", .8, 1.35],
       ["follow", "Kaamera jälgimiskiirus", 1, "Suurem väärtus pöörab kaamera kiiremini liikumise suunda.", .65, 1.5],
       ["mouseLook", "Hiire tundlikkus", 1, "Muuda hiirega ringivaatamise kiirust nii esimese kui kolmanda isiku vaates.", .5, 1.8],
@@ -200,8 +206,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (e.repeat) return;
     if (e.key === "Escape") return endCapture("Klahvi muutmine katkestatud");
     const {mode, name} = bindRows[capturing], key = e.key.toLowerCase();
-    if (e.ctrlKey || e.metaKey || e.altKey || !assignableKey(key)) {
-      note.textContent = "See klahv on mängu või süsteemi jaoks varutud.";
+    if (e.ctrlKey || e.metaKey || e.altKey || !assignableKey(key, mode)) {
+      note.textContent = mode === "car" && key === "shift" ? "Shift ei tee autos midagi. Vali teine klahv." :
+        "See klahv on mängu või süsteemi jaoks varutud.";
       return;
     }
     const bindings = prefs.bindings[mode];
