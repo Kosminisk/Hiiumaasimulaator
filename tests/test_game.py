@@ -397,6 +397,11 @@ with sync_playwright() as pw:
                     if(hundred<6||hundred>10||topTime<16||topTime>40)throw Error('BMW acceleration '+tune+' '+hundred+' '+topTime)
                 }
                 s.tune=0;velocity=0;keys={}
+                // Uneven stretching once sent the main road 125 m back towards Kärdla.
+                for(const road of smoothRoads)for(let i=2;i<road.length;i++){
+                    const [p,q,r]=[road[i-2],road[i-1],road[i]],a=Math.hypot(q[0]-p[0],q[1]-p[1]),b=Math.hypot(r[0]-q[0],r[1]-q[1])
+                    if(Math.min(a,b)>.5&&(q[0]-p[0])*(r[0]-q[0])+(q[1]-p[1])*(r[1]-q[1])<-.5*a*b)throw Error('Road doubles back at '+q)
+                }
                 // Both edges and the centre of every asphalt ribbon must be drivable.
                 for(const road of smoothRoads)for(let i=1;i<road.length;i++){
                     const [x,z]=road[i-1],[a,b]=road[i],dx=a-x,dz=b-z,L=Math.hypot(dx,dz)
