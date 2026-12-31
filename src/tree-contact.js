@@ -6,6 +6,11 @@ function solidStone(x, z, r) {
   if (!stoneCells.has(cell)) stoneCells.set(cell, []);
   stoneCells.get(cell).push({ x, z, r });
 }
+// Obstacles only stop the middle of a car, which jumps over thin boards at speed. Takes the same four numbers.
+function solidFence(x, z, w, d) {
+  const n = Math.ceil(Math.max(w, d) / 0.3);
+  for (let i = 0; i <= n; i++) solidStone(x + w * ((2 * i) / n - 1), z + d * ((2 * i) / n - 1), 0.1);
+}
 const trunkRadius = (t) => t.r ?? trunkWidth[t.type] * t.h * (0.86 + 0.3 * (t.turn % 1));
 const trunkContact = { t: 1, approach: 0, sideways: false };
 function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {

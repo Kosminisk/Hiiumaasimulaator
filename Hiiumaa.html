@@ -1018,10 +1018,8 @@ function makeKardla() {
     block(0x874936,x+2,4.52,z,.58,1.7,.54);
     for (const f of [-1,1]) {
       block(0x9c835c,x+f*3.1,.5,z+4,3.7,.1,.12);
-      for(let j=0;j<14;j++) {
-        block(0xc9b184,x+f*(1.4+j*.25),.42,z+4,.18,.84,.075);
-        solidStone(x+f*(1.4+j*.25),z+4,.1);
-      }
+      for(let j=0;j<14;j++) block(0xc9b184,x+f*(1.4+j*.25),.42,z+4,.18,.84,.075);
+      solidFence(x+f*3.1,z+4,1.8,0);
     }
     n++;
   }
@@ -6419,6 +6417,11 @@ function solidStone(x, z, r) {
   if (!stoneCells.has(cell)) stoneCells.set(cell, []);
   stoneCells.get(cell).push({ x, z, r });
 }
+// Obstacles only stop the middle of a car, which jumps over thin boards at speed. Takes the same four numbers.
+function solidFence(x, z, w, d) {
+  const n = Math.ceil(Math.max(w, d) / 0.3);
+  for (let i = 0; i <= n; i++) solidStone(x + w * ((2 * i) / n - 1), z + d * ((2 * i) / n - 1), 0.1);
+}
 const trunkRadius = (t) => t.r ?? trunkWidth[t.type] * t.h * (0.86 + 0.3 * (t.turn % 1));
 const trunkContact = { t: 1, approach: 0, sideways: false };
 function trunkHit(x, z, endX, endZ, heading, halfWidth, halfLength) {
@@ -6792,7 +6795,12 @@ function spit(group, board) {
       const off = f * (3.4 + lrnd() * 2.5), u = x - ((q[1] - p[1]) / L) * off, v = z + ((q[0] - p[0]) / L) * off;
       if (sample(shoreGap, u, v) < 0.6) continue;
       if (lrnd() < 0.5) model(scene, round, 0x3c5233, u, ground(u, v) + 0.6, v, 0.5 + lrnd() * 0.4, 0.9 + lrnd() * 0.6, 0.5 + lrnd() * 0.4).castShadow = true;
-      else model(scene, round, 0x8c8a83, u, ground(u, v) + 0.12, v, 0.4 + lrnd() * 0.5, 0.35, 0.4 + lrnd() * 0.4).castShadow = true;
+      else {
+        const rock = model(scene, round, 0x8c8a83, u, ground(u, v) + 0.12, v, 0.4 + lrnd() * 0.5, 0.35, 0.4 + lrnd() * 0.4), r = Math.min(rock.scale.x, rock.scale.z) * 0.9;
+        rock.castShadow = true;
+        obstacles.push([u, v, r, r]);
+        solidStone(u, v, r);
+      }
     }
   }
   const [x, z] = line[Math.floor(line.length * 0.35)], [sx, sz] = clearSpot(x + 5, z, 5, 1), g = group(sx, sz);
@@ -7623,6 +7631,8 @@ function landmarkBuilding(i, x, b, label) {
       fixed(trunk, 0x7d5b3c, x - 17 + k * 1.4, 0.6, front + 5, 0.07, 1.3, 0.07);
       if (k) for (const y of [0.55, 1]) fixed(cube, 0x8a6847, x - 17.7 + k * 1.4, y, front + 5, 1.4, 0.1, 0.06, 0, surfaces.planks);
     }
+    obstacles.push([x - 12.8, front + 5, 4.27, 0.1]);
+    solidFence(x - 12.8, front + 5, 4.2, 0);
   } else if (i === 6 || i === 7) {
     // Harbour terminal with a wide waiting-room window.
     house(x, b, 16, 8, 4, 0xe8e6de, "planks", 0x2f4d61, "metal");
@@ -8612,7 +8622,9 @@ function makeLot(one) {
     for (const y of [0.35, 0.65, 0.95]) fixed(cube, 0x8d7a62, x, y, z, 0.05, 0.12, 2.4, one.turn);
     fixed(cube, 0x6f5d49, ...((p) => [p[0], 0.55, p[1]])(one.at(side * lotHalf, v)), 0.11, 1.15, 0.11, one.turn);
   }
-  obstacles.push(planBox(one, side * lotHalf, (front - back) / 2 + 0.2, 0.1, (front + back) / 2 - 0.4));
+  const half = Math.ceil((front - 1 + back) / 2.4) * 1.2, boards = planBox(one, side * lotHalf, half - back, 0.1, half);
+  obstacles.push(boards);
+  solidFence(...boards);
   for (let u = -lotHalf + 1; u < lotHalf - 1; u += 1.15) {
     const [x, z] = one.at(u, -back), a = noise(x * 2, z * 2);
     if (Math.abs(u) > 1.4) yardTrees.push({ x, z, type: 3, h: 0.95 + a * 0.5, turn: a * 40 });
@@ -8681,6 +8693,7 @@ function makeYards() {
       for (const y of [0.35, 0.65, 0.95]) block(0x8d7a62, one.x + u, y, one.z + v, a * 2 + 0.05, 0.11, b * 2 + 0.05);
       for (const k of [-1, 1]) block(0x6f5d49, one.x + u + (a > b ? k * a : 0), 0.55, one.z + v + (a > b ? 0 : k * b), 0.11, 1.1, 0.11);
       (one.fence ??= []).push([x, z, p + 0.08, q + 0.08]);
+      solidFence(x, z, p, q);
     }
     plan = null;
   }
