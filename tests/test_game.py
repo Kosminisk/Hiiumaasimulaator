@@ -1535,6 +1535,14 @@ with sync_playwright() as pw:
                             }
                             if(seen.join('>')!==kind||w.fall||far>5||(kind&&!scold)||stars!==(speed===8?1:0))stop('knocked over '+[speed,seen,far,scold,stars])
                         }
+                        // They run from a speeding car in time, and only step aside for a slow one.
+                        for(const speed of [6,25]){
+                            w.fall=w.dodge=null;w.hurry=0;velocity=0;[s.x,s.y]=[w.x+20,w.z];trafficTick(.001)
+                            ;[s.x,s.y,velocity]=[at.x-.5,at.z+speed*2,speed]
+                            const from=at.clone();let hurry=0,far=0
+                            for(let i=0;i<75;i++){clock+=1/30;s.y-=speed/30;trafficTick(1/30);if(w.fall)stop('run over at '+speed);hurry=Math.max(hurry,w.hurry);far=Math.max(far,Math.abs(at.x-from.x))}
+                            if(speed===25?hurry<.8||far<2.5:hurry||far>2.5)stop('running away '+[speed,hurry,far])
+                        }
                         for(const t of scolds)if(!Object.hasOwn(voiceClips,t.replace(/^[^•]* • /,'')))stop('no voice: '+t)
                         for(const o of walkers)o.ready=0
                         ;[s.foot,s.ride,s.car,stars,bubble,velocity,yaw,s.x,s.y,ride.air,craft]=was

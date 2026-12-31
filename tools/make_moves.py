@@ -28,6 +28,7 @@ clips = {
     "drink": dict(clip="14_37-drink-soda", part=(0, 4.2), mirrored=True),
     "wait": dict(clip="137_28-normal-wait", loop=(7, 11)),
     "walk": dict(clip="35_01-walk", loop=(0.8, 1.4), walk=True),
+    "run": dict(clip="09_01-run", loop=(0.5, 0.9), walk=True),
     "sleep": dict(clip=lying, loop=(2.5, 4), within=(5, 9.4), face=14.4),
     "lieDown": dict(clip=lying, part=(0.4, 5), face=0.4),
     "getUpBack": dict(clip=lying, part=(9.4, 14.6), face=14.6),
