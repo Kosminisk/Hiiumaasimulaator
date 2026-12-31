@@ -10,7 +10,7 @@ Pleo on need ülesanded sulle andnud, ka uued mänguosad.
 3. Vaata lahtisi PR-e. Kui keegi muudab sama kohta, jäta see ülesanne vahele ja võta järgmine.
 
 ## Kuidas töötada
-- Üks ülesanne = üks haru = üks PR. Korraga kuni 2 uut lahtist PR-i, valmis harud ei loe.
+- Üks ülesanne = üks haru = üks PR. Korraga kuni 4 lahtist PR-i. Ära oota kontrolli ega ülevaatust, võta kohe järgmine.
 - Näita viga enne parandamist testiga või täpsete sammudega. Kui viga ei leia, ütle seda ausalt ja mine edasi. Ära mõtle vigu välja.
 - Paranda põhjus, mitte tagajärg. Tee väikseim muudatus, mis töötab. Ära vorminda ega kirjuta ümber koodi, mis ülesandesse ei puutu.
 - Enne uut nime või funktsiooni otsi, kas see on juba olemas: kõik failid jagavad samu nimesid.
@@ -37,7 +37,7 @@ Pleo on need ülesanded sulle andnud, ka uued mänguosad.
 
 ## Ülesanded, tee selles järjekorras
 Sinu käes on SUURED tööd: uued mängu osad, kaart, lugu ja politsei.
-0. AVA PR-ID oma valmis harudest, igaühest eraldi: ajalugu, vabriku-jaljed, hiiumaa-meetrites ja pikk-katse. Too enne uusim main sisse. Ilma PR-ita ei jõua töö mängu. Testid test_real_map.py ja pikk katse kirjelda PR-is, Pleo Claude lisab need GitHubi kontrolli.
+0. PR-ID #114, #115 JA #117. Too uusim main sisse ja märgi valmis, kui kontroll on roheline. Ära ühenda enne rohelist kontrolli: vigane main peatab kõigi töö.
 1. PÄRIS HIIUMAA LUGU. Juhend on failis docs/ulesanded/paris-hiiumaa.md. Pudelid lugudest välja, siis uus peatükk "Saare mälu", üks lugu korraga.
 2. HIIUMAA 1:1 BLENDERIS (haru jätkab src/real-*.js kaarti). Reeglid, et see mängu mahuks ja sujuvalt töötaks:
    - ÄRA tee tervest saarest üht suurt mudelit. Tee Blenderis üksikud mudelid: umbes 8 maja tüüpi, kuurid, poed, kirik, tuletornid, puud. Mäng paneb need 17 558 hoone kohale andmete järgi, mis failis src/real-data.js juba on. Päris oma mudeli saavad ainult tuntud kohad.
@@ -53,6 +53,9 @@ Sinu käes on SUURED tööd: uued mängu osad, kaart, lugu ja politsei.
 4. SUUR TAGAAJAMINE JA PÕNEVUS LUGUDES (src/saarelood.js). Võta 6 kõige igavamat lugu ja asenda igaühes üks 'sõida kohale' samm põnevamaga, mis on mootoris juba olemas: ajapiirang (time), kiirus (speed), politsei eest põgenemine (stars + lose), teise auto võtmine (take), peidetud ese (hide: true). Ära lisa uusi aknaid. Üks lugu = üks PR.
 5. POLITSEI (src/patrol.js ja politsei osa failis src/play.js). Politsei peab taga ajama targemalt: teed kinni panema, mitme autoga lähenema ja sind otsima, kui oled peidus. Auto ei tohi kinni jääda ega läbi majade sõita. Liida ei ole kunagi sihtmärk.
 6. TEISED JUHID (src/drivers.js). Leia kohad, kus autod jäävad ristmikul kinni, sõidavad üksteisesse või pööravad teelt välja. Mõõda 10 mänguminutit enne ja pärast.
+7. ELU 1:1 KAARDIL. Põhimängu autod, jalakäijad, päev ja öö ning ilm peavad töötama ka seal. Kasuta olemasolevaid faile, ära kirjuta uusi samasuguseid.
+8. LUGU 1:1 KAARDIL. Kui kaart on sujuv ja ilus, tee üks proovilugu Kärdla Keskväljakult Heltermaale päris vahemaaga.
+9. RING, KORDA SEDA LÕPUTULT. Võta 1:1 kaardil järgmine küla: majad, teed, sadam või kirik õigeks ja ilusaks, pilt enne ja pärast. Järjekord: Kärdla, Käina, Heltermaa, Emmaste, Kõrgessaare, Suuremõisa, Kõpu, Ristna, Tahkuna.
 
 ## Pärast iga ülesannet
 Kirjuta PR-i kirjeldusse lühike eestikeelne raport:

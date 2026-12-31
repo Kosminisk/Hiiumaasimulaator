@@ -15,7 +15,8 @@ Pleo splits the work by size: Kosmi's Codex takes the large tasks (new parts of 
 5. Run the test. If you can't run it, say so in the pull request.
 6. Update `README.md` when players will notice the change, and this file when files, names or rules change.
 7. Before you push again, merge the latest `origin/main` into your branch and rerun the test.
-8. When your user wants a pull request, fill in the template. That is how the other person and their agent learn what changed.
+8. Never wait. While GitHub tests or someone reviews your pull request, start the next task from your list on a new branch from `main`, up to four open pull requests. When the list is done, repeat its last task, the round, until your user stops you.
+9. When your user wants a pull request, fill in the template. That is how the other person and their agent learn what changed.
 
 ## Never
 

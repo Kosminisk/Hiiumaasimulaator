@@ -8,7 +8,7 @@ Tööta selle nimekirja järgi ise edasi, kuni kõik on tehtud. Küsi ainult sii
 3. Vaata lahtisi PR-e. Kui keegi muudab sama kohta, võta järgmine ülesanne.
 
 ## Kuidas töötada
-- Üks ülesanne = üks haru = üks PR. Korraga kuni 2 uut lahtist PR-i.
+- Üks ülesanne = üks haru = üks PR. Korraga kuni 4 lahtist PR-i. Ära oota kontrolli ega ülevaatust, võta kohe järgmine.
 - Näita viga enne parandamist testiga või täpsete sammudega. Kui viga ei leia, kirjuta seda ausalt ja mine edasi.
 - Paranda põhjus väikseima muudatusega. Ära vorminda koodi, mis ülesandesse ei puutu.
 - Sul ei ole päris graafikakaarti: ära tee FPS-i järeldusi. Loenda selle asemel joonistuskutseid, geomeetriaid ja objekte.
@@ -30,6 +30,9 @@ Sinu käes on VÄIKSED tööd: üks test, üks viga või üks tekst korraga.
 5. **Mälu.** Test, mis sõidab ringi ümber saare ja kontrollib, et geomeetriate, tekstuuride ja objektide arv ei kasva.
 6. **Eesti keel.** Kirjavead ja segased laused mängija tekstides, üks fail korraga. Räägitavat rida ära muuda, kirjuta see PR-i.
 7. **Versioon 1.1.1.** Uuenda `docs/releases/v1.1.1.md`, kui mõni töö jõuab `main`'i. Ainult see, mida mängija märkab. Ära avalda.
+8. **Vanad salvestused.** Test, mis avab salvestuse igast avaldatud versioonist (`docs/releases/`) ja kontrollib raha, autosid ja lugude arvu.
+9. **Aeglased testid.** `test_island.py` võtab GitHubis kuni 9 minutit. Leia, mis selles aega võtab, ja tee sama kontroll kiiremaks. Ükski kontroll ei tohi kaduda.
+10. **Ring, korda seda lõputult.** Vaata üle üks viimati ühendatud PR. Proovi seda valede klahvidega, keset lugu, pärast uuesti avamist ja 2D-režiimis. Leia üks päris viga, paranda see ja lisa test. Kui viga ei ole, kirjuta ühe reaga, mida kontrollisid.
 
 ## Ootel, ära praegu tee
 - #44: pärast avaldamist.
