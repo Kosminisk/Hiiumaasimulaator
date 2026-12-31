@@ -118,6 +118,9 @@ with sync_playwright() as pw:
         page.add_init_script(path=os.path.join(root,"tests","solve_bench.js"))
         page.goto(url, timeout=120000)
         assert page.evaluate("!!renderer") == ("disable" not in mode), errors
+        # On the enlarged island, old settings without a view override keep the stock lens.
+        assert page.evaluate("""WORLD_SCALE > 1 && prefs.viewDistance === 620 && (!renderer ||
+            (camera.far === 620 && camera.zoom === 1 && Math.abs(camera.getEffectiveFOV()-camera.fov)<1e-6))""")
         # The pause dialog owns the keyboard and leaves movement and game time alone.
         page.keyboard.press("Escape")
         assert page.evaluate("optionsPanel.open")
@@ -145,6 +148,115 @@ with sync_playwright() as pw:
             assert page.evaluate("prefs.hud===1 && mini.w===282 && hudWidth") == wide
         page.keyboard.press("Escape")
         assert page.evaluate("!optionsPanel.open && !keys.w")
+        page.keyboard.press("Escape")
+        # Rebinding is modal, detects conflicts within each set, and is shared by the packed game.
+        page.keyboard.press("5")
+        bind = lambda name: page.locator(f'[data-option="{name}"] .binding')
+        bind("walk.forward").click()
+        assert "Vajuta uut klahvi" in bind("walk.forward").inner_text()
+        page.keyboard.press("a")
+        assert "juba kasutusel" in page.locator("#options .note").inner_text()
+        page.keyboard.press("F1")
+        assert "varutud" in page.locator("#options .note").inner_text()
+        page.keyboard.press("Escape")
+        assert page.evaluate("optionsPanel.open && prefs.bindings.walk.forward==='w'")
+        bind("walk.forward").click()
+        page.keyboard.press(".")
+        bind("car.accelerate").click()
+        page.keyboard.press("/")
+        bind("car.handbrake").click()
+        page.keyboard.press("u")
+        assert page.evaluate("""() => {
+            const saved = JSON.parse(localStorage.hiiuSettings);
+            return saved.bindings.walk.forward === "." && saved.bindings.car.accelerate === "/" && saved.bindings.car.handbrake === "u" &&
+                loadBindings({walk:{forward:".",back:"."}}).walk.forward === "w" &&
+                loadBindings().car.handbrake === " ";
+        }""")
+        if "disable" not in mode:
+            page.keyboard.press("3")
+            page.locator('[data-option="fov"] input').press("Home")
+            page.locator('[data-option="invertY"] .switch').click()
+            page.locator('[data-option="viewDistance"] input').press("Home")
+            assert page.evaluate("""() => {
+                const fov = camera.fov, oldCraft = craft;
+                const view = [...Object.values(orbitLook), eyeLook.azimuth, eyeLook.pitch];
+                try {
+                    camera.fov = 57;
+                    applyCameraPrefs();
+                    if (Math.abs(camera.getEffectiveFOV() - 55) > 1e-6 || camera.far !== 160) return false;
+                    orbitLook.toPitch = eyeLook.pitch = 0;
+                    moveLook("orbit",0,10,true);
+                    moveLook("eyes",0,10,false);
+                    if (orbitLook.toPitch >= 0 || eyeLook.pitch <= 0) return false;
+                    craft = {scope:{}};
+                    camera.fov = 14;
+                    applyCameraPrefs();
+                    return Math.abs(camera.getEffectiveFOV() - 14) < 1e-6 && camera.far === 620;
+                } finally {
+                    craft = oldCraft;
+                    camera.fov = fov;
+                    [orbitLook.azimuth, orbitLook.pitch, orbitLook.toAzimuth, orbitLook.toPitch,
+                       eyeLook.azimuth, eyeLook.pitch] = view;
+                    camera.updateProjectionMatrix();
+                    applyCameraPrefs();
+                }
+            }""")
+            page.locator('[data-option="fov"] input').press("End")
+            assert page.evaluate("prefs.fov===100 && Math.abs(camera.getEffectiveFOV()-100)<1e-6")
+            page.locator('[data-option="viewDistance"] input').press("End")
+            assert page.evaluate("prefs.viewDistance===1000 && camera.far===1000")
+        page.keyboard.press("Escape")
+        if "disable" not in mode:
+            assert page.evaluate("""() => {
+                const previous = {...s}, oldMap = mapOpen, oldRace = race;
+                const key = (type,key,code,repeat=false) => window.dispatchEvent(new KeyboardEvent(type,{key,code,repeat}));
+                try {
+                    Object.assign(s,{foot:true,car:false,scooter:false,ride:false});
+                    mapOpen = false;
+                    key("keydown","w","KeyW");
+                    if (keys.w) return false;
+                    key("keyup","w","KeyW");
+                    key("keydown",".","Period");
+                    if (!keys.w) return false;
+                    key("keyup",">","Period"); // Shift/case changed before release.
+                    if (keys.w) return false;
+                    key("keydown","ArrowUp","ArrowUp");
+                    if (!keys.arrowup) return false;
+                    key("keyup","ArrowUp","ArrowUp");
+                    key("keydown",".","Period");
+                    s.car = true;
+                    syncHeldGameKeys();
+                    if (keys.w) return false;
+                    key("keydown",".","Period",true);
+                    if (keys.w) return false;
+                    race = {start:performance.now()};
+                    key("keydown","/","Slash");
+                    if (!keys.w) return false;
+                    key("keyup","/","Slash");
+                    if (keys.w) return false;
+                    key("keydown"," ","Space");
+                    if (keys[" "]) return false;
+                    key("keyup"," ","Space");
+                    key("keydown","u","KeyU");
+                    if (!keys[" "]) return false;
+                    key("keyup","U","KeyU");
+                    return !keys[" "];
+                } finally {
+                    Object.assign(s,previous);
+                    mapOpen = oldMap;
+                    race = oldRace;
+                    keys = {};
+                    syncHeldGameKeys();
+                }
+            }""")
+        page.keyboard.press("Escape")
+        assert page.evaluate("optionsPanel.open")
+        page.locator("#options .reset").click()
+        page.locator("#options .reset").click()
+        assert page.evaluate("""prefs.bindings.walk.forward==='w' && prefs.bindings.car.accelerate==='w' &&
+            prefs.fov===57 && prefs.viewDistance===620 && !prefs.invertY &&
+            (!renderer || (camera.far===620 && camera.zoom===1))""")
+        page.keyboard.press("Escape")
         if "disable" not in mode:
             assert page.evaluate("!classicMode && !book.open")
             page.keyboard.press("F9")
