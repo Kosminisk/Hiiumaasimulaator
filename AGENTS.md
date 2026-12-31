@@ -86,6 +86,9 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `prison.js` | Source: the prison, serving time, bail and escape: guards on patrol, their stun gun, the gate lock and the alarm outside |
 | `hud.js` | Source: screen texts, driving dashboard and minimap |
 | `maps.js` | Source: full-screen map: search, place cards, directions, satellite layer |
+| `real-map.js`, `real-data.js`, `real-buildings.js`, `real-roads.js`, `real-woods.js`, `real-square.js`, `real-shops.js` | Metre-scale 3D layer on M then 1. Refresh with tools/extract_hiiumaa.py and tools/pack_real_map.py as in docs/kaart.md. Check with tests/test_real_map.py. |
+| `real-quays.js`, `real-harbours.js`, `real-marinas.js`, `real-kaina.js`, `real-posti.js` | Metre-scale piers, ferry terminals, small craft and Käina. Refresh dock polygons with tools/make_quays.py. |
+| `real-roofs.js`, `real-facades.js` | Blender exports from tools/make_houses.py and tools/make_facades.py. Generate editable files locally as in docs/kaart.md. |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
 | `ladder.js` | Source: ladder and gallery of Kõpu lighthouse: model, climbing, camera |
 | `story.js`, `journal.js`, `journal.html` | Source: journal campaign, the main story after the first quest |
