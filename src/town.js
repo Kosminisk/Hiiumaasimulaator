@@ -1,8 +1,10 @@
 // Buildings, townspeople and the men outside Selver who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
+// Driveways by 40 m squares, because the terrain asks about every spot of the island.
+const drives = new Map(), driveKey = (x, z) => Math.floor(x / 40) + ":" + Math.floor(z / 40);
 function paved(x, z) {
   return (
-    stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
+    drives.get(driveKey(x, z))?.some(([a, b, w, d]) => Math.abs(x - a) < w && Math.abs(z - b) < d) || stationPad(x, z) || [lot, ...pavements].some(([a, b, w, d]) => Math.abs(x - a) < w + 0.4 && Math.abs(z - b) < d + 0.4)
   );
 }
 const gable = (() => {
@@ -358,11 +360,13 @@ function town() {
         )
           continue;
         const [wall, look, roof] = homes[(n + i) % 3];
+        plan = homestead(a, d, 6.6, 5.4);
         house(a, d, 6.6, 5.4, 2.9, wall, look, roof, n === 2 ? "metal" : "tiles");
         fixed(cube, 0x8d5040, a + 1.6, 5.3, d - 0.4, 0.62, 1.7, 0.62, 0, surfaces.brick);
         for (const dx of [-2, 1.1]) windowAt(a + dx, 1.85, d + 2.7, 1.15, 1.25);
         doorAt(a - 0.45, d + 2.72, 0.9, 2.05, [0x3f5e4b, 0x6b2f25, 0x33505f][n]);
-        obstacles.push([a, d, 3.8, 3.2]);
+        obstacles.push([a, d, ...(plan.odd ? [3.2, 3.8] : [3.8, 3.2])]);
+        plan = null;
       }
   });
   bench(beggars[0].x + 0.4, beggars[0].z - 0.9);

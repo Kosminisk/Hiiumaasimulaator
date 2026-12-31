@@ -42,6 +42,8 @@ function model(parent, geo, color, x, y, z, w = 1, h = 1, d = 1) {
   return obj;
 }
 // Batch repeated scenery by region to keep the number of draw calls low.
+// While a homestead is set, everything fixed is built turned around its middle.
+let plan = null;
 function fixed(
   geo,
   color,
@@ -54,10 +56,14 @@ function fixed(
   rot = 0,
   material = mat(0xffffff),
 ) {
+  if (plan) {
+    [x, z] = plan.at(x - plan.x, z - plan.z);
+    rot += plan.turn;
+  }
   const key =
     geo.id + ":" + material.id + ":" + Math.floor(x / 60) + ":" + Math.floor(z / 60);
   if (!batches.has(key)) batches.set(key, { geo, material, instances: [] });
-  tmp.position.set(x, y + ground(x, z), z);
+  tmp.position.set(x, y + (plan?.level ?? ground(x, z)), z);
   tmp.rotation.set(0, rot, 0);
   tmp.scale.set(w, h, d);
   tmp.updateMatrix();

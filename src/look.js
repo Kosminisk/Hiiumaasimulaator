@@ -890,6 +890,7 @@ function makeRoads() {
   const gravel = looseMaterial(false);
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
   drawTracks();
+  for (const line of driveLines) ribbon(line.slice(0, 2), line[2], 0.1, gravel);
   const paint = new T.MeshStandardMaterial({
     color: 0xe4e2d8,
     roughness: 0.7,
@@ -977,7 +978,7 @@ function makeRoads() {
           )
             continue;
           // The skipped stones still take their random numbers, so that nothing else moves.
-          const gate = onTrack(u, v) < 3;
+          const gate = onTrack(u, v) < 3 || paved(u, v) || lots.some((one) => Math.hypot(one.x - u, one.z - v) < 24);
           if (!gate) solid(u, v, 0.4);
           for (let k = 0; k < 2; k++) {
             const w = 0.55 + lrnd() * 0.4,
@@ -1580,6 +1581,7 @@ function makeTrees() {
         turn: roll * 40,
       });
     }
+  list.push(...yardTrees.map((one) => ({ ...one, y: ground(one.x, one.z) })));
   treeTotal = list.length;
   const leafMaterial = plantMaterial(
     { map: leaves, alphaTest: 0.42, vertexColors: true, alphaToCoverage: true },
