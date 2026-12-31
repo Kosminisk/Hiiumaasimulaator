@@ -69,6 +69,10 @@ $result = [ordered]@{
     exitedBeforeClose = $false
     webview = $false
     launcherDpi = $null
+    expectedVersion = $null
+    fileVersion = $null
+    productVersion = $null
+    executableSha256 = $null
     extractedHtmlMatches = $false
     fixtureLoaderObserved = $false
     exitCode = $null
@@ -111,6 +115,17 @@ try {
     if ($Mode -eq 'WebView') {
         if ($proc.HasExited -or -not $result.webview -or $proc.MainWindowTitle -ne 'Hiiumaa simulaator') {
             throw 'Did not observe the native game window and a WebView2 process using the private profile.'
+        }
+        $resource = Get-Content -Raw -LiteralPath (Join-Path $root 'launcher-version.rc')
+        $expected = [regex]::Match($resource, '(?m)^#define[ \t]+HIU_VERSION_TEXT[ \t]+"(\d+\.\d+\.\d+)"')
+        if (-not $expected.Success) { throw 'Launcher source does not declare HIU_VERSION_TEXT.' }
+        $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+        $result.expectedVersion = $expected.Groups[1].Value
+        $result.fileVersion = $version.FileVersion
+        $result.productVersion = $version.ProductVersion
+        $result.executableSha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+        if ($result.fileVersion -cne $result.expectedVersion -or $result.productVersion -cne $result.expectedVersion) {
+            throw "Launcher file/product version did not match $($result.expectedVersion): $($result.fileVersion) / $($result.productVersion)."
         }
         $result.launcherDpi = [HiiumaaQaWin32]::GetDpiForWindow($proc.MainWindowHandle)
         if (-not $result.launcherDpi) { throw 'Could not read the actual DPI of the launcher window.' }

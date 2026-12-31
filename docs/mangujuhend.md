@@ -19,7 +19,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
 | V | Märgi teeabi väljakutse kaardile |
-| J | Täiusta seisva auto mootorit garaažis, kuni neli korda (300, 900, 2400 ja 6000 €) |
+| J | Ava Pompsude garaaži ees töökoda: mootor, rehvid, pidurid, vedrustus ja auto välimus |
 | 9 | Teeabi: tangi, kanister, puksiir ja remont |
 | O | Sõida rolleripoodi. Kohal vajuta uuesti O |
 | L | Võta valitud roller või astu maha |
