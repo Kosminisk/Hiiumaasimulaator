@@ -144,8 +144,7 @@ function scooterKey(k) {
       if (drive || stars) return say("Lõpeta esmalt töö või pääse politsei eest.");
       if (dist(...dealer)>5) {
         setWaypoint(...dealer);
-        go(...dealer);
-        return say("Kärdla rolleripood   •   Kohal vajuta O   •   X peatab");
+        return say("Kärdla rolleripood   •   Kohal vajuta O");
       }
       if (s.car) return say("G   Välju autost ja vajuta O.");
       selection=s.chosen ?? 0;

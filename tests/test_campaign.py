@@ -77,7 +77,7 @@ simulation = r"""
     const goal=target()
     let frames=0
     if(nearest()!==goal){
-      navigate()
+      go(...places[goal])
       while(route.length && ++frames<12000)update(.02) // A bicycle crosses the island in about four minutes.
     }
     travel.push(frames*.02)

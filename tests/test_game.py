@@ -669,7 +669,7 @@ with sync_playwright() as pw:
                         if(step.take){
                             // Drive to the green BMW, then switch without re-entering our car.
                             if(step.take==='325 KRD')s.car=true
-                            navigate()
+                            go(...wayGoal())
                             if(!route.length)throw Error('No route to '+step.take)
                             for(let i=0;route.length&&i<5000;i++)update(.03)
                             if(s.car)toggleCar()

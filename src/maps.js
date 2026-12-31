@@ -713,8 +713,7 @@ function placeCard(p, x, y, w, H) {
     mapButton(x, y, w, 42, "Juhised", () => routeTo(p), { tone: sheetTone.blue, color: "#fff" });
     return;
   }
-  mapButton(x, y, w * 0.6 - 5, 42, "Sõida ise   R", navigate, { tone: sheetTone.blue, color: "#fff" });
-  mapButton(x + w * 0.6 + 5, y, w * 0.4 - 5, 42, "Eemalda", () => {
+  mapButton(x, y, w, 42, "Eemalda sihtkoht", () => {
     waypoint = gps = null;
     route = [];
     finder.goal = null;

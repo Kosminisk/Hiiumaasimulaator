@@ -334,9 +334,11 @@ def test_tour():
         assert ev("!intro && s.foot && !s.car")
         press("g")
         press("r")
+        assert ev("!route.length && velocity === 0"), "R shows the way, the player drives"
+        ev("go(...wayGoal())")
         assert ev("s.car && myCar.userData.look[1] === '001 HII' && !stars")
         assert ev("route.length && Math.hypot(route[0][0]-places[4][0],route[0][1]-places[4][1]) < 9"), (
-            "Immediate R after G must lead to Kõpu, not back to the parked car"
+            "The way right after G must lead to Kõpu, not back to the parked car"
         )
         ev("advanceTour(40)")
         assert ev("drive?.step === 1 && dist(...surfAt) > 2")
@@ -345,10 +347,10 @@ def test_tour():
         ev("advanceTour(100)")
         page.keyboard.up("w")
         assert ev("!route.length && velocity > 1")
-        press("r")
+        ev("go(...wayGoal())")
         ev("advanceTour(2100, true)")
         assert ev("drive?.step === 2 && dist(...places[4]) < 9")
-        press("r")
+        ev("go(...wayGoal())")
         ev("advanceTour(2100, true)")
         assert ev("!drive && s.story === 7 && dist(...places[8]) < 9 && !stars")
         assert ev("s.money - storyDrives[6].pay") >= before
@@ -546,7 +548,7 @@ def test_tour():
                     ev("advanceTour(20)")
                     assert ev("drive.charge === 0")
                     press("b")
-                press("r")
+                ev("go(...wayGoal())")
                 ev("""() => {
                     let step=drive.steps[drive.step]
                     for(let i=0;i<6500 && route.length && drive.steps[drive.step]===step;i++){

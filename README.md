@@ -70,7 +70,7 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 | **W A S D** | Liigu | **M** | Saarekaart (otsing **/**, pikad nimed kuvatakse väiksemas kirjas) |
 | **Shift** | Jookse | **P** | Telefon ja tööd |
 | **Tühik** | Hüppa, autos käsipidur | **N** | Alusta lugu |
-| **G** | Sisse ja välja, redelile | **R** | Sõida ise kohale |
+| **G** | Sisse ja välja, redelile | **R** | Näita teed |
 | **E** | Räägi, osta, tegutse | **F1** | Esimese isiku vaade |
 | **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
 
@@ -87,7 +87,7 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 
 Kärdla kasvas 19. sajandil kalevivabriku ümber. [Hiiumaa Muuseumi Pikk Maja](https://muuseum.hiiumaa.ee/) oli vabriku juhtkonna kasutuses. [Ristna tuletorn](https://www.etts.ee/tuletornide-nimekiri/ristna-tuletorn/) ehitati 1874. aastal raudsõrestikule ja sai betoonümbrise hiljem. Arno foto, kiri ja kutsung on mängu jaoks välja mõeldud.
 
-**68 saarelugu.** Vajuta **P**, vali **1** ja sõida **R**-iga alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Lood 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus ja tuleb „külm–soe“ vihje järgi üles otsida. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
+**68 saarelugu.** Vajuta **P**, vali **1** ja sõida mööda joont alguskohta. **N** alustab lugu. Jälita vana päästepaadi kutsungit, pea Kärdla kohvikutepäevadel õuekohvikut, püüa Lehtmast ahvenat ja süüta Keskväljakul peotuled. Lood 29–67 viivad pärast Meretähe leidmist sadamatesse, küladesse, töökodadesse ja kevadlaadale. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus ja tuleb „külm–soe“ vihje järgi üles otsida. Varem läbitud lood jäävad alles: 28. peatüki lõpetanud mängija jätkab otse 29. peatükist.
 
 **Küttepuud.** Ava telefon (**P**) ja vajuta **H**. Võta pikap 880 MAA, vajuta metsas **E**, et puud peale laadida, ja peatu kahe maja väravas. Tasu on 120 €.
 

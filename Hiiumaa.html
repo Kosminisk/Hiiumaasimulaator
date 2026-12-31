@@ -2977,9 +2977,8 @@ function navigate() {
   if (drive?.kind === "trial") return say("Ajavõtul tuleb ise sõita.");
   const mark = renderer && wayGoal();
   if (mark) {
-    go(...mark);
-    if (route.length && mapOpen) toggleMap();
-    return;
+    if (mapOpen) toggleMap();
+    return say("Järgi kaardil joont sihini.");
   }
   let goal = target();
   if (mission() && goal === nearest()) { brief(); return; }
@@ -2994,8 +2993,10 @@ function navigate() {
     say("Kõik templid on käes!");
     return;
   }
-  go(...places[goal]);
-  if (route.length) {
+  // The player drives alone. Only the flat map of the 2D game still travels by itself.
+  if (renderer) setWaypoint(...places[goal]);
+  else go(...places[goal]);
+  if (route.length || waypoint) {
     if (renderer && mapOpen) toggleMap();
     say("Sihtkoht  •  " + places[goal][2]);
   }
@@ -3186,7 +3187,7 @@ function raceKey() {
     return;
   }
   if (dist(...places[0]) >= 16) {
-    go(...places[0]);
+    setWaypoint(...places[0]);
     say("Stardiks vajuta Selveri juures T");
     return;
   }
@@ -11047,6 +11048,14 @@ function driveTraffic(dt) {
     const straight = h + gear * Math.atan2(t.slip * Math.min(1, t.speed / 3), Math.max(3, t.speed)), before = t.turn ?? h;
     t.turn = t.turn == null ? h : t.turn + Math.max(-2.2 * dt, Math.min(2.2 * dt, angleGap(straight, t.turn) * Math.min(1, dt * 10)));
     if (!nudge && t.speed > 0 && trafficHitsHero(t.car, px, pz, gear < 0 ? t.turn + pi : t.turn, t.speed * dt, t.speed)) t.speed = 0;
+    if (t.speed > 0 && carAhead(t, px, pz, gear)) t.speed = t.slip = 0;
+    // A knot of cars that doesn't come undone: once nobody looks, this one starts again somewhere else.
+    t.still = t.speed < 0.2 && !blockedByPlayer && !(t.stall > clock) ? (t.still || 0) + dt : 0;
+    if (t.still > 20 && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
+      Object.assign(t, { at: dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : t.total - 30, turn: null, pass: 0, still: 0 });
+      if (t.roams) t.total = 0;
+      continue;
+    }
     const travel = t.speed * dt * gear;
     if (t.speed > 0.3) t.wheel += (Math.max(-0.6, Math.min(0.6, Math.atan((2.7 * (t.turn - before)) / travel))) - t.wheel) * Math.min(1, dt * 8);
     if (arc) {
@@ -11069,6 +11078,17 @@ function driveTraffic(dt) {
     turnWheels(t.car, travel, t.wheel);
   }
   updateRobbed(dt);
+}
+
+// Is there another car right in front of the bumper? Whatever the drivers above decided, two cars never share a place.
+function carAhead(t, x, z, gear) {
+  const a = sin(t.turn) * gear, b = -cos(t.turn) * gear, body = vehicleFootprint(t.car, x + a * 0.35, z + b * 0.35, t.turn);
+  const near = (car) => {
+    if (car === t.car || !car.visible || Math.abs(car.position.x - x) > 6 || Math.abs(car.position.z - z) > 6) return false;
+    const hit = vehicleContact(body, vehicleFootprint(car));
+    return !!hit && hit.nx * a + hit.nz * b < 0;
+  };
+  return (s.car && near(myCar)) || traffic.some((o) => near(o.car)) || parked.some(near) || cops.some((cop) => cop.on && near(cop.car));
 }
 
 // The driver of a stolen car: one figure for all of them, built at the first theft and kept out of `people`.
@@ -15417,8 +15437,7 @@ function wardrobeKey(e) {
   else if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
   else {
     setWaypoint(...clothingStop);
-    go(...clothingStop);
-    if (route.length) say("Samaaria  •  Kohal astu maha ja vajuta E");
+    if (waypoint) say("Samaaria  •  Kohal astu maha ja vajuta E");
   }
   return true;
 }
@@ -17111,8 +17130,7 @@ function scooterKey(k) {
       if (drive || stars) return say("Lõpeta esmalt töö või pääse politsei eest.");
       if (dist(...dealer)>5) {
         setWaypoint(...dealer);
-        go(...dealer);
-        return say("Kärdla rolleripood   •   Kohal vajuta O   •   X peatab");
+        return say("Kärdla rolleripood   •   Kohal vajuta O");
       }
       if (s.car) return say("G   Välju autost ja vajuta O.");
       selection=s.chosen ?? 0;
@@ -17404,8 +17422,7 @@ function bmwKey(e) {
   if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
   else if (!nearBMW()) {
     setWaypoint(...dealer);
-    go(...dealer);
-    if (route.length) say("Kärdla autopood  •  Kohal vajuta Ä");
+    if (waypoint) say("Kärdla autopood  •  Kohal vajuta Ä");
   } else {
     Object.assign(s, bmwSave(s));
     keysOpen = false;
@@ -17825,7 +17842,7 @@ function taskLines() {
   if (drive) {
     const step = drive.steps[drive.step];
     const title = drive.kind === "story" ? (s.story + 1) + "/" + storyDrives.length + "  •  " + drive.title : drive.title;
-    let hint = route.length ? "X   Peata sõit" : driveTarget() ? "R   Sõida kohale" : "Hoia politseist eemale";
+    let hint = driveTarget() ? "Järgi kaardil joont" : "Hoia politseist eemale";
     if (craft) hint = craft.kind === "ladder" ? "Tule tornist alla" : craft.air || craft.kind === "chute" ? "Maandu kõigepealt" : inMissionVehicle(step) && !step.work ? "Järgi suunamärki" : "G   Välju kõigepealt";
     else if (step.take && !s.car && nearCar()?.car.userData.look[1] === step.take) hint = "G   Istu rooli";
     else if (drive.carry) hint = "Vii kast auto pakiruumi juurde";
@@ -17835,7 +17852,7 @@ function taskLines() {
       else if (step.cycle) hint = s.car ? "G   Välju autost, siis B rattale" : "B   Võta jalgratas";
       else if (s.car || s.scooter) hint = "G   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "G   Istu rooli";
-      else hint = route.length ? "X   Peata sõit" : "R   Mine auto juurde, seejärel G";
+      else hint = "Mine auto juurde, seejärel G";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
     else if (drive.spot && dist(...driveTarget()) < searchRange) hint = searchHint();
     if (step.speed && s.foot && !craft) hint = "G   Istu autosse, ratas ei jõua nii kiiresti";
@@ -17845,10 +17862,10 @@ function taskLines() {
     const status = step.charge ? "   •   Aku " + Math.floor(drive.charge) + "%" : jobStatus();
     return [title + status, step.text, hint];
   }
-  if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], route.length ? "X   Peata sõit" : nearest() === target() ? "E   Alusta ülesannet" : "R   Sõida ise kohale"];
+  if (mission()) return ["Reisipäevik  " + (progress().task + 1) + " / " + total, mission()[2] + ": " + places[target()][2], nearest() === target() ? "E   Alusta ülesannet" : "R   Näita teed"];
   const quest = ["Räägi Joonas Telleriga", "Too koolist dünamo", "Otsi üles Pompsud", "Vänta aku täis rattaga", "Vii aku Selverisse", ""][s.stage];
   if (!classicMode && roadside.tracking()) return ["TEEABI", "Peatu suitseva auto kõrval", "G   Välju   •   E   Paranda mootor"];
-  if (quest) return ["Külmikute päästmine", quest, route.length ? "X   Peata sõit" : "R   Sõida ise kohale"];
+  if (quest) return ["Külmikute päästmine", quest, "R   Näita teed"];
   if (!classicMode && giverSpot()) return [roman(chapterOf(s.story)) + " peatükk  •  " + saga[chapterOf(s.story)].title, saga[chapterOf(s.story)].goal, "P → 1   Järgmine: " + storyDrives[s.story].title];
   if (!classicMode && voteOpen()) return ["Viimane otsus", "Mine jalgsi Keskväljakule ja anna oma hääl", "P → 1   Märgi kaardile"];
   return null;
@@ -18917,8 +18934,7 @@ function placeCard(p, x, y, w, H) {
     mapButton(x, y, w, 42, "Juhised", () => routeTo(p), { tone: sheetTone.blue, color: "#fff" });
     return;
   }
-  mapButton(x, y, w * 0.6 - 5, 42, "Sõida ise   R", navigate, { tone: sheetTone.blue, color: "#fff" });
-  mapButton(x + w * 0.6 + 5, y, w * 0.4 - 5, 42, "Eemalda", () => {
+  mapButton(x, y, w, 42, "Eemalda sihtkoht", () => {
     waypoint = gps = null;
     route = [];
     finder.goal = null;

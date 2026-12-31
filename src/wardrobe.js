@@ -138,8 +138,7 @@ function wardrobeKey(e) {
   else if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
   else {
     setWaypoint(...clothingStop);
-    go(...clothingStop);
-    if (route.length) say("Samaaria  •  Kohal astu maha ja vajuta E");
+    if (waypoint) say("Samaaria  •  Kohal astu maha ja vajuta E");
   }
   return true;
 }
