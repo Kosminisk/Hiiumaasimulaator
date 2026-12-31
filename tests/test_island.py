@@ -294,6 +294,13 @@ with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright()
     page.wait_for_function("typeof scene !== 'undefined' && !!scene", timeout=120000)
     result = page.evaluate(check)
     assert page.evaluate(save_checks) == 18
+    # Grass grows along yard walls, never through the floor of Selver.
+    assert page.evaluate("""() => {
+        const grass = (x, z) => tintMap.image.data[(Math.round((z-MAP.z)/CELL)*GW + Math.round((x-MAP.x)/CELL))*4+3];
+        for (let x = shop.x-20; x < shop.x+20; x++) for (let z = shop.z-16; z < shop.z+16; z++)
+            if (inShop(x, z) && grass(x, z)) return false;
+        return [...yardWalls].filter(([x, z]) => grass(x, z) > 30).length > yardWalls.size/2;
+    }""")
 
     # Reload the real 3D game for each saved vehicle, not just its JSON validator.
     modern_dealer = page.evaluate("bmwShop.map(({kind, plate, colour}) => [kind, plate, colour])")

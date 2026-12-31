@@ -17,6 +17,12 @@ const quarterTo = (x, z, p, q) => (Math.abs(q - z) >= Math.abs(p - x) ? (q > z ?
 // A box given in the directions of the house, as middle and half size in the world.
 const planBox = (one, u, v, w, d) => [...one.at(u, v), ...(one.odd ? [d, w] : [w, d])];
 const homesteads = [], yardLanes = [], yardTrees = [];
+// Obstacles with grass growing beside them, unlike the walls of buildings.
+const yardWalls = new Set();
+function yardWall(box) {
+  yardWalls.add(box);
+  obstacles.push(box);
+}
 let questSpots;
 const openLand = (x, z, room) => inside(x, z) && sample(shoreGap, x, z) > 4 && onTrack(x, z) > 3 &&
   !obstacles.some(([p, q, w, d]) => Math.abs(p - x) < w + room && Math.abs(q - z) < d + room);
@@ -273,7 +279,7 @@ function stoneWall(one, u, v, p, q) {
       const a = lattice[(i * 37 + k * 101 + Math.floor(Math.abs(x) * 7)) % 60000], b = lattice[(i * 53 + k * 17 + Math.floor(Math.abs(z) * 11)) % 60000], g = 0.3 + a * 0.28;
       fixed(homeShapes.stone, new T.Color(g, g * (0.93 + b * 0.05), g * (0.84 + b * 0.1)), x + (a - 0.5) * 0.14, 0.15 + k * 0.29, z + (b - 0.5) * 0.14, 0.62 + a * 0.28, 0.4 + b * 0.16, 0.56 + b * 0.2, a * 40, surfaces.stone);
     }
-  obstacles.push(planBox(one, (u + p) / 2, (v + q) / 2, Math.abs(p - u) / 2 + 0.35, Math.abs(q - v) / 2 + 0.35));
+  yardWall(planBox(one, (u + p) / 2, (v + q) / 2, Math.abs(p - u) / 2 + 0.35, Math.abs(q - v) / 2 + 0.35));
 }
 function makeLot(one) {
   const { kind, front, back, road } = one, { w, d, gate } = homeKinds[kind], side = gate < 0 ? -1 : 1, start = d / 2 + 1.4;
@@ -298,7 +304,7 @@ function makeLot(one) {
     fixed(cube, 0x6f5d49, ...((p) => [p[0], 0.55, p[1]])(one.at(side * lotHalf, v)), 0.11, 1.15, 0.11, one.turn);
   }
   const half = Math.ceil((front - 1 + back) / 2.4) * 1.2, boards = planBox(one, side * lotHalf, half - back, 0.1, half);
-  obstacles.push(boards);
+  yardWall(boards);
   solidFence(...boards);
   for (let u = -lotHalf + 1; u < lotHalf - 1; u += 1.15) {
     const [x, z] = one.at(u, -back), a = noise(x * 2, z * 2);
@@ -372,5 +378,5 @@ function makeYards() {
     }
     plan = null;
   }
-  obstacles.push(...homesteads.flatMap((one) => one.fence || []));
+  for (const one of homesteads) one.fence?.forEach(yardWall);
 }
