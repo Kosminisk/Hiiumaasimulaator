@@ -299,7 +299,7 @@ with sync_playwright() as pw:
             page.keyboard.press("y")
             assert page.evaluate("""() => {
                 const t=s.islandSeconds
-                s.islandSeconds=394;atmosphereTick(0)
+                s.islandSeconds=82;atmosphereTick(0)
                 const rain=rainAmount.value
                 s.islandSeconds=t;wetness.value=0;atmosphereTick(0)
                 return rain>.95 && !renderer.getContext().getError()
