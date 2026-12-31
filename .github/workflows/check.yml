@@ -6,21 +6,34 @@ on:
     branches: [main]
 permissions:
   contents: read
+# A new push to a pull request replaces its older run. Every push to main is checked.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 jobs:
-  check:
+  tests:
     runs-on: ubuntu-latest
     timeout-minutes: 30 # Some runners need twice as long as others.
+    strategy:
+      fail-fast: false
+      matrix:
+        # The two slow suites run alone. Add a new test to the last group.
+        suites:
+          - test_game.py
+          - test_island.py
+          - >-
+            test_vehicle_sounds.cjs test_engine_revs.cjs test_vehicle_sounds.py test_tour.py
+            test_driving.py test_economy.py test_jobs.py test_puzzles.py test_arcade.py test_campaign.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install playwright ziglang==0.13.0
-      - name: Check that Hiiumaa.html matches its sources
-        run: python3 tools/pack.py && git diff --exit-code -- Hiiumaa.html
+      - run: python -m pip install playwright
       - name: Play through the game
         env:
           CHROMIUM: /usr/bin/google-chrome
+          SUITES: ${{ matrix.suites }}
         run: |
           set -o pipefail
           run_suite() {
@@ -39,24 +52,36 @@ jobs:
               return "$status"
             fi
           }
-          run_suite node tests/test_vehicle_sounds.cjs
-          run_suite node tests/test_engine_revs.cjs
-          run_suite python3 tests/test_vehicle_sounds.py
-          run_suite python3 tests/test_game.py
-          run_suite python3 tests/test_tour.py
-          run_suite python3 tests/test_driving.py
-          run_suite python3 tests/test_economy.py
-          run_suite python3 tests/test_jobs.py
-          run_suite python3 tests/test_island.py
-          run_suite python3 tests/test_puzzles.py
-          run_suite python3 tests/test_arcade.py
-          run_suite python3 tests/test_campaign.py
+          for suite in $SUITES; do
+            if [[ "$suite" == *.cjs ]]; then run_suite node "tests/$suite"; else run_suite python3 "tests/$suite"; fi
+          done
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ziglang==0.13.0
+      - name: Check that Hiiumaa.html matches its sources
+        run: python3 tools/pack.py && git diff --exit-code -- Hiiumaa.html
       - name: Build the Windows EXE
         run: ZIG="python -m ziglang" sh tools/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Hiiumaa-windows
           path: Hiiumaa.exe
+
+  # One result for all parts. Without this step a failed part would only skip the job, which looks green.
+  check:
+    needs: [tests, build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '[[ "${{ needs.tests.result }}" == success && "${{ needs.build.result }}" == success ]]'
 
   publish:
     needs: check
