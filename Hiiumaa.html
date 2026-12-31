@@ -1596,7 +1596,7 @@ function widerSave(game) {
       if (s.car && myCar.userData.kit?.bike) return Math.min(24, myCar.userData.kit.top);
       if (ridingScooter()) return ridingScooter().speed;
       if (s.car) return clock < boost ? 36 : 24;
-      return s.ride ? 30 : clock < boost ? 14 : 10;
+      return s.ride ? 30 : 14;
     }
     function update(dt) {
       syncHeldGameKeys();
@@ -1668,7 +1668,7 @@ function widerSave(game) {
         y = s.y + (v / d) * step;
       // Someone who already stands inside an obstacle may always walk out.
       const caught = blocked(s.x, s.y);
-      const free = (a, b) => (route.length ? dryGround : shallow)(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
+      const free = (a, b) => shallow(a, b) && (caught || !blocked(a, b)) && !z3Blocks(a, b) &&
         !rampBlocks(s.x, s.y, a, b, s.car ? 0.95 : 0.25);
       if (!free(x, y)) {
         // Slide along a wall or the shore; stop only when driving straight into it.
@@ -3130,7 +3130,7 @@ function setupWorld() {
       for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
         if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y) || !dryGround(s.x, s.y)) {
+  if (blocked(s.x, s.y) || !shallow(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }

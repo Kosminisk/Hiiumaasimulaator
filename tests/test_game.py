@@ -399,10 +399,10 @@ with sync_playwright() as pw:
                     }
                     if(dist(inlet.at(-1)[0],inlet.at(-1)[1]+edge)>4)throw Error('Inlet '+edge)
                 }
-                // Driving off the verge toward open water still stops the car.
+                // The car may wade into knee-deep water off the verge, but open water still stops it.
                 const verge=worldAt(378,357.35);[s.x,s.y]=verge;yaw=0;velocity=10
                 for(let n=0;n<100;n++)update(.02)
-                if(velocity||s.y<verge[1]-5.35||!ride.stuck)throw Error('Drove into sea')
+                if(velocity||SEA-ground(s.x,s.y)>.66||!ride.stuck)throw Error('Drove into sea')
                 // A parked car stops either direction without overwriting dialogue.
                 for(const key of ['w','s']){
                     s.x=767.5;s.y=251;yaw=key==='w'?0:Math.PI

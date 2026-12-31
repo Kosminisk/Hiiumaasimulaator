@@ -78,7 +78,7 @@ simulation = r"""
     let frames=0
     if(nearest()!==goal){
       navigate()
-      while(route.length && ++frames<4000)update(.02)
+      while(route.length && ++frames<12000)update(.02) // A bicycle crosses the island in about four minutes.
     }
     travel.push(frames*.02)
     assert(nearest()===goal,'route failed to '+goal+' from '+s.x+','+s.y)

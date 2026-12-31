@@ -672,7 +672,7 @@ function setupWorld() {
       for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
         if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y) || !dryGround(s.x, s.y)) {
+  if (blocked(s.x, s.y) || !shallow(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }
