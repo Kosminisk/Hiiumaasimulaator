@@ -1105,23 +1105,84 @@ def gills(car, skin, cabin, k):
     car.disc("chrome", x + 0.004, y, z - 0.1, 0.034, 0.008, axis="x", both=True, steps=16)
 
 
+def wmb_face_line(car, skin, outline, width, material, *, back=False, lift=0.026):
+    """A narrow moulding that follows both corners of the nose or tail.
+
+    Sample the two edges on the actual skin. A strip placed from just one
+    depth would float at the ends of the bumper on its curved corners.
+    """
+    side = 1 if back else -1
+    points = []
+    for a, b in zip(outline, outline[1:]):
+        steps = max(1, math.ceil(math.dist(a, b) / 0.035))
+        points.extend((mix(a[0], b[0], i / steps), mix(a[1], b[1], i / steps)) for i in range(steps))
+    points.append(outline[-1])
+    for mirror in (1, -1):
+        verts, faces = [], []
+        for i, (x, y) in enumerate(points):
+            a, b = points[max(0, i - 1)], points[min(len(points) - 1, i + 1)]
+            n = Vector((a[1] - b[1], b[0] - a[0])).normalized() * (width / 2)
+            for across, depth in ((-1, lift), (1, lift), (1, lift - 0.024), (-1, lift - 0.024)):
+                u, w = mirror * (x + n.x * across), y + n.y * across
+                z = on_nose(skin, u, w, back)
+                if z is None:
+                    raise RuntimeError(f"{car.kind}: WMB moulding outside the skin at {u:.3f}, {w:.3f}")
+                verts.append(v(u, w, z + side * depth))
+            if i:
+                j = (i - 1) * 4
+                faces.extend((j + a, j + (a + 1) % 4, j + 4 + (a + 1) % 4, j + 4 + a) for a in range(4))
+        j = (len(points) - 1) * 4
+        faces.extend(((3, 2, 1, 0), (j, j + 1, j + 2, j + 3)))
+        car.add(mesh_object(car.kind + "-moulding", verts, faces, False), material)
+
+
+def wmb_trim(car, skin, cabin, k):
+    """Model-specific bumper and lamp trims, separate from the emissive lamp meshes."""
+    for outline, width, material, back, lift in k["wmb_trim"]:
+        wmb_face_line(car, skin, outline, width, material, back=back, lift=lift)
+
+
+def wmb_roadster_trim(car, skin, cabin, k):
+    gills(car, skin, cabin, k)
+    wmb_trim(car, skin, cabin, k)
+
+
 deck_911 = [(-2.2, 0.47), (-2.08, 0.58), (-1.8, 0.71), (-1.55, 0.78), (-1.2, 0.84), (-0.86, 0.875), (1.2, 0.9), (1.7, 0.9), (1.95, 0.85), (2.1, 0.78), (2.2, 0.68)]
 cars = {
     "e36": plan(4.433, 1.71, 1.366, 2.7, 0.735, 0.312, [(-2.2, 0.665), (-2.1, 0.735), (-1.8, 0.82), (-1.4, 0.885), (-0.93, 0.925), (1.7, 0.98), (2.05, 0.975), (2.2, 0.94)],
                 (-0.9, -0.25), (1.68, 1.02), 0.93, (1.24, 0.95), (0.5,), quad(0.275, 0.715, 0.565, 0.69), tail_lamp(0.38, 0.95, 0.69, 0.865),
-                amber=quad(0.728, 0.95, 0.568, 0.682), grilles=kidneys(0.03, 0.19, 0.58, 0.68), strip="trim", pipes=((-0.4, 0.27), (-0.49, 0.27)), style="double", plates=(0.385, 0.62)),
+                amber=quad(0.728, 0.95, 0.568, 0.682), grilles=kidneys(0.03, 0.19, 0.58, 0.68), strip="trim", pipes=((-0.4, 0.27), (-0.49, 0.27)), style="double", plates=(0.385, 0.62),
+                extra=wmb_trim,
+                # The narrow rectangle separates the two round lamps behind one flat lens.
+                wmb_trim=((((0.466, 0.584), (0.466, 0.672)), 0.007, "dark", False, -0.008),
+                          (((0.282, 0.396), (0.57, 0.396), (0.715, 0.403)), 0.016, "trim", False, 0.028),
+                          (((0.38, 0.35), (0.49, 0.343), (0.66, 0.343), (0.706, 0.357)), 0.011, "dark", False, 0.027),
+                          (((0.30, 0.52), (0.59, 0.52), (0.716, 0.529)), 0.012, "trim", True, 0.016))),
     "e46": plan(4.488, 1.757, 1.369, 2.725, 0.755, 0.317, [(-2.22, 0.66), (-2.1, 0.745), (-1.8, 0.84), (-1.4, 0.9), (-1.0, 0.94), (1.65, 1.01), (2.08, 1.0), (2.22, 0.95)],
                 (-0.98, -0.32), (1.62, 0.98), 0.935, (1.2, 0.92), (0.47,), [(0.35, 0.565), (0.66, 0.56), (0.745, 0.6), (0.74, 0.7), (0.35, 0.69)], tail_lamp(0.42, 0.95, 0.72, 0.905),
-                amber=[(0.76, 0.6), (0.95, 0.6), (0.95, 0.7), (0.755, 0.7)], grilles=kidneys(0.033, 0.225, 0.575, 0.69), strip="paint", pipes=((-0.44, 0.27), (-0.53, 0.27)), style="double", plates=(0.39, 0.69)),
+                amber=[(0.76, 0.6), (0.95, 0.6), (0.95, 0.7), (0.755, 0.7)], grilles=kidneys(0.033, 0.225, 0.575, 0.69), strip="paint", pipes=((-0.44, 0.27), (-0.53, 0.27)), style="double", plates=(0.39, 0.69),
+                extra=wmb_trim,
+                wmb_trim=((((0.38, 0.412), (0.54, 0.394), (0.69, 0.399), (0.75, 0.423)), 0.014, "dark", False, 0.025),
+                          (((0.33, 0.557), (0.54, 0.558), (0.66, 0.56)), 0.009, "chrome", True, 0.017))),
     "e92": plan(4.58, 1.782, 1.375, 2.76, 0.765, 0.32, [(-2.27, 0.655), (-2.12, 0.765), (-1.8, 0.86), (-1.4, 0.915), (-1.0, 0.945), (1.7, 1.02), (2.12, 1.0), (2.27, 0.94)],
                 (-0.97, -0.33), (1.7, 0.95), 0.95, (1.18, 0.9), (0.47,), [(0.36, 0.605), (0.62, 0.575), (0.84, 0.655), (0.84, 0.72), (0.52, 0.705), (0.36, 0.68)], tail_lamp(0.38, 0.95, 0.74, 0.9, "wide"),
-                grilles=kidneys(0.035, 0.265, 0.585, 0.7), pipes=((-0.55, 0.28), (0.55, 0.28)), style="multi", plates=(0.4, 0.7)),
+                grilles=kidneys(0.035, 0.265, 0.585, 0.7), pipes=((-0.55, 0.28), (0.55, 0.28)), style="multi", plates=(0.4, 0.7),
+                extra=wmb_trim,
+                wmb_trim=((((0.35, 0.322), (0.455, 0.354), (0.66, 0.352), (0.756, 0.395)), 0.017, "trim", False, 0.029),
+                          (((0.38, 0.308), (0.56, 0.315), (0.70, 0.327)), 0.012, "dark", True, 0.026))),
     "e60": plan(4.841, 1.846, 1.468, 2.888, 0.835, 0.332, [(-2.4, 0.71), (-2.24, 0.83), (-1.9, 0.93), (-1.5, 0.985), (-1.1, 1.01), (1.78, 1.085), (2.22, 1.075), (2.4, 1.02)],
                 (-1.08, -0.38), (1.8, 1.2), 1.01, (1.32, 1.04), (0.15, 0.97), [(0.38, 0.625), (0.62, 0.605), (0.92, 0.74), (0.92, 0.8), (0.6, 0.735), (0.38, 0.72)], tail_lamp(0.4, 0.98, 0.79, 0.975, "wide"),
-                grilles=kidneys(0.04, 0.29, 0.61, 0.75), pipes=((-0.55, 0.28), (0.55, 0.28)), plates=(0.42, 0.74)),
+                grilles=kidneys(0.04, 0.29, 0.61, 0.75), pipes=((-0.55, 0.28), (0.55, 0.28)), plates=(0.42, 0.74),
+                extra=wmb_trim,
+                wmb_trim=((((0.35, 0.389), (0.53, 0.386), (0.69, 0.410), (0.763, 0.437)), 0.014, "trim", False, 0.029),
+                          (((0.356, 0.455), (0.55, 0.456), (0.705, 0.482)), 0.008, "chrome", False, 0.024),
+                          (((0.335, 0.624), (0.52, 0.629), (0.68, 0.635)), 0.013, "dark", True, 0.018))),
     "z3": plan(4.025, 1.692, 1.288, 2.446, 0.767, 0.316, [(-1.99, 0.58), (-1.88, 0.67), (-1.6, 0.765), (-1.2, 0.835), (-0.6, 0.875), (0.8, 0.86), (1.3, 0.89), (1.7, 0.85), (1.99, 0.75)],
                (-0.6, -0.02), (1.2, 0.8), 0.84, (0.6, 0.6), (), [(0.38, 0.5), (0.62, 0.49), (0.76, 0.56), (0.74, 0.62), (0.4, 0.61)], tail_lamp(0.42, 0.9, 0.6, 0.73),
-               open=(-0.33, 1.02, 0.66, 0.42), doors=(0.74,), grilles=kidneys(0.03, 0.215, 0.49, 0.585), hips=0.045, pipes=((-0.44, 0.25), (-0.53, 0.25)), plates=(0.37, 0.5), extra=gills, badges=((0.63, False), (0.68, True))),
+               open=(-0.33, 1.02, 0.66, 0.42), doors=(0.74,), grilles=kidneys(0.03, 0.215, 0.49, 0.585), hips=0.045, pipes=((-0.44, 0.25), (-0.53, 0.25)), plates=(0.37, 0.5), badges=((0.63, False), (0.68, True)),
+               extra=wmb_roadster_trim,
+               wmb_trim=((((0.332, 0.353), (0.45, 0.351), (0.60, 0.365), (0.693, 0.414)), 0.018, "trim", False, 0.028),
+                         (((0.31, 0.395), (0.52, 0.399), (0.688, 0.419)), 0.015, "dark", True, 0.025))),
     "omega": plan(4.788, 1.785, 1.455, 2.73, 0.92, 0.314, [(-2.37, 0.67), (-2.22, 0.78), (-1.9, 0.875), (-1.5, 0.94), (-1.15, 0.97), (1.7, 1.04), (2.15, 1.03), (2.37, 0.95)],
                   (-1.12, -0.38), (1.7, 1.12), 0.95, (1.24, 0.95), (0.2, 0.86), [(0.36, 0.615), (0.72, 0.6), (0.9, 0.66), (0.9, 0.71), (0.36, 0.715)], tail_lamp(0.45, 0.96, 0.72, 0.92),
                   grilles=(((-0.3, 0.3, 0.62, 0.705), "across"),), extra=omega_trim, strip="trim", pipes=((-0.5, 0.27),), style="multi", plates=(0.4, 0.68)),
