@@ -66,6 +66,21 @@ with sync_playwright() as pw:
         if photo and os.getenv("MAP_PHOTOS"):
             page.screenshot(path=Path(os.environ["MAP_PHOTOS"]) / (photo + ".jpg"))
 
+    # The map has a separate dome so travel cannot move the campaign sky.
+    assert page.evaluate("""() => {
+      const render=renderer.render, original=scene.userData.sky;
+      const pos=original.position.clone();
+      let valid=false;
+      renderer.render=function(area,eye){
+        const dome=area.children.find(m=>m.material?.uniforms?.clouds);
+        valid=dome && dome!==original && dome.position.equals(eye.position) &&
+          dome.material.uniforms.clouds.value===original.material.uniforms.clouds.value &&
+          dome.material.uniforms.clouds.value.isCubeTexture && dome.renderOrder < -30;
+        return render.call(this,area,eye);
+      };
+      try { window.labels=[]; drawIsland(); } finally { renderer.render=render; }
+      return valid && original.position.equals(pos);
+    }""")
     draw("Kärdla Keskväljak", "keskvaljak")
     assert page.evaluate("""() => {
       const area=new T.Group(), square=detailKardla(area,T);
