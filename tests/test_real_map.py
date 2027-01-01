@@ -48,16 +48,32 @@ with sync_playwright() as pw:
         path=root / "Hiiumaa.html", content_type="text/html; charset=utf-8"))
     page.goto("http://localhost/game", timeout=300000)
     press = page.keyboard.press
+    page.evaluate("""() => {
+      const write=ctx.fillText.bind(ctx);
+      ctx.fillText=(text,...args)=>{window.labels.push(text);write(text,...args)};
+    }""")
+
+    def check_phone(photo):
+        # A key can toggle the logical flag even if the screen never rises.
+        press("p")
+        assert page.evaluate("""() => {
+          window.labels=[];
+          renderWorld(.1);
+          return phone && phoneSlide > .8 && labels.includes('Kuller') &&
+            phoneProp.visible === s.foot;
+        }""")
+        if os.getenv("MAP_PHOTOS"):
+            page.screenshot(path=Path(os.environ["MAP_PHOTOS"]) / (photo + ".jpg"), timeout=180000)
+        press("p")
+        assert page.evaluate("() => {renderWorld(.1); return !phone && phoneSlide < .1 && !phoneProp.visible}")
+
+    check_phone("telefon")
     press("m")
     before = page.evaluate("[s.x,s.y,s.story]")
     press("1")
     assert page.evaluate("mapOpen && realIsland.active")
     page.evaluate("realIsland.enter()")
     assert page.evaluate("realIsland.ready"), errors
-    page.evaluate("""() => {
-      const write=ctx.fillText.bind(ctx);
-      ctx.fillText=(text,...args)=>{window.labels.push(text);write(text,...args)};
-    }""")
 
     def draw(expected, photo=None):
         labels = page.evaluate("()=>{window.labels=[];drawIsland();return labels.join(' ')}")
@@ -212,6 +228,8 @@ with sync_playwright() as pw:
     assert before == page.evaluate("[s.x,s.y,s.story]")
     press("m")
     assert page.evaluate("!mapOpen")
+    page.evaluate("s.foot=true")
+    check_phone("telefon-parast-kaarti")
     # Test the rendered reveals and walking collision separately. The church
     # floor follows all 12 corners, including the small northern room.
     assert page.evaluate("""data => {
