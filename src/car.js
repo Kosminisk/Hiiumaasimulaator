@@ -242,12 +242,12 @@ function dropBike(speed) {
   startHeroFall(sin(yaw), -cos(yaw), Math.min(7, 2 + speed * 0.25), true);
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 };
+const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0, practice: false };
 function resetCarMotion() {
   clearWheelie();
   steerNow = ride.stuck = 0;
   lastSpot = null;
-  Object.assign(ride, { tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0 });
+  Object.assign(ride, { tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0, practice: false });
 }
 function driveCar(turn, gas, dt) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
@@ -320,22 +320,25 @@ function settleSlide(dt) {
 }
 function driftScore(dt) {
   // Points for angle and speed. Linked slides raise the multiplier; the total pays out when the car is straight again.
-  const speed = Math.hypot(velocity, ride.side);
-  if (!myCar.userData.kit?.bike && Math.abs(ride.side) > 2.4 && speed > 7) {
+  const side = Math.abs(ride.side), speed = Math.hypot(velocity, side), practice = onDriftPad(s.x, s.y);
+  if (!myCar.userData.kit?.bike && side > 2.4 && speed > 7) {
     ride.held += dt;
     ride.times = Math.min(5, 1 + Math.floor(ride.held / 1.5));
-    ride.points += Math.abs(ride.side) * speed * dt * ride.times * 2;
+    const rate = practice ? 25 * Math.atan2(side, Math.abs(velocity)) : 2 * side;
+    ride.points += rate * speed * dt * ride.times;
     ride.rest = 1.4;
+    ride.practice ||= practice;
   } else if (ride.points && (ride.rest -= dt) < 0) {
     const points = Math.round(ride.points), pay = Math.min(economy.drift.most, Math.floor(points / economy.drift.points) * 4);
-    if (points >= 300) {
+    if (points >= (ride.practice ? 100 : 300)) {
       const best = points > s.drift;
       s.drift = Math.max(s.drift, points);
       s.money += pay;
-      banner = { top: "Triiv " + points, low: (best ? "Uus rekord" : "Rekord " + s.drift) + (pay ? "  ·  +" + pay + " €" : ""), until: clock + 3 };
+      banner = { top: (ride.practice ? "Driftiplats  •  " : "Triiv ") + points, low: (best ? "Uus rekord" : "Rekord " + s.drift) + (pay ? "  ·  +" + pay + " €" : ""), until: clock + 3 };
       save();
     }
     ride.points = ride.held = 0;
+    ride.practice = false;
   }
 }
 const puffs = [];
