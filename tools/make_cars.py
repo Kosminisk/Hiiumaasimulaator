@@ -725,11 +725,15 @@ def details(car, skin, cabin):
                 car.add(bowl, material)
     for (x0, x1, y0, y1), style in k["grilles"]:
         mirrored = x0 > 0
-        if style == "up":
+        if style in ("up", "tapered"):
             n = max(3, round((x1 - x0) / 0.027))
             for i in range(n):
                 x = mix(x0, x1, (i + 0.5) / n)
-                car.box("chrome", x, (y0 + y1) / 2, on_nose(skin, x, (y0 + y1) / 2) + 0.012, 0.006, (y1 - y0) * 0.8, 0.012, 0, both=mirrored)
+                base = y0
+                if style == "tapered":
+                    base += (y1 - y0) * 0.44 * max(0, (abs(x) / x1 - 0.78) / 0.22)
+                y = (base + y1) / 2
+                car.box("chrome", x, y, on_nose(skin, x, y) + 0.012, 0.006, (y1 - base) * 0.8, 0.012, 0, both=mirrored)
         else:
             n = max(2, round((y1 - y0) / 0.045))
             for i in range(n):
@@ -911,9 +915,10 @@ def plan(L, W, H, base, nose, wheel, deck, F, R, belt, end, pillars, head, rear,
         insets.append({"end": -1, "outline": head, "depth": 0.05, "reach": k.get("wrap", -front - 0.45), "round": k.get("soft", 0.02), "frame": ("dark", 0.005, 0.001), "layers": [("dark", None, -0.045), ("lens", None, -0.002)]})
     if k["amber"]:
         insets.append({"end": -1, "outline": k["amber"], "depth": 0.012, "reach": -front - 0.45, "layers": [("amber", None, 0.0)]})
-    for (x0, x1, y0, y1), _ in k["grilles"]:
+    for (x0, x1, y0, y1), style in k["grilles"]:
         r = 0.035 if x0 > 0 else 0.03
-        insets.append({"end": -1, "outline": [(x, y, r) for x, y in quad(x0, x1, y0, y1)], "both": x0 > 0, "depth": 0.04, "frame": ("chrome", 0.01, 0.006), "layers": [("dark", None, -0.035)]})
+        shape = [(x0 * 0.78, y0), (x1 * 0.78, y0), (x1, y1), (x0, y1)] if style == "tapered" else quad(x0, x1, y0, y1)
+        insets.append({"end": -1, "outline": [(x, y, r) for x, y in shape], "both": x0 > 0, "depth": 0.04, "frame": ("chrome", 0.01, 0.006), "layers": [("dark", None, -0.035)]})
     if k["intake"]:
         w, y = half * 0.48, low + 0.06
         insets.append({"end": -1, "outline": [(-w, y, 0.03), (w, y, 0.03), (w * 1.04, y + 0.105, 0.03), (-w * 1.04, y + 0.105, 0.03)], "both": False, "depth": 0.05, "layers": [("dark", None, -0.045)]})
@@ -975,6 +980,16 @@ def tail_lamp(x0, x1, y0, y1, style="low"):
     if style == "wide":
         a, b = y0 + h * 0.36, y0 + h * 0.56
         return out, [("red", quad(x0, x1, y0, a)), ("white", quad(x0, x0 + w * 0.42, a + g, b)), ("amber", quad(x0 + w * 0.42 + g, x1, a + g, b)), ("red", quad(x0, x1, b + g, y1))]
+    if style == "c":
+        lower, upper = y0 + h * 0.24, y0 + h * 0.76
+        edge, split = x0 + w * 0.68, x0 + w * 0.39
+        return out, [
+            ("red", quad(x0, x1, y0, lower)),
+            ("red", quad(x0, x1, upper, y1)),
+            ("red", quad(edge, x1, lower, upper)),
+            ("white", quad(x0 + g, split - g, lower + g, upper - g)),
+            ("amber", quad(split + g, edge - g, lower + g, upper - g)),
+        ]
     a, b = y0 + h * 0.2, y0 + h * 0.42
     return out, [("white", quad(x0, x1, y0, a)), ("amber", quad(x0, x1, a + g, b)), ("red", quad(x0, x1, b + g, y1))]
 
@@ -1433,8 +1448,8 @@ cars = {
         style="multi", plates=(0.4, 0.696), soft=0.012, wrap=1.99, sill=0.064,
         roof_spoiler_z=1.73),
     "superb": plan(4.856, 1.864, 1.477, 2.841, 0.9, 0.334, [(-2.41, 0.69), (-2.22, 0.815), (-1.9, 0.91), (-1.5, 0.97), (-1.12, 0.99), (2.1, 1.0), (2.41, 0.97)],
-                   (-1.1, -0.42), (2.3, 1.76), 0.985, (1.8, 1.53), (0.17, 1.07), [(0.42, 0.665), (0.7, 0.65), (0.93, 0.725), (0.93, 0.775), (0.42, 0.735)], tail_lamp(0.55, 0.99, 0.78, 0.93, "wide"),
-                   grilles=(((-0.38, 0.38, 0.575, 0.735), "up"),), extra=superb_trim, style="multi", plates=(0.41, 0.72), bows=(0.25, 0.12), sill=0.06),
+                   (-1.1, -0.42), (2.3, 1.76), 0.985, (1.8, 1.53), (0.17, 1.07), [(0.42, 0.673), (0.69, 0.65), (0.91, 0.718), (0.93, 0.768), (0.79, 0.757), (0.42, 0.735)], tail_lamp(0.49, 0.95, 0.77, 0.93, "c"),
+                   grilles=(((-0.37, 0.37, 0.553, 0.735), "tapered"),), extra=superb_trim, style="multi", plates=(0.41, 0.72), bows=(0.25, 0.12), sill=0.06),
     "vito": plan(5.14, 1.928, 1.86, 3.2, 0.88, 0.344, [(-2.55, 0.76), (-2.42, 0.92), (-2.1, 1.05), (-1.65, 1.14), (0.0, 1.09), (2.3, 1.08), (2.55, 1.06)],
                  (-1.63, -0.85), (2.5, 2.38), 1.08, (2.26, 2.2), (-0.12, 1.05), [(0.5, 0.75), (0.8, 0.735), (0.94, 0.9), (0.94, 0.96), (0.62, 0.87)], tail_lamp(0.76, 0.99, 0.72, 1.0, "tall"),
                  low=0.2, tall=1, lean=(0.955, 0.95, 0.925, 0.885, 0.79), bows=(0.22, 0.05), bow=(0.3, 0.07), grilles=(((-0.45, 0.45, 0.75, 0.86), "across"),), doors=(-0.12,), extra=vito_trim, style="steel", plates=(0.46, 0.62), sill=0.09),
