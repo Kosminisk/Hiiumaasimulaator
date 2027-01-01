@@ -371,7 +371,6 @@ def body_skin(spec):
 def cabin_skin(spec):
     """The glasshouse: rings from the belt line up to the roof."""
     rings = []
-    shape = spec.get("cabin_curve")
     for y, front, back, w, bow_front, bow_back in spec["cabin"]:
         ring = [(0, y, front), (0.45 * w, y, front + bow_front * 0.2), (0.82 * w, y, front + bow_front * 0.66)]
         for t in (0.0, 0.1, 0.3, 0.55, 0.8, 0.94, 1.0):
@@ -379,7 +378,7 @@ def cabin_skin(spec):
             pull = 0.955 if t in (0.0, 1.0) else 0.995 if t in (0.1, 0.94) else 1.0
             ring.append((w * pull * (1 - 0.05 * max(0, t - 0.55) / 0.45), y, z))
         ring += [(0.82 * w, y, back - bow_back * 0.66), (0.45 * w, y, back - bow_back * 0.2), (0, y, back)]
-        rings.append([shape(x, y, z) for x, y, z in ring] if shape else ring)
+        rings.append([(x, y, z) for x, y, z in ring])
     crown = spec["crown"]
 
     def top(c, r, ring):
@@ -1005,68 +1004,10 @@ def paired_bumper_trim(car, skin, outline, bars=(), accent="trim"):
         car.add(piece, material)
 
 
-def omega_cabin_curve(x, y, z):
-    """The upper roof rolls down into the swept pillars, unlike the belt line."""
-    reach = min(1.0, abs(z - 0.38) / 1.21)
-    upper = min(1.0, max(0.0, (y - 0.99) / 0.40))
-    return x, y - 0.049 * reach ** 2 * upper ** 2, z
-
-
-def omega_plan():
-    """Rounded executive saloon with a long, softly falling boot lid."""
-    k = plan(
-        4.788, 1.785, 1.455, 2.73, 0.92, 0.314,
-        [(-2.37, 0.70), (-2.26, 0.742), (-2.08, 0.794), (-1.84, 0.86),
-         (-1.53, 0.916), (-1.12, 0.96), (-0.65, 0.999), (0.32, 1.011),
-         (1.28, 1.001), (1.72, 0.986), (2.05, 0.964), (2.24, 0.927), (2.37, 0.881)],
-        (-1.12, -0.22), (1.85, 1.05), 0.95, (1.50, 0.93), (0.18, 0.68),
-        [(0.335, 0.574), (0.527, 0.555), (0.695, 0.566), (0.783, 0.606),
-         (0.793, 0.651), (0.737, 0.696), (0.599, 0.708), (0.342, 0.681), (0.322, 0.650)],
-        tail_lamp(0.42, 0.92, 0.677, 0.853, "wide"),
-        bow=(0.445, 0.295), bows=(0.31, 0.23),
-        lean=(0.919, 0.902, 0.814, 0.686, 0.59),
-        nose_push=(0.019, -0.041, -0.031, 0.013),
-        tail_push=(0.014, 0.027, 0.032, 0.024),
-        cabin_curve=omega_cabin_curve, doors=(0.18, 0.88), wrap=1.71, soft=0.027, tail_wrap=0.33,
-        extra=omega_trim, strip="trim", pipes=((-0.5, 0.27),), style="multi",
-        plates=(0.4, 0.68), badges=((0.731, False), (0.826, True)))
-    # The window cutters follow the rolled roof. Leave a strip of painted
-    # metal above them so the black glass seal stays inside the roof edge.
-    k["side_glass"] = [[(z, omega_cabin_curve(0, y, z)[1] - (0.008 if y > 1.2 else 0), *corner)
-                       for z, y, *corner in pane] for pane in k["side_glass"]]
-    for name in ("windscreen", "rear_glass"):
-        k[name] = [(x, y - (0.023 if i >= 2 else 0)) for i, (x, y) in enumerate(k[name])]
-    # The upper air opening has its own swept outline and contoured bars.
-    grille = [(-0.299, 0.625), (-0.246, 0.588), (-0.117, 0.576), (0.0, 0.571),
-              (0.117, 0.576), (0.246, 0.588), (0.299, 0.625), (0.275, 0.669),
-              (0.148, 0.698), (0.0, 0.707), (-0.148, 0.698), (-0.275, 0.669)]
-    k["omega_grille"] = grille
-    k["insets"].insert(1, {"end": -1, "outline": grille, "both": False,
-                          "depth": 0.055, "frame": ("chrome", 0.009, 0.004),
-                          "layers": [("dark", None, -0.048)]})
-    return k
-
-
 def omega_trim(car, skin, cabin, k):
-    """Horizontal blades follow the curved grille instead of spanning it flat."""
-    reach = -k["L"] / 2 + 0.53
-    grille = k["omega_grille"]
-    for y, w in ((0.607, 0.258), (0.638, 0.274), (0.668, 0.242)):
-        lift = -0.009
-        blade = surface(skin, prism(quad(-w, w, y - 0.004, y + 0.004), "z", -3, reach), lift)
-        boolean(blade, prism(soften(grille), "z", -3.1, reach + 0.01), "INTERSECT")
-        keep_outer(blade, skin, lift)
-        shade_like(blade, skin)
-        car.add(blade, "chrome")
-    # The flat registration plate needs a backing that meets the bowed bumper.
-    y, plate = k["plate_spots"][0]
-    back = max(on_nose(skin, x, y + off) for x in (-0.24, 0, 0.24) for off in (-0.042, 0.042)) + 0.006
-    front = plate + 0.014
-    if back > front:
-        car.box("trim", 0, y, (front + back) / 2, 0.505, 0.111, back - front, 0.005)
-
-    outline = [(0.51, 0.267), (0.708, 0.279), (0.741, 0.364), (0.500, 0.355)]
-    paired_bumper_trim(car, skin, outline, [(0.532, 0.696, 0.334)], "chrome")
+    """The long sedan has broad black fog pockets with a bright dividing blade."""
+    outline = [(0.51, 0.28), (0.72, 0.29), (0.76, 0.37), (0.51, 0.365)]
+    paired_bumper_trim(car, skin, outline, [(0.54, 0.714, 0.334)], "chrome")
 
 
 def passat_profile(*args, **kwargs):
@@ -1472,7 +1413,9 @@ cars = {
                extra=wmb_roadster_trim,
                wmb_trim=((((0.332, 0.353), (0.45, 0.351), (0.60, 0.365), (0.693, 0.414)), 0.018, "trim", False, 0.028),
                          (((0.31, 0.395), (0.52, 0.399), (0.688, 0.419)), 0.015, "dark", True, 0.025))),
-    "omega": omega_plan(),
+    "omega": plan(4.788, 1.785, 1.455, 2.73, 0.92, 0.314, [(-2.37, 0.67), (-2.22, 0.78), (-1.9, 0.875), (-1.5, 0.94), (-1.15, 0.97), (1.7, 1.04), (2.15, 1.03), (2.37, 0.95)],
+                  (-1.12, -0.38), (1.7, 1.12), 0.95, (1.24, 0.95), (0.2, 0.86), [(0.36, 0.615), (0.72, 0.6), (0.9, 0.66), (0.9, 0.71), (0.36, 0.715)], tail_lamp(0.45, 0.96, 0.72, 0.92),
+                  grilles=(((-0.3, 0.3, 0.62, 0.705), "across"),), extra=omega_trim, strip="trim", pipes=((-0.5, 0.27),), style="multi", plates=(0.4, 0.68)),
     "passat": passat_profile(
         4.675, 1.74, 1.46, 2.703, 0.87, 0.318,
         [(-2.313, 0.748), (-2.16, 0.786), (-1.86, 0.842), (-1.46, 0.912),
