@@ -1026,7 +1026,10 @@
     function save() {
       try {
         // At sea or in the air the last dry place is saved.
-        localStorage.hiiu1 = JSON.stringify(craft ? { ...s, x: craft.home[0], y: craft.home[1] } : s);
+        // Halfway over a fence, the take-off side is saved.
+        const over = renderer && heroFall?.phase === "climb" ? heroFall : null;
+        localStorage.hiiu1 = JSON.stringify(craft ? { ...s, x: craft.home[0], y: craft.home[1] } :
+          over ? { ...s, x: over.x0, y: over.z0 } : s);
         return true;
       } catch { return false; }
     }
