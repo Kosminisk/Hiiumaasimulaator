@@ -1855,7 +1855,7 @@ function makeKardla() {
           if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
           else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
-          velocity = bounce();
+          velocity = shallow(x, y) ? bounce() : 0; // Water stops the car; only solid things throw it back.
           if (s.car) ride.side = ride.spin = 0;
           return;
         }
