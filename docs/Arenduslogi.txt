@@ -1,3 +1,18 @@
+v1.4.1    •    Parem sõit, kaart ja rahakott
+
+SÕIT    /    Liiklus ja drift
+Liiklus pidurdab jalakäijate ja veerevate autode ees.
+Lennujaama driftiplats on suurem ning Selveri parklasse
+viib eraldi asfalttee.
+
+KAART    /    Kompass ja avastamine
+Saarekaardil saad avastamata alade udu sisse lülitada.
+Politsei otsinguala ja teekond on paremini nähtavad.
+
+TELEFON    /    Rahakott ja säästud
+Ava telefon P-ga ning vali Rahakott. Seal näed saldot
+ja saad panna raha hoiule. Trahvid sääste ei vähenda.
+
 v1.4.0    •    Uued autod, salong ja külaelu
 
 AUTOD    /    Uued kered
