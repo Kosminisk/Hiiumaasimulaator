@@ -63,8 +63,9 @@ function dressCar(car, build = {}) {
   u.wing = null;
   if (build.wing) {
     // On the roof of a hatchback, on the boot of anything else.
-    const hatch = at.glass[3] > at.L - 0.45, wing = (u.wing = new T.Group());
-    const y = hatch ? at.roof - 0.02 : at.belt + 0.2, z = hatch ? at.glass[2] + 0.1 : at.L - 0.22, w = at.W * (hatch ? 1.35 : 1.55);
+    const hatch = !!at.roofSpoiler || at.glass[3] > at.L - 0.45, wing = (u.wing = new T.Group());
+    const [y, z] = at.roofSpoiler ?? (hatch ? [at.roof - 0.02, at.glass[2] + 0.1] : [at.belt + 0.2, at.L - 0.22]);
+    const w = at.W * (hatch ? 1.35 : 1.55);
     model(wing, rounded(w, 0.03, 0.24, 0.012), paint, 0, y, z).rotation.x = 0.1;
     for (const f of [-1, 1]) {
       if (!hatch) model(wing, cube, carParts.dark, f * w * 0.32, y - 0.12, z - 0.02, 0.03, 0.24, 0.1);
