@@ -451,7 +451,7 @@ function flyStep(turn, dt) {
   c.throttle = Math.max(0, Math.min(1, c.throttle + (+!!keys.w - +!!keys.s) * dt * 0.75));
   c.power += (c.throttle - c.power) * (1 - Math.exp(-dt * 1.3));
   // The propeller pulls less the faster it flies. At idle it brakes, which keeps landings short.
-  const pull = c.power * 5 * (1 - c.speed * 0.0065), drag = c.speed * c.speed * 0.0008 + 1.5 * (1 - c.power) ** 2;
+  const pull = c.power * (ultralight.thrust / ultralight.mass) * (1 - c.speed * 0.0065), drag = c.speed * c.speed * 0.0008 + 1.5 * (1 - c.power) ** 2;
   const floor = ground(c.x, c.z) + 0.07;
   if (!c.air) {
     // Rolling. S brakes, then backs away slowly from whatever is in the way.
@@ -481,10 +481,8 @@ function flyStep(turn, dt) {
     return;
   }
   c.air += dt;
-  // Climbing costs speed and diving gives it back.
   // Holding S after the throttle has closed lowers the flaps, but never slows the plane into a stall.
   const flaps = keys.s && !c.throttle && c.speed > c.lift + 1 ? 3 : 0;
-  c.speed = Math.max(6, c.speed + (pull - drag - flaps - (9.8 * c.vy) / Math.max(12, c.speed)) * dt);
   const stall = Math.min(1, Math.max(0, c.stall - c.speed) / 3);
   // With full throttle and no other key it still climbs clear of the ground.
   // Otherwise a slow plane lowers its own nose and glides, so letting go of the keys is safe.
@@ -492,16 +490,8 @@ function flyStep(turn, dt) {
   // Near the ground the air under the wings holds an idling plane up, so Shift can't slam it down.
   const dive = c.throttle < 0.3 ? 0.38 * Math.min(1, 0.25 + (c.alt - floor) / 16) : 0.38;
   const nose = up * (up > 0 ? 0.3 * (1 - stall) : dive) + trim * (1 - stall) - stall * 0.45;
-  c.pitchRate += ((nose - c.pitch) * 12 - c.pitchRate * 6.5) * dt;
-  c.pitch += c.pitchRate * dt;
-  c.rollRate += ((turn * 0.85 - c.roll) * 12 - c.rollRate * 6.5) * dt;
-  c.roll += c.rollRate * dt;
-  c.heading += sin(c.roll) * dt * 1.05 * Math.min(1, 38 / c.speed);
-  c.vy += (sin(c.pitch) * c.speed - stall * 4.5 - c.vy) * (1 - Math.exp(-dt * 3));
-  if (c.alt > c.ceiling) c.vy = Math.min(c.vy, (c.ceiling - c.alt) * 0.5);
-  c.x += sin(c.heading) * Math.cos(c.pitch) * c.speed * dt;
-  c.z -= cos(c.heading) * Math.cos(c.pitch) * c.speed * dt;
-  c.alt += c.vy * dt;
+  flyAir(c, { pitch: nose, roll: turn * 0.85 }, c.power, dt);
+  if (flaps && c.vel) c.speed = c.was[0] = c.speed - flaps * dt, c.vel.setLength(c.speed), c.vy = c.was[1] = c.vel.y;
   const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
   if (!dryGround(c.x, c.z) && c.alt < SEA + 0.7) return craftTrouble("Lendasid merre");
   const tall = landmarks.some((one) => one.icon === "A" && Math.hypot(one.at[0] - c.x, one.at[1] - c.z) < 5) || Math.hypot(places[4][0] - c.x, places[4][1] - c.z) < 7 ? 18 : 6.5;
@@ -782,7 +772,9 @@ function craftTick(dt) {
   back *= prefs.distance;
   // Right mouse swings the camera round the plane; the banking only shows from behind.
   const plane = c.kind === "plane", around = plane ? orbitLook.azimuth : 0, tilt = plane ? orbitLook.pitch : 0;
-  const heading = camYaw + around, behind = Math.cos(around), out = back * Math.cos(tilt);
+  // The chase camera leans half way to where the plane really goes, so you feel it slip.
+  const slip = plane && c.air && c.vel ? Math.atan2(c.vel.x, -c.vel.z) - c.heading : 0;
+  const heading = camYaw + around + Math.atan2(sin(slip), Math.cos(slip)) * 0.5, behind = Math.cos(around), out = back * Math.cos(tilt);
   const x = c.x - sin(heading) * out, z = c.z + cos(heading) * out;
   camera.position.set(x, Math.max(base + up + sin(tilt) * back - (c.pitch || 0) * back * 0.35 * behind, Math.max(SEA, ground(x, z)) + 1.1), z);
   const ahead = around || tilt ? 9 * Math.max(0, 1 - Math.abs(around) - Math.abs(tilt) * 2) : 9;
@@ -873,6 +865,34 @@ function craftMarks(mark) {
     mark(x, z, 10, ui.gold, "★");
   }
 }
+function drawInstruments(c, W, H) {
+  const x = W - 82, climb = (c.vy >= 0 ? "+" : "") + c.vy.toFixed(1) + " m/s", aoa = Math.round((c.aoa || 0) * 57.3);
+  shade(climb + "   α " + aoa + "°", x + 32, H - 134, 16, ui.soft, "right");
+  // Artificial horizon: the line stays level with the world.
+  ctx.save();
+  ctx.translate(W / 2, H * 0.52);
+  ctx.rotate(-c.roll);
+  const y = Math.max(-150, Math.min(150, c.pitch * 220));
+  for (const side of [-1, 1]) box(side < 0 ? -190 : 100, y, 90, 2, "rgba(244,248,250,.55)", 1);
+  ctx.restore();
+  // Where the plane is actually going, as against where the nose points.
+  craftPoint.copy(c.vel).setLength(60).add(c.obj.position).project(camera);
+  if (craftPoint.z < 1) {
+    const px = (craftPoint.x * 0.5 + 0.5) * W, py = (0.5 - craftPoint.y * 0.5) * H;
+    ctx.strokeStyle = "#8ef0b0";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(px, py, 8, 0, pi * 2);
+    ctx.moveTo(px - 17, py);
+    ctx.lineTo(px - 8, py);
+    ctx.moveTo(px + 8, py);
+    ctx.lineTo(px + 17, py);
+    ctx.moveTo(px, py - 8);
+    ctx.lineTo(px, py - 14);
+    ctx.stroke();
+  }
+  if ((c.aoa || 0) > 0.24 || c.speed < c.stall) shade("VARISEMINE", W / 2, H * 0.4, 30, ui.red, "center", 900);
+}
 function drawCraft(W, H) {
   if (!craft) return;
   if (craft.wreck) return box(0, 0, W, H, "rgba(20,4,2," + Math.max(0, Math.min(0.96, (3 - craft.wreck) / 1.8)) + ")");
@@ -891,6 +911,7 @@ function drawCraft(W, H) {
     box(x + 6, H - 150, 12, 118, "rgba(8,15,18,.75)", 6);
     box(x + 9, H - 35 - c.throttle * 112, 6, Math.max(6, c.throttle * 112), ui.gold, 3);
     shade("Gaas", x + 18, H - 160, 15, ui.soft, "right");
+    if (c.air && c.vel) drawInstruments(c, W, H);
   }
   // Point at the next goal, at the edge of the screen when it is out of view.
   const goal = errandGoal() || wayGoal() || (c.kind === "plane" && c.air > 12 ? runway : null);

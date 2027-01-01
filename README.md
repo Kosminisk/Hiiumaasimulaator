@@ -115,7 +115,7 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 | **X** | Peata automaatsõit või katkesta töö | **T** | Heltermaa sprint Selveri juures |
 | **Q**, **F**, **H**, **K** | Graafika, täisekraan, kell, hääled | **5** | GLS taastumisrežiim |
 
-**Lennukis:** **W** ja **S** gaas, **Tühik** üles, **Shift** alla, **A D** pööra, **G** välju või hüppa, **E** õhupost. Parema hiirenupuga (või **F2**) vaatad ringi. Kui lennuk alla kukub, ärkad Selveri prügikastis ja maksad remondi.
+**Lennukis:** **W** ja **S** gaas, **Tühik** üles, **Shift** alla, **A D** pööra, **G** välju või hüppa, **E** õhupost. Parema hiirenupuga (või **F2**) vaatad ringi. Lennuk lendab päris aerodünaamikaga: tiivad, saba ja kere saavad õhujõud eraldi, liiga aeglaselt lennates lennuk variseb. Ekraanil näed horisonti, tõusukiirust, kohtumisnurka ja rohelist märki, mis näitab, kuhu tegelikult liigud. Kui lennuk alla kukub, ärkad Selveri prügikastis ja maksad remondi.
 
 **Tab** näitab mängus kõiki klahve.
 

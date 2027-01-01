@@ -100,6 +100,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `real-quays.js`, `real-harbours.js`, `real-marinas.js`, `real-kaina.js`, `real-posti.js` | Metre-scale piers, ferry terminals, small craft and Käina. Refresh dock polygons with tools/make_quays.py. |
 | `real-roofs.js`, `real-facades.js` | Blender exports from tools/make_houses.py and tools/make_facades.py. Generate editable files locally as in docs/kaart.md. |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |
+| `flight.js` | 6-DOF flight model of the plane: `airfoils`, `flyAir`, `ultralight` |
 | `ladder.js` | Source: ladder and gallery of Kõpu lighthouse: model, climbing, camera |
 | `story.js`, `journal.js`, `journal.html` | Source: journal campaign, the main story after the first quest |
 | `arcade.js`, `puzzles.js`, `tables.js` | Source: the 11 minigames |

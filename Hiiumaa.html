@@ -23340,6 +23340,91 @@ function jobHud(W) {
   }
 }
 
+// Six degrees of freedom in the air. Body frame as in three.js: -z ahead, +y up, +x right.
+// Wings, tailplane, fin and fuselage each feel their own airflow; the keys only move the control surfaces.
+const ultralight = { mass: 600, thrust: 2700, inertia: [1800, 2700, 1300] }; // pitch, yaw, roll (kg m²)
+const airfoils = [
+  // at: metres from the centre of gravity. up: the side it lifts towards. tilt: built-in angle.
+  { at: [-2.8, 0.6, 0.12], up: [0, 1, 0], area: 20, aspect: 7, tilt: 0.07, control: "aileron", gain: 0.12 },
+  { at: [2.8, 0.6, 0.12], up: [0, 1, 0], area: 20, aspect: 7, tilt: 0.07, control: "aileron", gain: -0.12 },
+  { at: [0, 0.2, 4.2], up: [0, 1, 0], area: 6, aspect: 4, tilt: -0.01, control: "elevator", gain: -0.35 },
+  { at: [0, 0.8, 4.3], up: [1, 0, 0], area: 3.2, aspect: 1.8, tilt: 0, control: "rudder", gain: 0.3 },
+].map((one) => ({ ...one, at: new T.Vector3(...one.at), up: new T.Vector3(...one.up) }));
+const ahead = new T.Vector3(0, 0, -1), airLocal = new T.Vector3(), airSpan = new T.Vector3(), airLift = new T.Vector3(), airPush = new T.Vector3();
+function liftCurve(angle, aspect) {
+  // Straight up to the stall near 16 degrees, then it falls to that of a flat plate.
+  const a = Math.abs(angle), slope = (2 * pi * aspect) / (aspect + 2), over = Math.min(1, Math.max(0, (a - 0.28) / 0.09));
+  const cl = Math.sign(angle) * (slope * Math.min(a, 0.28) * (1 - over) + sin(2 * a) * 0.9 * over);
+  return [cl, 0.014 + (cl * cl) / (pi * aspect * 0.8) + over * 1.2 * sin(a) ** 2];
+}
+function aeroForces(body, spin, rho, controls, force, torque) {
+  force.set(0, 0, 0);
+  torque.set(0, 0, 0);
+  for (const s of airfoils) {
+    airLocal.copy(spin).cross(s.at).add(body);
+    airSpan.crossVectors(ahead, s.up);
+    airLocal.addScaledVector(airSpan, -airLocal.dot(airSpan));
+    const speed = airLocal.length();
+    if (speed < 0.5) continue;
+    const angle = Math.atan2(-airLocal.dot(s.up), airLocal.dot(ahead)) + s.tilt + controls[s.control] * s.gain;
+    const [cl, cd] = liftCurve(angle, s.aspect), q = 0.5 * rho * speed * speed * s.area;
+    airLocal.divideScalar(speed);
+    airLift.crossVectors(airSpan, airLocal);
+    airPush.set(0, 0, 0).addScaledVector(airLift, cl * q).addScaledVector(airLocal, -cd * q);
+    force.add(airPush);
+    torque.add(airLift.copy(s.at).cross(airPush));
+  }
+  // The fuselage is blunt from the side and from below, so it can't slide sideways for long.
+  for (const [axis, area] of [["x", 5], ["y", 6], ["z", 0.9]]) force[axis] -= 0.5 * rho * area * body[axis] * Math.abs(body[axis]);
+}
+const flightSpin = new T.Vector3(), flightBody = new T.Vector3(), flightForce = new T.Vector3(), flightTorque = new T.Vector3();
+const flightTurn = new T.Quaternion(), flightStep = new T.Quaternion(), flightAngles = new T.Euler(0, 0, 0, "YXZ");
+const clampOne = (v) => Math.max(-1, Math.min(1, v));
+// One short step in the air. want: { pitch, roll, up } from the keys; power 0..1.
+function flyAir(c, want, power, dt) {
+  // Speed or climb changed from outside (take-off, a new start): begin from them.
+  if (!c.was || c.was[0] !== c.speed || c.was[1] !== c.vy) {
+    const flat = Math.sqrt(Math.max(0, c.speed * c.speed - c.vy * c.vy));
+    c.vel = new T.Vector3(sin(c.heading) * flat, c.vy, -Math.cos(c.heading) * flat);
+    c.spin = new T.Vector3();
+    c.trim = 0;
+  }
+  flightTurn.setFromEuler(flightAngles.set(c.pitch, -c.heading, -c.roll));
+  flightBody.copy(c.vel).applyQuaternion(flightStep.copy(flightTurn).invert());
+  const rho = 1.225 * Math.exp(-Math.max(0, c.alt) / 8500), speed = flightBody.length(), spin = c.spin;
+  // Stability augmentation: stiffer when the air is thin or slow, and it trims itself.
+  const stiff = Math.min(3, 450 / Math.max(120, 0.5 * rho * speed * speed)), miss = want.pitch - c.pitch;
+  c.trim = clampOne(c.trim + miss * dt * 0.9);
+  c.aoa = Math.atan2(-flightBody.y, -flightBody.z);
+  const controls = {
+    elevator: clampOne((miss * 2.6 - spin.x * 1.1) * stiff + c.trim),
+    aileron: clampOne(((want.roll - c.roll) * 2 + spin.z * 0.8) * stiff),
+    // Yaw damper: steers out of any sideslip.
+    rudder: clampOne((Math.atan2(-flightBody.x, -flightBody.z) * 2 + spin.y * 0.6) * stiff),
+  };
+  aeroForces(flightBody, spin, rho, controls, flightForce, flightTorque);
+  flightForce.z -= ultralight.thrust * power * (rho / 1.225) * Math.max(0, 1 - speed * 0.0065);
+  const [ix, iy, iz] = ultralight.inertia;
+  flightSpin.set(
+    (flightTorque.x - (iz - iy) * spin.y * spin.z) / ix,
+    (flightTorque.y - (ix - iz) * spin.z * spin.x) / iy,
+    (flightTorque.z - (iy - ix) * spin.x * spin.y) / iz);
+  spin.addScaledVector(flightSpin, dt);
+  flightForce.applyQuaternion(flightTurn).divideScalar(ultralight.mass);
+  flightForce.y -= 9.81;
+  c.vel.addScaledVector(flightForce, dt);
+  if (c.alt > c.ceiling) c.vel.y = Math.min(c.vel.y, (c.ceiling - c.alt) * 0.5);
+  flightTurn.multiply(flightStep.set(spin.x * dt / 2, spin.y * dt / 2, spin.z * dt / 2, 1)).normalize();
+  flightAngles.setFromQuaternion(flightTurn);
+  [c.pitch, c.heading, c.roll] = [flightAngles.x, -flightAngles.y, -flightAngles.z];
+  c.x += c.vel.x * dt;
+  c.alt += c.vel.y * dt;
+  c.z += c.vel.z * dt;
+  c.speed = c.vel.length();
+  c.vy = c.vel.y;
+  c.was = [c.speed, c.vy];
+}
+
 // Things that leave the road: a small aeroplane, a parachute and motorboats, with a job for each.
 // `craft` is what the player is steering now, or null. It is never saved: a reload puts you back on land.
 let craft = null, errand = null, craftHide = 0, craftHint = 0;
@@ -23793,7 +23878,7 @@ function flyStep(turn, dt) {
   c.throttle = Math.max(0, Math.min(1, c.throttle + (+!!keys.w - +!!keys.s) * dt * 0.75));
   c.power += (c.throttle - c.power) * (1 - Math.exp(-dt * 1.3));
   // The propeller pulls less the faster it flies. At idle it brakes, which keeps landings short.
-  const pull = c.power * 5 * (1 - c.speed * 0.0065), drag = c.speed * c.speed * 0.0008 + 1.5 * (1 - c.power) ** 2;
+  const pull = c.power * (ultralight.thrust / ultralight.mass) * (1 - c.speed * 0.0065), drag = c.speed * c.speed * 0.0008 + 1.5 * (1 - c.power) ** 2;
   const floor = ground(c.x, c.z) + 0.07;
   if (!c.air) {
     // Rolling. S brakes, then backs away slowly from whatever is in the way.
@@ -23823,10 +23908,8 @@ function flyStep(turn, dt) {
     return;
   }
   c.air += dt;
-  // Climbing costs speed and diving gives it back.
   // Holding S after the throttle has closed lowers the flaps, but never slows the plane into a stall.
   const flaps = keys.s && !c.throttle && c.speed > c.lift + 1 ? 3 : 0;
-  c.speed = Math.max(6, c.speed + (pull - drag - flaps - (9.8 * c.vy) / Math.max(12, c.speed)) * dt);
   const stall = Math.min(1, Math.max(0, c.stall - c.speed) / 3);
   // With full throttle and no other key it still climbs clear of the ground.
   // Otherwise a slow plane lowers its own nose and glides, so letting go of the keys is safe.
@@ -23834,16 +23917,8 @@ function flyStep(turn, dt) {
   // Near the ground the air under the wings holds an idling plane up, so Shift can't slam it down.
   const dive = c.throttle < 0.3 ? 0.38 * Math.min(1, 0.25 + (c.alt - floor) / 16) : 0.38;
   const nose = up * (up > 0 ? 0.3 * (1 - stall) : dive) + trim * (1 - stall) - stall * 0.45;
-  c.pitchRate += ((nose - c.pitch) * 12 - c.pitchRate * 6.5) * dt;
-  c.pitch += c.pitchRate * dt;
-  c.rollRate += ((turn * 0.85 - c.roll) * 12 - c.rollRate * 6.5) * dt;
-  c.roll += c.rollRate * dt;
-  c.heading += sin(c.roll) * dt * 1.05 * Math.min(1, 38 / c.speed);
-  c.vy += (sin(c.pitch) * c.speed - stall * 4.5 - c.vy) * (1 - Math.exp(-dt * 3));
-  if (c.alt > c.ceiling) c.vy = Math.min(c.vy, (c.ceiling - c.alt) * 0.5);
-  c.x += sin(c.heading) * Math.cos(c.pitch) * c.speed * dt;
-  c.z -= cos(c.heading) * Math.cos(c.pitch) * c.speed * dt;
-  c.alt += c.vy * dt;
+  flyAir(c, { pitch: nose, roll: turn * 0.85 }, c.power, dt);
+  if (flaps && c.vel) c.speed = c.was[0] = c.speed - flaps * dt, c.vel.setLength(c.speed), c.vy = c.was[1] = c.vel.y;
   const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
   if (!dryGround(c.x, c.z) && c.alt < SEA + 0.7) return craftTrouble("Lendasid merre");
   const tall = landmarks.some((one) => one.icon === "A" && Math.hypot(one.at[0] - c.x, one.at[1] - c.z) < 5) || Math.hypot(places[4][0] - c.x, places[4][1] - c.z) < 7 ? 18 : 6.5;
@@ -24124,7 +24199,9 @@ function craftTick(dt) {
   back *= prefs.distance;
   // Right mouse swings the camera round the plane; the banking only shows from behind.
   const plane = c.kind === "plane", around = plane ? orbitLook.azimuth : 0, tilt = plane ? orbitLook.pitch : 0;
-  const heading = camYaw + around, behind = Math.cos(around), out = back * Math.cos(tilt);
+  // The chase camera leans half way to where the plane really goes, so you feel it slip.
+  const slip = plane && c.air && c.vel ? Math.atan2(c.vel.x, -c.vel.z) - c.heading : 0;
+  const heading = camYaw + around + Math.atan2(sin(slip), Math.cos(slip)) * 0.5, behind = Math.cos(around), out = back * Math.cos(tilt);
   const x = c.x - sin(heading) * out, z = c.z + cos(heading) * out;
   camera.position.set(x, Math.max(base + up + sin(tilt) * back - (c.pitch || 0) * back * 0.35 * behind, Math.max(SEA, ground(x, z)) + 1.1), z);
   const ahead = around || tilt ? 9 * Math.max(0, 1 - Math.abs(around) - Math.abs(tilt) * 2) : 9;
@@ -24215,6 +24292,34 @@ function craftMarks(mark) {
     mark(x, z, 10, ui.gold, "★");
   }
 }
+function drawInstruments(c, W, H) {
+  const x = W - 82, climb = (c.vy >= 0 ? "+" : "") + c.vy.toFixed(1) + " m/s", aoa = Math.round((c.aoa || 0) * 57.3);
+  shade(climb + "   α " + aoa + "°", x + 32, H - 134, 16, ui.soft, "right");
+  // Artificial horizon: the line stays level with the world.
+  ctx.save();
+  ctx.translate(W / 2, H * 0.52);
+  ctx.rotate(-c.roll);
+  const y = Math.max(-150, Math.min(150, c.pitch * 220));
+  for (const side of [-1, 1]) box(side < 0 ? -190 : 100, y, 90, 2, "rgba(244,248,250,.55)", 1);
+  ctx.restore();
+  // Where the plane is actually going, as against where the nose points.
+  craftPoint.copy(c.vel).setLength(60).add(c.obj.position).project(camera);
+  if (craftPoint.z < 1) {
+    const px = (craftPoint.x * 0.5 + 0.5) * W, py = (0.5 - craftPoint.y * 0.5) * H;
+    ctx.strokeStyle = "#8ef0b0";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(px, py, 8, 0, pi * 2);
+    ctx.moveTo(px - 17, py);
+    ctx.lineTo(px - 8, py);
+    ctx.moveTo(px + 8, py);
+    ctx.lineTo(px + 17, py);
+    ctx.moveTo(px, py - 8);
+    ctx.lineTo(px, py - 14);
+    ctx.stroke();
+  }
+  if ((c.aoa || 0) > 0.24 || c.speed < c.stall) shade("VARISEMINE", W / 2, H * 0.4, 30, ui.red, "center", 900);
+}
 function drawCraft(W, H) {
   if (!craft) return;
   if (craft.wreck) return box(0, 0, W, H, "rgba(20,4,2," + Math.max(0, Math.min(0.96, (3 - craft.wreck) / 1.8)) + ")");
@@ -24233,6 +24338,7 @@ function drawCraft(W, H) {
     box(x + 6, H - 150, 12, 118, "rgba(8,15,18,.75)", 6);
     box(x + 9, H - 35 - c.throttle * 112, 6, Math.max(6, c.throttle * 112), ui.gold, 3);
     shade("Gaas", x + 18, H - 160, 15, ui.soft, "right");
+    if (c.air && c.vel) drawInstruments(c, W, H);
   }
   // Point at the next goal, at the edge of the screen when it is out of view.
   const goal = errandGoal() || wayGoal() || (c.kind === "plane" && c.air > 12 ? runway : null);
