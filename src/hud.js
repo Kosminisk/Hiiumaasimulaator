@@ -38,20 +38,19 @@ function title(text, x, y, size, align = "left", color = ui.cream) {
   ctx.fillText(".", from + w, y);
 }
 function goalCard([kicker, text, hint]) {
-  // The goal on a card that fades out towards the middle of the screen.
-  ctx.font = "800 25px " + uiFont;
-  const w = Math.max(330, ctx.measureText(text).width + 110), fade = ctx.createLinearGradient(26, 0, 26 + w, 0);
-  fade.addColorStop(0, "rgba(13,28,41,.86)");
-  fade.addColorStop(0.55, "rgba(13,28,41,.62)");
-  fade.addColorStop(1, "rgba(13,28,41,0)");
-  box(26, 22, w, 104, fade, 6);
-  box(26, 22, 5, 104, ui.peach, 2);
-  txt(kicker, 48, 49, 16, ui.gold, "left", 700, uiFont);
-  txt(text, 48, 80, 25, ui.cream, "left", 800, uiFont);
   const key = /^(\S)   (?=\S)/.exec(hint);
-  txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 48, 111, 14) : 48, 111, 16, ui.soft, "left", 600, uiFont);
+  ctx.font = "750 20px " + uiFont;
+  const heading = ctx.measureText(text).width;
+  ctx.font = "600 14px " + uiFont;
+  const detail = Math.max(ctx.measureText(kicker).width, ctx.measureText(hint).width + (key ? 18 : 0));
+  const width = Math.max(196, Math.ceil(Math.max(heading, detail)) + 37);
+  box(25, 22, width, hint ? 84 : 62, "rgba(13,26,34,.91)", 8);
+  box(25, 34, 3, 28, "#83c7b1", 1.5);
+  txt(kicker, 42, 44, 13, "#a9e3ce", "left", 700, uiFont);
+  txt(text, 42, 68, 20, ui.cream, "left", 750, uiFont);
+  if (hint) txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 42, 92, 12) : 42, 92, 14, ui.soft, "left", 600, uiFont);
 }
-let mouseHint = 0;
+const hudCurrency = new Intl.NumberFormat("et-EE");
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
@@ -298,36 +297,35 @@ function hud() {
     shade(race ? t.toFixed(2) : clockText(t), W / 2, 62, 40, !race && t < 15 ? ui.red : ui.cream, "center", 900);
   }
   // Money and police stars, top right.
-  shade(s.money + " €", W - 30, 56, 34, s.money < 0 ? ui.red : ui.green, "right", 900);
+  const showClock = !race && !s.jail;
+  box(W - 198, 22, 172, showClock ? 63 : 38, "rgba(13,26,34,.88)", 8);
+  txt(hudCurrency.format(s.money) + " €", W - 39, 49, 23, s.money < 0 ? ui.red : ui.cream, "right", 750, uiFont);
+  if (showClock) txt(islandTime(), W - 39, 72, 13, ui.soft, "right", 650, uiFont);
   if (stars) {
     const fade = calm > 0 && Math.floor(clock * 4) % 2;
     for (let i = 0; i < 3; i++)
-      shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
+      shade("★", W - 34 - (2 - i) * 24, 111, 23, i < Math.ceil(stars) ? (fade ? ui.soft : ui.gold) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
     // Every key is listed for the first minute, afterwards only the way to the list.
-    const keys = prefs.tips === 2 ? [] : clock > 60 && !prefs.tips ? [["Tab", "klahvid"]] : [["P", "telefon"], ["M", "kaart"],
-      ...(craft ? [] : classicMode ? [["V", "tegevused"], ["J", "päevik"]] : [["F1", "vaade"]]),
-      ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
+    const keys = prefs.tips === 2 ? [] : !prefs.tips ? [["Tab", "klahvid"]] :
+      [["P", "telefon"], ["M", "kaart"], ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
+    const keysY = stars ? 137 : 108;
     let right = W - 30;
     for (const [key, name] of keys.reverse()) {
       ctx.font = "700 15px " + uiFont;
       const w = ctx.measureText(name).width;
       ctx.font = "800 13px " + uiFont;
       const cap = Math.max(20.8, ctx.measureText(key).width + 10.4) + 7.15;
-      shade(name, right, stars ? 164 : 122, 15, ui.soft, "right", 700);
-      keycap(key, right - w - cap, stars ? 164 : 122, 13);
+      shade(name, right, keysY, 15, ui.soft, "right", 700);
+      keycap(key, right - w - cap, keysY, 13);
       right -= w + cap + 16;
     }
-    shade(islandTime(), W - 30, stars ? 132 : 88, 17, ui.cream, "right", 700);
-    if (!classicMode) roadside.hud(W,H);
-    // The reminder shows for a while each time the mouse is free.
-    if (isMouseLookLocked() || !lookInputMode()) mouseHint = clock + 12;
-    else if (clock < Math.max(mouseHint, 20) && !(banner && clock < banner.until)) {
+    if (!classicMode) roadside.hud(W,H, prefs.tips !== 2);
+    if (!window.chrome?.webview && clock < 15 && !isMouseLookLocked() && lookInputMode() && !(banner && clock < banner.until)) {
       const hint = mouseLookFallback || typeof canvas.requestPointerLock !== "function" ?
-        "Ringivaatamiseks hoia paremat hiirenuppu ja lohista" :
-        "Vaba hiirevaade  ·  Klõpsa mängupildi keskele või vajuta F2";
-      shade(hint, W / 2, H * .24, 17, ui.cream, "center", 700);
+        "Ringivaatamine  ·  Parem hiir" : "Ringivaatamine  ·  F2";
+      shade(hint, W - 30, H - 19, 13, ui.soft, "right", 600);
     }
   }
   // On foot, align the map with the camera-relative movement controls.
@@ -417,7 +415,7 @@ function prompts(W, H) {
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
   if (jobPrompt()) rows.push(["E", jobPrompt()]);
   if (nearDealerDoor()) rows.push(["E", salon.wanted ? "Sulge uks" : "Ava autopoe uks"]);
-  if (nearDesk()) rows.push(["E", "Autode müügilett"]);
+  else if (nearDesk()) rows.push(["E", "Autode müügilett"]);
   else if (!shopping && !race && !s.jail && !s.car && dist(...dealer) <= 5) rows.push(["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
@@ -454,7 +452,7 @@ function sheet(x, y, w, h) {
 function drawKeys(W, H) {
   const groups = [
     ["Liikumine", [movementLabel("walk"), "Liigu jalgsi"], [movementLabel("car"), "Juhi autot"], [bindingLabel(prefs.bindings.walk.sprint), "Jookse"], [bindingLabel(prefs.bindings.walk.jump), "Hüppa"], [bindingLabel(prefs.bindings.car.handbrake), "Käsipidur"], ["⇧", "Drift rooliga"], [bindingLabel(prefs.bindings.walk.crouch), "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
-    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
+    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Autopoe GPS"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
   box(0, 0, W, H, "rgba(8,21,32,.86)");

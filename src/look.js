@@ -480,6 +480,26 @@ function makeSky() {
   scene.userData.sun = sun;
 }
 
+// A second, wide shadow map of the sun (light 1, no light of its own) takes over
+// where the sharp one around the player ends, so far houses and trees still stand on the ground.
+{
+  const near = "directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ]";
+  const chunk = T.ShaderChunk.lights_fragment_begin, at = chunk.indexOf(near), end = chunk.indexOf(";", at) + 1;
+  if (at >= 0)
+    T.ShaderChunk.lights_fragment_begin = chunk.slice(0, at) + `
+    #if UNROLLED_LOOP_INDEX == 0 && NUM_DIR_LIGHT_SHADOWS == 2
+    if ( directLight.visible && receiveShadow ) {
+      vec3 sc = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;
+      float out0 = smoothstep( .41, .5, max( abs( sc.x - .5 ), abs( sc.y - .5 ) ) );
+      float lit = out0 < 1. ? getShadow( directionalShadowMap[ 0 ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ 0 ] ) : 1.;
+      if ( out0 > 0. ) lit = mix( lit, getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] ), out0 );
+      directLight.color *= lit;
+    }
+    #elif UNROLLED_LOOP_INDEX == 0 || NUM_DIR_LIGHT_SHADOWS != 2
+    ` + chunk.slice(at, end) + `
+    #endif` + chunk.slice(end);
+}
+
 // ---- Terrain ----
 const chunks = [];
 let tintMap, heightMap, grainMap;
@@ -1882,6 +1902,17 @@ function makeTrees() {
     if (!treeCells.has(cell)) treeCells.set(cell, []);
     treeCells.get(cell).push(t);
   }
+  // The flat trees cast into the wide shadow map, turned to face the sun.
+  const farDepth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: atlas.texture, alphaTest: 0.36, side: T.DoubleSide });
+  farDepth.onBeforeCompile = (sh) => {
+    sh.uniforms.lodCentre = lodCentre;
+    sh.vertexShader = "attribute vec3 spot;attribute vec3 kind;uniform vec2 lodCentre;\n" + sh.vertexShader
+      .replace("#include <uv_vertex>", `#include <uv_vertex>
+        vMapUv.x=(vMapUv.x*(mod(kind.z,2.)<1.?1.:-1.)+(mod(kind.z,2.)<1.?0.:1.)+kind.y)/4.;`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+        vec2 face=normalize(vec2(${glsl(SUN.x)},${glsl(SUN.z)}));
+        transformed=spot+vec3(face.y*position.x,position.y,-face.x*position.x)*kind.x*step(${glsl(TREE_NEAR)},distance(spot.xz,lodCentre));`);
+  };
   for (const area of areas.values()) {
     const g = new T.InstancedBufferGeometry();
     g.index = quad.index;
@@ -1894,6 +1925,8 @@ function makeTrees() {
     g.boundingSphere.radius += 12;
     const obj = new T.Mesh(g, farMaterial);
     obj.receiveShadow = false;
+    obj.castShadow = obj.userData.still = true;
+    obj.customDepthMaterial = farDepth;
     scene.add(obj);
   }
   for (const [i, m] of models.entries()) {

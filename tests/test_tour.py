@@ -479,6 +479,8 @@ def test_tour():
         # Quote (the physical Ä key) only sets the route; cars are sold at the desk inside the salon.
         press("'")
         assert ev("!bmwOpen")
+        press("e")
+        assert ev("!bmwOpen")
         ev("([s.x, s.y] = dealerDesk)")
         press("e")
         press("Enter")
@@ -774,6 +776,18 @@ def test_tour():
                 s.car=false;s.foot=true;updatePeople(.01)
                 if(bubble?.shout)throw Error('Praise on foot')
             } finally {await audio.close();voiceOff=muted;newGame()}
+        }""")
+        # Switching graphics must rebuild the materials, and only high graphics
+        # keeps a wide shadow map for far houses and trees.
+        assert page.evaluate("""()=>{
+            if(!renderer)return true
+            const m=mat(0xffffff),before=m.version,was=lite
+            quality(!was)
+            const rebuilt=m.version>before
+            quality(false);farSpot=null;farShade()
+            const wide=scene.userData.wide,drawn=!!wide.shadow.map&&scene.userData.sun.shadow.autoUpdate
+            quality(was)
+            return rebuilt&&drawn
         }""")
         assert not errors, errors
         browser.close()

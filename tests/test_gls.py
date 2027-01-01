@@ -1,5 +1,4 @@
 """Check buying, saving and using the GLS suspension recovery mode."""
-import json
 import os
 from pathlib import Path
 
@@ -42,8 +41,6 @@ with sync_playwright() as playwright:
     }""")
     saved = page.evaluate("() => { const {carLook, bmws, money} = JSON.parse(localStorage.hiiu1); return [carLook[2], bmws, money]; }")
     assert saved == ["gls", ["gls"], 12000], saved
-    # Chromium sometimes gives a reloaded file:// page old storage, so hand the save over ourselves.
-    page.add_init_script("localStorage.hiiu1=" + json.dumps(page.evaluate("save(), localStorage.hiiu1")))
     page.reload(timeout=200000)
     restored = page.evaluate("[myCar.userData.look[2], s.bmws, s.money]")
     assert restored == saved, restored

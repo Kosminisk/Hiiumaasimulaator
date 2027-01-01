@@ -2,7 +2,7 @@
 const startPanel = document.getElementById("start");
 const { beginMenu, menuFrame, menuOpen } = (() => {
   const item = (name) => startPanel.querySelector(`[data-do="${name}"]`);
-  let waiting = false, camera, sure = false;
+  let waiting = false, camera, sure = false, nextSceneFrame = 0;
   // The Windows program has a window of its own to close, a browser tab does not.
   const ownWindow = !!window.chrome?.webview;
   const started = () => s.stage > 0 || s.story > 0 || s.seen.length > 1 || s.gems?.length > 0 || s.journal?.task > 0;
@@ -11,6 +11,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   }
   function open() {
     waiting = false;
+    nextSceneFrame = 0;
     const old = started(), play = item("play");
     play.textContent = old ? "Jätka mängu" : "Alusta mängu";
     if (old) {
@@ -81,7 +82,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     if (optionsPanel.open) return true; // The picture behind the settings stands still, as during play.
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
-    if (renderer) {
+    if (renderer && ms >= nextSceneFrame) {
       // A slow evening circle around Kõpu lighthouse.
       camera ??= new T.PerspectiveCamera(50, 1, 0.12, 1550);
       camera.aspect = innerWidth / Math.max(1, innerHeight);
@@ -92,8 +93,10 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
       camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
       camera.updateProjectionMatrix();
       renderOpeningWorld(camera, true, false, ms / 1000);
-      drawOpeningFade(ms);
+      // Leave time for the dialog's input even when WebGL is running in software.
+      nextSceneFrame = performance.now() + (lite ? 200 : 33);
     }
+    if (renderer) drawOpeningFade(ms);
     return true;
   }
   return { beginMenu, menuFrame, menuOpen: () => waiting || startPanel.open };

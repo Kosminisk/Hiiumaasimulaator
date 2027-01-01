@@ -11,7 +11,7 @@ const bmwShop = [
   { kind: "gls", name: dealerFleet.gls.name, plate: "600 GLS", colour: new T.Color().fromArray(carBodies.gls.at.importMaterials.paint.color).getHex(), price: economy.cars.gls.price, paint: "Tehasevärv" },
 ];
 let bmwOpen = false;
-const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };
+const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null, entered: -Infinity };
 function bmwSave(g) {
   return { bmws: bmwShop.map((a) => a.kind).filter((id) => Array.isArray(g.bmws) && g.bmws.includes(id)) };
 }
@@ -176,6 +176,7 @@ function bmwKey(e) {
     quiet();
     bmwStudio.room ??= bmwRoom();
     bmwStudio.turn = 0.86;
+    bmwStudio.entered = matchMedia("(prefers-reduced-motion: reduce)").matches ? -Infinity : performance.now();
     bmwSelect(
       Math.max(
         0,
@@ -206,10 +207,10 @@ function studioFrame(sign, name, plate, car) {
   renderer.render(stage, lens);
   ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const sky = "#77dfff",
-    white = "#f5f8ff",
-    muted = "#acc4da",
-    dark = "#0d1929",
+  const sky = "#a9ecd2",
+    white = "#eef9f4",
+    muted = "#a9c2c1",
+    dark = "#102127",
     x = split + (w - split - 406) / 2,
     y = (h - 746) / 2;
   bmwStudio.hit = [];
@@ -230,19 +231,19 @@ function studioFrame(sign, name, plate, car) {
   box(split, 0, w - split, h, dark);
   txt("MU GARAAŽ", x, y + 27, 20, sky);
   txt(s.money + " €", x + 406, y + 28, 28, white, "right");
-  return { x, y, split, sky, white, muted, dark, button };
+  return { x, y, w, h, split, sky, white, muted, dark, button };
 }
 function drawBMW() {
   if (workshop.open) return drawWorkshop();
   const { at, cars, note } = bmwStudio, spec = bmwShop[at], { car, preview } = cars.get(spec.plate),
     owned = s.bmws.includes(spec.kind),
     kit = car.userData.kit,
-    { x, y, sky, white, muted, dark, button } = studioFrame("A U T O P O O D", spec.name, spec.plate, preview);
+    { x, y, w, h, sky, white, muted, dark, button } = studioFrame("A U T O P O O D", spec.name, spec.plate, preview);
   const row = Math.min(65, Math.floor(458 / bmwShop.length));
   bmwShop.forEach(({ name, plate, kind, colour, price, paint }, i) => {
     const b = y + 50 + i * row,
       sel = at === i;
-    box(x, b, 406, row - 6, sel ? white : "#1b3148", 13);
+    box(x, b, 406, row - 6, sel ? white : "#1d353b", 6);
     dot(x + 32, b + 30, 15, "#869fb5");
     dot(x + 32, b + 30, 13, "#" + colour.toString(16).padStart(6, "0"));
     txt(name, x + 62, b + 26, 21, sel ? dark : white);
@@ -268,6 +269,8 @@ function drawBMW() {
   txt("←  →   Vali auto", x, y + 709, 20, white);
   txt("Esc    Loobu", x + 406, y + 709, 20, white, "right");
   button(x + 246, y + 666, 160, 63, "escape");
+  const fade = 1 - (performance.now() - bmwStudio.entered) / 360;
+  if (fade > 0) box(0, 0, w, h, `rgba(8,18,23,${Math.min(1, fade) ** 2})`);
 }
 canvas.addEventListener(
   "pointerdown",
