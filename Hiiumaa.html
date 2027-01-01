@@ -1761,12 +1761,15 @@ function makeKardla() {
       if (prefs.dev) { s.purse ??= s.money; s.money = 999999; }
       else if (s.purse != null) { s.money = s.purse; delete s.purse; }
     }
+    // A hard head-on hit throws the car back a little; a gentle one just stops it.
+    const bounce = () => (s.car && !myCar.userData.kit?.bike && Math.abs(velocity) > 6 ? -velocity * 0.2 : 0);
     function update(dt) {
       syncHeldGameKeys();
       devMoney();
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
+      rollCar(dt);
       if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
       let u =
@@ -1848,7 +1851,7 @@ function makeKardla() {
           if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
           else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
-          velocity = 0;
+          velocity = bounce();
           if (s.car) ride.side = ride.spin = 0;
           return;
         }
@@ -1895,7 +1898,7 @@ function makeKardla() {
               ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
               if (turn) yaw += turn * gas * dt;
             }
-            velocity = 0;
+            velocity = bounce();
           } else velocity *= Math.exp(-dt * 2.5);
           ride.side *= Math.exp(-dt * 2.5);
         }
@@ -2538,6 +2541,7 @@ function aidRows() {
     ["Töökoja remont", !broken ? "Auto on korras" : inGarageBay() ? "Kahju " + broken + "%" : "Ainult Pompsude garaažis", repairPrice(), broken && inGarageBay() && purse() ? repairAtGarage : null],
     ["Paranda ise", !broken ? "Auto on korras" : broken <= 25 ? "Peenema töö teeb garaaž" : "Tasuta, kahju jääb 25%", 0, broken > 25 ? repairCar : null],
     ["Näita lähimat tanklat", nearestStation().name, 0, () => { setWaypoint(...nearestStation().at); say(nearestStation().name + "  •  R viib kohale"); }],
+    ["Auto teele tagasi", stars ? "Politsei on kannul" : "Kinni jäänud? Lähim vaba koht teel", 0, stars ? null : backToRoad],
   ];
 }
 function done(top, paid, note = "") {
@@ -2566,17 +2570,32 @@ function towCar() {
   if (fuelLeft() < 5) setFuel(5);
   done("Auto on garaažis", paid);
 }
-function bringCar() {
-  // The nearest free place at the edge of a road, close to the player but not on top of them.
+function freeRoadSpot(min) {
+  // The nearest free place at the edge of a road, at least min metres from the player.
   let best = null;
   for (const road of smoothRoads)
     for (let i = 1; i < road.length; i++) {
       const [a, b] = road[i], [p, q] = road[i - 1], heading = Math.atan2(a - p, q - b);
       const x = a + Math.cos(heading) * 1.9, z = b + Math.sin(heading) * 1.9, d = dist(x, z);
-      if (d < 5 || (best && d >= best.d) || blocked(x, z) || !dryGround(x, z)) continue;
+      if (d < min || (best && d >= best.d) || blocked(x, z) || !dryGround(x, z)) continue;
       if (traffic.some(({ car }) => Math.hypot(car.position.x - x, car.position.z - z) < 7)) continue;
       best = { d, at: [x, z, heading] };
     }
+  return best;
+}
+function backToRoad() {
+  const best = freeRoadSpot(0);
+  if (!best) return say("Vaba kohta ei leidnud.");
+  resetCarMotion();
+  velocity = 0;
+  [s.x, s.y, yaw] = best.at;
+  camYaw = yaw;
+  s.carAt = best.at;
+  placeCar(myCar, ...s.carAt);
+  done("Auto on teel", 0);
+}
+function bringCar() {
+  const best = freeRoadSpot(5); // Not on top of the player.
   if (!best) return say("Puksiir ei leidnud vaba kohta.");
   const paid = spend(economy.tow);
   s.carAt = best.at;
@@ -3059,14 +3078,14 @@ function hudClick(x, y, mouse = true) {
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
   if (s.jail) {
-    if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+    if (miniShown() && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
     return;
   }
   if (intro) return introClick(px, py);
   if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
-  else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  else if (miniShown() && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
   else if (px < 520 && py < 125) navigate();
   else if (mouseLookRequest && !mouseLookRequest.cancelled) return;
@@ -7779,10 +7798,12 @@ function doorAt(x, z, w, h, col) {
   block(0x3a3a3a, x + w * 0.36, h * 0.47, z + 0.12, 0.05, 0.16, 0.06);
   fixed(cube, 0xb5b2a8, x, 0.07, z + 0.55, w + 0.7, 0.14, 1.1, 0, surfaces.concrete);
 }
-function house(x, z, w, d, h, wall, look, roof, roofLook = "tiles") {
+function house(x, z, w, d, h, wall, look, roof, roofLook = "tiles", hollow = false) {
   const cladding = kardlaFacade(x,z,look), covering = kardlaFacade(x,z,roofLook);
-  fixed(cube, 0x9a968c, x, 0.2, z, w + 0.14, 0.44, d + 0.14, 0, surfaces.concrete);
-  fixed(cube, wall, x, h / 2 + 0.2, z, w, h, d, 0, cladding);
+  if (!hollow) {
+    fixed(cube, 0x9a968c, x, 0.2, z, w + 0.14, 0.44, d + 0.14, 0, surfaces.concrete);
+    fixed(cube, wall, x, h / 2 + 0.2, z, w, h, d, 0, cladding);
+  }
   // The gable wall and a slightly larger roof above it.
   fixed(gable, wall, x, h + 0.2, z, w, d * 0.42, d, 0, cladding);
   fixed(gable, roof, x, h + 0.32, z, w + 0.9, d * 0.42 + 0.12, d + 1.1, 0, covering);
@@ -7797,6 +7818,34 @@ function house(x, z, w, d, h, wall, look, roof, roofLook = "tiles") {
     block(0x5b5d5e, pipe, h / 2, face + 0.17, 0.09, h - 0.28, 0.09);
     for (const y of [0.85, h - 0.35]) block(0x47494b, pipe, y, face + 0.16, 0.115, 0.035, 0.15);
   }
+}
+// A hollow house: wall panels, a lit lining and one wide rolling door the car fits through.
+function garageShell(x, z, front) {
+  Object.assign(garageRoom, { x, z });
+  const brick = kardlaFacade(x, z, "brick"),
+    lining = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, emissive: 0x4a463f }),
+    glow = new T.MeshBasicMaterial({ color: new T.Color(1.6, 1.55, 1.4) });
+  // [middle x, middle y, middle z, width, height, depth]
+  for (const [u, y, v, w, h, d] of [[0, 2.15, -3.9, 16, 3.9, 0.2], [-7.9, 2.15, 0, 0.2, 3.9, 7.6], [7.9, 2.15, 0, 0.2, 3.9, 7.6],
+    [-7.25, 2.15, 3.9, 1.5, 3.9, 0.2], [4.15, 2.15, 3.9, 7.7, 3.9, 0.2], [-3.1, 3.55, 3.9, 6.8, 1.1, 0.2]])
+    fixed(cube, 0xb5644a, x + u, y, z + v, w, h, d, 0, brick);
+  fixed(cube, 0xcfcabd, x, 2.05, z - 3.78, 15.6, 3.7, 0.04, 0, lining);
+  for (const f of [-1, 1]) fixed(cube, 0xcfcabd, x + f * 7.78, 2.05, z, 0.04, 3.7, 7.5, 0, lining);
+  for (const [u, y, w, h] of [[-7.25, 2.05, 1.4, 3.7], [4.15, 2.05, 7.6, 3.7], [-3.1, 3.55, 6.8, 0.9]]) fixed(cube, 0xcfcabd, x + u, y, z + 3.78, w, h, 0.04, 0, lining);
+  const floor = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x1c1c1e });
+  fixed(cube, 0x6f7072, x, 0.02, z, 15.6, 0.08, 7.8, 0, floor);
+  garageRoom.lit = [lining, floor];
+  fixed(cube, 0xb9b5aa, x, 4.08, z, 15.8, 0.06, 7.8, 0, lining);
+  for (const u of [-5, -1.2, 4]) fixed(cube, 0xffffff, x + u, 4.02, z, 0.24, 0.04, 4, 0, glow);
+  block(0x2f3335, x - 3.1, 3.06, front + 0.12, 7.1, 0.14, 0.16);
+  pavements.push([x, z, 8, 4]); // No grass inside.
+  const door = new T.Group();
+  door.position.set(x - 3.1, ground(x - 3.1, front) + 3, front + 0.05);
+  model(door, cube, 0x6c777c, 0, -1.5, 0, 6.8, 3, 0.08);
+  for (let y = -0.25; y > -3; y -= 0.5) model(door, cube, 0x545c60, 0, y, 0.05, 6.8, 0.05, 0.03);
+  compact(door);
+  scene.add(door);
+  garageRoom.door = door;
 }
 function shelfPicture() {
   return canvasTexture(1024, 256, (g) => {
@@ -7994,6 +8043,7 @@ function landmarkBuilding(i, x, b, label) {
   if (i === 0) return supermarket(x, b);
   // Half a metre on either side keeps the outer edge of the asphalt clear.
   obstacles.push([x, b, 8.5, 4.7]);
+  if (i === 2) garageRoom.box = obstacles.at(-1);
   if (i === 1) {
     // School: two plastered storeys with rows of tall windows.
     house(x, b, 16, 8, 6.4, 0xe3c784, "plaster", 0x6e3a2d);
@@ -8013,11 +8063,8 @@ function landmarkBuilding(i, x, b, label) {
     fixed(cube, 0x686966, gx, 0.01, gz, 7.6, 0.04, 5.4, 0, surfaces.concrete);
     for (const dx of [-3.75, 0, 3.75]) block(0xffcb45, gx + dx, 0.038, gz, 0.1, 0.016, 5.4);
     block(0xffcb45, gx, 0.038, gz - 2.65, 7.6, 0.016, 0.1);
-    house(x, b, 16, 8, 3.9, 0xb5644a, "brick", 0x54595c, "metal");
-    for (const dx of [-5, -1.2]) {
-      fixed(cube, 0x6c777c, x + dx, 1.5, front + 0.05, 3, 3, 0.12, pi / 2 - pi / 2, surfaces.metal);
-      block(0x2f3335, x + dx, 3.06, front + 0.1, 3.2, 0.14, 0.16);
-    }
+    house(x, b, 16, 8, 3.9, 0xb5644a, "brick", 0x54595c, "metal", true);
+    garageShell(x, b, front);
     doorAt(x + 2.6, front, 1.05, 2.2, 0x2f5a4e);
     windowAt(x + 5.6, 1.9, front, 2.6, 1.5, 0x2f5a4e, 3);
     board(x, 3.65, front + 0.16, 7, 0.75, lettering("POMPSUDE GARAAŽ", "#2f5a4e", "#f3e7c4"), 0.12);
@@ -10799,7 +10846,13 @@ function turnWheels(car, travel, angle) {
 function toggleCar() {
   if (!renderer || mapOpen || race) return;
   if (s.car) {
+    const speed = velocity, car = !myCar.userData.kit?.bike;
     leaveCar();
+    if (car && Math.abs(speed) > 1.5) {
+      Object.assign(runaway, { v: speed, at: s.carAt });
+      // Jumping out faster than reversing speed ends in a tumble.
+      if (Math.abs(speed) > 8.5) startHeroFall(sin(yaw) * Math.sign(speed), -cos(yaw) * Math.sign(speed), Math.min(7, 2 + Math.abs(speed) * 0.25), true);
+    }
     return;
   }
   if (!s.foot && (drive?.steps[drive.step]?.foot || nearWardrobe())) {
@@ -10823,6 +10876,28 @@ function toggleCar() {
     velocity = 0;
     route = [];
   }
+}
+// A car that was jumped out of rolls on until drag, water or something solid stops it.
+const runaway = { v: 0, at: null };
+function rollCar(dt) {
+  if (!runaway.v) return;
+  const at = runaway.at;
+  // Taken again, towed, swapped or a new game: the parked place is no longer ours to move.
+  if (s.car || s.carAt !== at) return void (runaway.v = 0);
+  const [x, z, heading] = at, way = Math.sign(runaway.v), step = runaway.v * dt,
+    nx = x + sin(heading) * step, nz = z - cos(heading) * step,
+    nose = [nx + sin(heading) * 2.2 * way, nz - cos(heading) * 2.2 * way];
+  // shortcut: only the nose and the trunks are checked, so a corner can clip a wall; use wallContact if it shows.
+  if (!shallow(...nose) || blocked(...nose) || trunkHit(x, z, nx, nz, heading, 1.04, 2.2)) runaway.v = 0;
+  else {
+    at[0] = nx;
+    at[1] = nz;
+    turnWheels(myCar, step, 0);
+    // Engine braking with nobody on the pedals, plus what the ground takes.
+    runaway.v -= way * (0.9 + getSurfaceAt(nx, nz).slow) * dt;
+    if (runaway.v * way < 0.3) runaway.v = 0;
+  }
+  if (!runaway.v) save();
 }
 function leaveCar(fall = 0) {
   if (!s.car) return;
@@ -15642,6 +15717,14 @@ function sightBlocked(x, z) {
   });
 }
 const escapeTime = () => 6 + 3 * Math.ceil(stars);
+// What the police have seen: the car (if any) and the clothes. Changing either out of sight breaks that lead.
+const seenAs = { plate: null, outfit: 0 };
+function noteSuspect() {
+  Object.assign(seenAs, { plate: s.car ? myCar.userData.look[1] : null, outfit: s.outfit });
+}
+function brokenLeads() {
+  return (seenAs.plate && !(s.car && myCar.userData.look[1] === seenAs.plate) ? 1 : 0) + (s.outfit !== seenAs.outfit ? 1 : 0);
+}
 function makeCops() {
   for (let i = 0; i < 2; i++) {
     const { car, lights } = makePatrol(i);
@@ -15653,6 +15736,7 @@ function crime(level, text) {
   if (!renderer || race) return;
   // The first patrol needs time to arrive.
   if (!stars) copDue = clock + 9;
+  noteSuspect(); // Somebody saw this one.
   stars = Math.min(3, stars + level);
   calm = 0;
   if (text) say(text);
@@ -15764,8 +15848,9 @@ function updatePolice(dt) {
     const chased = cops.some((c) => c.on) || clock > copDue; // Nobody able to come also counts.
     const seen = cops.some((c) => c.on && dist(c.x, c.z) < 85 && (dist(c.x, c.z) < 12 || !sightBlocked(c.x, c.z)));
     if (seen || !cops.some((c) => c.on)) Object.assign(lastSeen, { x: s.x, z: s.y });
+    if (seen) noteSuspect();
     lastSeen.hidden = !seen;
-    calm = chased && !seen ? calm + dt : Math.max(0, calm - dt * 2);
+    calm = chased && !seen ? calm + dt * (1 + brokenLeads()) : Math.max(0, calm - dt * 2);
     if (calm > escapeTime()) {
       clearPolice();
       community.escape();
@@ -17539,9 +17624,32 @@ function storyRange() { return s.story === 0 ? 13 : 5; }
 // The garage building moves off the road when town() lays out the village.
 // Both the phone and J use the same painted service bays at its actual doors.
 const garageStop = [];
+const garageRoom = { x: 0, z: 0, box: null, door: null, swing: 0, lit: [] };
+function inGarage(x = s.x, z = s.y) {
+  return Math.abs(x - garageRoom.x) < 7.7 && Math.abs(z - garageRoom.z) < 3.7;
+}
+// Towing, repairs and the map pin also work on the yellow lines in front.
 function inGarageBay() {
   const [x,z] = garageStop;
-  return Math.abs(s.x-x) <= 3.8 && Math.abs(s.y-z) <= 2.7;
+  return (Math.abs(s.x-x) <= 3.8 && Math.abs(s.y-z) <= 2.7) || inGarage();
+}
+// Runs after all scenery is placed, so the GPS and the planting still treat the house as one block.
+// The walls reach out to the old block (8.5 by 4.7): thin ones could be skipped in one frame at speed.
+function garageWalls() {
+  const { x, z } = garageRoom;
+  obstacles.splice(obstacles.indexOf(garageRoom.box), 1,
+    [x, z - 4.25, 8.5, 0.45], [x - 8.15, z, 0.35, 4.7], [x + 8.15, z, 0.35, 4.7], [x - 7.5, z + 4.25, 1, 0.45], [x + 4.4, z + 4.25, 4.1, 0.45]);
+  // Swept like trunks, so not even a long frame carries a car past them.
+  for (const [u, v, a, b] of [[0, -3.9, 8, 0], [-7.9, 0, 0, 4], [7.9, 0, 0, 4], [-7.25, 3.9, 0.75, 0], [4.15, 3.9, 3.85, 0]]) solidFence(x + u, z + v, a, b);
+}
+// The door rolls up for anyone coming close and stays open while the player or their car is there.
+function animateGarage(dt) {
+  const near = (x, z) => Math.abs(x - garageRoom.x + 3.1) < 6 && z - garageRoom.z > -4 && z - garageRoom.z < 14;
+  const open = near(s.x, s.y) || inGarage() || (!s.car && s.carAt && (near(...s.carAt) || inGarage(...s.carAt)));
+  garageRoom.swing = Math.max(0, Math.min(1, garageRoom.swing + (open ? dt : -dt) * 1.4));
+  garageRoom.door.scale.y = 1 - 0.93 * garageRoom.swing;
+  // The room stays lit after dark, like the car salon.
+  for (const material of garageRoom.lit) material.emissiveIntensity = 1 + 12 * paneMaterial.emissiveIntensity;
 }
 
 function islandKey(k) {
@@ -17552,7 +17660,7 @@ function islandKey(k) {
     return;
   }
   if (k !== "j") return;
-  if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
+  if (!inGarage()) return say(inGarageBay() ? "Sõida autoga garaaži sisse." : "Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
   if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et töökotta minna.");
   if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne töökotta minekut.");
   openWorkshop();
@@ -18003,6 +18111,7 @@ function setupScooters() {
     mounts.push(ride);
   }
   salonWalls();
+  garageWalls();
 }
 function scooterKey(k) {
   if (shopping) {
@@ -18111,6 +18220,7 @@ function poseWheelie(kit, dt) {
 }
 function animateScooters(dt) {
   animateSalon(dt);
+  animateGarage(dt);
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
   for(const m of porchScooters) m.visible=dist(...dealer)<90;
@@ -18799,11 +18909,33 @@ const hudCurrency = new Intl.NumberFormat("et-EE");
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
+// On foot the screen stays clean until the map has something to guide.
+function guiding() {
+  return !prefs.mapAuto || !!(s.car || s.ride || s.scooter || craft || waypoint || route.length || drive || stars);
+}
+function miniShown() {
+  return prefs.map < 2 && guiding();
+}
+function drawCompass(W, heading) {
+  const place = (bearing) => Math.atan2(sin(bearing - heading), cos(bearing - heading));
+  box(W / 2 - 170, 12, 340, 26, "rgba(13,28,41,.62)", 8);
+  box(W / 2 - 1, 34, 2, 6, ui.gold);
+  ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].forEach((name, i) => {
+    const off = place((i * pi) / 4);
+    if (Math.abs(off) < 1.35) txt(name, W / 2 + off * 118, 30, i % 2 ? 11 : 15, i % 2 ? ui.soft : ui.cream, "center", 800, uiFont);
+  });
+  for (const cop of cops) {
+    if (!cop.on || dist(cop.x, cop.z) > 250) continue;
+    const off = place(Math.atan2(cop.x - s.x, s.y - cop.z));
+    box(W / 2 + Math.max(-1.35, Math.min(1.35, off)) * 118 - 7, 38, 14, 5, "#e0323c", 2);
+  }
+}
 function mapMarks(k, turn = 0) {
   // Everything that moves on the map, drawn at the same screen size at any zoom.
   if (gps && !route.length) {
     trail([[s.x, s.y], ...gps.path], 7 / k, "#2b1746");
-    trail([[s.x, s.y], ...gps.path], 4.4 / k, ui.line);
+    // The player's own pin is cyan, the way to a mission is pink.
+    trail([[s.x, s.y], ...gps.path], 4.4 / k, waypoint && !drive ? "#46d9d0" : "#ff6fb5");
   }
   if (route.length) {
     const line = rideLine();
@@ -18841,8 +18973,13 @@ function mapMarks(k, turn = 0) {
     ctx.lineWidth = 3.5;
     ctx.stroke();
   });
-  for (const cop of cops)
-    if (cop.on) mark(cop.x, cop.z, 7, Math.floor(clock * 5) % 2 ? "#2f6bff" : "#e0323c");
+  // No dot per officer: the area they are searching flashes around where they last saw the player.
+  if (stars > 0) {
+    ctx.beginPath();
+    ctx.arc(lastSeen.x, lastSeen.z, 85, 0, 7);
+    ctx.fillStyle = Math.floor(clock * 3) % 2 ? "rgba(47,107,255,.28)" : "rgba(224,50,60,.28)";
+    ctx.fill();
+  }
   if (race) mark(...circuit[race.next], 10, ui.gold);
 }
 function playerArrow(k, angle) {
@@ -19075,8 +19212,9 @@ function hud() {
   }
   // On foot, align the map with the camera-relative movement controls.
   const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
-  const y = H - (prefs.map < 2 ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
-  if (prefs.map < 2) {
+  const shown = miniShown(), y = H - (shown ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
+  if (prefs.compass && guiding()) drawCompass(W, miniYaw);
+  if (shown) {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
@@ -19094,6 +19232,11 @@ function hud() {
     ctx.restore();
     ctx.beginPath();
     ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
+    const hour = islandHour();
+    if (hour < 6 || hour > 21) {
+      ctx.fillStyle = "rgba(8,14,44,.38)";
+      ctx.fill();
+    }
     ctx.lineWidth = 7;
     ctx.strokeStyle = "rgba(13,28,41,.8)";
     ctx.stroke();
@@ -19112,7 +19255,7 @@ function hud() {
     if (s.power) box(mini.x, y - 20, (mini.w * s.power) / 100, 11, ui.gold, 5);
     shade("Aku " + Math.floor(s.power) + "%", mini.x, y - 30, 17, ui.cream);
   }
-  if (prefs.counters) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", prefs.map < 2 ? mini.x + mini.w + 18 : mini.x, H - 32, 17, ui.cream);
+  if (prefs.counters) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", shown ? mini.x + mini.w + 18 : mini.x, H - 32, 17, ui.cream);
   if (s.car && ride.points > 60) {
     shade(String(Math.round(ride.points)), W / 2, 118, 46, ui.gold, "center", 900);
     shade("Triiv  ×" + ride.times, W / 2, 146, 19, ui.cream, "center");
@@ -19139,6 +19282,10 @@ function hud() {
     shade(banner.low, W / 2, H * 0.3 + 46, 26, ui.gold, "center", 700);
     ctx.globalAlpha = 1;
   }
+  if (stars) {
+    const leads = [seenAs.plate && ["AUTO", !(s.car && myCar.userData.look[1] === seenAs.plate)], ["RIIDED", s.outfit !== seenAs.outfit]].filter(Boolean);
+    leads.forEach(([name, broken], i) => shade(broken ? name + " ✓" : name, W - 120 - (leads.length - 1 - i) * 74, 108, 12, broken ? ui.green : ui.soft, "right", 800));
+  }
   if (stars && lastSeen.hidden && calm > 0.5) shade("Sind ei nähta  •  püsi peidus " + Math.ceil(escapeTime() - calm) + " s", W / 2, 118, 22, ui.gold, "center");
   if (ride.tip > 0.35) shade("Liiga järsk kalle – lase pöördest lahti!", W / 2, 150, 24, ui.gold, "center");
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
@@ -19154,7 +19301,7 @@ function prompts(W, H) {
     rows.push(ride.stuck > 0 ? [drivingLabel("reverse"), "Tagurda või pööra kõrvale"] : [drivingLabel("accelerate"), "Sõida edasi või pööra kõrvale"]);
   if (glsRecovery.left || canGlsRecover()) rows.push(["5", glsRecovery.left ? "Lülita taastumisrežiim välja" : "Taastumisrežiim"]);
   if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay())
-    rows.push(["J", "Töökoda • osad, veljed ja värv"]);
+    rows.push(["J", inGarage() ? "Töökoda • osad, veljed ja värv" : "Sõida garaaži sisse, et tuunida"]);
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
@@ -19348,7 +19495,7 @@ function atlas() {
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "WMB, Obel, Wolksvagen ja Ponyche • uksest sisse, E", "#264bb0", "Ä");
-    add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J töökoda, 9 parandab", "#2f5a4e", "J");
+    add("Pompsude garaaž", garageStop, "Teenus", "Sõida uksest sisse • J töökoda, 9 parandab", "#2f5a4e", "J");
     for (const one of stations) add(one.name, one.at, "Teenus", "Sõida tankuri kõrvale ja vajuta 9 • " + economy.fuel.toFixed(2).replace(".", ",") + " €/l", "#1f6f8b", "+");
     for (const one of activitySpots) add(one.name + (one.kind === "saun" ? " saun" : " külapood"), one.at, "Poed", one.kind === "saun" ? "Maga hommikuni • E" : "Ostab marju ja seeni • E", "#3f7a4a", one.kind === "saun" ? "S" : "K", { near: true });
     add("Rolleripood", dealer, "Poed", "Viis rolleri mudelit ja oma garaaž", "#25a58f", "O");
@@ -28817,8 +28964,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const previous = new T.Vector3();
     return (t, dt, daylight) => {
       const power = rainAmount.value;
-      flakes.visible = power > 0.01 && !!snowNow[0] && !inSalon();
-      drops.visible = power > 0.01 && !snowNow[0] && !inSalon();
+      flakes.visible = power > 0.01 && !!snowNow[0] && !inSalon() && !inGarage();
+      drops.visible = power > 0.01 && !snowNow[0] && !inSalon() && !inGarage();
       spray.visible = drops.visible && !lite;
       if (!drops.visible && !flakes.visible) return;
       uniforms.time.value = t;
@@ -29043,6 +29190,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ], [
       ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
       ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
+      ["mapAuto", "Minikaart jalgsi peidus", true, "Minikaart ja kompass ilmuvad sõites, teekonna, töö või tagaotsimise ajal."],
+      ["compass", "Kompass", true, "Näita ekraani ülaservas ilmakaari ja politsei suunda."],
       ["tips", "Klahvide meeldetuletus", 0, "Vali lühike või täielik klahvirida ekraani ülaservas.", ["Lühike","Täielik","Peidus"]],
       ["counters", "Kogumise loendur", true, "Näita minikaardi kõrval leitud kristalle ja külastatud paiku."],
     ],

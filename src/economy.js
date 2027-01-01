@@ -165,6 +165,7 @@ function aidRows() {
     ["Töökoja remont", !broken ? "Auto on korras" : inGarageBay() ? "Kahju " + broken + "%" : "Ainult Pompsude garaažis", repairPrice(), broken && inGarageBay() && purse() ? repairAtGarage : null],
     ["Paranda ise", !broken ? "Auto on korras" : broken <= 25 ? "Peenema töö teeb garaaž" : "Tasuta, kahju jääb 25%", 0, broken > 25 ? repairCar : null],
     ["Näita lähimat tanklat", nearestStation().name, 0, () => { setWaypoint(...nearestStation().at); say(nearestStation().name + "  •  R viib kohale"); }],
+    ["Auto teele tagasi", stars ? "Politsei on kannul" : "Kinni jäänud? Lähim vaba koht teel", 0, stars ? null : backToRoad],
   ];
 }
 function done(top, paid, note = "") {
@@ -193,17 +194,32 @@ function towCar() {
   if (fuelLeft() < 5) setFuel(5);
   done("Auto on garaažis", paid);
 }
-function bringCar() {
-  // The nearest free place at the edge of a road, close to the player but not on top of them.
+function freeRoadSpot(min) {
+  // The nearest free place at the edge of a road, at least min metres from the player.
   let best = null;
   for (const road of smoothRoads)
     for (let i = 1; i < road.length; i++) {
       const [a, b] = road[i], [p, q] = road[i - 1], heading = Math.atan2(a - p, q - b);
       const x = a + Math.cos(heading) * 1.9, z = b + Math.sin(heading) * 1.9, d = dist(x, z);
-      if (d < 5 || (best && d >= best.d) || blocked(x, z) || !dryGround(x, z)) continue;
+      if (d < min || (best && d >= best.d) || blocked(x, z) || !dryGround(x, z)) continue;
       if (traffic.some(({ car }) => Math.hypot(car.position.x - x, car.position.z - z) < 7)) continue;
       best = { d, at: [x, z, heading] };
     }
+  return best;
+}
+function backToRoad() {
+  const best = freeRoadSpot(0);
+  if (!best) return say("Vaba kohta ei leidnud.");
+  resetCarMotion();
+  velocity = 0;
+  [s.x, s.y, yaw] = best.at;
+  camYaw = yaw;
+  s.carAt = best.at;
+  placeCar(myCar, ...s.carAt);
+  done("Auto on teel", 0);
+}
+function bringCar() {
+  const best = freeRoadSpot(5); // Not on top of the player.
   if (!best) return say("Puksiir ei leidnud vaba kohta.");
   const paid = spend(economy.tow);
   s.carAt = best.at;
