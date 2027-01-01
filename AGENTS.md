@@ -58,7 +58,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `scooter.js`, `scooter-model.js` | Kärdla shop (`buildDealer`, placed and turned by `shopPlan`), garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and `classicMode` (journal and minigames, only on the 2D map; tests set it by hand) |
 | `traffic.js` | Pedestrians, their greetings (`hellos`), how the player's vehicle knocks them over (`walkerFalls`, unhurt every time), how they step aside or run from it (`avoid`) and ferries |
-| `atmosphere.js` | Island clock, weather and night lighting |
+| `atmosphere.js` | Island clock, weather and night lighting. `carGlows` lays a patch of light before every other car (no real lamps) and a red glare on a wet road |
 | `vehicle.js` | Surf wagon and Liis's driving mission, loaded after missions.js |
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama (small for light, sharp `skyPhoto` for the eye) and scanned coastal rocks with two levels of detail |
