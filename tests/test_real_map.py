@@ -139,16 +139,40 @@ with sync_playwright() as pw:
     draw("km/h")
     press("g")
     draw("Jalgsi")
-    for term, expected in [("selver", "Selver"), ("hiiu konsum", "Coop Hiiu Konsum"),
+    for term, expected in [("kardla kool","Kärdla Kool"), ("kardla pohikool","Kärdla Põhikool"),
+                           ("selver", "Selver"), ("hiiu konsum", "Coop Hiiu Konsum"),
                            ("kaina", "Käina"), ("ristna tuletorn", "Ristna tuletorn"),
                            ("tahkuna tuletorn", "Tahkuna tuletorn"), ("kopu tuletorn", "Kõpu tuletorn")]:
         press("/")
         page.keyboard.type(term)
         press("Enter")
         draw("1:1   /   " + expected, term)
-        if term == "selver":
+        if term in ("selver","kardla kool","kardla pohikool","hiiu konsum"):
+            fid = {"selver":251781723,"hiiu konsum":31299699}.get(term,220617690)
             press("h")
-            draw("251781723")
+            draw(str(fid))
+            # First person puts the camera exactly at the player's feet in x,z.
+            press("F1")
+            x,z = page.evaluate("""() => {
+              const render=renderer.render;
+              let point;
+              renderer.render=function(area,eye){
+                point=[eye.position.x,eye.position.z];
+                return render.call(this,area,eye);
+              };
+              try { drawIsland(); } finally { renderer.render=render; }
+              return point;
+            }""")
+            for _,_,*rings in houses:
+                for ring in rings:
+                    if not min(ring[::2])-12<x<max(ring[::2])+12 or not min(ring[1::2])-12<z<max(ring[1::2])+12:
+                        continue
+                    for i in range(0,len(ring),2):
+                        a,b=ring[i-2],ring[i-1]
+                        dx,dz=ring[i]-a,ring[i+1]-b
+                        t=max(0,min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz or 1)))
+                        assert (x-a-t*dx)**2+(z-b-t*dz)**2>=144, (term,x,z,a,b)
+            press("F1")
     for term, expected in [("heltermaa", "Heltermaa sadam"), ("soru", "Sõru sadam"),
                            ("kaina kirik", "Käina kirik"), ("tuuletorn", "Elamuskeskus Tuuletorn"),
                            ("orjaku sadam", "Orjaku sadam"), ("kardla sadam", "Kärdla sadam"),
