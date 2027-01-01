@@ -211,9 +211,47 @@ def test_tour():
             };
             finishLook();
         }""")
-        page.mouse.click(760, 50)
+        phone_x, phone_y = ev("""(() => {const [x,y,size]=phoneHudButton(hudHeight); return [(x+size/2)*innerWidth/hudWidth,(y+size/2)*innerHeight/hudHeight];})()""")
+        page.mouse.click(phone_x, phone_y)
         assert ev("phone && pointerLockTest.calls === 0"), "Normal HUD clicks must not request pointer lock"
+        ev("""() => {
+            window.walletSavedMoney = s.money;
+            s.money = -321;
+            phoneSlide = 1;
+            window.walletText = () => {
+                const texts = [], fillText = ctx.fillText;
+                ctx.fillText = (...args) => { texts.push(args[0]); fillText.apply(ctx, args); };
+                try { hud(); } finally { ctx.fillText = fillText; }
+                return texts;
+            };
+        }""")
+        assert ev("!walletText().includes(balanceFormat.format(-321) + ' €')")
+        press("r")
+        assert ev("phoneWallet && walletText().includes(balanceFormat.format(-321) + ' €')")
+        assert ev("""() => {
+            const {x,y}=phoneFrame();
+            return phoneClick(x+30,y+70) && !phoneWallet &&
+                phoneClick(x+30,y+100) && phoneWallet;
+        }""")
+        ev("s.money = walletSavedMoney")
         press("p")
+        assert ev("!phone && !phoneWallet")
+        assert ev("""() => {
+            const original = {car:s.car, foot:s.foot, damage:s.damage, fuel:s.fuel, slide:phoneSlide};
+            const plate = myCar.userData.look[1];
+            try {
+                Object.assign(s,{car:true, foot:false, damage:{[plate]:75}, fuel:{[plate]:carClass().tank * .1}});
+                phoneSlide=0;
+                const visible=walletText();
+                return mini.w===222 && mini.h===136 && visible.includes("Kere") &&
+                    visible.includes("Kütus") && visible.includes("25%") && visible.includes("10%") &&
+                    !visible.includes("km/h");
+            } finally {
+                const {slide, ...state} = original;
+                Object.assign(s,state);
+                phoneSlide=slide;
+            }
+        }""")
         page.mouse.click(400, 245)
         assert ev("document.pointerLockElement === canvas && pointerLockTest.calls === 1"), (
             "A neutral canvas click should activate free mouse look"

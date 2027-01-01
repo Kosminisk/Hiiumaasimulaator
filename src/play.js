@@ -865,6 +865,8 @@ function setWaypoint(x, z) {
 }
 function phoneKey(k) {
   if (!phone) return false;
+  if (k === "r") { phoneWallet = !phoneWallet; return true; }
+  if (phoneWallet && /^(?:[0-9]|[nuh])$/.test(k)) return true;
   if (k === "n") { phone = false; openSaga(); return true; }
   if (k === "0") { phone=false; community.open(); return true; }
   if (jobPhone(k)) return true;

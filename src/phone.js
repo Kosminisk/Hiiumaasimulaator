@@ -1,5 +1,9 @@
 // The phone: a model in the player's hand and its screen in the corner.
-let phoneProp, phoneSlide = 0;
+let phoneProp, phoneSlide = 0, phoneWallet = false;
+function togglePhone() {
+  phone = !phone;
+  phoneWallet = false;
+}
 function makePhone() {
   phoneProp = new T.Group();
   model(phoneProp, rounded(0.078, 0.158, 0.011, 0.012), 0x15181c, 0, 0, 0);
@@ -44,6 +48,10 @@ const appIcons = {
   pen: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5 17.5 10",
   cross: "M5.5 5.5l13 13M18.5 5.5l-13 13",
   flag: "M5 21V4M5 4h13l-3 4 3 4H5",
+  mobile: "M7 3h10v18H7zM10 6h4M11 18h2",
+  wallet: "M4 7V5l13-2v4M3 7h18v13H3zM21 11h-7v5h7M16.5 13.5h.01",
+  condition: "M3 8h4l2-3h7l2 3h3v9h-3l-2 2H8l-2-2H3zM8 11h7",
+  fuel: "M5 19V5h9v14M3 19h13M6 11h7M14 12h2l2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3",
 };
 const iconPaths = {};
 function drawIcon(name, x, y, size) {
@@ -110,8 +118,16 @@ function drawPhone(W, H) {
   for (let i = 0; i < 4; i++) box(x + w - 76 + i * 6, y + 24 - i * 3, 4, 4 + i * 3, "#fff", 1);
   box(x + w - 46, y + 15, 24, 12, "rgba(255,255,255,.35)", 3);
   box(x + w - 45, y + 16, 17, 10, "#fff", 2);
-  txt(time, x + w / 2, y + 98, 56, "#fff", "center", 300);
-  txt(rest.join(" · ") || "Hiiumaa", x + w / 2, y + 126, 15, "rgba(255,255,255,.85)", "center", 500);
+  if (phoneWallet) {
+    drawWallet(x, y, w, h);
+    ctx.restore();
+    return;
+  }
+  txt(rest.join(" · ") || "Hiiumaa", x + 24, y + 64, 15, "#fff", "left", 600);
+  box(x + 14, y + 82, w - 28, 48, "#173d48", 12);
+  drawIcon("wallet", x + 39, y + 106, 23);
+  txt("Rahakott", x + 58, y + 111, 18, "#fff", "left", 700);
+  keycap("R", x + w - 48, y + 110, 12);
   // One notification with what matters now.
   const next = nextStoryPlan();
   const note = drive ? [drive.title, drive.steps[drive.step].text] : next ? [next.offer.split(" • ")[0], next.title + "  ·  " + next.pay + " €"]
@@ -146,6 +162,23 @@ function drawPhone(W, H) {
   box(x + w / 2 - 55, y + h - 14, 110, 5, "rgba(255,255,255,.8)", 3);
   ctx.restore();
 }
+const balanceFormat = new Intl.NumberFormat("et-EE");
+function drawWallet(x, y, w, h) {
+  box(x, y + 44, w, h - 44, "#0e2531");
+  txt("‹ Tagasi", x + 23, y + 77, 15, "#a9e3ce", "left", 700);
+  txt("Rahakott", x + 23, y + 130, 31, "#f2fbf8", "left", 750);
+  box(x + 18, y + 156, w - 36, 132, "#173d48", 17);
+  drawIcon("wallet", x + w - 48, y + 190, 25);
+  txt("Sinu saldo", x + 36, y + 196, 16, "#c8e5e3", "left", 650);
+  const balance = s.purse ?? s.money, amount = balanceFormat.format(balance) + " €";
+  const size = amount.length > 10 ? 28 : 35;
+  txt(amount, x + 36, y + 252, size, balance < 0 ? "#ffc2ab" : "#f2fbf8", "left", 800);
+  if (s.purse != null) {
+    txt("Arendaja režiim", x + 25, y + 324, 15, "#c8e5e3", "left", 650);
+    txt("Kasutada " + balanceFormat.format(s.money) + " €", x + 25, y + 353, 17, "#f2fbf8", "left", 650);
+  }
+  box(x + w / 2 - 48, y + h - 14, 96, 4, "#aacdce", 2);
+}
 function phoneClick(px, py) {
   const { x, y, w, h } = phoneFrame();
   if (px < x - 9 || px > x + w + 9 || py < y - 9) return false;
@@ -153,6 +186,11 @@ function phoneClick(px, py) {
     phone = false;
     return true;
   }
+  if (phoneWallet) {
+    if (py < y + 91 && px < x + 112) phoneWallet = false;
+    return true;
+  }
+  if (py >= y + 82 && py <= y + 130) return phoneKey("r");
   if (py > y + 134 && py < y + 188) return phoneKey("n");
   const at = phoneApps().findIndex((_, i) => {
     const [u, v, size] = appSpot(i);

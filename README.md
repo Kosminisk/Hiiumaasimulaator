@@ -79,7 +79,7 @@ Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbr
 
 <p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
 
-Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid.
+Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Minikaardi kohal olevad ikoonid näitavad auto kere seisukorda ja kütust. Protsendid ilmuvad, kui kere on tugevalt kahjustatud või kütust napib.
 
 Selveri parklasse viib maanteelt eraldi asfalttee. Poe esikülg järgib maantee suunda.
 
@@ -130,6 +130,8 @@ Kärdla kasvas 19. sajandil kalevivabriku ümber. [Hiiumaa Muuseumi Pikk Maja](h
 **Joonase tööotsad.** Telefonis saad valida Pitsu jalutuskäigu **5**, IT-abi **6**, õhtuse kalapüügi **7** või Selveri külmaringi **8**. Kui Pitsu jääb takistuse taha, oota paar sekundit ja ta jõuab sulle järele. Peatu tähise juures ja vajuta **E**. IT-tööl mine jalgsi Selveri kassasse, ühenda kaablid, paranda Tubalas raadio ja tee poes proovimakse. **Esc** sulgeb kassa ilma etappide vahelejätmiseta.
 
 **Sõidutööd.** Takso (jootraha sõltub kiirusest ja sujuvusest), õrna kauba kuller, kolm ajavõttu medalitega ja kuus puidust hüpet. Sõida autoga kaardimärgi rõngale ja vajuta **E**, või ava telefon: **2** kuller, **3** takso, **9** rajad.
+
+Saldo leiad telefonist. Ava **P**-ga telefon ja vali **Rahakott** või vajuta telefonis **R**. Kui GPS juhatab teed, näitab kompaktne minikaart teekonna järelejäänud pikkust.
 
 **Driftiplats.** Otsi kaardilt lennujaama juures „Driftiplats“. Harjuta külglibisemist 64 × 58 m platsil kahel erineval trajektooril. Pikem külglibisemine suurema kiirusega annab rohkem punkte ja parim tulemus jääb salvestusse.
 

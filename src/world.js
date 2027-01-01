@@ -418,10 +418,11 @@ function hudClick(x, y, mouse = true) {
   if (intro) return introClick(px, py);
   if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
-  if (px > hudWidth - 480 && py < 145) phone = !phone;
+  const [phoneX, phoneY, phoneSize] = phoneHudButton(hudHeight);
+  if (px >= phoneX && px <= phoneX + phoneSize && py >= phoneY && py <= phoneY + phoneSize) togglePhone();
   else if (miniShown() && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
-  else if (px < 520 && py < 125) navigate();
+  else if (px < 520 && py < 105 && showHudGoal() && taskLines()) navigate();
   else if (mouseLookRequest && !mouseLookRequest.cancelled) return;
   else if (mouse && Math.abs(px - hudWidth / 2) < hudWidth * .28 &&
            Math.abs(py - hudHeight * .48) < hudHeight * .26 && captureMouseLook()) return;
