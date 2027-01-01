@@ -953,6 +953,7 @@
       seen: [],
       distance: 0,
       money: 3,
+      savings: 0,
       garage: [], chosen: null, scooter: false,
       given: 0,
       hush: 0,
@@ -1013,6 +1014,7 @@
       const look = game.carLook;
       if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
+      game.savings = savedSavings(game.savings);
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);

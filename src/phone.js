@@ -163,20 +163,36 @@ function drawPhone(W, H) {
   ctx.restore();
 }
 const balanceFormat = new Intl.NumberFormat("et-EE");
+function savedSavings(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 1e6 ? value : 0;
+}
+function transferSavings(deposit) {
+  if (s.purse != null) return say("Säästude muutmiseks lülita arendajarežiim välja.");
+  const amount = Math.min(100, deposit ? s.money : s.savings, 1e6 - (deposit ? s.savings : s.money));
+  if (amount <= 0) return say(deposit ? "Hoiule panemiseks pole vaba raha." : "Väljavõtt pole praegu võimalik.");
+  s.money += deposit ? -amount : amount;
+  s.savings += deposit ? amount : -amount;
+  save();
+}
 function drawWallet(x, y, w, h) {
   box(x, y + 44, w, h - 44, "#0e2531");
   txt("‹ Tagasi", x + 23, y + 77, 15, "#a9e3ce", "left", 700);
   txt("Rahakott", x + 23, y + 130, 31, "#f2fbf8", "left", 750);
   box(x + 18, y + 156, w - 36, 132, "#173d48", 17);
   drawIcon("wallet", x + w - 48, y + 190, 25);
-  txt("Sinu saldo", x + 36, y + 196, 16, "#c8e5e3", "left", 650);
+  txt("Kasutatav raha", x + 36, y + 196, 16, "#c8e5e3", "left", 650);
   const balance = s.purse ?? s.money, amount = balanceFormat.format(balance) + " €";
   const size = amount.length > 10 ? 28 : 35;
   txt(amount, x + 36, y + 252, size, balance < 0 ? "#ffc2ab" : "#f2fbf8", "left", 800);
-  if (s.purse != null) {
-    txt("Arendaja režiim", x + 25, y + 324, 15, "#c8e5e3", "left", 650);
-    txt("Kasutada " + balanceFormat.format(s.money) + " €", x + 25, y + 353, 17, "#f2fbf8", "left", 650);
+  txt("Säästud", x + 25, y + 323, 17, "#c8e5e3", "left", 650);
+  txt(balanceFormat.format(s.savings) + " €", x + 25, y + 362, 27, "#f2fbf8", "left", 800);
+  txt("Trahvid sääste ei vähenda", x + 25, y + 387, 14, "#c8e5e3", "left", 600);
+  for (const [i, label] of ["1  Pane hoiule kuni 100 €", "2  Võta välja kuni 100 €"].entries()) {
+    const row = y + 410 + i * 47;
+    box(x + 18, row, w - 36, 40, s.purse == null ? "#225260" : "#25404b", 9);
+    txt(label, x + 29, row + 26, 15, "#f2fbf8", "left", 700);
   }
+  if (s.purse != null) txt("Arendajarežiim · " + balanceFormat.format(s.money) + " €", x + 25, y + 530, 14, "#c8e5e3", "left", 650);
   box(x + w / 2 - 48, y + h - 14, 96, 4, "#aacdce", 2);
 }
 function phoneClick(px, py) {
@@ -188,6 +204,10 @@ function phoneClick(px, py) {
   }
   if (phoneWallet) {
     if (py < y + 91 && px < x + 112) phoneWallet = false;
+    else if (px >= x + 18 && px <= x + w - 18) {
+      if (py >= y + 410 && py <= y + 450) transferSavings(true);
+      else if (py >= y + 457 && py <= y + 497) transferSavings(false);
+    }
     return true;
   }
   if (py >= y + 82 && py <= y + 130) return phoneKey("r");
