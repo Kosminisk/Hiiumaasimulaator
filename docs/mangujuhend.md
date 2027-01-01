@@ -19,7 +19,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | B | Too ratas. Pärast talli külastamist vaheta ratast ja hobust |
 | E | Räägi, kasuta talli, osta Selveris või anna joodikule euro |
 | V | Vabal saarel märgi teeabi väljakutse kaardile, 2D-kaardil ava minimängud |
-| J | Vabal saarel peatu autoga Pompsude garaaži ees tähistatud kohal ja ava töökoda, kus saad muuta mootorit, rehve, pidureid, vedrustust ja auto välimust. 2D-kaardil ava reisipäevik |
+| J | Vabal saarel sõida autoga Pompsude garaaži sisse (uks avaneb ise) ja ava töökoda, kus saad muuta mootorit, rehve, pidureid, vedrustust ja auto välimust. 2D-kaardil ava reisipäevik |
 | 9 | Teeabi: tangi, kanister, puksiir ja remont |
 | O | Sõida rolleripoodi. Kohal vajuta uuesti O |
 | L | Võta valitud roller või astu maha |

@@ -1158,7 +1158,18 @@ with sync_playwright() as pw:
                 if(s.tune||s.money!==helped)throw Error('Tuned outside garage')
                 const bay=atlas().find(p=>p.name==='Pompsude garaaž')
                 if(!bay || blocked(...bay.at))throw Error('Garage inaccessible')
-                ;[s.x,s.y]=bay.at;velocity=3
+                ;[s.x,s.y]=bay.at;velocity=0
+                islandKey('j')
+                if(workshop.open||bmwOpen)throw Error('Workshop opened outside the door')
+                // The car drives in through the doorway and back out without a scratch.
+                const drive=(key,done)=>{for(let i=0;i<900&&!done();i++){keys={[key]:Math.abs(velocity)<3};update(1/60)}
+                    keys={};velocity=ride.side=0;route=[]}
+                const damage=carDamage();yaw=camYaw=0
+                drive('w',()=>s.y<garageRoom.z+.5)
+                if(!inGarage()||carDamage()!==damage)throw Error('Could not drive into the garage')
+                drive('s',()=>s.y>garageRoom.z+9)
+                if(inGarage()||carDamage()!==damage)throw Error('Could not reverse out of the garage')
+                ;[s.x,s.y]=[garageRoom.x-3.1,garageRoom.z];velocity=3
                 islandKey('j');velocity=0
                 if(s.tune||s.money!==helped)throw Error('Tuned while moving')
                 s.money=90000;shopApp()
@@ -1311,7 +1322,7 @@ with sync_playwright() as pw:
                     if(velocity<6)throw Error('Slow '+kind+' '+velocity)
                     if(kind==='moto'){
                         const saved={x:s.x,y:s.y,tune:s.tune},cash=s.money
-                        ;[s.x,s.y]=garageStop;s.tune=0;s.money=1000;velocity=0
+                        ;[s.x,s.y]=[garageRoom.x-3.1,garageRoom.z];s.tune=0;s.money=1000;velocity=0
                         islandKey('j')
                         if(s.money!==1000)throw Error('Car upgrade charged on a bike')
                         ;[s.x,s.y]=carStart

@@ -5,9 +5,27 @@ function storyRange() { return s.story === 0 ? 13 : 5; }
 // The garage building moves off the road when town() lays out the village.
 // Both the phone and J use the same painted service bays at its actual doors.
 const garageStop = [];
+const garageRoom = { x: 0, z: 0, box: null, door: null, swing: 0 };
+function inGarage(x = s.x, z = s.y) {
+  return Math.abs(x - garageRoom.x + 3.1) < 4.6 && Math.abs(z - garageRoom.z) < 3.7;
+}
+// Towing, repairs and the map pin also work on the yellow lines in front.
 function inGarageBay() {
   const [x,z] = garageStop;
-  return Math.abs(s.x-x) <= 3.8 && Math.abs(s.y-z) <= 2.7;
+  return (Math.abs(s.x-x) <= 3.8 && Math.abs(s.y-z) <= 2.7) || inGarage();
+}
+// Runs after all scenery is placed, so the GPS and the planting still treat the house as one block.
+function garageWalls() {
+  const { x, z } = garageRoom;
+  obstacles.splice(obstacles.indexOf(garageRoom.box), 1,
+    [x, z - 3.9, 8, 0.15], [x - 7.9, z, 0.15, 4], [x + 7.9, z, 0.15, 4], [x - 7.25, z + 3.9, 0.75, 0.15], [x + 4.15, z + 3.9, 3.85, 0.15]);
+}
+// The door rolls up for anyone coming close and stays open while the player or their car is there.
+function animateGarage(dt) {
+  const near = (x, z) => Math.abs(x - garageRoom.x + 3.1) < 6 && z - garageRoom.z > -4 && z - garageRoom.z < 14;
+  const open = near(s.x, s.y) || (!s.car && s.carAt && near(...s.carAt));
+  garageRoom.swing = Math.max(0, Math.min(1, garageRoom.swing + (open ? dt : -dt) * 1.4));
+  garageRoom.door.scale.y = 1 - 0.93 * garageRoom.swing;
 }
 
 function islandKey(k) {
@@ -18,7 +36,7 @@ function islandKey(k) {
     return;
   }
   if (k !== "j") return;
-  if (!inGarageBay()) return say("Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
+  if (!inGarage()) return say(inGarageBay() ? "Sõida autoga garaaži sisse." : "Tuuni autot ainult Pompsude garaažis. Otsi kaardilt garaaži.");
   if (!s.car || myCar.userData.kit?.bike) return say("Istu autosse, et töökotta minna.");
   if (Math.abs(velocity) > 0.1 || Math.abs(ride.side) > 0.1 || ride.air > 0.1 || route.length) return say("Peatu enne töökotta minekut.");
   openWorkshop();
