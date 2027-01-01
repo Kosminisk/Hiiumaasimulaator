@@ -418,7 +418,7 @@ function prompts(W, H) {
   if (jobPrompt()) rows.push(["E", jobPrompt()]);
   if (nearDealerDoor()) rows.push(["E", salon.wanted ? "Sulge uks" : "Ava autopoe uks"]);
   if (nearDesk()) rows.push(["E", "Autode müügilett"]);
-  else if (dist(...dealer) <= 5 && !s.car) rows.push(["O", "Kärdla rolleripood"]);
+  else if (!shopping && !race && !s.jail && !s.car && dist(...dealer) <= 5) rows.push(["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
   const ship = nearCraft();

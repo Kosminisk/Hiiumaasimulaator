@@ -104,7 +104,7 @@ function animateSalon(dt) {
   if (seen && !salon.cars) showSalonCars();
   if (salon.cars) for (const car of salon.cars) car.visible = seen;
   // The room stays lit after dark; the window panes already carry how dark it is.
-  for (const material of salon.lit) material.emissiveIntensity = 1 + 3 * paneMaterial.emissiveIntensity;
+  for (const material of salon.lit) material.emissiveIntensity = 1 + 12 * paneMaterial.emissiveIntensity;
   const inside = inSalon();
   if (!inside && (!s.foot || s.car || dist(...dealerDoor) > 4)) salon.wanted = false;
   const open = inside || salon.wanted;

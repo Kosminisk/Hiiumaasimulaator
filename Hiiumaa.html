@@ -10547,6 +10547,7 @@ function toggleCar() {
   }
   const found = nearCar();
   if (found) takeCar(found);
+  else if (s.foot && inSalon()) say("Auto ootab maja ees  •  Mine uksest välja");
   else if (s.foot) {
     // Lead the way instead of only saying that the car is far.
     if (!drive) setWaypoint(s.carAt[0], s.carAt[1]);
@@ -11181,7 +11182,7 @@ function updateCars(dt) {
   lastSpot = [s.x, s.y];
   tickExhaustFlash(dt);
   // The dealer's automatic stop is directly in front of the preview camera.
-  const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;
+  const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 11; // The turntable stands beside the salon door.
   myCar.visible = s.car || (dist(s.carAt[0], s.carAt[1]) < 260 && !inShopView(myCar));
   for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200 && !inShopView(car);
   driveTraffic(dt);
@@ -18221,7 +18222,7 @@ function animateSalon(dt) {
   if (seen && !salon.cars) showSalonCars();
   if (salon.cars) for (const car of salon.cars) car.visible = seen;
   // The room stays lit after dark; the window panes already carry how dark it is.
-  for (const material of salon.lit) material.emissiveIntensity = 1 + 3 * paneMaterial.emissiveIntensity;
+  for (const material of salon.lit) material.emissiveIntensity = 1 + 12 * paneMaterial.emissiveIntensity;
   const inside = inSalon();
   if (!inside && (!s.foot || s.car || dist(...dealerDoor) > 4)) salon.wanted = false;
   const open = inside || salon.wanted;
@@ -18844,7 +18845,7 @@ function prompts(W, H) {
   if (jobPrompt()) rows.push(["E", jobPrompt()]);
   if (nearDealerDoor()) rows.push(["E", salon.wanted ? "Sulge uks" : "Ava autopoe uks"]);
   if (nearDesk()) rows.push(["E", "Autode müügilett"]);
-  else if (dist(...dealer) <= 5 && !s.car) rows.push(["O", "Kärdla rolleripood"]);
+  else if (!shopping && !race && !s.jail && !s.car && dist(...dealer) <= 5) rows.push(["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
   const ship = nearCraft();

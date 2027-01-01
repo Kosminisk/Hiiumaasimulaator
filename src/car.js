@@ -199,6 +199,7 @@ function toggleCar() {
   }
   const found = nearCar();
   if (found) takeCar(found);
+  else if (s.foot && inSalon()) say("Auto ootab maja ees  •  Mine uksest välja");
   else if (s.foot) {
     // Lead the way instead of only saying that the car is far.
     if (!drive) setWaypoint(s.carAt[0], s.carAt[1]);
@@ -833,7 +834,7 @@ function updateCars(dt) {
   lastSpot = [s.x, s.y];
   tickExhaustFlash(dt);
   // The dealer's automatic stop is directly in front of the preview camera.
-  const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;
+  const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 11; // The turntable stands beside the salon door.
   myCar.visible = s.car || (dist(s.carAt[0], s.carAt[1]) < 260 && !inShopView(myCar));
   for (const car of parked) car.visible = dist(car.position.x, car.position.z) < 200 && !inShopView(car);
   driveTraffic(dt);
