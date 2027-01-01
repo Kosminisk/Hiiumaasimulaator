@@ -91,6 +91,8 @@ Päikese varje heidavad ka kaugemad majad ja puud (umbes 150 meetrini). Madala g
 
 Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida: drift hoiab hoo sees.
 
+Liiklus pidurdab sõidurajal oleva jalakäija ja ees veereva auto pärast. Vihmas ja tipptunnil hoiavad juhid pikemat vahet.
+
 Mängu testimiseks on seadetes **Arendaja režiim**: raha ei saa otsa ja päris rahakott jääb alles.
 
 Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade elu ja sinu sammud muutuvad koha, kellaaja ja ilmaga. Looduse tugevust muudad seadetes valikust „Loodus“.
