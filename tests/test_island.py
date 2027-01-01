@@ -215,6 +215,20 @@ check = """() => {
     s.islandSeconds = 0; atmosphereTick(0)
     if (!night || beams()) stop('Car light on the road', night, beams())
     s.islandSeconds = was; car.visible = shown; car.position.copy(kept)
+    // Space in front of a low wall goes over it, in front of any other wall it is a plain jump.
+    const stood = { x: s.x, y: s.y, foot: s.foot, car: s.car, yaw }
+    Object.assign(s, { foot: true, car: false })
+    const low = obstacles.find((o) => o.low && o[2] > 2 && o[3] < o[2] / 3 &&
+      (([x, z, w, d]) => (s.x = x, s.y = z + d + 0.35, yaw = 0, hop = 0, jump(), heroFall?.phase === 'climb'))(o))
+    if (!low) stop('No wall to climb')
+    stepHeroFall(0.45); save()
+    if (JSON.parse(localStorage.hiiu1).y !== low[1] + low[3] + 0.35) stop('Saved inside the wall', localStorage.hiiu1)
+    stepHeroFall(0.6)
+    if (heroFall || s.y >= low[1] - low[3] || !heroFallClear(s.x, s.y)) stop('Climb', low, s.x, s.y)
+    low.low = false; s.y = low[1] + low[3] + 0.35; jump()
+    if (heroFall || !hop) stop('Climbed a high wall', hop)
+    low.low = true; hop = hopSpeed = 0; yaw = stood.yaw
+    Object.assign(s, { x: stood.x, y: stood.y, foot: stood.foot, car: stood.car })
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
     let most = 0
