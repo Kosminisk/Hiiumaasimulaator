@@ -494,7 +494,7 @@ with sync_playwright() as pw:
                 keys={};s.y=s.carAt[1];velocity=.04
                 update(1/180)
                 if(velocity)throw Error('Coasting to a stop')
-                // On level pavement even a tuned BMW needs time to build speed.
+                // On level pavement a stock BMW needs time to build speed; the race engine of level four does not.
                 for(const tune of [0,4]){
                     s.tune=tune;keys={shift:true};velocity=0
                     let hundred=0,topTime=0
@@ -503,7 +503,8 @@ with sync_playwright() as pw:
                         if(!hundred&&velocity*3.6>=100)hundred=n/180
                         if(velocity*3.6>=180){topTime=n/180;break}
                     }
-                    if(hundred<6||hundred>10||topTime<16||topTime>40)throw Error('BMW acceleration '+tune+' '+hundred+' '+topTime)
+                    const [quick,slow,early,late]=tune?[1.5,3.5,4,20]:[6,10,16,40]
+                    if(hundred<quick||hundred>slow||topTime<early||topTime>late)throw Error('BMW acceleration '+tune+' '+hundred+' '+topTime)
                 }
                 s.tune=0;velocity=0;keys={}
                 // Uneven stretching once sent the main road 125 m back towards Kärdla.
