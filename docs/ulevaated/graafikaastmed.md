@@ -14,6 +14,8 @@ Intel Arc B580, Chromium 159, WebGLRenderer r160 ja Windows. Vaateaken oli kõig
 | Kõrge | 1680 × 945 | 123,6 | 24,0 | 1191 | 2 710 141 |
 | Ultra | 1920 × 1080 | 134,5 | 19,8 | 1143 | 2 636 890 |
 
-Ultra keskmine ületas 60 FPS-i, kuid aeglaseimad kaadrid jäid alla eesmärgi. See on üks lühike brauserimõõtmine. EXE ning sõidu ajal tekkivad jõnksud vajavad eraldi kontrolli.
+Ultra keskmine ületas 60 FPS-i, kuid aeglaseimad kaadrid jäid alla eesmärgi. See on üks lühike brauserimõõtmine. EXE ja sõidu ajal tekkivad jõnksud vajavad eraldi FPS-mõõtmist.
+
+Windowsis ehitasime samadest allikatest 39 728 640 baidise EXE. See avas WebView2 akna isoleeritud profiiliga, eraldas lähtefailiga SHA-256 järgi identse HTML-i ja sulgus veakoodiga 0. Graafikaastmete nuppe kontrollisime brauseris.
 
 [Võrdluspildid](../pildid/graafikaastmed-enne-parast.jpg) · [Mõõtmise toorandmed](graafikaastmed.json)
