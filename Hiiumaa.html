@@ -1753,12 +1753,15 @@ function makeKardla() {
       if (prefs.dev) { s.purse ??= s.money; s.money = 999999; }
       else if (s.purse != null) { s.money = s.purse; delete s.purse; }
     }
+    // A hard head-on hit throws the car back a little; a gentle one just stops it.
+    const bounce = () => (s.car && !myCar.userData.kit?.bike && Math.abs(velocity) > 6 ? -velocity * 0.2 : 0);
     function update(dt) {
       syncHeldGameKeys();
       devMoney();
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
+      rollCar(dt);
       if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
       let u =
@@ -1839,7 +1842,7 @@ function makeKardla() {
           if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
           else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
-          velocity = 0;
+          velocity = bounce();
           if (s.car) ride.side = ride.spin = 0;
           return;
         }
@@ -1886,7 +1889,7 @@ function makeKardla() {
               ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
               if (turn) yaw += turn * gas * dt;
             }
-            velocity = 0;
+            velocity = bounce();
           } else velocity *= Math.exp(-dt * 2.5);
           ride.side *= Math.exp(-dt * 2.5);
         }
@@ -2529,6 +2532,7 @@ function aidRows() {
     ["Töökoja remont", !broken ? "Auto on korras" : inGarageBay() ? "Kahju " + broken + "%" : "Ainult Pompsude garaažis", repairPrice(), broken && inGarageBay() && purse() ? repairAtGarage : null],
     ["Paranda ise", !broken ? "Auto on korras" : broken <= 25 ? "Peenema töö teeb garaaž" : "Tasuta, kahju jääb 25%", 0, broken > 25 ? repairCar : null],
     ["Näita lähimat tanklat", nearestStation().name, 0, () => { setWaypoint(...nearestStation().at); say(nearestStation().name + "  •  R viib kohale"); }],
+    ["Auto teele tagasi", stars ? "Politsei on kannul" : "Kinni jäänud? Lähim vaba koht teel", 0, stars ? null : backToRoad],
   ];
 }
 function done(top, paid, note = "") {
@@ -2557,17 +2561,32 @@ function towCar() {
   if (fuelLeft() < 5) setFuel(5);
   done("Auto on garaažis", paid);
 }
-function bringCar() {
-  // The nearest free place at the edge of a road, close to the player but not on top of them.
+function freeRoadSpot(min) {
+  // The nearest free place at the edge of a road, at least min metres from the player.
   let best = null;
   for (const road of smoothRoads)
     for (let i = 1; i < road.length; i++) {
       const [a, b] = road[i], [p, q] = road[i - 1], heading = Math.atan2(a - p, q - b);
       const x = a + Math.cos(heading) * 1.9, z = b + Math.sin(heading) * 1.9, d = dist(x, z);
-      if (d < 5 || (best && d >= best.d) || blocked(x, z) || !dryGround(x, z)) continue;
+      if (d < min || (best && d >= best.d) || blocked(x, z) || !dryGround(x, z)) continue;
       if (traffic.some(({ car }) => Math.hypot(car.position.x - x, car.position.z - z) < 7)) continue;
       best = { d, at: [x, z, heading] };
     }
+  return best;
+}
+function backToRoad() {
+  const best = freeRoadSpot(0);
+  if (!best) return say("Vaba kohta ei leidnud.");
+  resetCarMotion();
+  velocity = 0;
+  [s.x, s.y, yaw] = best.at;
+  camYaw = yaw;
+  s.carAt = best.at;
+  placeCar(myCar, ...s.carAt);
+  done("Auto on teel", 0);
+}
+function bringCar() {
+  const best = freeRoadSpot(5); // Not on top of the player.
   if (!best) return say("Puksiir ei leidnud vaba kohta.");
   const paid = spend(economy.tow);
   s.carAt = best.at;
@@ -10790,7 +10809,13 @@ function turnWheels(car, travel, angle) {
 function toggleCar() {
   if (!renderer || mapOpen || race) return;
   if (s.car) {
+    const speed = velocity, car = !myCar.userData.kit?.bike;
     leaveCar();
+    if (car && Math.abs(speed) > 1.5) {
+      Object.assign(runaway, { v: speed, at: s.carAt });
+      // Jumping out faster than reversing speed ends in a tumble.
+      if (Math.abs(speed) > 8.5) startHeroFall(sin(yaw) * Math.sign(speed), -cos(yaw) * Math.sign(speed), Math.min(7, 2 + Math.abs(speed) * 0.25), true);
+    }
     return;
   }
   if (!s.foot && (drive?.steps[drive.step]?.foot || nearWardrobe())) {
@@ -10814,6 +10839,28 @@ function toggleCar() {
     velocity = 0;
     route = [];
   }
+}
+// A car that was jumped out of rolls on until drag, water or something solid stops it.
+const runaway = { v: 0, at: null };
+function rollCar(dt) {
+  if (!runaway.v) return;
+  const at = runaway.at;
+  // Taken again, towed, swapped or a new game: the parked place is no longer ours to move.
+  if (s.car || s.carAt !== at) return void (runaway.v = 0);
+  const [x, z, heading] = at, way = Math.sign(runaway.v), step = runaway.v * dt,
+    nx = x + sin(heading) * step, nz = z - cos(heading) * step,
+    nose = [nx + sin(heading) * 2.2 * way, nz - cos(heading) * 2.2 * way];
+  // shortcut: only the nose and the trunks are checked, so a corner can clip a wall; use wallContact if it shows.
+  if (!shallow(...nose) || blocked(...nose) || trunkHit(x, z, nx, nz, heading, 1.04, 2.2)) runaway.v = 0;
+  else {
+    at[0] = nx;
+    at[1] = nz;
+    turnWheels(myCar, step, 0);
+    // Engine braking with nobody on the pedals, plus what the ground takes.
+    runaway.v -= way * (0.9 + getSurfaceAt(nx, nz).slow) * dt;
+    if (runaway.v * way < 0.3) runaway.v = 0;
+  }
+  if (!runaway.v) save();
 }
 function leaveCar(fall = 0) {
   if (!s.car) return;
