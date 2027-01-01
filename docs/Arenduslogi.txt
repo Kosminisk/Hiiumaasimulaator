@@ -1,3 +1,19 @@
+v1.3.0    •    Uus avaleht ja täisekraan
+
+KÄIVITAJA    /    Uus avaleht
+Vaheta nooltega Hiiumaa vaateid ja ava uudisest arenduslogi.
+Näed ka allalaadimise edenemist. Vana käivitaja kasutajad
+saavad uue avalehe, kui laadivad GitHubi väljalaskest alla
+uue HiiumaaLauncher.exe faili.
+
+KÜLAD    /    Trepid majade ees
+Külamajade treppidest saab nüüd üles kõndida ja ukse ette
+astuda.
+
+MÄNG    /    Täisekraan
+Windowsis avaneb mäng kohe täisekraanil. F11 taastab
+eelmise aknavaate. Mängus saad kasutada ka klahvi F.
+
 v1.2.0    •    Saar, meri ja uus käivitaja
 
 KAART    /    M → 1
