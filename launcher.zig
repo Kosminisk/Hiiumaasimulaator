@@ -1,6 +1,7 @@
 // The Windows program: one window filled by the game. WebView2, which is part of
 // Windows 11 and most Windows 10 computers, draws it. Without it the game opens in the browser.
 const std = @import("std");
+const discord = @import("discord.zig");
 const w = std.os.windows;
 const wide = std.unicode.utf8ToUtf16LeStringLiteral;
 const api = w.WINAPI;
@@ -90,6 +91,12 @@ fn Handler(comptime id: []const u8, comptime invoke: *const anyopaque) type {
 const EnvironmentReady = Handler("{4e8a3389-c9d8-4bd2-b6b5-124fee6cc14d}", @ptrCast(&environmentReady));
 const ControllerReady = Handler("{6c4819f3-c9b7-4260-8127-c9f5bde7f68c}", @ptrCast(&controllerReady));
 extern "ole32" fn CoTaskMemFree(?*anyopaque) callconv(api) void;
+const Navigation = Handler("{9adbe429-f36d-432b-9ddc-f8881fbd76e3}", @ptrCast(&navigation));
+fn navigation(_: *Object, _: *Object, _: *Object) callconv(api) i32 {
+    discord.clear();
+    return 0;
+}
+
 const ViewMessage = Handler("{57213f19-00e6-49fa-8e07-898ea01ecbd2}", @ptrCast(&viewMessage));
 const FullScreen = Handler("{e45d98b1-afef-45be-8baf-6c7728867f73}", @ptrCast(&fullScreen));
 const CloseAsked = Handler("{5c19e9e0-092f-486b-affa-ca8231913039}", @ptrCast(&closeAsked));
@@ -134,6 +141,7 @@ fn controllerReady(_: *Object, result: i32, made: ?*Object) callconv(api) i32 {
         if (call(settings.?, 0, .{ &third, &newer }) >= 0 and newer != null) _ = call(newer.?, 24, .{off});
     }
     var token: i64 = 0;
+    _ = call(view.?, 7, .{ &Navigation.object, &token });
     _ = call(view.?, 34, .{ &ViewMessage.object, &token });
     _ = call(view.?, 52, .{ &FullScreen.object, &token });
     _ = call(view.?, 59, .{ &CloseAsked.object, &token });
@@ -149,13 +157,22 @@ fn fullScreen(_: *Object, view: *Object, _: ?*anyopaque) callconv(api) i32 {
 
 // A borderless startup window has no DOM fullscreen element. Both the
 // in-game shortcut and F11 therefore toggle the native window itself.
-fn viewMessage(_: *Object, _: *Object, args: *Object) callconv(api) i32 {
+fn viewMessage(_: *Object, view: *Object, args: *Object) callconv(api) i32 {
+    var from: ?[*:0]u16 = null;
+    if (call(args, 3, .{&from}) < 0 or from == null) return 0;
+    defer CoTaskMemFree(@ptrCast(from.?));
+    if (!std.mem.eql(u16, std.mem.span(from.?), address)) return 0;
     var msg: ?[*:0]u16 = null;
     if (call(args, 5, .{&msg}) >= 0) {
         if (msg) |text| {
             defer CoTaskMemFree(@ptrCast(text));
-            if (std.mem.eql(u16, std.mem.span(text), wide("toggle-fullscreen")))
+            const value = std.mem.span(text);
+            if (std.mem.eql(u16, value, wide("toggle-fullscreen"))) {
                 _ = PostMessageW(window, toggle_fullscreen, 0, 0);
+            } else if (std.mem.eql(u16, value, wide("hiiumaa.discord.status"))) {
+                const state: Str = if (discord.connected.load(.acquire)) wide("discord.ready") else wide("discord.waiting");
+                _ = call(view, 33, .{state});
+            } else discord.update(value);
         }
     }
     return 0;
@@ -386,6 +403,7 @@ fn launch() !void {
     normal_maximized = if (settings) |saved| saved.maximized else true;
     _ = ShowWindow(window, if (normal_maximized) 3 else 1);
     setFullScreen(true);
+    defer discord.stop();
     startView(memory, dir) catch inBrowser();
     var message: Message = undefined;
     while (GetMessageW(&message, null, 0, 0) > 0) {
