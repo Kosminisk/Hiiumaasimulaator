@@ -1785,7 +1785,7 @@
       if (renderer && !mapOpen && !race && k === "p") togglePhone();
       // A key that chose a job must not go on as a walking key, U would leave the player crouching.
       if (phoneKey(k)) { keys[k] = false; return; }
-      if (renderer && k === "5" && drivingGls()) return toggleGlsRecovery();
+      if (renderer && k === "5" && (drivingGls() || nearParkedGls())) return toggleGlsRecovery();
       if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];

@@ -352,7 +352,8 @@ function prompts(W, H) {
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? [drivingLabel("reverse"), "Tagurda või pööra kõrvale"] : [drivingLabel("accelerate"), "Sõida edasi või pööra kõrvale"]);
-  if (glsRecovery.left || canGlsRecover()) rows.push(["5", glsRecovery.left ? "Lülita taastumisrežiim välja" : "Taastumisrežiim"]);
+  if ((drivingGls() || nearParkedGls()) && (glsRecovery.left || canGlsRecover()))
+    rows.push(["5", glsRecovery.left ? "Lülita taastumisrežiim välja" : "Taastumisrežiim"]);
   if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay())
     rows.push(["J", inGarage() ? "Töökoda • osad, veljed ja värv" : "Sõida garaaži sisse, et tuunida"]);
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
