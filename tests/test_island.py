@@ -266,6 +266,16 @@ check = """() => {
       s.car = car
       if (!(Math.abs(walking - Math.max(level + 0.43, ground(...onTop))) < 0.01 && wheels === ground(...onTop))) stop('Door steps', walking, wheels, level)
     }
+    // The headlamp stops at a house instead of shining through it (Palade, seen by Codex).
+    const lamp = scene.getObjectByName('headlamp'), lampWas = { x: s.x, y: s.y, car: s.car, foot: s.foot, hour: s.islandSeconds, yaw }
+    const reach = (heading) => {
+      Object.assign(s, { x: 1109.53, y: 457.83, car: true, foot: false, islandSeconds: ((23 + 24 - 15 - 1 / 3) % 24) * 120 })
+      yaw = heading; atmosphereTick(0); renderWorld(1 / 60)
+      return lamp.distance
+    }
+    const wall = reach(-Math.PI / 2), road = reach(Math.PI / 2)
+    if (!(wall < 20 && road === 70)) stop('Headlamp through a house', wall, road)
+    Object.assign(s, { x: lampWas.x, y: lampWas.y, car: lampWas.car, foot: lampWas.foot, islandSeconds: lampWas.hour }); yaw = lampWas.yaw; atmosphereTick(0)
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
     let most = 0

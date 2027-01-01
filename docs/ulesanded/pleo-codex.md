@@ -54,3 +54,7 @@ Kirjuta PR-i kirjeldusse lühike eestikeelne raport:
   Kontrollimata või vajab Pleod: ...
 
 Siis võta kohe järgmine ülesanne.
+
+## Hiljem (ära alusta enne, kui Pleo ütleb)
+
+- Windowsi `.exe` automaatne uuendamine: käivitamisel uue versiooni kontroll, allalaadimine, `SHA256SUMS.txt` kontroll ja paigaldaja käivitamine. Ilma internetita peab mäng käivituma nagu enne.

@@ -27527,6 +27527,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     // A single unshadowed moving light follows the player across hills,
     // whether on foot, on a bicycle or driving. No extra light per car.
     const headlamp = new T.SpotLight(0xffedc4, 0, 70, 0.36, 1, 0.8);
+    headlamp.name = "headlamp";
     scene.add(headlamp, headlamp.target);
     paneMaterial.emissive.set(0xffbd63);
     paneMaterial.emissiveIntensity = 0;
@@ -27623,6 +27624,17 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       headlamp.target.position.set(tx, ground(tx, tz), tz);
       // Only vehicles carry a lamp.
       headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 210 : 49);
+      // The lamp casts no shadow, so its reach ends just past the first building ahead.
+      // shortcut: only the middle of the beam is checked; use a shadow map if light at house corners shows.
+      let open = 0, shut = 45;
+      if (headlamp.intensity && sightBlocked(s.x + shut * dx, s.y + shut * dz)) {
+        for (let i = 0; i < 6; i++) {
+          const mid = (open + shut) / 2;
+          if (sightBlocked(s.x + mid * dx, s.y + mid * dz)) shut = mid;
+          else open = mid;
+        }
+        headlamp.distance = Math.max(4, (shut - near) * 1.35);
+      } else headlamp.distance = 70;
       lens.opacity = night;
       beamMaterial.uniforms.power.value = night * 0.32;
       towers.forEach((b, i) => {
