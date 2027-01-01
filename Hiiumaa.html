@@ -29027,7 +29027,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const lay = (mesh, car, from, to, wide = 1, long = 1) => {
       const { x, z } = car.position, h = car.rotation.y, dx = -sin(h), dz = -cos(h), mid = (from + to) / 2;
       const near = ground(x + dx * from, z + dz * from), far = ground(x + dx * to, z + dz * to);
-      dummy.position.set(x + dx * mid, (near + far) / 2 + 0.16, z + dz * mid);
+      dummy.position.set(x + dx * mid, (near + far) / 2 + 0.24, z + dz * mid); // Above the asphalt, which lies up to 0.21 up.
       dummy.rotation.set(Math.atan2(far - near, to - from), h, 0);
       dummy.scale.set(wide, 1, long);
       dummy.updateMatrix();
