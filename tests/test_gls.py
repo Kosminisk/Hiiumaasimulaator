@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 
 
 game = Path(__file__).resolve().parents[1] / "Hiiumaa.html"
+url = "http://localhost/Hiiumaa.html"
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(
@@ -13,12 +14,14 @@ with sync_playwright() as playwright:
         args=["--enable-unsafe-swiftshader"],
     )
     page = browser.new_page(viewport={"width": 1000, "height": 650})
+    # Give the save/reload test a stable origin across browser versions.
+    page.route(url, lambda route: route.fulfill(path=game, content_type="text/html; charset=utf-8"))
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.add_init_script("""localStorage.hiiuSettings=JSON.stringify({
         opening:false,menu:false,quality:2
     }); requestAnimationFrame=()=>0;""")
-    page.goto(game.as_uri(), timeout=200000)
+    page.goto(url, timeout=200000)
     assert page.evaluate("""() => {
         if (!renderer) return false;
         Object.assign(s, {x:dealerDoor[0],y:dealerDoor[1],foot:true,car:false,
@@ -36,8 +39,11 @@ with sync_playwright() as playwright:
             look[2]==='gls' && wheels.length===4 && carSpec().drive==='a' &&
             fuelLeft()===90 && size.originalCabin && shell.children.some(mesh => mesh.userData.whole);
     }""")
+    saved = page.evaluate("() => { const {carLook, bmws, money} = JSON.parse(localStorage.hiiu1); return [carLook[2], bmws, money]; }")
+    assert saved == ["gls", ["gls"], 12000], saved
     page.reload(timeout=200000)
-    assert page.evaluate("myCar.userData.look[2]==='gls' && s.bmws.includes('gls') && s.money===12000")
+    restored = page.evaluate("[myCar.userData.look[2], s.bmws, s.money]")
+    assert restored == saved, restored
     page.evaluate("""() => {
         resetCarMotion();
         Object.assign(s,{x:300,y:495,car:true,foot:false,ride:false,scooter:false,damage:{},fuel:{}});
