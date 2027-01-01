@@ -2,6 +2,19 @@
 
 Tööta selle nimekirja järgi ise edasi, kuni kõik on tehtud. Küsi ainult siis, kui sa tõesti edasi ei saa.
 
+## Claude'i jagatud töö (tee enne kõike muud)
+
+Claude'i mustandid, **ära muuda neid harusid**: #225 (auto veeremine), #230 (garaaž), #231 (ICM skill), #232 (kaardi HUD).
+Ühendamise järjekord, hilisem PR kohandub: #225 enne #226, #230 enne #228, #232 enne #229. Kõik jäävad mustandiks, kuni Pleo lubab.
+
+1. **Lõpeta oma #226–#229.** Too sisse värske `origin/main`; kui Claude'i paariline on juba main'is, lahenda konflikt mõlema mõtet hoides (`python3 tools/pack.py` pärast). Uut haru enne ei ava, kui lahtisi on 4.
+2. **Liiklus** (`drivers.js`): juhid pidurdavad veereva auto ja jalakäija ees; vihmas ja tipptunnil sõidetakse ettevaatlikumalt. Näita viga enne testiga. Uut teeki ära lisa.
+3. **Kaardi udu** (`maps.js`): käimata alad on uduga, kuni mängija sealt läbi käib. Seades sisse/välja, vaikimisi väljas. Salvestuse uus väli vaikeväärtusega, ka `driveSave`-i.
+4. **Säästud, mida vahistamine ei võta**, #229 rahakoti peale.
+
+Claude teeb ise: politsei (tunnistajad, tunnused, otsimise mälu, kuus tärni), relvad seljal, varastatud kauba kokkuostja, jälgimisseadmega autod, 3D-kaart, siseruumid kaardil, kiirvalik, marker ja sihtkoht eraldi, keelualad.
+Enne iga asja kontrolli, kas see on mängus juba olemas.
+
 ## Praegu esimesena (2027-01-01)
 
 Claude teeb praegu autopoe salongi ja graafikat: ära muuda faile `src/autoshop.js`, `src/island.js`, `src/look.js` ja `src/world.js`.
