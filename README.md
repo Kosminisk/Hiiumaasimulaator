@@ -133,7 +133,7 @@ Kärdla kasvas 19. sajandil kalevivabriku ümber. [Hiiumaa Muuseumi Pikk Maja](h
 
 **Sõidutööd.** Takso (jootraha sõltub kiirusest ja sujuvusest), õrna kauba kuller, kolm ajavõttu medalitega ja kuus puidust hüpet. Sõida autoga kaardimärgi rõngale ja vajuta **E**, või ava telefon: **2** kuller, **3** takso, **9** rajad.
 
-Saldo leiad telefonist. Ava **P**-ga telefon ja vali **Rahakott** või vajuta telefonis **R**. Kui GPS juhatab teed, näitab kompaktne minikaart teekonna järelejäänud pikkust.
+Saldo leiad telefonist. Ava **P**-ga telefon ja vali **Rahakott** või vajuta telefonis **R**. Säästude jaoks vajuta **1**, et panna hoiule kuni 100 €, või **2**, et võtta välja kuni 100 €. Trahvid sääste ei vähenda. Kui GPS juhatab teed, näitab kompaktne minikaart teekonna järelejäänud pikkust.
 
 **Driftiplats.** Otsi kaardilt lennujaama juures „Driftiplats“. Harjuta külglibisemist 64 × 58 m platsil kahel erineval trajektooril. Pikem külglibisemine suurema kiirusega annab rohkem punkte ja parim tulemus jääb salvestusse.
 

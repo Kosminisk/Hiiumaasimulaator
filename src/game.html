@@ -954,6 +954,7 @@
       explored: [],
       distance: 0,
       money: 3,
+      savings: 0,
       garage: [], chosen: null, scooter: false,
       given: 0,
       hush: 0,
@@ -1029,6 +1030,7 @@
       if (![0, 1, 2].includes(game.ending)) game.ending = 0;
       game.trials = savedTrials(game.trials);
       game.jumps = savedJumps(game.jumps);
+      game.savings = savedSavings(game.savings);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;

@@ -20,6 +20,7 @@ jobs:
         # The two slow suites run alone. Add a new test to the last group.
         suites:
           - test_game.py
+          - test_savings.py
           - test_island.py
           - test_island_contacts.py
           - test_old_saves.py
