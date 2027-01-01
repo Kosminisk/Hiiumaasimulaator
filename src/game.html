@@ -951,6 +951,7 @@
       power: 0,
       ride: false,
       seen: [],
+      explored: [],
       distance: 0,
       money: 3,
       garage: [], chosen: null, scooter: false,
@@ -1013,6 +1014,7 @@
       const look = game.carLook;
       if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
+      game.explored = savedExploration(game.explored);
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);
@@ -1935,6 +1937,7 @@
       if (book.open) { quiet(); requestAnimationFrame(frame); return; }
       if (!renderer && s.jail) updatePrison(dt);
       else for (let i = 0; i < 3; i++) update(dt / 3);
+      if (renderer && !classicMode) exploreMap();
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
       else {
