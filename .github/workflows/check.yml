@@ -21,6 +21,7 @@ jobs:
         suites:
           - test_game.py
           - test_island.py
+          - test_island_contacts.py
           - test_old_saves.py
           - test_endurance.py
           - >-

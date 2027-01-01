@@ -80,6 +80,7 @@ audit = r"""() => {
             for (const side of [-1, 1]) test(side * 1.6, 0, true);
             // In front of the open side, beyond even the slab (+1.1 m).
             test(0, 1.5, false);
+            test(0, 0.75, false); // inside the entrance, ahead of the bench
         });
     } finally {
         s.car = car; s.foot = foot;
