@@ -4,6 +4,7 @@ import os
 import sys
 import traceback
 from time import perf_counter
+from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -229,6 +230,44 @@ check = """() => {
     if (heroFall || !hop) stop('Climbed a high wall', hop)
     low.low = true; hop = hopSpeed = 0; yaw = stood.yaw
     Object.assign(s, { x: stood.x, y: stood.y, foot: stood.foot, car: stood.car })
+    // Winter takes grip away, and summer gives all of it back.
+    const summer = getSurfaceAt(757, 262, {}).grip, season = prefs.season
+    prefs.season = 1; atmosphereTick(0)
+    const winter = getSurfaceAt(757, 262, {}).grip
+    prefs.season = 0; atmosphereTick(0)
+    if (!(winter < summer * .8 && winter > summer * .4) || getSurfaceAt(757, 262, {}).grip !== summer) stop('Winter grip', summer, winter)
+    // A rear wheel drive car drifts on the throttle in winter and grips in summer.
+    const slide = (to) => {
+      prefs.season = to; atmosphereTick(0)
+      const kept = { x: s.x, y: s.y, car: s.car, foot: s.foot, keys }
+      Object.assign(s, { x: 757, y: 262, car: true, foot: false })
+      velocity = 30 / 3.6; ride.side = ride.spin = ride.push = steerNow = 0; keys = { w: 1, d: 1 }
+      let most = 0
+      for (let i = 0; i < 150; i++) { driveFourWheels(carSpecs.e36, 1, 1, 1 / 60); most = Math.max(most, Math.abs(Math.atan2(ride.side, velocity))) }
+      velocity = ride.side = ride.spin = ride.push = steerNow = 0
+      Object.assign(s, { x: kept.x, y: kept.y, car: kept.car, foot: kept.foot }); keys = kept.keys
+      return most
+    }
+    const gripped = slide(0), snowy = slide(1)
+    if (!(gripped < 0.17 && snowy > 0.25 && snowy < 0.7)) stop('Winter drift', gripped, snowy)
+    prefs.season = season; atmosphereTick(0)
+    // Developer money is lent, not given: the real purse returns.
+    const purse = s.money, dev = prefs.dev
+    prefs.dev = true; update(1/60)
+    if (s.money !== 999999 || driveSave(s).money !== purse) stop('Developer money', s.money, driveSave(s).money)
+    s.money -= 500; prefs.dev = false; update(1/60)
+    if (s.money !== purse || 'purse' in s) stop('Real purse', s.money, purse)
+    prefs.dev = dev
+    // The headlamp stops at a house instead of shining through it (Palade, seen by Codex).
+    const lamp = scene.getObjectByName('headlamp'), lampWas = { x: s.x, y: s.y, car: s.car, foot: s.foot, hour: s.islandSeconds, yaw }
+    const reach = (heading) => {
+      Object.assign(s, { x: 1109.53, y: 457.83, car: true, foot: false, islandSeconds: ((23 + 24 - 15 - 1 / 3) % 24) * 120 })
+      yaw = heading; atmosphereTick(0); renderWorld(1 / 60)
+      return lamp.distance
+    }
+    const wall = reach(-Math.PI / 2), road = reach(Math.PI / 2)
+    if (!(wall < 20 && road === 70)) stop('Headlamp through a house', wall, road)
+    Object.assign(s, { x: lampWas.x, y: lampWas.y, car: lampWas.car, foot: lampWas.foot, islandSeconds: lampWas.hour }); yaw = lampWas.yaw; atmosphereTick(0)
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
     let most = 0
@@ -308,11 +347,21 @@ class QuietGameHandler(SimpleHTTPRequestHandler):
         pass
 
 
-# Stable HTTP origin for storage, rather than Chromium's unspecified file:// storage.
-handler = partial(QuietGameHandler, directory=root)
-with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
-    Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
+@contextmanager
+def serve_game():
+    # Keep one HTTP origin for the browser storage and stop it before Python exits.
+    handler = partial(QuietGameHandler, directory=root)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+with serve_game() as url, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 400})
     errors = []

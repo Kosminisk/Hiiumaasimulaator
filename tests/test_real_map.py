@@ -48,16 +48,32 @@ with sync_playwright() as pw:
         path=root / "Hiiumaa.html", content_type="text/html; charset=utf-8"))
     page.goto("http://localhost/game", timeout=300000)
     press = page.keyboard.press
+    page.evaluate("""() => {
+      const write=ctx.fillText.bind(ctx);
+      ctx.fillText=(text,...args)=>{window.labels.push(text);write(text,...args)};
+    }""")
+
+    def check_phone(photo):
+        # A key can toggle the logical flag even if the screen never rises.
+        press("p")
+        assert page.evaluate("""() => {
+          window.labels=[];
+          renderWorld(.1);
+          return phone && phoneSlide > .8 && labels.includes('Kuller') &&
+            phoneProp.visible === s.foot;
+        }""")
+        if os.getenv("MAP_PHOTOS"):
+            page.screenshot(path=Path(os.environ["MAP_PHOTOS"]) / (photo + ".jpg"), timeout=180000)
+        press("p")
+        assert page.evaluate("() => {renderWorld(.1); return !phone && phoneSlide < .1 && !phoneProp.visible}")
+
+    check_phone("telefon")
     press("m")
     before = page.evaluate("[s.x,s.y,s.story]")
     press("1")
     assert page.evaluate("mapOpen && realIsland.active")
     page.evaluate("realIsland.enter()")
     assert page.evaluate("realIsland.ready"), errors
-    page.evaluate("""() => {
-      const write=ctx.fillText.bind(ctx);
-      ctx.fillText=(text,...args)=>{window.labels.push(text);write(text,...args)};
-    }""")
 
     def draw(expected, photo=None):
         labels = page.evaluate("()=>{window.labels=[];drawIsland();return labels.join(' ')}")
@@ -66,6 +82,21 @@ with sync_playwright() as pw:
         if photo and os.getenv("MAP_PHOTOS"):
             page.screenshot(path=Path(os.environ["MAP_PHOTOS"]) / (photo + ".jpg"))
 
+    # The map has a separate dome so travel cannot move the campaign sky.
+    assert page.evaluate("""() => {
+      const render=renderer.render, original=scene.userData.sky;
+      const pos=original.position.clone();
+      let valid=false;
+      renderer.render=function(area,eye){
+        const dome=area.children.find(m=>m.material?.uniforms?.clouds);
+        valid=dome && dome!==original && dome.position.equals(eye.position) &&
+          dome.material.uniforms.clouds.value===original.material.uniforms.clouds.value &&
+          dome.material.uniforms.clouds.value.isCubeTexture && dome.renderOrder < -30;
+        return render.call(this,area,eye);
+      };
+      try { window.labels=[]; drawIsland(); } finally { renderer.render=render; }
+      return valid && original.position.equals(pos);
+    }""")
     draw("Kärdla Keskväljak", "keskvaljak")
     assert page.evaluate("""() => {
       const area=new T.Group(), square=detailKardla(area,T);
@@ -100,6 +131,22 @@ with sync_playwright() as pw:
     page.keyboard.type("posti tn 1")
     press("Enter")
     page.evaluate("clock=postiSlot*120+35.5")
+    # Near trees reuse the campaign geometries. Distant trees must use
+    # the rendered atlas, not just another low-poly version of the crown.
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      let valid=false;
+      renderer.render=function(area,eye){
+        const close=area.children.filter(m=>m.isInstancedMesh && m.visible &&
+          nearTrees.some(pair=>pair.some(model=>model.geometry===m.geometry)));
+        valid=close.some(m=>m.count>0 && m.count<=m.instanceMatrix.count) &&
+          area.children.some(m=>m.geometry?.attributes.spot && m.geometry.attributes.kind &&
+            m.material.map?.isRenderTargetTexture && m.geometry.instanceCount>0);
+        return render.call(this,area,eye);
+      };
+      try { drawIsland(); } finally { renderer.render=render; }
+      return valid;
+    }""")
     draw("Posti tn 1", "posti")
     page.evaluate("clock+=120")
     draw("Posti tn 1")
@@ -108,16 +155,40 @@ with sync_playwright() as pw:
     draw("km/h")
     press("g")
     draw("Jalgsi")
-    for term, expected in [("selver", "Selver"), ("hiiu konsum", "Coop Hiiu Konsum"),
+    for term, expected in [("kardla kool","Kärdla Kool"), ("kardla pohikool","Kärdla Põhikool"),
+                           ("selver", "Selver"), ("hiiu konsum", "Coop Hiiu Konsum"),
                            ("kaina", "Käina"), ("ristna tuletorn", "Ristna tuletorn"),
                            ("tahkuna tuletorn", "Tahkuna tuletorn"), ("kopu tuletorn", "Kõpu tuletorn")]:
         press("/")
         page.keyboard.type(term)
         press("Enter")
         draw("1:1   /   " + expected, term)
-        if term == "selver":
+        if term in ("selver","kardla kool","kardla pohikool","hiiu konsum"):
+            fid = {"selver":251781723,"hiiu konsum":31299699}.get(term,220617690)
             press("h")
-            draw("251781723")
+            draw(str(fid))
+            # First person puts the camera exactly at the player's feet in x,z.
+            press("F1")
+            x,z = page.evaluate("""() => {
+              const render=renderer.render;
+              let point;
+              renderer.render=function(area,eye){
+                point=[eye.position.x,eye.position.z];
+                return render.call(this,area,eye);
+              };
+              try { drawIsland(); } finally { renderer.render=render; }
+              return point;
+            }""")
+            for _,_,*rings in houses:
+                for ring in rings:
+                    if not min(ring[::2])-12<x<max(ring[::2])+12 or not min(ring[1::2])-12<z<max(ring[1::2])+12:
+                        continue
+                    for i in range(0,len(ring),2):
+                        a,b=ring[i-2],ring[i-1]
+                        dx,dz=ring[i]-a,ring[i+1]-b
+                        t=max(0,min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz or 1)))
+                        assert (x-a-t*dx)**2+(z-b-t*dz)**2>=144, (term,x,z,a,b)
+            press("F1")
     for term, expected in [("heltermaa", "Heltermaa sadam"), ("soru", "Sõru sadam"),
                            ("kaina kirik", "Käina kirik"), ("tuuletorn", "Elamuskeskus Tuuletorn"),
                            ("orjaku sadam", "Orjaku sadam"), ("kardla sadam", "Kärdla sadam"),
@@ -127,6 +198,25 @@ with sync_playwright() as pw:
         page.keyboard.type(term)
         press("Enter")
         draw("1:1   /   " + expected, term)
+        if term == "soru":
+            assert page.evaluate("""() => {
+              const render=renderer.render;
+              let valid=false;
+              renderer.render=function(area,eye){
+                area.traverse(m=>{
+                  if(m.renderOrder!==-30 || !m.visible || !m.material?.isMeshStandardMaterial)return;
+                  const sh={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,
+                    fragmentShader:T.ShaderLib.standard.fragmentShader};
+                  m.material.onBeforeCompile(sh,this);
+                  const pixels=sh.uniforms.depths.value.image.data;
+                  valid=!!sh.uniforms.ripples.value && sh.fragmentShader.includes("float foam=") &&
+                    pixels.some(v=>v<65) && pixels.some(v=>v===255);
+                });
+                return render.call(this,area,eye);
+              };
+              try { drawIsland(); } finally { renderer.render=render; }
+              return valid;
+            }""")
         if term.endswith("piletikassa"):
             press("g")
             draw("km/h")
@@ -138,6 +228,8 @@ with sync_playwright() as pw:
     assert before == page.evaluate("[s.x,s.y,s.story]")
     press("m")
     assert page.evaluate("!mapOpen")
+    page.evaluate("s.foot=true")
+    check_phone("telefon-parast-kaarti")
     # Test the rendered reveals and walking collision separately. The church
     # floor follows all 12 corners, including the small northern room.
     assert page.evaluate("""data => {

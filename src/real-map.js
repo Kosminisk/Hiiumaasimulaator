@@ -2,13 +2,14 @@
 // distances and save coordinates, and stays paused like it does on the 2D map.
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
-  const keysDown=new Set(), sky=0xb6d5e4;
+  const keysDown=new Set();
+  let dome;
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
   const views={"Kärdla Keskväljak":[x,z,angle,zoom],
     "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
-    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0],"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
+    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0]};
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
@@ -20,8 +21,20 @@ const realIsland = (() => {
   async function load() {
     const [data,roofMeshes]=await Promise.all([unpack(realMapData),unpack(realRoofs)]);
     area=new T.Scene();
-    area.background=scene.background || new T.Color(sky);
-    area.fog=new T.FogExp2(sky,.0029);
+    // setupAtmosphere moves makeSky's panorama into the dome's clouds uniform.
+    // Share its textures and weather uniforms, but follow the map camera.
+    const source=scene.userData.sky;
+    dome=source.clone();
+    // The map draws directly to the screen. The campaign instead converts
+    // linear light to display colour in its final post-processing pass.
+    dome.material=new T.ShaderMaterial({
+      uniforms:source.material.uniforms,side:T.BackSide,depthWrite:false,
+      vertexShader:source.material.vertexShader,
+      fragmentShader:source.material.fragmentShader.replace(/}\s*$/, "\n#include <colorspace_fragment>\n}")
+    });
+    dome.renderOrder=-40; // before the sea (-30) and land, which do not write depth
+    area.add(dome);
+    area.fog=new T.FogExp2(scene.fog.color,.0029);
     eye=new T.PerspectiveCamera(55,1,.09,1050);
     sun=new T.DirectionalLight(0xffefd7,2.1);
     sun.castShadow=true;
@@ -97,7 +110,7 @@ const realIsland = (() => {
     if(!row)return;
     const [a,b]=row.point;
     beaconView=false;
-    const entrance=views[row.name];
+    const entrance=views[row.name] || houses.searchView(row.name,a,b,canStand);
     if(entrance && canStand(entrance[0],entrance[1],1.2)){
       [x,z,angle,zoom]=entrance;
       speed=0;focus=row.name;driving=search=false;notice="";
@@ -108,6 +121,8 @@ const realIsland = (() => {
     for(let d=beacon?32:0;d<=90;d+=2)for(let t=0;t<6.28;t+=.42){
       const u=a+d*Math.sin(t),v=b+d*Math.cos(t);
       if(!canStand(u,v,1.2))continue;
+      if((row.name==="Selver" || row.name==="Kärdla Kool" || row.name==="Kärdla Põhikool") &&
+        houses.wallDistance(u,v)<12)continue;
       x=u;z=v;angle=d?Math.atan2(a-u,v-b):Math.PI;
       speed=0;beaconView=beacon;zoom=beacon?52:Math.max(22,d+9);
       focus=row.name;
@@ -207,6 +222,9 @@ const realIsland = (() => {
     car.visible=driving&&zoom>1;
     car.position.set(x,.12,z);car.rotation.set(0,-angle,0);
     renderer.domElement.style.display="block";
+    dome.position.copy(eye.position);
+    dome.children[0].visible=scene.userData.sky.children[0].visible;
+    area.fog.color.copy(scene.fog.color);
     renderer.render(area,eye);
     const ink="#102b37ed",white="#fff8e9";
     box(18,18,376,78,ink,13);

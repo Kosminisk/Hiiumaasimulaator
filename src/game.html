@@ -1265,8 +1265,14 @@
       if (s.car) return clock < boost ? 36 : 24;
       return s.ride ? 30 : 14;
     }
+    // Developer mode lends endless money. The real purse waits in s.purse and comes back.
+    function devMoney() {
+      if (prefs.dev) { s.purse ??= s.money; s.money = 999999; }
+      else if (s.purse != null) { s.money = s.purse; delete s.purse; }
+    }
     function update(dt) {
       syncHeldGameKeys();
+      devMoney();
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);

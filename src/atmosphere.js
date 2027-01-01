@@ -16,7 +16,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
   function cycleWeather() {
     setWeatherMode((prefs.weather + 1) % 3);
     savePrefs();
-    say(["Ilm muutub automaatselt", "Vihmane ilm", "Selge ilm"][prefs.weather]);
+    say(["Ilm muutub automaatselt", prefs.season === 1 ? "Lumine ilm" : "Vihmane ilm", "Selge ilm"][prefs.weather]);
   }
   function islandTime() {
     const min = Math.floor(hour() * 60);
@@ -178,6 +178,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     // A single unshadowed moving light follows the player across hills,
     // whether on foot, on a bicycle or driving. No extra light per car.
     const headlamp = new T.SpotLight(0xffedc4, 0, 70, 0.36, 1, 0.8);
+    headlamp.name = "headlamp";
     scene.add(headlamp, headlamp.target);
     paneMaterial.emissive.set(0xffbd63);
     paneMaterial.emissiveIntensity = 0;
@@ -274,6 +275,17 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       headlamp.target.position.set(tx, ground(tx, tz), tz);
       // Only vehicles carry a lamp.
       headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 210 : 49);
+      // The lamp casts no shadow, so its reach ends just past the first building ahead.
+      // shortcut: only the middle of the beam is checked; use a shadow map if light at house corners shows.
+      let open = 0, shut = 45;
+      if (headlamp.intensity && sightBlocked(s.x + shut * dx, s.y + shut * dz)) {
+        for (let i = 0; i < 6; i++) {
+          const mid = (open + shut) / 2;
+          if (sightBlocked(s.x + mid * dx, s.y + mid * dz)) shut = mid;
+          else open = mid;
+        }
+        headlamp.distance = Math.max(4, (shut - near) * 1.35);
+      } else headlamp.distance = 70;
       lens.opacity = night;
       beamMaterial.uniforms.power.value = night * 0.32;
       towers.forEach((b, i) => {
@@ -329,6 +341,31 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     }));
     drops.frustumCulled = false;
     scene.add(drops);
+    // Winter: the same points drift down slowly as flakes.
+    const flakes = new T.Points(geo, new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        uniform float time;
+        varying float alpha;
+        void main(){
+          float size=fract(position.z*1.73);
+          vec3 extent=vec3(40.,20.,40.);
+          vec3 p=mod(position+time*vec3(.6,-1.2-size,-.3)-cameraPosition+.5*extent,extent)-.5*extent;
+          p.x+=sin(time*1.3+position.z*3.)*.4;
+          float d=length(p);
+          alpha=smoothstep(.55,2.4,d)*(1.-smoothstep(10.,20.,d))*(.5+.4*size);
+          gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
+          gl_PointSize=clamp((18.+14.*size)/gl_Position.w,1.,6.);
+        }`,
+      fragmentShader: `
+        uniform float power,light;
+        varying float alpha;
+        void main(){gl_FragColor=vec4(vec3(.92,.95,1.)*light,alpha*power*(1.-smoothstep(.25,.5,length(gl_PointCoord-.5))));}`,
+    }));
+    flakes.frustumCulled = false;
+    scene.add(flakes);
 
     // A few beads kick up together on impact. Sample terrain once per hit,
     // keeping the splash fixed to the ground as the camera moves past it.
@@ -363,9 +400,10 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const previous = new T.Vector3();
     return (t, dt, daylight) => {
       const power = rainAmount.value;
-      drops.visible = power > 0.01;
+      flakes.visible = power > 0.01 && !!snowNow[0];
+      drops.visible = power > 0.01 && !snowNow[0];
       spray.visible = drops.visible && !lite;
-      if (!drops.visible) return;
+      if (!drops.visible && !flakes.visible) return;
       uniforms.time.value = t;
       uniforms.light.value = 0.19 + daylight * 0.81;
       uniforms.drift.value.subVectors(camera.position, previous)
@@ -432,10 +470,16 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       const rainStrength = approach(rainAmount.value, smooth(front, 0.88, 0.995));
       rainAmount.value = rainStrength;
       wetness.value = Math.max(rainStrength, wetness.value - dt * 0.05);
+      snowNow[0] = prefs.season === 1 ? 1 : 0;
+      // Selver and the cell block have floors that no snow reaches.
+      if (snowNow[0]) [[shop.x, shop.z, 7.9, 4.3], [jailhouse[0], jailhouse[1] - 11.7, 12.4, 4]].forEach(([x, z, w, d], i) =>
+        snowNow.set([x, z, w, d, ground(x, z) + 3], 1 + i * 5));
+      if (snowNow[0]) wetness.value = 0; // Snow lies, nothing is wet.
+      if (flowerMesh) flowerMesh.visible = !snowNow[0];
       const mist = weatherMode ? 0 : smooth(h, 3.6, 5.7) * (1 - smooth(h, 5.7, 8));
       weather =
         rainStrength > 0.12
-          ? "Vihm"
+          ? snowNow[0] ? "Lumesadu" : "Vihm"
           : mist > 0.35
             ? "Udu"
             : cover > 0.3
