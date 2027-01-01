@@ -257,6 +257,29 @@ function heroFallSlide(f, x, z) {
   return !rampBlocks(s.x, s.y, x, z, 0.25);
 }
 
+// Space in front of a low wall or fence takes the hero over it. It is a phase of heroFall, so the
+// controls stay locked and cars stop for the hero.
+function startClimb() {
+  if (!heroCanFall() || heroControlsLocked() || drive?.carry || isCrouching()) return false;
+  let met = 0;
+  for (let d = 0.1; d <= 2.6; d += 0.1) {
+    const x = s.x + sin(yaw) * d, z = s.y - cos(yaw) * d;
+    const here = obstacles.filter(([a, b, w, h]) => Math.abs(a - x) < w + 0.2 && Math.abs(b - z) < h + 0.2);
+    if (here.some((box) => !box.low)) return false;
+    if (here.length) met ||= d;
+    if (!met && d > 0.9) return false;
+    if (!met || here.length || d < met + 0.6 || !heroFallClear(x, z)) continue;
+    const [a, b] = passTrunks(x, z, 0.25, 0);
+    if (a !== x || b !== z || Math.abs(heroFloor(x, z) - heroFloor(s.x, s.y)) > 0.6) continue;
+    heroFall = { owner: s, phase: "climb", t: 0, turn: yaw, x0: s.x, z0: s.y, x1: x, z1: z };
+    route = [];
+    velocity = 0;
+    gait.active = false;
+    return true;
+  }
+  return false;
+}
+
 function stepHeroFall(dt) {
   if (!heroControlsLocked()) {
     heroFall = null;
@@ -265,6 +288,16 @@ function stepHeroFall(dt) {
   const f = heroFall;
   f.t += dt;
   if (f.phase === "rise") return true;
+  if (f.phase === "climb") {
+    const q = Math.min(1, f.t / 0.9), e = q * q * (3 - 2 * q);
+    s.x = f.x0 + (f.x1 - f.x0) * e;
+    s.y = f.z0 + (f.z1 - f.z0) * e;
+    if (q === 1) {
+      heroFall = null;
+      gait.active = false;
+    }
+    return true;
+  }
   if (f.phase === "stumble" && f.t >= 0.36) {
     heroFall = null;
     return true;
@@ -299,6 +332,19 @@ function stepHeroFall(dt) {
 function poseHeroFall(dt) {
   if (!heroControlsLocked()) return;
   const f = heroFall;
+  if (f.phase === "climb") {
+    // One hand on the top, both legs swung over.
+    const up = sin(pi * Math.min(1, f.t / 0.9));
+    hero.position.y += 0.75 * up;
+    hero.rotation.set(-0.35 * up, 0, 0.3 * up);
+    for (const { f: side, leg, shin, arm, fore } of hero.userData.limbs) {
+      leg.rotation.set(1.3 * up, 0, 0);
+      shin.rotation.x = -1.5 * up;
+      arm.rotation.set(0.9 * up, 0, side * 0.35 * up);
+      fore.rotation.x = 0.5 * up;
+    }
+    return;
+  }
   if (f.phase === "rise") {
     const rig = heroRig();
     playMove(rig, f.front ? "getUpFront" : "getUpBack", dt);
