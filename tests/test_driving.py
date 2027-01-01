@@ -64,14 +64,20 @@ measure = """() => {
         if (n && before !== null) jump = Math.max(jump, Math.abs(g.grip - before))
         before = g.grip
     }
-    // Shift belongs to walking. In a car it must change nothing.
+    // Shift only matters while steering: straight ahead it must change nothing.
     start(); keys = {shift: true}; drive(0, 1, 5); const shifted = velocity; start(); drive(0, 1, 5); const plain = velocity
+    // Steering with Shift, or with the drift kit, swings the tail out. Letting go straightens the car.
+    const slide = (shift, kit) => { start(undefined, road, 60); s.tune = 0; s.builds = kit ? {[myCar.userData.look[1]]: {diff: 1}} : {}
+        let most = 0; for (let i = 0; i < 240; i++) { keys = shift && i < 90 ? {shift: true} : {}; driveFourWheels(carSpec(), i < 90 ? 1 : 0, 1, 1 / 60); if (i < 90) most = Math.max(most, Math.abs(Math.atan2(ride.side, velocity))) }
+        keys = {}; s.builds = {}; return [most, Math.abs(Math.atan2(ride.side, velocity))] }
+    const drifts = {grip: slide(false, false), shift: slide(true, false), kit: slide(false, true)}
+    const kept = savedBuilds({AAA: {gearbox: 2, diff: 1}, BBB: {gearbox: 9, diff: 2}})
     start(); s.tune = 4; const tuned = drive(0, 1, 30, 60, () => velocity * 3.6 >= 100)
     start(undefined, road, 100); wetness.value = 1; let wet = 0
     drive(0, -1, 20, 60, () => { wet += Math.max(0, velocity) / 60; return velocity <= .1 }); wetness.value = 0
     start(undefined, road, 60); drive(0, 0, .1); const live = {...telemetry}
     myCar = real
-    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet}
+    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, kept}
 }"""
 
 tree_contacts = """() => {
@@ -375,7 +381,11 @@ assert 45 < result["coast"] < 56, ("engine braking", result["coast"])
 assert result["road"] == "asphalt" and result["field"] == "grass"
 assert {"asphalt", "gravel", "grass"} <= set(result["names"]) and result["jump"] < 0.12, (result["names"], result["jump"])
 assert result["shifted"] == result["plain"], "Shift must not change a car"
-assert result["tuned"] < result["rows"]["e36"]["hundred"] - 0.8
+assert result["tuned"] < 3, result["tuned"]
+d = result["drifts"]
+assert d["shift"][0] > d["grip"][0] + .25 and d["kit"][0] > d["grip"][0] + .25, d
+assert max(d["shift"][1], d["kit"][1]) < .12, d
+assert result["kept"] == {"AAA": {"gearbox": 2, "diff": 1}, "BBB": {}}, result["kept"]
 assert result["wet"] > result["rows"]["e36"]["stop"] * 1.2
 live = result["live"]
 assert 59 < live["speed"] < 60.1 and 800 < live["rpm"] < live["maxRpm"] and live["gear"] == 2 and live["surface"] == "asphalt", live

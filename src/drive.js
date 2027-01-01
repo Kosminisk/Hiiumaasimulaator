@@ -18,7 +18,7 @@ const carSpecs = {
   ponyche: { power: 239, mass: 1500, front: 0.47, drive: "r", gears: 6, first: 66, top: 280, stop: 35, hold: 12.6, redline: 7300, soft: 0.75 },
 };
 // Multipliers for parts from the workshop. 1 is the factory car.
-const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1 };
+const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1, launch: 1, shift: 0.2 };
 const motor = { gear: 0, rev: 0, pedal: 0, change: 0, car: null };
 // The latest state of the driven car for sounds and dials. speed is km/h, gear -1 is reverse, slipAngle is in radians.
 const telemetry = { speed: 0, rpm: 0, maxRpm: 0, gear: 1, throttle: 0, brake: 0, handbrake: false, surface: "asphalt", slipAngle: 0 };
@@ -79,7 +79,7 @@ function changeGear(q, speed, gas, dt) {
   while (motor.gear > 0 && speed < speeds[motor.gear - 1] * (gas > 0 ? 0.72 : 0.5)) motor.gear--;
   if (!motor.change && motor.gear < speeds.length - 1 && speed > speeds[motor.gear] * (gas > 0 ? 0.96 : 0.8)) {
     motor.gear++;
-    motor.change = 0.2;
+    motor.change = tuning.shift;
   }
   motor.pedal += (Math.abs(gas) - motor.pedal) * (1 - Math.exp(-dt * 16));
   const wheel = speed / (velocity < 0 ? 8 : speeds[motor.gear]);
@@ -124,15 +124,18 @@ function driveFourWheels(q, turn, gas, dt) {
     // Weight moves back under power and forward under braking. In a bend the inner tyres lift and the axle loses some grip.
     const shift = Math.max(-0.16, Math.min(0.16, (ride.push / 9.81) * high)), lateral = Math.min(1.2, Math.abs(velocity * ride.spin) / 9.81);
     const holdFront = mu * 9.81 * (q.front - shift) * (1 - (q.drive === "f" ? 0.13 : 0.11) * lateral),
-      // On snow a driven rear axle steps out on the throttle while steering. Let go of the wheel and it grips again.
-      loose = snowNow[0] && gas > 0 && turn ? 1 - 0.32 * rear : 1,
+      // Shift lets the tail of any car step out; on snow a driven rear axle does it by itself. Let go of the wheel and it grips again.
+      drifting = gas > 0 && turn && (keys.shift || buildOf(myCar)?.diff),
+      loose = drifting ? (rear ? 0.62 : 0.42) : snowNow[0] && gas > 0 && turn ? 1 - 0.32 * rear : 1,
       holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral) * loose;
     // What each axle spends on pulling and braking is missing sideways. The brakes never lock; the handbrake locks the rear.
     const pullRear = carPush.drive * rear, pullFront = carPush.drive - pullRear, most = 0.96,
-      dig = most * (carPush.drive * way > 0 || !way ? 1 + 0.5 * ground.loose : 1); // Forgiving start on soft ground.
+      dig = most * (carPush.drive * way > 0 || !way ? 1 + 0.5 * ground.loose : 1), // Forgiving start on soft ground.
+      // The race engine also digs in harder, but only straight ahead: in a bend it would spin the car.
+      bite = turn ? dig : dig * tuning.launch;
     const roll = Math.min(1, speed * 2);
-    let alongFront = Math.max(-dig * holdFront, Math.min(dig * holdFront, pullFront - carPush.brakes * (q.front - shift))),
-      alongRear = Math.max(-dig * holdRear, Math.min(dig * holdRear, pullRear - carPush.brakes * (1 - q.front + shift)));
+    let alongFront = Math.max(-dig * holdFront, Math.min(bite * holdFront, pullFront - carPush.brakes * (q.front - shift))),
+      alongRear = Math.max(-dig * holdRear, Math.min(bite * holdRear, pullRear - carPush.brakes * (1 - q.front + shift)));
     if (handbrake) alongRear = -way * holdRear * 0.85;
     const leftFront = Math.sqrt(1 - Math.min(0.75, (alongFront / holdFront) ** 2)),
       leftRear = handbrake ? 0.38 : Math.sqrt(1 - Math.min(rear ? 0.72 : 0.6, (alongRear / holdRear) ** 2));
@@ -154,12 +157,15 @@ function driveFourWheels(q, turn, gas, dt) {
     ride.spin += ((toFront * sideFront * c - toRear * sideRear) / (toFront * toRear * 1.1)) * h * roll;
     // A light helping hand: it calms the turn unless the driver holds the slide with the handbrake or the throttle.
     const sliding = Math.abs(drift) > 0.09, against = steerNow * ride.side > 0.05;
-    const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && gas > 0 && rear && (turn || !snowNow[0]) ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
+    const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && drifting ? 0.35 : sliding && gas > 0 && rear && (turn || !snowNow[0]) ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
     ride.spin *= Math.exp(-h * calm);
-    if (Math.abs(drift) > 0.6) {
+    // With the wheel let go the car straightens itself, even with the throttle open.
+    const straighten = !turn && !handbrake && sliding;
+    if (Math.abs(drift) > 0.6 || straighten) {
       // Turn the direction of travel back towards the nose, keeping most of the speed.
       const total = Math.hypot(velocity, ride.side);
-      ride.side *= Math.exp(-h * 3);
+      ride.side *= Math.exp(-h * (straighten ? 2 : 3));
+      if (straighten) ride.spin *= Math.exp(-h * 2);
       velocity *= 1 + 0.8 * (total / Math.hypot(velocity, ride.side) - 1);
     }
     // Real tyres scrub off speed quickly in a slide. Give back part of it while the driver stays on the throttle.

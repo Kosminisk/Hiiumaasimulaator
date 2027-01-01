@@ -28,7 +28,7 @@ function loadBindings(saved) {
 }
 function boundGameKey(mode, physical) {
   if (!mode) return physical;
-  if (mode === "car" && physical === "shift") return null;
+  if (mode === "car" && physical === "shift") return physical; // Held, it makes the car drift.
   const actions = keyActions[mode], bindings = prefs.bindings[mode];
   const active = actions.find(([name]) => bindings[name] === physical);
   if (active) return active[2];
@@ -209,7 +209,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (e.key === "Escape") return endCapture("Klahvi muutmine katkestatud");
     const {mode, name} = bindRows[capturing], key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey || e.altKey || !assignableKey(key, mode)) {
-      note.textContent = mode === "car" && key === "shift" ? "Shift ei tee autos midagi. Vali teine klahv." :
+      note.textContent = mode === "car" && key === "shift" ? "Shift on autos drift. Vali teine klahv." :
         "See klahv on mängu või süsteemi jaoks varutud.";
       return;
     }
