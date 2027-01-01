@@ -34,6 +34,8 @@ with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=[mode])
         # Fresh launches play the opening, including reloads. Skip cannot move the player.
         opening = browser.new_page(viewport={"width": 720, "height": 440})
+        # A slow machine needs over 30 s to load or first draw the 40 MB game.
+        opening.set_default_timeout(120000)
         opening_errors = []
         opening.on("pageerror", lambda error: opening_errors.append(str(error)))
         opening.goto(url, timeout=120000)
@@ -191,6 +193,7 @@ with sync_playwright() as pw:
         assert not opening_errors, opening_errors
         opening.close()
         page = browser.new_context(viewport={"width": 960, "height": 627}).new_page()
+        page.set_default_timeout(120000)
         # These scenarios test gameplay, not the startup film.
         page.add_init_script("localStorage.hiiuSettings = JSON.stringify({...JSON.parse(localStorage.hiiuSettings || '{}'), opening:false, menu:false})")
         errors = []
@@ -2030,7 +2033,7 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert page.evaluate("s.money===-10")
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
-            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 23, plates
+            assert plates[0] == "777 EST" and "217 HII" in plates and len(plates) == len(set(plates)) == 24, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         if "disable" not in mode:
             assert page.evaluate("() => {newGame();return traffic.length===3+roamers.length&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
