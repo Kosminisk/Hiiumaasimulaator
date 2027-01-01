@@ -235,6 +235,20 @@ check = """() => {
     const winter = getSurfaceAt(757, 262, {}).grip
     prefs.season = 0; atmosphereTick(0)
     if (!(winter < summer * .8 && winter > summer * .4) || getSurfaceAt(757, 262, {}).grip !== summer) stop('Winter grip', summer, winter)
+    // A rear wheel drive car drifts on the throttle in winter and grips in summer.
+    const slide = (to) => {
+      prefs.season = to; atmosphereTick(0)
+      const kept = { x: s.x, y: s.y, car: s.car, foot: s.foot, keys }
+      Object.assign(s, { x: 757, y: 262, car: true, foot: false })
+      velocity = 30 / 3.6; ride.side = ride.spin = ride.push = steerNow = 0; keys = { w: 1, d: 1 }
+      let most = 0
+      for (let i = 0; i < 150; i++) { driveFourWheels(carSpecs.e36, 1, 1, 1 / 60); most = Math.max(most, Math.abs(Math.atan2(ride.side, velocity))) }
+      velocity = ride.side = ride.spin = ride.push = steerNow = 0
+      Object.assign(s, { x: kept.x, y: kept.y, car: kept.car, foot: kept.foot }); keys = kept.keys
+      return most
+    }
+    const dry = slide(0), snowy = slide(1)
+    if (!(dry < 0.17 && snowy > 0.25 && snowy < 0.7)) stop('Winter drift', dry, snowy)
     prefs.season = season; atmosphereTick(0)
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]

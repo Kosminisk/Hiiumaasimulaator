@@ -124,7 +124,9 @@ function driveFourWheels(q, turn, gas, dt) {
     // Weight moves back under power and forward under braking. In a bend the inner tyres lift and the axle loses some grip.
     const shift = Math.max(-0.16, Math.min(0.16, (ride.push / 9.81) * high)), lateral = Math.min(1.2, Math.abs(velocity * ride.spin) / 9.81);
     const holdFront = mu * 9.81 * (q.front - shift) * (1 - (q.drive === "f" ? 0.13 : 0.11) * lateral),
-      holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral);
+      // On snow a driven rear axle steps out on the throttle, which is the fun of winter.
+      loose = snowNow[0] && gas > 0 ? 1 - 0.32 * rear : 1,
+      holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral) * loose;
     // What each axle spends on pulling and braking is missing sideways. The brakes never lock; the handbrake locks the rear.
     const pullRear = carPush.drive * rear, pullFront = carPush.drive - pullRear, most = 0.96,
       dig = most * (carPush.drive * way > 0 || !way ? 1 + 0.5 * ground.loose : 1); // Forgiving start on soft ground.
@@ -152,7 +154,7 @@ function driveFourWheels(q, turn, gas, dt) {
     ride.spin += ((toFront * sideFront * c - toRear * sideRear) / (toFront * toRear * 1.1)) * h * roll;
     // A light helping hand: it calms the turn unless the driver holds the slide with the handbrake or the throttle.
     const sliding = Math.abs(drift) > 0.09, against = steerNow * ride.side > 0.05;
-    const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && gas > 0 && rear ? 0.7 : 2.2;
+    const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && gas > 0 && rear ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
     ride.spin *= Math.exp(-h * calm);
     if (Math.abs(drift) > 0.6) {
       // Turn the direction of travel back towards the nose, keeping most of the speed.
