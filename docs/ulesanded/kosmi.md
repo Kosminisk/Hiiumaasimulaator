@@ -37,6 +37,10 @@ Pleo on need ülesanded sulle andnud, ka uued mänguosad.
 
 ## Ülesanded, tee selles järjekorras
 Sinu käes on SUURED tööd: uued mängu osad, kaart, lugu ja politsei.
+UUS, TEE ENNE TEISI: TALV JA JÄÄTEE. Talvel saab Heltermaalt mööda merejääd mandri poole sõita.
+- Aastaaeg tuleb seadetest; lume, jää välimuse ja libeduse teeb Pleo Claude. Sina tee jäätee: marsruut, tähised, kontrollpunkt ja reeglid (kiiruse piirang, ei tohi seisma jääda).
+- Liiga kiire sõit teeb jääle praod ja hoiatuse. Läbi ei vaju keegi viga saades: auto tuuakse kaldale nagu puksiiriga.
+- Vana salvestus peab töötama. Esimene PR ainult tee ja tähised, pilt juurde.
 0. PR-ID #114, #115 JA #117. Too uusim main sisse ja märgi valmis, kui kontroll on roheline. Ära ühenda enne rohelist kontrolli: vigane main peatab kõigi töö.
 1. PÄRIS HIIUMAA LUGU. Juhend on failis docs/ulesanded/paris-hiiumaa.md. Pudelid lugudest välja, siis uus peatükk "Saare mälu", üks lugu korraga.
 2. HIIUMAA 1:1 BLENDERIS (haru jätkab src/real-*.js kaarti). Reeglid, et see mängu mahuks ja sujuvalt töötaks:
