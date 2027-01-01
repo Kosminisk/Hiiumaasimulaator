@@ -12595,8 +12595,9 @@ const { lampTick, setLamps } = (() => {
     set.red.setScalar(brake ? 3.2 : running ? 0.9 * dark : 0);
     set.white.setScalar(back ? 3 : 0);
     set.amber.set(left ? 4 : 0, right ? 4 : 0);
-    set.head.setScalar(running ? 1 + 13 * dark : 0);
-    set.lens.copy(set.head);
+    const beam = running ? 1 + 11 * dark : 0;
+    set.head.setScalar(beam);
+    set.lens.setScalar(beam * 0.63);
   }
   let last = null;
   function lampTick() {
@@ -28110,7 +28111,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const kind = (color, width, length) => {
       const geometry = new T.PlaneGeometry(width, length).rotateX(-Math.PI / 2);
       const mesh = new T.InstancedMesh(geometry, new T.MeshBasicMaterial({
-        map: halo, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+        map: halo, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
       }), 32);
       mesh.frustumCulled = false;
       mesh.count = 0;
@@ -28145,6 +28146,26 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     };
   }
 
+  function headlampRange(x, z, dx, dz, near, wide) {
+    // Clip the player spotlight against buildings along the centre and the
+    // edges of its useful beam. No extra light or shadow map per headlamp.
+    let reach = 70 + near;
+    for (const [a, b, halfX, halfZ] of obstacles) {
+      if (halfX < 1.5 || halfZ < 1.5 || Math.abs(a-x) > reach+halfX || Math.abs(b-z) > reach+halfZ) continue;
+      for (const offset of [-wide, 0, wide]) {
+        const rx = dx - offset * dz, rz = dz + offset * dx;
+        const minX = a - halfX - x, maxX = a + halfX - x, minZ = b - halfZ - z, maxZ = b + halfZ - z;
+        if ((!rx && (minX > 0 || maxX < 0)) || (!rz && (minZ > 0 || maxZ < 0))) continue;
+        const fromX = rx >= 0 ? minX : maxX, toX = rx >= 0 ? maxX : minX;
+        const fromZ = rz >= 0 ? minZ : maxZ, toZ = rz >= 0 ? maxZ : minZ;
+        const enter = Math.max(rx ? fromX/rx : -Infinity, rz ? fromZ/rz : -Infinity);
+        const exit = Math.min(rx ? toX/rx : Infinity, rz ? toZ/rz : Infinity);
+        if (enter > near && enter < exit) reach = Math.min(reach, enter);
+      }
+    }
+    return Math.max(4, reach - near);
+  }
+
   function lights() {
     const additive = {
       transparent: true,
@@ -28155,7 +28176,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const glows = carGlows(halo);
     // A single unshadowed moving light follows the player across hills,
     // whether on foot, on a bicycle or driving. No extra light per car.
-    const headlamp = new T.SpotLight(0xffedc4, 0, 70, 0.36, 1, 0.8);
+    const headlamp = new T.SpotLight(0xffecd0, 0, 70, 0.32, 0.77, 0.85);
     headlamp.name = "headlamp";
     scene.add(headlamp, headlamp.target);
     paneMaterial.emissive.set(0xffbd63);
@@ -28175,7 +28196,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     });
     const pools = [];
     // Use the actual shop doorway and street lamp positions baked by town.js.
-    const matrix = new T.Matrix4();
+    const matrix = new T.Matrix4(), poolGeometry = new T.PlaneGeometry(10.5, 9.5);
     for (const group of clusters) {
       if (group.material !== lampMaterial || group.geometry !== cube) continue;
       for (let i = 0; i < group.count; i++) {
@@ -28184,7 +28205,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
         if (y < 4.9 && matrix.elements[0] < 3) continue;
         const pool = model(
           scene,
-          new T.PlaneGeometry(10, 9),
+          poolGeometry,
           litShop,
           x,
           ground(x, z) + 0.15,
@@ -28234,8 +28255,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
           mat.emissiveIntensity = intensity + night * 0.61;
         lastNight = night;
       }
-      paneMaterial.emissiveIntensity = night * 0.68;
-      litShop.opacity = night * 0.27;
+      paneMaterial.emissiveIntensity = night * 0.48;
+      litShop.opacity = night * (0.32 + wetness.value * 0.09);
       pools.forEach(
         (m) =>
           (m.visible = night > 0.01 && dist(m.position.x, m.position.z) < 77),
@@ -28243,27 +28264,18 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       const a = s.car ? yaw : camYaw,
         dx = sin(a),
         dz = -cos(a),
-        near = s.car ? 1.9 : 0.85,
-        far = s.car ? 24 : 5;
+        near = s.car ? (myCar.userData.size?.L ?? 2) * 0.91 : 0.85,
+        far = s.car ? 27 : 8;
       const x = s.x + near * dx,
         z = s.y + near * dz;
       const tx = s.x + far * dx,
         tz = s.y + far * dz;
-      headlamp.position.set(x, ground(x, z) + (s.foot ? 1.5 : 1.04), z);
-      headlamp.target.position.set(tx, ground(tx, tz), tz);
+      const lampY = ground(x, z) + (s.car ? 0.79 : 1.04);
+      headlamp.position.set(x, lampY, z);
+      headlamp.target.position.set(tx, Math.min(ground(tx, tz) + 0.15, lampY - 0.18), tz);
       // Only vehicles carry a lamp.
-      headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 210 : 49);
-      // The lamp casts no shadow, so its reach ends just past the first building ahead.
-      // shortcut: only the middle of the beam is checked; use a shadow map if light at house corners shows.
-      let open = 0, shut = 45;
-      if (headlamp.intensity && sightBlocked(s.x + shut * dx, s.y + shut * dz)) {
-        for (let i = 0; i < 6; i++) {
-          const mid = (open + shut) / 2;
-          if (sightBlocked(s.x + mid * dx, s.y + mid * dz)) shut = mid;
-          else open = mid;
-        }
-        headlamp.distance = Math.max(4, (shut - near) * 1.35);
-      } else headlamp.distance = 70;
+      headlamp.intensity = s.foot || s.ride ? 0 : night * (s.car ? 245 : 53);
+      if (headlamp.intensity > 0.1) headlamp.distance = headlampRange(s.x, s.y, dx, dz, near, 0.22);
       lens.opacity = night;
       beamMaterial.uniforms.power.value = night * 0.32;
       towers.forEach((b, i) => {
@@ -28423,7 +28435,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       dayHorizon = scene.fog.color.clone();
     const sunset = new T.Color(0.91, 0.235, 0.102),
       overcast = new T.Color(0.32, 0.4, 0.5);
-    const moonlight = new T.Color(0x87baff),
+    const moonlight = new T.Color(0xa6c3ef), nightDirection = new T.Vector3(),
       sunlight = sun.color.clone(),
       gold = new T.Color(0xff9a5c);
     const brightness = sun.intensity;
@@ -28487,7 +28499,9 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
         .lerpColors(moonlight, sunlight, daylight)
         .lerp(gold, dusk * 0.8);
       sun.intensity =
-        (1.34 + (brightness - 1.34) * daylight) * (1 - cover * 0.78);
+        (1.08 + (brightness - 1.08) * daylight) * (1 - cover * 0.78);
+      nightDirection.copy(SUN).lerp(u.lunar.value, u.moonPower.value).normalize();
+      sun.position.copy(sun.target.position).addScaledVector(nightDirection, 95);
       lamps(t, 1 - daylight, cover);
       rain(t, dt, daylight);
     };
