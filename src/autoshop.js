@@ -3,7 +3,6 @@
 const bmwShop = [
   { kind: "e36", name: "WMB E36", plate: "336 HII", colour: 0xb72025, price: economy.cars.e36.price, paint: "Kirsipunane" },
   { kind: "e46", name: "WMB E46", plate: "346 HII", colour: 0x145bb9, price: economy.cars.e46.price, paint: "Koobaltsinine" },
-  { kind: "e92", name: "WMB E92", plate: "392 HII", colour: 0xd9e3eb, price: economy.cars.e92.price, paint: "Jäävalge" },
   { kind: "e60", name: "WMB E60", plate: "560 HII", colour: 0x343b53, price: economy.cars.e60.price, paint: "Grafiithall" },
   { kind: "omega", name: "Obel Omega", plate: "200 OPL", colour: 0x125441, price: economy.cars.omega.price, paint: "Metsaroheline" },
   { kind: "passat", name: "Wolksvagen Passat", plate: "190 VW", colour: 0x85898d, price: economy.cars.passat.price, paint: "Metallikhall" },
@@ -12,6 +11,12 @@ const bmwShop = [
 ];
 let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null, entered: -Infinity };
+function retiredE92(look) {
+  return look?.[2] === "e92" || look?.[1] === "392 HII";
+}
+function e92Refund(g) {
+  return Array.isArray(g.bmws) && g.bmws.includes("e92") ? 28000 : 0;
+}
 function bmwSave(g) {
   return { bmws: bmwShop.map((a) => a.kind).filter((id) => Array.isArray(g.bmws) && g.bmws.includes(id)) };
 }
