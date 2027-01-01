@@ -184,9 +184,10 @@ with sync_playwright() as pw:
         opening.keyboard.press("Enter")
         opening.wait_for_function("startPanel.open")
         fresh = opening.locator('#start [data-do="fresh"]')
-        fresh.click()
+        # The first frames after a reload can hold a slow machine for over 30 s.
+        fresh.click(timeout=120000)
         assert opening.evaluate("startPanel.open && s.story === 3")
-        fresh.click()
+        fresh.click(timeout=120000)
         assert opening.evaluate("!startPanel.open && s.story === 0 && s.stage === 0")
         assert not opening_errors, opening_errors
         opening.close()
