@@ -211,7 +211,7 @@ def test_tour():
             };
             finishLook();
         }""")
-        phone_x, phone_y = ev("""[(hudWidth - 68) * innerWidth / hudWidth, 39 * innerHeight / hudHeight]""")
+        phone_x, phone_y = ev("""(() => {const [x,y,size]=phoneHudButton(hudHeight); return [(x+size/2)*innerWidth/hudWidth,(y+size/2)*innerHeight/hudHeight];})()""")
         page.mouse.click(phone_x, phone_y)
         assert ev("phone && pointerLockTest.calls === 0"), "Normal HUD clicks must not request pointer lock"
         ev("""() => {

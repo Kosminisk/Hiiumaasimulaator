@@ -77,7 +77,7 @@ Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbr
 
 <p align="center"><img src="docs/pildid/metsareiv.jpg" alt="Metsareiv" width="70%"></p>
 
-Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Auto seisukorda ja kütust näed minikaardi kohal.
+Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Minikaardi kohal olevad ikoonid näitavad auto kere seisukorda ja kütust. Protsendid ilmuvad, kui kere on tugevalt kahjustatud või kütust napib.
 
 Kärdla autopoodi kõnnid jalgsi sisse: **E** avab ukse, autod vaatad ja ostad müügileti juures ning ostetud auto ootab maja ees.
 
