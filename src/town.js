@@ -1,6 +1,6 @@
 // Buildings, townspeople and the men outside Hiiu Konsum who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
-let selverAccess;
+let selverAccess, trashBin;
 function selverRoadZ(x, near) {
   let z = near, gap = Infinity;
   for (const [a, b, u, v] of segments) {
@@ -262,6 +262,24 @@ function supermarket(x, b) {
     fixed(trunk, 0x3d4346, x + dx, 0.5, front + 0.7, 0.25, 0.9, 0.25);
     fixed(trunk, 0x1d2022, x + dx, 0.98, front + 0.7, 0.27, 0.08, 0.27);
   }
+  // The bin a pilot wakes up in, beside the shop.
+  const bin = new T.Group(), [bx, bz] = shop.at(9.6, 2.4);
+  bin.position.set(bx, ground(bx, bz), bz);
+  bin.rotation.y = turn;
+  scene.add(bin);
+  const green = mat(0x2f6b45);
+  for (const side of [-1, 1]) {
+    model(bin, cube, green, side * 0.74, 0.6, 0, 0.08, 1, 1.1);
+    model(bin, cube, green, 0, 0.6, side * 0.54, 1.48, 1, 0.08);
+  }
+  model(bin, cube, mat(0x17201a), 0, 0.14, 0, 1.4, 0.08, 1);
+  const lid = new T.Group();
+  lid.position.set(0, 1.12, -0.58);
+  bin.add(lid);
+  model(lid, cube, mat(0x255538), 0, 0, 0.58, 1.58, 0.07, 1.18);
+  obstacles.push([bx, bz, 0.85, 0.7]);
+  trashBin = { at: [bx, bz], out: shop.at(9.6, 4.6), face: Math.PI - turn, lid };
+
   // Car park with painted bays and a gap in the row of cars for the access.
   plan = null;
   const [px, pz, pw, pd] = lot, accessX = px + 1.4;

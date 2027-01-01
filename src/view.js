@@ -30,12 +30,12 @@ function toggleFirstPerson() {
 }
 
 function useOrbitView() {
-  return !firstPerson && !craft && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
+  return !firstPerson && (!craft || craft.kind === "plane") && !intro && !s.jail && !shopping && !wardrobeOpen && !bmwOpen;
 }
 function lookInputMode() {
   if (!renderer || openingActive || menuOpen() || mapOpen || book.open || phone || keysOpen || shop.open || aid.open ||
       optionsPanel.open || workPanel || community.panel.open || sagaPage.open || s.jail || heroControlsLocked()) return null;
-  return useEyeView() ? "eyes" : useOrbitView() ? "orbit" : null;
+  return useEyeView() || (firstPerson && craft?.kind === "plane") ? "eyes" : useOrbitView() ? "orbit" : null;
 }
 function isMouseLookLocked() {
   return document.pointerLockElement === canvas;
