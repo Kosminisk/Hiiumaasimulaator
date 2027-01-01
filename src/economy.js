@@ -6,7 +6,7 @@ const economy = {
   jobs: { dog: 80, network: 120, backup: 130, catch: 95, bottles: 40, roadside: 90, post: 85, firewood: 120 },
   mail: { ring: 45, edge: 28, home: 40, softLanding: 20 }, nets: 40, fish: 4, // Euros per fish.
   trial: [60, 120, 220], jump: 60, // Bronze, silver and gold are each paid once.
-  sight: 25, drift: { points: 600, most: 40 },
+  sight: 25, forage: 4, coffee: 3, sauna: 12, drift: { points: 600, most: 40 },
   fines: [80, 250, 600], schoolFine: 80, bail: 250, planeRepair: 150,
   tune: [300, 900, 2400, 6000],
   parts: { tyres: [250, 700, 1800], brakes: [200, 600, 1500], weight: [400, 1200, 3000], springs: [300, 800, 2000], gearbox: [600, 1800], diff: 1500, low: 250, rims: 400, tint: 150, wing: 350, paint: 200, exhaust: 300 },
@@ -17,6 +17,7 @@ const economy = {
     sedan: { tank: 39, value: 400 }, hatch: { tank: 42, value: 500 }, van: { tank: 70, value: 900 }, pickup: { tank: 75, value: 1100 },
     wagon: { tank: 55, value: 700 }, omega: { price: 1200, tank: 75, value: 600 }, e36: { price: 2400, tank: 62, value: 800 },
     passat: { price: 3200, tank: 62, value: 900 }, z3: { tank: 51, value: 1200 }, e46: { price: 7500, tank: 63, value: 1300 },
+    superb: { tank: 60, value: 1100 },
     e60: { price: 12000, tank: 70, value: 1800 }, e92: { price: 28000, tank: 63, value: 2500 },
     ponyche: { price: 52000, tank: 64, value: 3800 }, gls: { price: 88000, tank: 90, value: 6100 },
   },

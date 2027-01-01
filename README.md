@@ -64,6 +64,8 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 ## Mida saarel teha
 
+Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbrimärgiga 217 HII.
+
 | | |
 |---|---|
 | **68 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
@@ -79,6 +81,8 @@ Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning k
 
 Kärdla autopoodi kõnnid jalgsi sisse: **E** avab ukse, autod vaatad ja ostad müügileti juures ning ostetud auto ootab maja ees.
 
+
+**Külaelu.** Emmaste, Palade, Kassari ja Reigi külapoed ostavad metsamarju ja kukeseeni, mida korjad küla ümbert (**E**, korvi mahub 12). Tühja korviga saad sealt kohvi ja piruka. Kalana ja Sarve saunas saad 12 € eest magada hommikuni.
 Päikese varje heidavad ka kaugemad majad ja puud (umbes 150 meetrini). Madala graafikaga varje ei ole.
 
 Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida.

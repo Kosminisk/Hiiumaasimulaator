@@ -1799,6 +1799,7 @@
       if (k === "e" && roadside.nearCyclist()) return roadside.pumpTyre();
       if (k === "e" && roadside.nearStray()) return roadside.reportStray();
       if (k === "e" && roadside.near()) return roadside.fix();
+      if (k === "e" && activityKey()) return;
       if (k === "e" && shopUse()) return;
       if (k === "e" && jobKey()) return;
       if (k === "e" || (k === " " && !renderer)) act();
