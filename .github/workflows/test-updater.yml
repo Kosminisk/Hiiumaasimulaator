@@ -1,0 +1,32 @@
+name: Verify public updater
+on:
+  pull_request:
+    paths:
+      - tests/test_update_download.ps1
+      - .github/workflows/test-updater.yml
+permissions:
+  contents: read
+jobs:
+  public-download:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download and test latest stable launcher
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          try {
+            $tag = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+            if ($LASTEXITCODE) { throw 'Cannot get release' }
+            gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern HiiumaaLauncher.exe --pattern SHA256SUMS.txt
+            if ($LASTEXITCODE) { throw 'Release assets unavailable' }
+            & "$env:GITHUB_WORKSPACE/tests/test_update_download.ps1" -Tag $tag
+          } catch {
+            Write-Host "::error::$($_.Exception.Message) at $($_.InvocationInfo.ScriptLineNumber)"
+            throw
+          }
