@@ -88,8 +88,15 @@
             const atRelease = degrees();
             keys = {};
             sample(0,0,90);
+            const residual = degrees(), speed = Math.abs(velocity) * 3.6;
+            let brakeFrames = 0;
+            while (velocity > .1 && brakeFrames < 300) {
+                driveCar(0,-1,dt);
+                brakeFrames++;
+            }
             recoveries.push({name,surface,peak:round(peak),atRelease:round(atRelease),
-                residual:round(degrees()),speed:round(Math.abs(velocity)*3.6)});
+                residual:round(residual),speed:round(speed),
+                braking:round(brakeFrames*dt), stop:round(Math.abs(velocity)*3.6)});
         }
     }
     return {winter:snowNow[0], spots, rows, recoveries};
