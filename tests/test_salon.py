@@ -1,4 +1,5 @@
 """The walk-in car salon: door, walls, show cars, sales desk and delivery outside."""
+import json
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -76,7 +77,8 @@ with sync_playwright() as playwright:
     assert page.evaluate("s.car && ownedAuto(myCar)")
     # A game saved inside loads beside the house, not stuck in it.
     page.evaluate("() => { leaveCar(); stand(0, 0); save(); }")
-    page.wait_for_timeout(1000)  # Chromium can hand a file:// page stale storage right after a write.
+    # Chromium sometimes gives a reloaded file:// page old storage, so hand the save over ourselves.
+    page.add_init_script("localStorage.hiiu1=" + json.dumps(page.evaluate("save(), localStorage.hiiu1")))
     page.reload(timeout=200000)
     assert page.evaluate("!blocked(s.x, s.y) && s.bmws.length === 1")
     assert not errors, errors
