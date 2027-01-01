@@ -8561,7 +8561,7 @@ const landmarks = [
 ];
 landmarks.forEach(({ at }) => widen(at));
 // This plot is measured in world metres and already beside the airport.
-const driftPad = [780, 300, 28, 20], driftAccess = [780, 271.5, 3.8, 8.5];
+const driftPad = [780, 309, 32, 29], driftAccess = [780, 271.5, 4.2, 8.5];
 landmarks.push({
   name: "Driftiplats", at: [780, 286], kind: "Vaatamisväärsus", icon: "D",
   note: "Harjuta külglibisemist lennujaama kõrval. Otsi teelt silti „DRIFTIPLATS“.",
@@ -8572,7 +8572,7 @@ const takeOff = [829, 1059]; // Open ground without forest along the runway.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
 const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
-const flatSpots = [[660,110,66], [660,40,45], [615,182,32],...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16], [driftPad[0], driftPad[1], 10]];
+const flatSpots = [[660,110,66], [660,40,45], [615,182,32],...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16], [driftPad[0], driftPad[1], 16]];
 const pavements = [[...runway], [...jailhouse, 21.5, 16.5], driftPad, driftAccess];
 const onDriftPad = (x, z) => Math.abs(x - driftPad[0]) < driftPad[2] && Math.abs(z - driftPad[1]) < driftPad[3];
 
@@ -8765,7 +8765,7 @@ function makeDriftPad() {
   scene.add(group);
 
   // The wide outside loop and the short inside line share two infields.
-  const islands = [[-11.8, -0.7, 7.7, 5, -0.24], [11.4, 2.5, 7.4, 7, 0.1]];
+  const islands = [[-13, -2, 8.9, 6, -0.24], [13, 3.5, 8.4, 8, 0.1]];
   const paint = canvasTexture(896, 640, (g, width, height) => {
     g.fillStyle = "#53555a";
     g.fillRect(0, 0, width, height);
@@ -8791,7 +8791,7 @@ function makeDriftPad() {
       g.setLineDash([]);
     }
     g.beginPath();
-    g.roundRect(-26.6, -18.3, 53.2, 36.6, 8);
+    g.roundRect(1.4 - w, 1.7 - d, 2 * w - 2.8, 2 * d - 3.4, 8);
     g.lineWidth = 0.14;
     g.strokeStyle = "#ddd9ca";
     g.stroke();
@@ -8812,7 +8812,7 @@ function makeDriftPad() {
     g.fillStyle = "#e8d8a6";
     for (const u of [-2, 2]) {
       g.beginPath();
-      g.moveTo(u, -14.4); g.lineTo(u - 0.62, -16.2); g.lineTo(u + 0.62, -16.2);
+      g.moveTo(u, 5.6 - d); g.lineTo(u - 0.62, 3.8 - d); g.lineTo(u + 0.62, 3.8 - d);
       g.fill();
     }
   });
@@ -8838,9 +8838,13 @@ function makeDriftPad() {
       solidStone(u, v, 0.24);
     }
   };
+  const edge = w - 0.9, rim = d - 0.8, round = 5.2, opening = 4.8;
+  const outer = edge - round, inner = rim - round;
   for (const [a, b, c, e] of [
-    [-4.6,-19.2,-22,-19.2], [4.6,-19.2,22,-19.2], [-22,-19.2,-27.1,-14], [22,-19.2,27.1,-14],
-    [-27.1,-14,-27.1,14], [27.1,-14,27.1,14], [-27.1,14,-22,19.2], [27.1,14,22,19.2], [-22,19.2,22,19.2],
+    [-opening,-rim,-outer,-rim], [opening,-rim,outer,-rim],
+    [-outer,-rim,-edge,-inner], [outer,-rim,edge,-inner],
+    [-edge,-inner,-edge,inner], [edge,-inner,edge,inner],
+    [-edge,inner,-outer,rim], [edge,inner,outer,rim], [-outer,rim,outer,rim],
   ]) rail(a, b, c, e);
 
   const tyre = new T.TorusGeometry(0.31, 0.12, 8, 13).rotateX(-pi / 2);
@@ -8855,11 +8859,17 @@ function makeDriftPad() {
   }
   // The track cleared the former tree cover by the Paluküla sample.
   // Leave the equipment box outside the barrier as a nearby hiding spot.
-  const boxX = x + w + 2.15, boxZ = z - 8.15;
+  const boxX = x + w + 2.15, boxZ = z - 17.15;
   fixed(cube, 0x57534d, boxX, 0.36, boxZ, 0.84, 0.72, 0.60);
   fixed(cube, 0x373d40, boxX, 0.74, boxZ, 0.88, 0.06, 0.64);
   obstacles.push([boxX, boxZ, 0.42, 0.30]);
-  for (const u of [-3.6, 3.6]) fixed(cube, 0x26323b, x + u, 1.85, z - 19, 0.24, 3.7, 0.24);
+  const gate = z - d + 1, gateTop = Math.max(ground(x - 4.1, gate), ground(x + 4.1, gate)) + 3.65;
+  for (const u of [-4.1, 4.1]) {
+    const height = gateTop - ground(x + u, gate);
+    fixed(cube, 0x26323b, x + u, height / 2, gate, 0.24, height, 0.24);
+    solidStone(x + u, gate, 0.16);
+  }
+  fixed(cube, 0x26323b, x, gateTop - ground(x, gate), gate, 8.45, 0.16, 0.23);
   const title = canvasTexture(512, 96, (g, width, height) => {
     g.fillStyle = "#25313b";
     g.fillRect(0, 0, width, height);
@@ -8872,7 +8882,13 @@ function makeDriftPad() {
     g.textBaseline = "middle";
     g.fillText("DRIFTIPLATS", width / 2, height / 2);
   });
-  model(group, new T.PlaneGeometry(7.5, 1.05), new T.MeshStandardMaterial({ map: title }), x, ground(x, z - 19) + 3.65, z - 19.18).rotation.y = pi;
+  const sign = new T.MeshStandardMaterial({ map: title });
+  // Each face has its own orientation so the words read correctly from the track as well.
+  for (const side of [-1, 1]) {
+    const panel = model(group, new T.PlaneGeometry(8.35, 1.05), sign, x, gateTop, gate + 0.13 * side);
+    panel.name = "Driftiplatsi väravasilt";
+    panel.rotation.y = side < 0 ? pi : 0;
+  }
 }
 
 // Village homes after reference drawings: a log farmhouse with a thatched roof, a yellow boarded house,
