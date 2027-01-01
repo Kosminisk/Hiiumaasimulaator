@@ -272,20 +272,37 @@ function dropBike(speed) {
   startHeroFall(sin(yaw), -cos(yaw), Math.min(7, 2 + speed * 0.25), true);
 }
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
-const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0, practice: false };
+const ride = { burnout: false, tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0, practice: false };
 function resetCarMotion() {
   glsRecovery.left = glsRecovery.blend = 0;
   clearWheelie();
   steerNow = ride.stuck = 0;
   lastSpot = null;
-  Object.assign(ride, { tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0, practice: false });
+  Object.assign(ride, { burnout: false, tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0, practice: false });
 }
-function driveCar(turn, gas, dt) {
+function drivenWheel(spec, steer) {
+  return spec.drive === "a" || (spec.drive === "f" ? !!steer : !steer);
+}
+function driveCar(turn, gas, dt, burnout = false) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
   const spec = carSpec();
+  ride.burnout = false;
   if (ride.air > 0.12) return spinFree(spec, gas, dt); // No grip in the air.
   ride.free *= Math.exp(-dt * 8);
   if (spec) {
+    if (burnout) {
+      gas = -Math.sign(velocity);
+      if (Math.hypot(velocity, ride.side) < 0.45 && ride.air < 0.05 && !roadEngineCutoff()) {
+        ride.burnout = true;
+        velocity = ride.side = ride.spin = 0;
+        motor.car = myCar;
+        motor.gear = motor.change = 0;
+        motor.rev += (0.86 - motor.rev) * (1 - Math.exp(-dt * 8));
+        Object.assign(telemetry, { speed: 0, rpm: motorRevs(), maxRpm: spec.redline, gear: 1,
+          throttle: 1, brake: 1, handbrake: false, surface: getSurfaceAt(s.x, s.y).name, slipAngle: 0 });
+        return;
+      }
+    }
     const braking = velocity * gas < 0;
     const recovering = gas && !braking && glsPulling();
     const pedal = recovering ? gas * Math.min(1, Math.max(0, (glsCrawlSpeed - Math.abs(velocity)) / 0.9)) : gas;
@@ -426,7 +443,7 @@ function tyreSmoke(dt) {
     p.m.material.opacity = opacity * (1 - p.age / life);
   }
   const sliding = s.car && !myCar.userData.kit?.bike && !route.length && ride.air < 0.05 &&
-    Math.hypot(velocity, ride.side) > 5 && Math.abs(ride.side) > 1.65;
+    (ride.burnout || (Math.hypot(velocity, ride.side) > 5 && Math.abs(ride.side) > 1.65));
   if (tyreMarks.mesh) tyreMarks.mesh.visible = !snowNow[0];
   if (!sliding) {
     tyrePuffWait = 0;
@@ -440,9 +457,9 @@ function tyreSmoke(dt) {
   tyrePuffWait = Math.max(0, tyrePuffWait - dt);
   if (!mark) tyreMarks.last.length = 0;
   if (tyrePuffWait && !mark) return;
-  const rear = myCar.userData.wheels.slice(-2);
+  const wheels = ride.burnout ? myCar.userData.wheels.filter(({ steer }) => drivenWheel(carSpec(), steer)) : myCar.userData.wheels.slice(-2);
   if (!lastSpot) tyreMarks.last.length = 0;
-  rear.forEach(({ wheel }, side) => {
+  wheels.forEach(({ wheel }, side) => {
     const pivot = wheel.parent.position;
     const x = s.x - sin(yaw) * pivot.z + cos(yaw) * pivot.x;
     const z = s.y + cos(yaw) * pivot.z + sin(yaw) * pivot.x;
@@ -830,6 +847,8 @@ function updateCars(dt) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
     placeCar(myCar, s.x, s.y, yaw, dt);
     turnWheels(myCar, moved, steerNow * 0.5);
+    if (ride.burnout) for (const { steer, wheel } of myCar.userData.wheels)
+      if (drivenWheel(carSpec(), steer)) wheel.rotation.x -= dt * (10 + 26 * motor.rev);
     const shell = myCar.userData.shell;
     const lift = carHeight(dt);
     if (!myCar.userData.kit?.bike) suspendBody(shell, dt);
