@@ -31,6 +31,15 @@ Sinu käes on VÄIKSED tööd: üks test, üks viga või üks tekst korraga.
 6. **Versioon 1.1.1.** Uuenda `docs/releases/v1.1.1.md`, kui mõni töö jõuab `main`'i. Ainult see, mida mängija märkab. Ära avalda.
 7. **Ring, korda seda lõputult.** Vaata üle üks viimati ühendatud PR. Proovi seda valede klahvidega, keset lugu, pärast uuesti avamist ja 2D-režiimis. Leia üks päris viga, paranda see ja lisa test. Kui viga ei ole, kirjuta ühe reaga, mida kontrollisid.
 
+## Abiks Pleo Claude'ile (tee need enne ringi, ülesannet 7)
+Need on kontrollid ja testid, mis hoiavad Claude'i aega kokku. Ära muuda faile `src/settings.js`, `src/drive.js`, `src/atmosphere.js`, `src/look.js` ja `src/body.js`: neis teeb Claude praegu talve ja liikumist.
+
+A. **Aiaronimise test kõigil müüridel.** Käi läbi kõik `obstacles`, millel on `low`: proovi `startClimb` mõlemalt poolt. Maandumiskoht ei tohi olla maja sees, vees ega kinni (sealt peab saama edasi kõndida). Loenda ja kirjuta vigased kohad PR-i.
+B. **Linna aiad.** `town.js` ja `kardla.js` madalate aedade kohta tee nimekiri: kus need on ja kas tühik peaks neist üle viima. Lihtne juhtum tee ise (`low = true` takistusele) koos testiga.
+C. **Trepid.** Leia, kas mängus on mõni trepp, mida mööda peaks saama kõndida. Kirjuta kohad ja pildid, ära ehita midagi.
+D. **Tuli läbi seina.** Palade küla leiu kohta: kirjuta täpne koht, sammud ja millisest valgusest see tuleb.
+E. **Talve võrdluspildid.** Tee skript `tests/` alla, mis pildistab samad 8 kohta (küla, linn, mets, maantee, kruusatee, rand; päeval ja öösel) ja paneb kõrvuti lehele. Siis saab talve enne ja pärast võrrelda.
+
 ## Ootel, ära praegu tee
 - #44: pärast avaldamist.
 - #61: vajab Pleolt Discordi rakenduse ID-d.
@@ -45,3 +54,7 @@ Kirjuta PR-i kirjeldusse lühike eestikeelne raport:
   Kontrollimata või vajab Pleod: ...
 
 Siis võta kohe järgmine ülesanne.
+
+## Hiljem (ära alusta enne, kui Pleo ütleb)
+
+- Windowsi `.exe` automaatne uuendamine: käivitamisel uue versiooni kontroll, allalaadimine, `SHA256SUMS.txt` kontroll ja paigaldaja käivitamine. Ilma internetita peab mäng käivituma nagu enne.

@@ -488,7 +488,7 @@ function renderWorld(dt) {
   updateCars(dt);
   updateZ3Route(dt);
   animatePlayer(dt);
-  if (!heroControlsLocked()) poseHands(dt);
+  if (!heroControlsLocked()) posePhoneHands(dt);
   animateScooters(dt);
   updatePeople(dt);
   trafficTick(dt);

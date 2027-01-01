@@ -28,20 +28,78 @@ function buildRealBuildings(root, T, features, roofMeshes) {
     for(const h of list) {
       if(h.feature[0]===1123673924)continue; // open ruin walls in detailKaina
       if(x<h.left-radius || x>h.right+radius || z<h.top-radius || z>h.bottom+radius) continue;
-      let inside=false;
-      for(let n=2;n<h.feature.length;n++){
-        const ring=h.feature[n];
-        for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
-          const a=ring[j], b=ring[j+1], dx=ring[i]-a, dz=ring[i+1]-b;
-          if((b>z)!==(ring[i+1]>z) && x<a+(z-b)*dx/dz) inside=!inside;
-          const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
-          const u=x-a-dx*t,v=z-b-dz*t;
-          if(u*u+v*v<radius*radius) return true;
-        }
-      }
-      if(inside) return true;
+      if(gapSquared(h,x,z,radius*radius)===0)return true;
     }
     return false;
+  }
+  // Movement only needs a yes/no overlap. A search needs the actual gap
+  // to the nearest segment, including the inside walls of courtyards.
+  function gapSquared(h,x,z,stop=0){
+    let inside=false,best=Infinity;
+    for(let n=2;n<h.feature.length;n++){
+      const ring=h.feature[n];
+      for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+        const a=ring[j], b=ring[j+1], dx=ring[i]-a, dz=ring[i+1]-b;
+        if((b>z)!==(ring[i+1]>z) && x<a+(z-b)*dx/dz) inside=!inside;
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+        const u=x-a-dx*t,v=z-b-dz*t;
+        best=Math.min(best,u*u+v*v);
+        if(best<stop)return 0;
+      }
+    }
+    return inside?0:best;
+  }
+  // Unlike walking collisions, this query can reach past the 2 m cell padding.
+  function nearest(x,z,limit){
+    let distance=limit,feature=null;
+    for(let i=cell(x-limit);i<=cell(x+limit);i++)for(let j=cell(z-limit);j<=cell(z+limit);j++){
+      const list=cells.get(key(i,j));
+      if(!list)continue;
+      for(const h of list){
+        if(x<h.left-distance||x>h.right+distance||z<h.top-distance||z>h.bottom+distance)continue;
+        const gap=Math.sqrt(gapSquared(h,x,z));
+        if(gap<distance){distance=gap;feature=h.feature;}
+      }
+    }
+    return {distance,feature};
+  }
+  function wallDistance(x,z,limit=12){
+    return nearest(x,z,limit).distance;
+  }
+  const school=[236.25,-23.74,.516,20];
+  const fronts=new Map([["Kärdla Kool",school],["Kärdla Põhikool",school],
+    ["Selver",[966.1,902.93,.336,18]],["Coop Hiiu Konsum",[11.1,-87.3,0,20]]]);
+  function searchView(name,x,z,canStand){
+    if(name.endsWith("tuletorn"))return null;
+    const target=nearest(x,z,5).feature;
+    if(!target)return null;
+    function clear([a,b,angle,zoom]){
+      const dx=Math.sin(angle),dz=-Math.cos(angle);
+      if(wallDistance(a,b)<12||!canStand(a,b,1.5))return false;
+      if(firstWall(a,b,dx,dz).hit!==target)return false;
+      // The eye moves back by the zoom distance. Keep that whole path clear.
+      return firstWall(a,b,-dx,-dz).best>zoom+1;
+    }
+    const front=fronts.get(name);
+    if(front&&clear(front))return front;
+    // The longest edge is where decorate places the door. Try shorter
+    // facades too, for narrow streets, nearby buildings and waterfronts.
+    const ring=target[2],edges=[];
+    let area=0;
+    for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+      const dx=ring[i]-ring[j],dz=ring[i+1]-ring[j+1],w=Math.hypot(dx,dz);
+      area+=ring[j]*ring[i+1]-ring[i]*ring[j+1];
+      if(w>0)edges.push({x:(ring[i]+ring[j])/2,z:(ring[i+1]+ring[j+1])/2,w,dx:dx/w,dz:dz/w});
+    }
+    edges.sort((a,b)=>b.w-a.w);
+    const sign=area>0?1:-1;
+    // Oblique views can look along a street when the opposite wall is close.
+    for(const [d,offset,zoom] of [[18,0,18],[13,0,13],[16,.5,10],[16,-.5,10],[20,.75,10],[20,-.75,10]])for(const edge of edges){
+      const angle=Math.atan2(-sign*edge.dz,-sign*edge.dx)+offset;
+      const view=[edge.x-d*Math.sin(angle),edge.z+d*Math.cos(angle),angle,zoom];
+      if(clear(view))return view;
+    }
+    return null;
   }
   const texture=canvasTexture(128,128,g=>{
     g.fillStyle="#fff";g.fillRect(0,0,128,128);
@@ -229,7 +287,7 @@ function buildRealBuildings(root, T, features, roofMeshes) {
     refreshDetails(x,z);
   }
   // Inspect the first facade straight ahead. Only trace on an explicit request.
-  function inspect(x,z,dx,dz) {
+  function firstWall(x,z,dx,dz) {
     let best=120, hit=null;
     for(let i=cell(x-best);i<=cell(x+120);i++)for(let j=cell(z-120);j<=cell(z+120);j++){
       const list=cells.get(key(i,j));
@@ -246,6 +304,10 @@ function buildRealBuildings(root, T, features, roofMeshes) {
         }
       }
     }
+    return {best,hit};
+  }
+  function inspect(x,z,dx,dz){
+    const {best,hit}=firstWall(x,z,dx,dz);
     if(!hit)return "Vaata maja poole kuni 120 meetri kauguselt.";
     let area=0;
     for(const ring of hit.slice(2)){
@@ -256,7 +318,7 @@ function buildRealBuildings(root, T, features, roofMeshes) {
     return "Hoone "+hit[0]+"   ·   "+Math.round(best)+" m ees   ·   aluspind ≈ "+Math.round(Math.abs(area)/2)+
       " m²   ·   "+(height<0?"hinnanguline kõrgus ":"kaardile märgitud kõrgus ")+Math.abs(height).toFixed(1).replace(".",",")+" m";
   }
-  return {update,blockedAt,inspect};
+  return {update,blockedAt,inspect,wallDistance,searchView};
 }
 
 // The two iron lighthouses have point locations instead of building polygons.
