@@ -1,4 +1,5 @@
 # Only for a clean hosted Windows runner. Exercise the exact public download.
+param([string]$Tag = $env:GITHUB_REF_NAME)
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Requires a clean GitHub runner' }
 $dir = Join-Path $env:LOCALAPPDATA HiiumaaLauncher
@@ -7,6 +8,8 @@ Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public static class UpdateUI {
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr hwnd, uint msg, int size, System.Text.StringBuilder text);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr parent, int id);
     [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr button);
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr button, uint msg, IntPtr a, IntPtr b);
@@ -34,13 +37,13 @@ try {
     Write-Host "Download verified: $hash"
     $logButton = Wait-Button $process 103
     if (![UpdateUI]::PostMessage($logButton, 245, [IntPtr]::Zero, [IntPtr]::Zero)) { throw 'Cannot open devlog' }
-    Add-Type -AssemblyName UIAutomationClient
+
     $log = [UpdateUI]::GetDlgItem($process.MainWindowHandle, 105)
     Start-Sleep -Seconds 2
-    $field = [Windows.Automation.AutomationElement]::FromHandle($log)
-    if ($field.Current.IsOffscreen) { throw 'Log is hidden' }
-    $value = $field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
-    if (!$value.Contains($env:GITHUB_REF_NAME)) { throw 'Missing release section' }
+    if (![UpdateUI]::IsWindowVisible($log)) { throw 'Log is hidden' }
+    $value = [Text.StringBuilder]::new(32768)
+    [void][UpdateUI]::SendMessage($log, 13, $value.Capacity, $value)
+    if (!$value.ToString().Contains($Tag)) { throw 'Missing release section' }
 } finally {
     if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
 }
