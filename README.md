@@ -36,7 +36,7 @@ Kõik pildid on tehtud mängus.
 
 1. **Windows:** laadi ülalt alla `Hiiumaa.exe` ja ava see või mängi brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
-3. Istu autosse klahviga **G** ja sõida, kuhu tahad.
+3. Istu autosse klahviga **G** ja sõida, kuhu tahad. Sõidu pealt väljudes veereb auto edasi, kuni peatub või millegi vastu jääb. Kui auto jääb kinni, paneb **9** → **Auto teele tagasi** selle lähimale teele.
 
 Ava **Seaded → Klahvid**, et muuta jalgsi liikumise või auto juhtimise klahve. Sama juhtimisviisi puhul peab igal tegevusel olema eri klahv. **Taasta vaikeseaded** lähtestab kõik seaded, sealhulgas klahvid. Autos annab vaikimisi **W** täisgaasi ning roolimise ajal all hoitud **Shift** laseb auto driftima. Töökojast saab osta **Drifti komplekti**, millega auto driftib ka ilma Shiftita, kiirema käigukasti ja 4. taseme võidusõidumootori (sajani umbes 2 sekundiga). Tab näitab valitud klahve jalgsi ja autos eraldi. Liikumisreas tähistab ⇧ tõstuklahvi ja ␣ tühikut. Nooleklahvid töötavad edasi. **Seaded → Juhtimine** all saad pöörata hiire Y-telje ümber ning muuta 3D-vaatevälja ja vaatekaugust. Seaded salvestatakse selles seadmes mänguseisust eraldi.
 
@@ -52,6 +52,8 @@ Kui väljalaske juures on ZIP-pakk, leiad sealt Windowsi ja brauseri failid koos
 - **Windowsi hoiatus:** laadi EXE ainult selle hoidla lingilt või [väljalasete lehelt](https://github.com/maidla63/Hiiumaasimulaator/releases). Väljalaske failil saad kontrollida kontrollsummat: kui juures on `SHA256SUMS.txt`, käivita EXE kaustas PowerShellis `Get-FileHash .\Hiiumaa.exe -Algorithm SHA256` ja võrdle tulemust sama väljalaske `Hiiumaa.exe` reaga. Kui summa ei klapi või Windows blokeerib faili, ära ava seda. Kasuta selle asemel HTML-i. [Microsofti juhend Windowsi hoiatuste kohta](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app).
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
+Minikaart ja kompass ilmuvad sõites, teekonna, töö ja tagaotsimise ajal; jalgsi on ekraan puhas (**Seaded** lubab minikaardi alati näidata). Politseinike punktide asemel vilgub kaardil nende otsinguala. Kui sind ei nähta ja vahetad autot või riideid, lõpeb otsimine kiiremini; tärnide all on näha, mida politsei veel teab. Sinu enda sihtkoha joon on tsüaan, missiooni oma roosa.
+
 Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Kärdlas proovi otsingus „Rookopli”, „idapeatus” või „läänepeatus”. **Home** toob tagasi Keskväljaku vaatesse. Mujal proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”. Kaardi taevas ja pilved järgivad põhimängu ilma ning kellaaega. Lähedalt näeb põhimängu puid, kaugemal samade puude pilte. 1:1 kaardil liigub meri nagu põhimängus. Kalda lähedal murduvad lained vahuks. Otsi „Kärdla Põhikool” või „Selver”. Otsing jätab mängija lähimast seinast vähemalt 12 meetri kaugusele.
 
 Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks ava telefonis (**P**) klahviga **N** „Minu lugu“, vali **Varukoopia** ja **Laadi varukoopia alla**, teises mängus **Taasta failist**. 2D-kaardil on samad nupud reisipäevikus (**J**).
@@ -86,6 +88,8 @@ Kärdla autopoodi kõnnid jalgsi sisse: **E** avab ukse, autod vaatad ja ostad m
 Päikese varje heidavad ka kaugemad majad ja puud (umbes 150 meetrini). Madala graafikaga varje ei ole.
 
 Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida: drift hoiab hoo sees.
+
+Liiklus pidurdab sõidurajal oleva jalakäija ja ees veereva auto pärast. Vihmas ja tipptunnil hoiavad juhid pikemat vahet.
 
 Mängu testimiseks on seadetes **Arendaja režiim**: raha ei saa otsa ja päris rahakott jääb alles.
 
@@ -150,7 +154,7 @@ Teised juhid pööravad ristmikel, annavad teed ja keeravad tee lõpus kolme võ
 
 Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. Kerge müks paneb ainult taaruma. Oota, kuni tegelane ise püsti tõuseb.
 
-**Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Seal on mootor, rehvid, pidurid, kergendus, vedrustus, madaldus, veljed, toonklaasid, tagatiib ja värv. Mootori tasemed maksavad 300, 900, 2400 ja 6000 € ning kehtivad kõigile autodele. Muud osad jäävad autole, millele need ostsid. Väljalaske real saad valida tehasesummuti, valjema „Straight pipe“ või variandi „Straight pipe + leegid“. Leegikomplekt teeb kõrgetelt pööretelt gaasi lahti lastes summutist lühikese leegi. Kui sõidad asulas pikalt valju väljalaskega, võivad saareelanikud mängusiseses Facebookis müra üle kurta.
+**Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, sõida avanevast uksest sisse, peatu ja vajuta **J** või vali telefonist **Töökoda**. Seal on mootor, rehvid, pidurid, kergendus, vedrustus, madaldus, veljed, toonklaasid, tagatiib ja värv. Mootori tasemed maksavad 300, 900, 2400 ja 6000 € ning kehtivad kõigile autodele. Muud osad jäävad autole, millele need ostsid. Väljalaske real saad valida tehasesummuti, valjema „Straight pipe“ või variandi „Straight pipe + leegid“. Leegikomplekt teeb kõrgetelt pööretelt gaasi lahti lastes summutist lühikese leegi. Kui sõidad asulas pikalt valju väljalaskega, võivad saareelanikud mängusiseses Facebookis müra üle kurta.
 
 **Hiiu Konsumi ees Keskväljakul.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
 
