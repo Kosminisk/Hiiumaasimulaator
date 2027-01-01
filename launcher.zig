@@ -166,8 +166,13 @@ fn setFullScreen(on: bool) void {
     if (on and style & frame != 0) {
         var screen = Monitor{};
         if (GetWindowPlacement(window, &before) == 0 or GetMonitorInfoW(MonitorFromWindow(window, 2), &screen) == 0) return;
+        // A maximized window has OS-managed borders and a restore target.
+        // Leave that mode before stripping the frame, keeping its real placement.
+        const was_maximized = IsZoomed(window) != 0;
+        if (was_maximized) _ = ShowWindow(window, 9);
+        normal_maximized = was_maximized;
         const m = screen.monitor;
-        _ = SetWindowLongPtrW(window, -16, style & ~frame);
+        _ = SetWindowLongPtrW(window, -16, GetWindowLongPtrW(window, -16) & ~frame);
         _ = SetWindowPos(window, null, m.left, m.top, m.right - m.left, m.bottom - m.top, 0x0224);
     } else if (!on and style & frame == 0) {
         _ = SetWindowLongPtrW(window, -16, style | frame);
@@ -305,6 +310,7 @@ fn windowEvent(hwnd: w.HWND, message: u32, wparam: usize, lparam: isize) callcon
             }
             rememberBounds(hwnd);
         },
+        0x0232 => saveWindow(hwnd), // WM_EXITSIZEMOVE
         0x0010 => { // Closing.
             saveWindow(hwnd);
             return DefWindowProcW(hwnd, message, wparam, lparam);
@@ -378,13 +384,8 @@ fn launch() !void {
     window = CreateWindowExW(0, class_name_w.ptr, wide("Hiiumaa simulaator"), 0x02CF0000, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, null, null, instance, null) orelse return error.Window;
     rememberBounds(window);
     normal_maximized = if (settings) |saved| saved.maximized else true;
-    // Start from normal bounds so maximized window borders cannot leak
-    // onto an adjacent monitor. Restore the saved mode on the first toggle.
-    const restore_maximized = normal_maximized;
-    _ = ShowWindow(window, 1);
+    _ = ShowWindow(window, if (normal_maximized) 3 else 1);
     setFullScreen(true);
-    normal_maximized = restore_maximized;
-    if (restore_maximized) before.show = 3;
     startView(memory, dir) catch inBrowser();
     var message: Message = undefined;
     while (GetMessageW(&message, null, 0, 0) > 0) {
