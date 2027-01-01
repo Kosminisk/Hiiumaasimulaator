@@ -141,6 +141,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     };
     const beams = kind(0xffe2b0, 7, 16), glare = kind(0xff2a18, 2.4, 9);
     beams.name = "carBeams";
+    glare.name = "carGlare";
     const lay = (mesh, car, from, to) => {
       const { x, z } = car.position, h = car.rotation.y, dx = -sin(h), dz = -cos(h), mid = (from + to) / 2;
       const near = ground(x + dx * from, z + dz * from), far = ground(x + dx * to, z + dz * to);
@@ -152,7 +153,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const add = (car) => {
       if (car === myCar || !car.visible || beams.count > 31 || dist(car.position.x, car.position.z) > 150) return;
       lay(beams, car, 1.5, 17.5);
-      if (glare.visible) lay(glare, car, -2, -11);
+      if (glare.visible) lay(glare, car, -11, -2);
     };
     return (night) => {
       beams.count = glare.count = 0;
