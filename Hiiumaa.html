@@ -1754,7 +1754,7 @@ function makeKardla() {
       else if (s.purse != null) { s.money = s.purse; delete s.purse; }
     }
     // A hard head-on hit throws the car back a little; a gentle one just stops it.
-    const bounce = () => (s.car && Math.abs(velocity) > 6 ? -velocity * 0.2 : 0);
+    const bounce = () => (s.car && !myCar.userData.kit?.bike && Math.abs(velocity) > 6 ? -velocity * 0.2 : 0);
     function update(dt) {
       syncHeldGameKeys();
       devMoney();
@@ -10855,6 +10855,7 @@ function rollCar(dt) {
   else {
     at[0] = nx;
     at[1] = nz;
+    turnWheels(myCar, step, 0);
     // Engine braking with nobody on the pedals, plus what the ground takes.
     runaway.v -= way * (0.9 + getSurfaceAt(nx, nz).slow) * dt;
     if (runaway.v * way < 0.3) runaway.v = 0;

@@ -233,6 +233,7 @@ function rollCar(dt) {
   else {
     at[0] = nx;
     at[1] = nz;
+    turnWheels(myCar, step, 0);
     // Engine braking with nobody on the pedals, plus what the ground takes.
     runaway.v -= way * (0.9 + getSurfaceAt(nx, nz).slow) * dt;
     if (runaway.v * way < 0.3) runaway.v = 0;

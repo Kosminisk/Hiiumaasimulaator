@@ -1275,7 +1275,7 @@
       else if (s.purse != null) { s.money = s.purse; delete s.purse; }
     }
     // A hard head-on hit throws the car back a little; a gentle one just stops it.
-    const bounce = () => (s.car && Math.abs(velocity) > 6 ? -velocity * 0.2 : 0);
+    const bounce = () => (s.car && !myCar.userData.kit?.bike && Math.abs(velocity) > 6 ? -velocity * 0.2 : 0);
     function update(dt) {
       syncHeldGameKeys();
       devMoney();
