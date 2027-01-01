@@ -19806,51 +19806,38 @@ function buildRealWoods(group,T,woods,buildings,roads) {
     return false;
   }
 
-  // The same mesh carries both bark and foliage. At a distance each stand
-  // keeps its silhouette but drops the trunk and separate tiers of branches.
-  function model(pine,near) {
-    const pos=[],rgb=[],sides=near?7:5;
-    function crown(profile) {
-      let previous;
-      for(const [height,width,tint] of profile) {
-        const colour=new T.Color(tint),ring=[];
-        for(let i=0;i<sides;i++) {
-          const a=2*Math.PI*i/sides,r=width*(1+.09*Math.sin(i*17));
-          ring.push([r*Math.cos(a),height,r*Math.sin(a),colour]);
-        }
-        function triangle(a,b,c) {
-          for(const [x,y,z,col] of [a,b,c]) {
-            pos.push(x,y,z);
-            rgb.push(col.r,col.g,col.b);
-          }
-        }
-        if(previous)for(let i=0;i<sides;i++) {
-          const j=(i+1)%sides;
-          triangle(previous[i],ring[i],previous[j]);
-          if(width)triangle(previous[j],ring[i],ring[j]);
-        }
-        previous=ring;
-      }
-    }
-    if(near)crown([[0,.27,0x49382b],[7,.14,pine?0x956949:0xd9d3bb]]);
-    if(!near)crown([[2.8,2.4,pine?0x224537:0x416035],[13,0,pine?0x67965a:0x9dba57]]);
-    else if(pine) {
-      crown([[3,.32,0x203525],[3.5,2.6,0x254837],[9.1,.3,0x568453]]);
-      crown([[5,.4,0x1d392d],[5.7,2.3,0x2d5942],[11,.27,0x628f52]]);
-      crown([[7.3,.28,0x284935],[7.7,1.8,0x3e714c],[13,0,0x82a85d]]);
-    } else {
-      crown([[3.5,.15,0x394b25],[5.3,2.7,0x466730],[8.6,3,0x658a3b],
-        [11.6,1.8,0x91ab4c],[13,0,0xb2c55c]]);
-    }
-    const geo=new T.BufferGeometry();
-    geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
-    geo.setAttribute("color",new T.Float32BufferAttribute(rgb,3));
-    geo.computeVertexNormals();
-    return geo;
+  // makeTrees has already photographed all four species. Reuse its models,
+  // maps and shader hooks. Only the map camera and LOD centre move here.
+  const source=scene.children.find(o=>o.geometry?.attributes.spot && o.geometry.attributes.kind &&
+    o.material.map?.isRenderTargetTexture);
+  const centre={value:new T.Vector2()}, eye={value:new T.Vector3()};
+  const materials=new Map();
+  function localMaterial(original) {
+    if(materials.has(original))return materials.get(original);
+    const copy=original.clone();
+    copy.onBeforeCompile=(shader,renderer)=>{
+      original.onBeforeCompile(shader,renderer);
+      shader.uniforms.viewer=eye;
+      shader.uniforms.lodCentre=centre;
+    };
+    copy.customProgramCacheKey=original.customProgramCacheKey.bind(original);
+    materials.set(original,copy);
+    return copy;
   }
-  const shapes=[model(false,false),model(false,true),model(true,false),model(true,true)];
-  const material=new T.MeshLambertMaterial({vertexColors:true});
-  const matrix=new T.Matrix4(),colour=new T.Color(),scale=new T.Vector3();
+  const far=localMaterial(source.material);
+  far.onBeforeRender=(renderer,scene,camera)=>eye.value.copy(camera.position);
+  // One candidate per cell. Even a single-species stand fits these buffers.
+  const capacity=(Math.ceil(2*TREE_NEAR/step)+1)**2;
+  const pose=new T.Object3D();
+  const close=nearTrees.map(pair=>pair.map(original=>{
+    const mesh=new T.InstancedMesh(original.geometry,localMaterial(original.material),capacity);
+    if(original.customDepthMaterial)mesh.customDepthMaterial=localMaterial(original.customDepthMaterial);
+    mesh.castShadow=mesh.receiveShadow=true;
+    mesh.frustumCulled=false;
+    mesh.count=0;
+    group.add(mesh);
+    return mesh;
+  }));
   // Address each candidate by its 9 m cell. Collision tests can then
   // check a destination before the first frame after a map search.
   function candidate(i,j) {
@@ -19884,36 +19871,63 @@ function buildRealWoods(group,T,woods,buildings,roads) {
       seed=(Math.imul(seed,1664525)+1013904223)|0;
       return (seed>>>0)/4294967296;
     }
-    const kind=random()<.74?2:0;
-    const trees=[];
+    const patch=random(), dominant=patch<.42?0:patch<.74?1:2;
+    const positions=[], kinds=[];
     for(let i=a*size/step;i<(a+1)*size/step;i++)for(let j=b*size/step;j<(b+1)*size/step;j++) {
       const seed=candidate(i,j),x=i*step+offset(seed),z=j*step+offset(seed>>>16);
-      if(allowed(x,z))trees.push(x,z);
+      if(!allowed(x,z))continue;
+      const pick=random(),type=pick<.08?3:pick<.32?Math.floor(random()*3):dominant;
+      positions.push(x,0,z);
+      kinds.push([11,12,10,1.7][type]*(.68+.62*random()),type,random()*40);
     }
-    if(!trees.length)return {a,b};
-    const mesh=new T.InstancedMesh(shapes[kind],material,trees.length/2);
-    for(let i=0;i<trees.length;i+=2) {
-      const height=.55+random()*.85, width=.6+height*.4;
-      matrix.makeRotationY(random()*Math.PI*2);
-      matrix.scale(scale.set(width,height,width));
-      matrix.setPosition(trees[i],0,trees[i+1]);
-      mesh.setMatrixAt(i/2,matrix);
-      colour.setRGB(.75+random()*.4,.79+random()*.32,.7+random()*.48);
-      mesh.setColorAt(i/2,colour);
-    }
-    mesh.castShadow=mesh.receiveShadow=true;
+    if(!positions.length)return {a,b};
+    // Keep each chunk independently disposable without freeing the game's quad.
+    const geo=new T.InstancedBufferGeometry();
+    geo.setIndex(source.geometry.index.clone());
+    for(const name of ["position","normal","uv"])geo.setAttribute(name,source.geometry.attributes[name].clone());
+    geo.setAttribute("spot",new T.InstancedBufferAttribute(new Float32Array(positions),3));
+    geo.setAttribute("kind",new T.InstancedBufferAttribute(new Float32Array(kinds),3));
+    geo.instanceCount=positions.length/3;
+    geo.boundingSphere=new T.Sphere(new T.Vector3((a+.5)*size,6,(b+.5)*size),size/Math.SQRT2+12);
+    const mesh=new T.Mesh(geo,far);
     group.add(mesh);
-    return {a,b,kind,mesh};
+    return {a,b,mesh};
   }
   function remove(chunk) {
     if(!chunk.mesh)return;
     group.remove(chunk.mesh);
-    chunk.mesh.dispose();
+    chunk.mesh.geometry.dispose();
+  }
+  function nearby(x,z) {
+    centre.value.set(x,z);
+    for(const pair of close)for(const mesh of pair)mesh.count=0;
+    for(const {a,b,mesh} of active.values()) {
+      if(!mesh||Math.abs((a+.5)*size-x)>size/2+TREE_NEAR||Math.abs((b+.5)*size-z)>size/2+TREE_NEAR)continue;
+      // Use the very same float coordinates as the atlas distance test.
+      const {spot,kind}=mesh.geometry.attributes;
+      for(let i=0;i<spot.count;i++) {
+        const u=spot.getX(i),v=spot.getZ(i);
+        if((u-x)**2+(v-z)**2>=TREE_NEAR**2)continue;
+        const h=kind.getX(i),turn=kind.getZ(i),w=h*(.86+.3*(turn%1));
+        pose.position.set(u,0,v);
+        pose.rotation.set(Math.sin(turn*5)*.035,turn,Math.sin(turn*9)*.035);
+        pose.scale.set(w,h,w);
+        pose.updateMatrix();
+        for(const m of close[kind.getY(i)])m.setMatrixAt(m.count++,pose.matrix);
+      }
+    }
+    for(const pair of close)for(const mesh of pair) {
+      mesh.visible=mesh.count>0;
+      if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;
+    }
   }
   let lastA,lastB;
   function update(x,z) {
     const a=Math.floor(x/size),b=Math.floor(z/size);
-    if(a===lastA&&b===lastB)return;
+    if(a===lastA&&b===lastB) {
+      if((x-centre.value.x)**2+(z-centre.value.y)**2>=16)nearby(x,z);
+      return;
+    }
     lastA=a;lastB=b;
     for(const [id,chunk] of active) {
       if(Math.abs(chunk.a-a)<=radius&&Math.abs(chunk.b-b)<=radius)continue;
@@ -19923,14 +19937,16 @@ function buildRealWoods(group,T,woods,buildings,roads) {
     for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++) {
       const id=key(a+i,b+j);
       if(!active.has(id))active.set(id,plant(a+i,b+j));
-      const chunk=active.get(id);
-      if(chunk.mesh)chunk.mesh.geometry=shapes[chunk.kind+(Math.max(Math.abs(i),Math.abs(j))<=1?1:0)];
     }
+    nearby(x,z);
   }
   function dispose() {
     for(const chunk of active.values())remove(chunk);
-    for(const shape of shapes)shape.dispose();
-    material.dispose();
+    for(const pair of close)for(const mesh of pair) {
+      group.remove(mesh);
+      mesh.dispose();
+    }
+    for(const material of materials.values())material.dispose();
     active.clear();
     rows.clear();
   }
