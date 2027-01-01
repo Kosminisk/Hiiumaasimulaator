@@ -23,6 +23,21 @@ GLS 600 kere, salong ja veljed pärinevad Black Snow’ mudelist [Mersedes- Benz
 
 Mängu import muudab teljestikku ja nullpunkti, eraldab rattad ning valib kattuvate salongidetailide seast ühe viimistluse. Blender 4.0-s taastab GLS-i pakitud andmed käsk `blender -b --python tools/import_gls.py -- --asset <FBX> --output src/carbodies.js`. Seejärel käivita `python3 tools/pack.py`.
 
+## Imporditud autokered
+
+Pakitud kered on failis `src/carmodels.js`. Blenderi import sobitas väliskered mängu teljevahega, jättis välja algsed rattad ja salongi, kohandas materjalid ja vähendas kolmnurkade arvu. Ponyche 911 kohandatud kere andmed on CC BY-SA 4.0 litsentsiga.
+
+| Mudeli allikas | Autor | Litsents |
+| --- | --- | --- |
+| [BMW E36 M3](https://sketchfab.com/3d-models/bmw-e36-m3-762b90efd3dc413cb61c3e3c8097b8ac) | Martin Trafas | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Low Poly Car - BMW E46 1998](https://sketchfab.com/3d-models/low-poly-car-bmw-e46-1998-d9bfd8126e754164b48ded833c017bbf) | ROH3D | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [BMW M5 e60](https://sketchfab.com/3d-models/bmw-m5-e60-8e36837e02ea4b1c8f19fc45e7da53cb) | stangaub | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Opel Omega B 1999](https://sketchfab.com/3d-models/opel-omega-b-1999-40e57abf5e164ef6a5e5f1734417a219) | Nieve5677 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [2004 Volkswagen Passat 1.8T .OBJ](https://sketchfab.com/3d-models/2004-volkswagen-passat-18t-obj-7831001635b248fa8c5df741e312f753) | treyabanks | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [(FREE) Porsche 911 Carrera 4S](https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf) | Lionsharp Studios | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| [VAZ 2101](https://sketchfab.com/3d-models/vaz-2101-95d34f63b5b14e2197fd41383776e031) | Javkal | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Mercedes Vito Utility Car](https://sketchfab.com/3d-models/mercedes-vito-utility-car-fe704a2aa87a4921990d4973a6eef36d) | solid3DDD | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
 ## Inimesed
 
 Tegelaste kehad, näod, juuksed ja riided on [MakeHumani](https://static.makehumancommunity.org/) põhivarad litsentsiga CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier). `tools/make_people.py` seab need mängu liigestele, arvutab ilmed ja paneb kõik pildid ühte tekstuuri. Tulemus on failis `figures.js`, riietab `figure.js`.
