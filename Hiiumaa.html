@@ -21534,7 +21534,8 @@ function detailPosti(root,T,names,views,roads) {
 // distances and save coordinates, and stays paused like it does on the 2D map.
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
-  const keysDown=new Set(), sky=0xb6d5e4;
+  const keysDown=new Set();
+  let dome;
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
@@ -21552,8 +21553,20 @@ const realIsland = (() => {
   async function load() {
     const [data,roofMeshes]=await Promise.all([unpack(realMapData),unpack(realRoofs)]);
     area=new T.Scene();
-    area.background=scene.background || new T.Color(sky);
-    area.fog=new T.FogExp2(sky,.0029);
+    // setupAtmosphere moves makeSky's panorama into the dome's clouds uniform.
+    // Share its textures and weather uniforms, but follow the map camera.
+    const source=scene.userData.sky;
+    dome=source.clone();
+    // The map draws directly to the screen. The campaign instead converts
+    // linear light to display colour in its final post-processing pass.
+    dome.material=new T.ShaderMaterial({
+      uniforms:source.material.uniforms,side:T.BackSide,depthWrite:false,
+      vertexShader:source.material.vertexShader,
+      fragmentShader:source.material.fragmentShader.replace(/}\s*$/, "\n#include <colorspace_fragment>\n}")
+    });
+    dome.renderOrder=-40; // before the sea (-30) and land, which do not write depth
+    area.add(dome);
+    area.fog=new T.FogExp2(scene.fog.color,.0029);
     eye=new T.PerspectiveCamera(55,1,.09,1050);
     sun=new T.DirectionalLight(0xffefd7,2.1);
     sun.castShadow=true;
@@ -21739,6 +21752,9 @@ const realIsland = (() => {
     car.visible=driving&&zoom>1;
     car.position.set(x,.12,z);car.rotation.set(0,-angle,0);
     renderer.domElement.style.display="block";
+    dome.position.copy(eye.position);
+    dome.children[0].visible=scene.userData.sky.children[0].visible;
+    area.fog.color.copy(scene.fog.color);
     renderer.render(area,eye);
     const ink="#102b37ed",white="#fff8e9";
     box(18,18,376,78,ink,13);
