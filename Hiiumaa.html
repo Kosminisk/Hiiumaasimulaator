@@ -14107,9 +14107,11 @@ function strideHero(dt) {
   const aside = angleGap(camYaw, facing), chest = sin(g.breath), duck = g.flinch * g.flinch * (3 - 2 * g.flinch) * still;
   g.look += ((Math.abs(aside) < 2 && !up ? within(aside, 1.05) : 0) - g.look) * (1 - Math.exp(-dt * 7));
   const run = Math.min(1, v / 9), bob = walking && !up ? -cos((g.phase - duty / 2) * pi * 4) * (0.01 + run * 0.03) : 0;
-  const lean = within(v * 0.013 + g.push * 0.013, 0.3) + still * (g.tired * (0.24 + chest * 0.03)) + duck * 0.2,
+  // Stopping from speed: the weight drops back onto the heels and the arms go out for balance.
+  const brake = up ? 0 : Math.min(1, Math.max(0, -g.push - 1) / 9);
+  const lean = within(v * 0.013 + g.push * 0.013 - brake * 0.16, 0.3) + still * (g.tired * (0.24 + chest * 0.03)) + duck * 0.2,
     roll = within(g.turn * v * 0.011, 0.24) + still * sin(clock * 0.47) * 0.018;
-  hero.position.set(0, -0.095 - run * 0.045 + bob + g.slope + g.sink + chest * (0.003 + g.tired * 0.006) - duck * 0.07, 0);
+  hero.position.set(0, -0.095 - run * 0.045 + bob + g.slope + g.sink + chest * (0.003 + g.tired * 0.006) - duck * 0.07 - brake * 0.11, 0);
   hero.rotation.set(-lean + g.sink * 0.9, sin(g.phase * pi * 2) * 0.09 * Math.min(1, v / 4), -roll, "YXZ");
   heroHead.rotation.set(lean * 0.75 - g.sink * 0.5, within(-g.turn * 0.07, 0.4) - g.look, roll * 0.6);
   hero.updateMatrix();
@@ -14118,7 +14120,7 @@ function strideHero(dt) {
     footPoint.set(...ankles[i]).applyMatrix4(heroInverse);
     reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, footPoint.toArray());
     const swing = -cos((g.phase + i * 0.5 - 0.06) * pi * 2) * Math.min(1, v / 1.5) * (0.24 + run * 0.6);
-    arm.rotation.set(up ? 0.5 : swing + run * 0.05 + sin(g.breath + i) * 0.015 + still * g.tired * 0.42 + duck * 0.9, 0, f * (0.09 + run * 0.09 + (up ? 0.55 : 0) - g.sink * 1.2));
+    arm.rotation.set(up ? 0.5 : swing + run * 0.05 + sin(g.breath + i) * 0.015 + still * g.tired * 0.42 + duck * 0.9 + brake * 0.35, 0, f * (0.09 + run * 0.09 + brake * 0.4 + (up ? 0.55 : 0) - g.sink * 1.2));
     fore.rotation.x = up ? 0.7 : 0.12 + Math.min(1.25, v * v * 0.018) + Math.max(0, swing) * 0.35 + duck * 1.3;
   });
 }
