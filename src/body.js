@@ -3,7 +3,7 @@
 const gait = {
   yaw: null, view: 0, shown: 0, turn: 0, // steering and pose
   owner: null, vx: 0, vz: 0, px: 0, pz: 0, // manual movement between collision checks
-  active: false, x: 0, z: 0, speed: 0, push: 0, phase: 0, // measured movement
+  active: false, x: 0, z: 0, speed: 0, top: 0, push: 0, phase: 0, // measured movement
   sink: 0, sinkSpeed: 0, slope: 0, wasUp: false, // hips
   tired: 0, breath: 0, look: 0, flinch: 0, heard: 0, // layers added on top of any stride
   feet: [-1, 1].map((f) => ({ f, held: false, q: 1, at: [f * 0.1, 0], from: [f * 0.1, 0], y: 0 })), // at: world when held, else sideways and forward
@@ -101,7 +101,7 @@ function strideHero(dt) {
   if (jumped) {
     // A seat or teleport changes position without a stride or a landing.
     g.active = true;
-    g.speed = g.push = g.phase = g.slope = g.sink = g.sinkSpeed = 0;
+    g.speed = g.top = g.push = g.phase = g.slope = g.sink = g.sinkSpeed = 0;
     g.wasUp = hop > 0.03;
   }
   [g.x, g.z] = [s.x, s.y];
@@ -190,9 +190,13 @@ function strideHero(dt) {
   const aside = angleGap(camYaw, facing), chest = sin(g.breath), duck = g.flinch * g.flinch * (3 - 2 * g.flinch) * still;
   g.look += ((Math.abs(aside) < 2 && !up ? within(aside, 1.05) : 0) - g.look) * (1 - Math.exp(-dt * 7));
   const run = Math.min(1, v / 9), bob = walking && !up ? -cos((g.phase - duty / 2) * pi * 4) * (0.01 + run * 0.03) : 0;
-  const lean = within(v * 0.013 + g.push * 0.013, 0.3) + still * (g.tired * (0.24 + chest * 0.03)) + duck * 0.2,
+  // Stopping from speed: the weight drops back onto the heels and the arms go out for balance.
+  // Only from a run: the top speed of the last moment decides, a stop from a walk stays upright.
+  g.top = Math.max(g.speed, g.top - dt * 5);
+  const brake = up ? 0 : Math.min(1, Math.max(0, -g.push - 1) / 9) * Math.max(0, Math.min(1, (g.top - 5) / 3));
+  const lean = within(v * 0.013 + g.push * 0.013 - brake * 0.16, 0.3) + still * (g.tired * (0.24 + chest * 0.03)) + duck * 0.2,
     roll = within(g.turn * v * 0.011, 0.24) + still * sin(clock * 0.47) * 0.018;
-  hero.position.set(0, -0.095 - run * 0.045 + bob + g.slope + g.sink + chest * (0.003 + g.tired * 0.006) - duck * 0.07, 0);
+  hero.position.set(0, -0.095 - run * 0.045 + bob + g.slope + g.sink + chest * (0.003 + g.tired * 0.006) - duck * 0.07 - brake * 0.11, 0);
   hero.rotation.set(-lean + g.sink * 0.9, sin(g.phase * pi * 2) * 0.09 * Math.min(1, v / 4), -roll, "YXZ");
   heroHead.rotation.set(lean * 0.75 - g.sink * 0.5, within(-g.turn * 0.07, 0.4) - g.look, roll * 0.6);
   hero.updateMatrix();
@@ -201,7 +205,7 @@ function strideHero(dt) {
     footPoint.set(...ankles[i]).applyMatrix4(heroInverse);
     reachFor([f * 0.093, 0.94, 0], [leg, shin], 0.42, 0.42, -1, footPoint.toArray());
     const swing = -cos((g.phase + i * 0.5 - 0.06) * pi * 2) * Math.min(1, v / 1.5) * (0.24 + run * 0.6);
-    arm.rotation.set(up ? 0.5 : swing + run * 0.05 + sin(g.breath + i) * 0.015 + still * g.tired * 0.42 + duck * 0.9, 0, f * (0.09 + run * 0.09 + (up ? 0.55 : 0) - g.sink * 1.2));
+    arm.rotation.set(up ? 0.5 : swing + run * 0.05 + sin(g.breath + i) * 0.015 + still * g.tired * 0.42 + duck * 0.9 + brake * 0.35, 0, f * (0.09 + run * 0.09 + brake * 0.4 + (up ? 0.55 : 0) - g.sink * 1.2));
     fore.rotation.x = up ? 0.7 : 0.12 + Math.min(1.25, v * v * 0.018) + Math.max(0, swing) * 0.35 + duck * 1.3;
   });
 }
@@ -261,17 +265,19 @@ function heroFallSlide(f, x, z) {
 // controls stay locked and cars stop for the hero.
 function startClimb() {
   if (!heroCanFall() || heroControlsLocked() || drive?.carry || isCrouching()) return false;
-  let met = 0;
+  let met = 0, stone = false;
   for (let d = 0.1; d <= 2.6; d += 0.1) {
     const x = s.x + sin(yaw) * d, z = s.y - cos(yaw) * d;
     const here = obstacles.filter(([a, b, w, h]) => Math.abs(a - x) < w + 0.2 && Math.abs(b - z) < h + 0.2);
     if (here.some((box) => !box.low)) return false;
-    if (here.length) met ||= d;
+    const atStone = passTrunks(x, z, 0.25, 0, true);
+    if (atStone) stone = true;
+    if (here.length || atStone) met ||= d;
     if (!met && d > 0.9) return false;
-    if (!met || here.length || d < met + 0.6 || !heroFallClear(x, z)) continue;
+    if (!met || here.length || atStone || d < met + 0.6 || !heroFallClear(x, z)) continue;
     const [a, b] = passTrunks(x, z, 0.25, 0);
     if (a !== x || b !== z || Math.abs(heroFloor(x, z) - heroFloor(s.x, s.y)) > 0.6) continue;
-    heroFall = { owner: s, phase: "climb", t: 0, turn: yaw, x0: s.x, z0: s.y, x1: x, z1: z };
+    heroFall = { owner: s, phase: "climb", stone, t: 0, turn: yaw, x0: s.x, z0: s.y, x1: x, z1: z };
     route = [];
     velocity = 0;
     gait.active = false;
@@ -335,7 +341,7 @@ function poseHeroFall(dt) {
   if (f.phase === "climb") {
     // One hand on the top, both legs swung over.
     const up = sin(pi * Math.min(1, f.t / 0.9));
-    hero.position.y += 0.75 * up;
+    hero.position.y += (f.stone ? 0.96 : 0.75) * up;
     hero.rotation.set(-0.35 * up, 0, 0.3 * up);
     for (const { f: side, leg, shin, arm, fore } of hero.userData.limbs) {
       leg.rotation.set(1.3 * up, 0, 0);

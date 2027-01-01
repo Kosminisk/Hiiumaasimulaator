@@ -183,7 +183,19 @@ function makeByways() {
     model(g, trunk, steel, 2.3, 1.35, 0.9, 0.035, 2.7, 0.035);
     board(g, "bus", "BUSS", 2.3, 2.45, 0.95, 0.5, 0.5);
     board(g, "name", name, 0, 2.02, 0.66, 2.3, 0.3);
-    obstacles.push([spot.x, spot.z, 1.9, 1.9]);
+    // Follow the three panels in world coordinates and leave the road-facing side open.
+    const addPanel = (u, v, endU, endV) => {
+      const steps = Math.ceil(Math.hypot(endU - u, endV - v) / 0.24);
+      const c = Math.cos(spot.turn), t = Math.sin(spot.turn);
+      for (let i = 0; i <= steps; i++) {
+        const a = u + (endU - u) * i / steps, b = v + (endV - v) * i / steps;
+        const x = spot.x + a * c + b * t, z = spot.z - a * t + b * c;
+        obstacles.push([x, z, 0.14, 0.14]);
+        solidStone(x, z, 0.13);
+      }
+    };
+    addPanel(-1.6, -0.72, 1.6, -0.72);
+    for (const side of [-1, 1]) addPanel(side * 1.6, -0.72, side * 1.6, 0.65);
     stopSpots.push(spot);
   }
   for (const [x, z, ...arms] of signposts) {

@@ -15,7 +15,7 @@ const community = (() => {
     () => pick(["Kõpu tee","Käina maantee","Tahkuna tee","Emmaste tee"])+" ääres nägin "+pick(["põtra","kaht metskitse","kitse tallega","rebast"])+". Hoidke kiirus mõistlik!",
     () => "Kohvikutepäevadel pakume "+pick(["ahvenaleiba","mustikakooki","kardulaputru","kaneelisaiu"])+" ja "+pick(["rabarberimahla","kannukohvi","piparmünditeed"])+". Kes tuleb appi tasse pesema?",
     () => pick(["Kes veel metsareivil käis?","Ma pidin kaks korda vaatama.","Kas mul on prille vaja?"])+" "+pick(["Metskits tantsis DJ kõrval!","Kitsel olid klapid peas ja minul polnud.","See sarvedega tegelane peab paremini rütmi kui mina."]),
-    () => rainAmount.value>.25 ? pick(["Õu on vee all. Kuidas teil?","Vihma kallab, viige pesu sisse!","Märg asfalt on libe. Jätke pikem pikivahe!"]) :
+    () => rainAmount.value>.25 && !snowNow[0] ? pick(["Õu on vee all. Kuidas teil?","Vihma kallab, viige pesu sisse!","Märg asfalt on libe. Jätke pikem pikivahe!"]) :
       pick(["Kes tuleb mere äärde jalutama?","Lähme rattaga sõitma!","Kes teeb ühe väikse matka?"])+" "+pick(["Start Kärdla sadamast.","Saame Kõpu majaka all kokku.","Alustame Orjaku linnutorni juurest."]),
   ];
   const complaints = [

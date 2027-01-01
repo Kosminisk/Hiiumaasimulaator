@@ -22,12 +22,12 @@ const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1 };
 const motor = { gear: 0, rev: 0, pedal: 0, change: 0, car: null };
 // The latest state of the driven car for sounds and dials. speed is km/h, gear -1 is reverse, slipAngle is in radians.
 const telemetry = { speed: 0, rpm: 0, maxRpm: 0, gear: 1, throttle: 0, brake: 0, handbrake: false, surface: "asphalt", slipAngle: 0 };
-// grip: share of dry asphalt grip, slow: rolling resistance in m/s², rain: grip lost when soaked.
+// grip: share of dry asphalt grip, slow: rolling resistance in m/s², rain: grip lost when soaked, snow: grip lost in winter.
 const surfaceTypes = {
-  asphalt: { grip: 1, slow: 0.13, rain: 0.28 },
-  gravel: { grip: 0.6, slow: 0.3, rain: 0.12 },
-  grass: { grip: 0.45, slow: 0.6, rain: 0.12 },
-  sand: { grip: 0.35, slow: 1.1, rain: 0.12 },
+  asphalt: { grip: 1, slow: 0.13, rain: 0.28, snow: 0.45 },
+  gravel: { grip: 0.6, slow: 0.3, rain: 0.12, snow: 0.3 },
+  grass: { grip: 0.45, slow: 0.6, rain: 0.12, snow: 0.25 },
+  sand: { grip: 0.35, slow: 1.1, rain: 0.12, snow: 0.2 },
 };
 const surfaceHere = { name: "asphalt", grip: 1, slow: 0.13, loose: 0 };
 const specOf = new Map(); // Found once per kind of car.
@@ -64,8 +64,8 @@ function getSurfaceAt(x, z, out = surfaceHere) {
   let most = -1;
   for (const name in surfaceTypes) {
     const share = name === "asphalt" ? 1 - gravel : name === "sand" ? sand : (gravel - sand) * (name === "grass" ? grass : 1 - grass);
-    const { grip, slow, rain } = surfaceTypes[name];
-    out.grip += share * grip * (1 - rain * wetness.value);
+    const { grip, slow, rain, snow } = surfaceTypes[name];
+    out.grip += share * grip * (1 - (snowNow[0] ? snow : rain * wetness.value));
     out.slow += share * slow;
     if (share > most) [most, out.name] = [share, name];
   }
@@ -124,7 +124,9 @@ function driveFourWheels(q, turn, gas, dt) {
     // Weight moves back under power and forward under braking. In a bend the inner tyres lift and the axle loses some grip.
     const shift = Math.max(-0.16, Math.min(0.16, (ride.push / 9.81) * high)), lateral = Math.min(1.2, Math.abs(velocity * ride.spin) / 9.81);
     const holdFront = mu * 9.81 * (q.front - shift) * (1 - (q.drive === "f" ? 0.13 : 0.11) * lateral),
-      holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral);
+      // On snow a driven rear axle steps out on the throttle while steering. Let go of the wheel and it grips again.
+      loose = snowNow[0] && gas > 0 && turn ? 1 - 0.32 * rear : 1,
+      holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral) * loose;
     // What each axle spends on pulling and braking is missing sideways. The brakes never lock; the handbrake locks the rear.
     const pullRear = carPush.drive * rear, pullFront = carPush.drive - pullRear, most = 0.96,
       dig = most * (carPush.drive * way > 0 || !way ? 1 + 0.5 * ground.loose : 1); // Forgiving start on soft ground.
@@ -152,7 +154,7 @@ function driveFourWheels(q, turn, gas, dt) {
     ride.spin += ((toFront * sideFront * c - toRear * sideRear) / (toFront * toRear * 1.1)) * h * roll;
     // A light helping hand: it calms the turn unless the driver holds the slide with the handbrake or the throttle.
     const sliding = Math.abs(drift) > 0.09, against = steerNow * ride.side > 0.05;
-    const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && gas > 0 && rear ? 0.7 : 2.2;
+    const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && gas > 0 && rear && (turn || !snowNow[0]) ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
     ride.spin *= Math.exp(-h * calm);
     if (Math.abs(drift) > 0.6) {
       // Turn the direction of travel back towards the nose, keeping most of the speed.

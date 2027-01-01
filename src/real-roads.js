@@ -118,17 +118,36 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
   const ocean=sea.finish();
   floor(ocean, -30);
   const rippleTime={value:0};
-  const waves=background.clone();
-  waves.onBeforeCompile=shader=>{
-    shader.uniforms.seconds=rippleTime;
-    shader.fragmentShader="uniform float seconds;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
-      vec2 uv = vMapUv;
-      float wave=sin(uv.y*17.0+sin(uv.x*2.7+seconds*.6)+seconds*1.1);
-      float chop=texture2D(map,uv*vec2(.21,1.15)+vec2(.0,seconds*.032)).r;
-      diffuseColor.rgb*=.87+.13*chop+.06*wave;
-      diffuseColor.rgb+=vec3(.18,.21,.23)*smoothstep(1.86,2.,wave+chop);
-    `);
-  };
+  // The land contours mask the ocean. Infer a gently sloping seabed for the
+  // campaign's foam shader from the nearest coastline, not from its heightmap.
+  // Refresh only the visible patch, snapped to metres so foam never swims
+  // when the camera moves. Leave its outer texel deep for clamp-to-edge.
+  const extent=768, depth=new Uint8Array(extent*extent);
+  const depths=new T.DataTexture(depth,extent,extent,T.RedFormat);
+  depths.magFilter=depths.minFilter=T.LinearFilter;
+  const origin=new T.Vector3(0,-.1,0);
+  const waves=makeWaterMaterial(depths,origin,new T.Vector2(extent,extent),rippleTime);
+  group.environment=scene.environment;
+  waves.transparent=false;
+  waves.depthWrite=false;
+  function shallows({x,z,u,v,len}) {
+    const radius=16;
+    x-=origin.x+.5;
+    z-=origin.z+.5;
+    const left=Math.max(1,Math.floor(Math.min(x,x+u*len)-radius));
+    const right=Math.min(extent-2,Math.ceil(Math.max(x,x+u*len)+radius));
+    if(left>right)return;
+    const top=Math.max(1,Math.floor(Math.min(z,z+v*len)-radius));
+    const bottom=Math.min(extent-2,Math.ceil(Math.max(z,z+v*len)+radius));
+    for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+      const dx=i-x,dz=j-z,t=Math.max(0,Math.min(len,dx*u+dz*v));
+      const d=Math.sqrt((dx-u*t)**2+(dz-v*t)**2);
+      // The shared depth texture encodes -0.5 to 4 m. The final wave breaks
+      // in water shallower than 0.75 m, within three metres of the beach.
+      const k=j*extent+i;
+      depth[k]=Math.min(depth[k],Math.round((.5+d*4/radius)*255/4.5));
+    }
+  }
   ocean.material=waves;
   surfaces(land, coast, 0, 0x85a559,-29);
   const palette={industrial:0x989893,commercial:0xb6b3a5,farmland:0xb4b36e,meadow:0x9ca960,
@@ -278,6 +297,10 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
     if (Math.hypot(x-lastX,z-lastZ) < 64) return;
     lastX = x;
     lastZ = z;
+    origin.x=Math.floor(x)-extent/2;
+    origin.z=Math.floor(z)-extent/2;
+    depth.fill(255);
+    ocean.visible=!contains(coast,x,z);
     // Keep an extra border for segment ends, plus hysteresis when turning back.
     const i = Math.floor(x/size), j = Math.floor(z/size);
     for (const [id,mesh] of active) {
@@ -291,12 +314,19 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
     for (let a = i-5; a <= i+5; a++) for (let b = j-5; b <= j+5; b++) {
       if (Math.hypot((a+.5)*size-x,(b+.5)*size-z) > 1400) continue;
       const id = key(a,b);
-      if (chunks.has(id) && !active.has(id)) {
-        const mesh = build(chunks.get(id));
+      const paths=chunks.get(id);
+      if(!paths)continue;
+      for(const path of paths)if(path.kind==="shore"){
+        ocean.visible=true;
+        shallows(path);
+      }
+      if (!active.has(id)) {
+        const mesh = build(paths);
         mesh.geometry.computeBoundingSphere();
         active.set(id,mesh);
       }
     }
+    if(ocean.visible)depths.needsUpdate=true;
   }
   function dispose() {
     group.remove(ground);
@@ -304,6 +334,7 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
     material.dispose();
     background.dispose();
     waves.dispose();
+    depths.dispose();
     grain.dispose();
     active.clear();
     chunks.clear();
