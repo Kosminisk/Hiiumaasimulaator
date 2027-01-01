@@ -97,6 +97,7 @@ function setupScooters() {
     mounts.push(ride);
   }
   salonWalls();
+  garageWalls();
 }
 function scooterKey(k) {
   if (shopping) {
@@ -205,6 +206,7 @@ function poseWheelie(kit, dt) {
 }
 function animateScooters(dt) {
   animateSalon(dt);
+  animateGarage(dt);
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
   for(const m of porchScooters) m.visible=dist(...dealer)<90;
