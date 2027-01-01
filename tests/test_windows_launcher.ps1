@@ -60,7 +60,16 @@ $start.Environment['LOCALAPPDATA'] = $local
 $start.Environment.Remove('WEBVIEW2_USER_DATA_FOLDER') | Out-Null
 $start.Environment.Remove('WEBVIEW2_BROWSER_EXECUTABLE_FOLDER') | Out-Null
 
+$checkout = $null
+try {
+    $checkedOut = git -C $root rev-parse --verify HEAD 2>$null
+    if ($LASTEXITCODE -eq 0 -and $checkedOut -match '^[0-9a-f]{40}$') { $checkout = $checkedOut }
+} catch {
+    # Diagnostic only. Launch and validation still run if Git is unavailable.
+}
+
 $result = [ordered]@{
+    checkoutSha = $checkout
     mode = $Mode
     case = 'Unicode and space in EXE and local data paths; not an account-name test'
     browser = $null
@@ -73,6 +82,8 @@ $result = [ordered]@{
     fileVersion = $null
     productVersion = $null
     executableSha256 = $null
+    expectedHtmlSha256 = $null
+    observedHtmlSha256 = $null
     extractedHtmlMatches = $false
     fixtureLoaderObserved = $false
     exitCode = $null
@@ -107,9 +118,12 @@ try {
     $result.exitedBeforeClose = $proc.HasExited
     $result.mainWindow = $proc.MainWindowTitle
     if ($proc.HasExited) { $result.exitCode = $proc.ExitCode }
-    $result.extractedHtmlMatches = (Test-Path -LiteralPath $game) -and (
-        (Get-FileHash -LiteralPath $game).Hash -eq (Get-FileHash -LiteralPath (Join-Path $root 'Hiiumaa.html')).Hash
-    )
+    $result.expectedHtmlSha256 = (Get-FileHash -LiteralPath (Join-Path $root 'Hiiumaa.html') -Algorithm SHA256).Hash
+    $extracted = Test-Path -LiteralPath $game
+    if ($extracted) {
+        $result.observedHtmlSha256 = (Get-FileHash -LiteralPath $game -Algorithm SHA256).Hash
+    }
+    $result.extractedHtmlMatches = $extracted -and ($result.observedHtmlSha256 -eq $result.expectedHtmlSha256)
     if (-not $result.extractedHtmlMatches) { throw 'Launcher did not write the exact game to the private Unicode path.' }
 
     if ($Mode -eq 'WebView') {
@@ -153,12 +167,12 @@ try {
     $result.passed = $true
     $result.outcome = 'passed'
 } catch {
-    Write-Output "::error title=Launcher smoke observation::Mode=$Mode; outcome=$($result.outcome); exited=$($result.exitedBeforeClose); exit=$($result.exitCode); WebView=$($result.webview); matching browser=$($result.browser); default HTML handler=$($result.defaultHtmlHandler); window=$($result.mainWindow); exact HTML=$($result.extractedHtmlMatches); fixture loader=$($result.fixtureLoaderObserved)"
+    Write-Output "::error title=Launcher smoke observation::Mode=$Mode; outcome=$($result.outcome); exited=$($result.exitedBeforeClose); exit=$($result.exitCode); WebView=$($result.webview); matching browser=$($result.browser); default HTML handler=$($result.defaultHtmlHandler); window=$($result.mainWindow); checkout=$($result.checkoutSha); expected HTML SHA-256=$($result.expectedHtmlSha256); observed HTML SHA-256=$($result.observedHtmlSha256); exact HTML=$($result.extractedHtmlMatches); fixture loader=$($result.fixtureLoaderObserved)"
     throw
 } finally {
     $result | ConvertTo-Json | Tee-Object -FilePath (Join-Path $report 'launcher.json')
     if ($env:GITHUB_STEP_SUMMARY) {
-        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Launcher ${Mode}: outcome=$($result.outcome), window DPI=$($result.launcherDpi), matching browser=$($result.browser), WebView=$($result.webview)."
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Launcher ${Mode}: outcome=$($result.outcome), checkout=$($result.checkoutSha), expected HTML SHA-256=$($result.expectedHtmlSha256), observed HTML SHA-256=$($result.observedHtmlSha256), window DPI=$($result.launcherDpi), matching browser=$($result.browser), WebView=$($result.webview)."
     }
     if (-not $proc.HasExited) { $proc.Kill() }
     $proc.Dispose()
