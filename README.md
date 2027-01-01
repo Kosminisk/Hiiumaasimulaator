@@ -2,9 +2,12 @@
 
 <h1 align="center">Hiiumaa simulaator 3D</h1>
 
+Windowsis ava **HiiumaaLauncher.exe** ja klõpsa **Laadi mäng alla**. Edaspidi saad valida **Mängi** või uue väljalaske korral **Uuenda mängu**. Sulge mäng enne uuendamist. Käivitaja kasutab kaustas `%LOCALAPPDATA%\HiiumaaLauncher` või käivitaja kõrval olevat uuemat mängu. Pärast esimest allalaadimist saab mängida ka internetita.
+
 <p align="center"><b>Avatud maailma mäng Hiiumaast. Sõida, lenda, ratsuta ja päästa Selveri külmikud.</b></p>
 
 <p align="center">
+<a href="https://github.com/maidla63/Hiiumaasimulaator/releases/latest/download/HiiumaaLauncher.exe"><b>Käivitaja ja uuendused</b></a> &nbsp;·&nbsp;
 <a href="https://github.com/maidla63/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.exe"><b>Laadi alla Windowsile</b></a> &nbsp;·&nbsp;
 <a href="https://github.com/maidla63/Hiiumaasimulaator/raw/refs/heads/main/Hiiumaa.html"><b>Laadi alla brauserimäng</b></a> &nbsp;·&nbsp;
 <a href="docs/mangujuhend.md"><b>Mängujuhend</b></a>

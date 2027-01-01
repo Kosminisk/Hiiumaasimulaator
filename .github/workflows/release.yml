@@ -23,6 +23,15 @@ jobs:
         with:
           ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
+      - name: Build the optional Windows updater
+        if: hashFiles('updater/main.c') != ''
+        run: |
+          set -euo pipefail
+          cc -Wall -Wextra -Werror tests/test_updater.c -o "$RUNNER_TEMP/test_updater"
+          "$RUNNER_TEMP/test_updater"
+          python3 -m pip install ziglang==0.13.0
+          ZIG="python3 -m ziglang" sh tools/build-updater.sh
+          cp dist/HiiumaaLauncher.exe .
       - name: Verify the offline game and publish downloads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -38,6 +47,10 @@ jobs:
               raise SystemExit("Game and Windows launcher do not match")
           PY
           assets=(Hiiumaa.exe Hiiumaa.html)
+          if [[ -f updater/main.c ]]; then
+            test -s HiiumaaLauncher.exe
+            assets+=(HiiumaaLauncher.exe)
+          fi
           # Older tags predate the bundled WebView2 loader.
           if [[ -f vendor/WebView2Loader.dll || -f vendor/WEBVIEW2-LICENSE ]]; then
             test -s vendor/WEBVIEW2-LICENSE
