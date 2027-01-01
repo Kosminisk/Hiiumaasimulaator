@@ -158,6 +158,25 @@ with sync_playwright() as pw:
         page.keyboard.type(term)
         press("Enter")
         draw("1:1   /   " + expected, term)
+        if term == "soru":
+            assert page.evaluate("""() => {
+              const render=renderer.render;
+              let valid=false;
+              renderer.render=function(area,eye){
+                area.traverse(m=>{
+                  if(m.renderOrder!==-30 || !m.visible || !m.material?.isMeshStandardMaterial)return;
+                  const sh={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,
+                    fragmentShader:T.ShaderLib.standard.fragmentShader};
+                  m.material.onBeforeCompile(sh,this);
+                  const pixels=sh.uniforms.depths.value.image.data;
+                  valid=!!sh.uniforms.ripples.value && sh.fragmentShader.includes("float foam=") &&
+                    pixels.some(v=>v<65) && pixels.some(v=>v===255);
+                });
+                return render.call(this,area,eye);
+              };
+              try { drawIsland(); } finally { renderer.render=render; }
+              return valid;
+            }""")
         if term.endswith("piletikassa"):
             press("g")
             draw("km/h")
