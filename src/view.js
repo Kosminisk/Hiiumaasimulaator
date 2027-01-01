@@ -26,7 +26,7 @@ function toggleFirstPerson() {
   orbitLook.azimuth = orbitLook.pitch = orbitLook.toAzimuth = orbitLook.toPitch = 0;
   cameraHeight = null;
   const mode = firstPerson ? "1. isik" : "3. isik";
-  say(craft ? mode : mode + (isMouseLookLocked() ? " • Liiguta hiirt" : " • Klõpsa keskele või vajuta F2"));
+  if (!window.chrome?.webview) say(mode);
 }
 
 function useOrbitView() {
@@ -54,7 +54,7 @@ function mouseLookDenied(request) {
   mouseLookRequest = null;
   if (!request.cancelled && lookInputMode()) {
     mouseLookFallback = true;
-    say("Hiir jäi vabaks. Vaatamiseks hoia paremat hiirenuppu ja lohista.");
+    if (!window.chrome?.webview) say("Ringivaatamiseks lohista parema hiirenupuga.");
   }
 }
 function captureMouseLook() {
@@ -95,7 +95,6 @@ document.addEventListener("pointerlockchange", () => {
     if (!request || request.cancelled || !lookInputMode()) return releaseMouseLook();
     mouseLookOwned = true;
     mouseLookFallback = false;
-    say("Vaba hiirevaade • Esc vabastab hiire");
   } else {
     mouseLookLeaving = false;
     if (mouseLookOwned) {

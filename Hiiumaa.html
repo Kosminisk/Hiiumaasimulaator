@@ -82,16 +82,20 @@
 
   <style>
 #options {
-  --ink:#101c29; --gold:#ffe184; --peach:#ff976e; --dim:#c2d1d6;
+  --ink:#111f26; --gold:#a9ecd2; --peach:#6fbcaa; --dim:#bbcdce;
   color:#fff9ed; border:none; margin:0; width:100vw; max-width:none;
   height:100dvh; max-height:none; padding:0;
-  background:linear-gradient(90deg,rgba(8,21,32,.98),rgba(8,21,32,.94) 27%,rgba(9,24,34,.79) 43%,rgba(7,19,29,.1) 76%),
-    linear-gradient(0deg,#071421d9,transparent 45%,#02122045);
+  background:linear-gradient(92deg,#0e2429fa,#101f28f2 36%,#102027b8 59%,#101b2824 100%),
+    linear-gradient(0deg,#0d1b24e8,transparent 50%);
   font:500 clamp(14px,1.14vw,20px)/1.3 "Segoe UI",system-ui,sans-serif;
   user-select:none;
 }
 #options::backdrop {background:transparent}
-#options[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.4vh,30px);padding:4.7vh 5vw 3.8vh}
+#options[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.4vh,30px);padding:4.7vh 5vw 3.8vh;animation:open-pause .32s ease-out both}
+@keyframes open-pause {from{opacity:0}to{opacity:1}}
+#options[open] main {animation:open-pause-panel .36s cubic-bezier(.15,.7,.25,1) both}
+@keyframes open-pause-panel {from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){#options[open],#options[open] main{animation:none}}
 #options button {cursor:pointer;color:inherit;font:inherit;border:0;background:none;padding:0}
 #options :focus-visible {outline:3px solid var(--gold);outline-offset:3px}
 #options header,#options footer,#options nav,#options .brand,#options .row,#options .adjust,#options .keytips {display:flex;align-items:center}
@@ -100,22 +104,21 @@
 #options .brand span {font-weight:600;letter-spacing:.13em;color:var(--dim);border-left:1px solid #ffffff50;padding-left:17px}
 #options .brand svg {width:3.3em;height:3.3em}
 #options .resume {background:var(--gold);color:var(--ink);font-weight:800;padding:.76em 1.45em;border-radius:4px;box-shadow:0 6px 26px #01101c29}
-#options .resume:hover {background:#fff1b7}
+#options .resume:hover {background:#d0f7e8}
 #options .resume b {margin-left:1em;font-size:1.15em}
 #options main {display:flex;flex-direction:column;justify-content:center;min-height:0;width:min(47vw,780px);min-width:min(495px,90vw)}
-#options h1 {font:italic 1000 clamp(42px,min(7.7vw,10vh),122px)/1 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.052em;margin:0 0 .24em -.035em;text-transform:uppercase}
-#options h1 span {color:var(--peach)}
+#options h1 {font:750 clamp(36px,min(5.6vw,7.8vh),82px)/1.08 "Segoe UI",sans-serif;letter-spacing:-.04em;margin:0 0 .28em}
 #options nav {gap:clamp(.65em,1.5vw,1.6em);border-bottom:1px solid #d5faff45;margin-bottom:1em}
 #options nav button {display:flex;align-items:center;gap:.45em;font-size:1.03em;padding:.6em 0 .8em;color:var(--dim);font-weight:700;position:relative}
 #options nav svg {width:1.24em;height:1.24em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #options nav button[aria-pressed=true],#options nav button:hover {color:var(--gold)}
 #options nav button[aria-pressed=true]::after {content:"";position:absolute;inset:auto 0 -2px;height:4px;background:linear-gradient(90deg,var(--gold),var(--peach))}
 #options .choices {display:grid;gap:4px;overflow:auto;scrollbar-color:#ffc278 #122834;min-height:0;overscroll-behavior:contain}
-#options .row {min-height:clamp(41px,6.15vh,70px);border-radius:4px;padding:0 .9em 0 1.15em;background:#142c3dbf;gap:.6em;cursor:pointer;font-weight:600}
-#options .row.selected {background:#fff7e6;color:var(--ink);box-shadow:inset 5px 0 var(--peach)}
+#options .row {min-height:clamp(41px,6.15vh,70px);border-radius:5px;padding:0 .9em 0 1.15em;background:#142d34c7;gap:.6em;cursor:pointer;font-weight:600}
+#options .row.selected {background:#d8f1e7;color:var(--ink);box-shadow:inset 4px 0 var(--peach)}
 #options .row.locked {opacity:.55;cursor:default}
 #options .adjust {gap:.6em;justify-content:flex-end;color:var(--gold)}
-#options .selected .adjust {color:#95411f}
+#options .selected .adjust {color:#236558}
 #options .adjust button {min-width:1.8em;height:1.8em;font-size:1.16em;font-weight:800;border-radius:4px}
 #options .adjust button:hover {background:#a991762f}
 #options button.value,#options button.binding {font-size:.96em;min-width:7.3em;font-weight:700}
@@ -123,7 +126,7 @@
 #options .adjust input {appearance:none;width:clamp(88px,11vw,195px);height:22px;cursor:pointer;margin:0;background:linear-gradient(90deg,var(--gold),var(--peach)) 0/var(--fill,50%) 6px no-repeat,linear-gradient(#ffffff38,#ffffff38) 0/100% 6px no-repeat;background-position:0 50%;border-radius:3px}
 #options .adjust input::-webkit-slider-thumb {appearance:none;width:9px;height:20px;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
 #options .adjust input::-moz-range-thumb {width:9px;height:20px;border:0;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
-#options .selected .adjust input {background-image:linear-gradient(90deg,#ff976e,#c0552a),linear-gradient(#101c2933,#101c2933)}
+#options .selected .adjust input {background-image:linear-gradient(90deg,#71b9a2,#28745f),linear-gradient(#101c2933,#101c2933)}
 #options .selected input::-webkit-slider-thumb {background:var(--ink)}
 #options .selected input::-moz-range-thumb {background:var(--ink)}
 #options output {font-size:.93em;font-weight:700;min-width:3.35em;text-align:right;font-variant-numeric:tabular-nums}
@@ -131,7 +134,7 @@
 #options .switch::after {content:"";position:absolute;inset:.19em auto auto .2em;width:.97em;height:.97em;border-radius:50%;background:white}
 #options .switch[aria-checked=true] {background:var(--gold)!important}
 #options .switch[aria-checked=true]::after {left:1.38em;background:var(--ink)}
-#options .selected .switch[aria-checked=true] {background:#ff9968!important}
+#options .selected .switch[aria-checked=true] {background:#78bdab!important}
 #options aside {position:absolute;right:5vw;bottom:15vh;width:min(29vw,420px);text-shadow:0 2px 6px #000;line-height:1.45}
 #options aside strong {display:block;font-weight:800;font-size:1.35em;margin-bottom:.3em;color:var(--gold)}
 #options footer {padding-top:1.2em;border-top:1px solid #fff4;font-size:.89em;font-weight:600}
@@ -183,7 +186,7 @@
     <button class="resume">Jätka mängu <b aria-hidden="true">▶</b></button>
   </header>
   <main>
-    <h1>Seaded<span>.</span></h1>
+    <h1>Seaded</h1>
     <nav aria-label="Seadete rühmad">
     </nav>
     <div class="choices"></div>
@@ -3428,7 +3431,7 @@ function toggleFirstPerson() {
   orbitLook.azimuth = orbitLook.pitch = orbitLook.toAzimuth = orbitLook.toPitch = 0;
   cameraHeight = null;
   const mode = firstPerson ? "1. isik" : "3. isik";
-  say(craft ? mode : mode + (isMouseLookLocked() ? " • Liiguta hiirt" : " • Klõpsa keskele või vajuta F2"));
+  if (!window.chrome?.webview) say(mode);
 }
 
 function useOrbitView() {
@@ -3456,7 +3459,7 @@ function mouseLookDenied(request) {
   mouseLookRequest = null;
   if (!request.cancelled && lookInputMode()) {
     mouseLookFallback = true;
-    say("Hiir jäi vabaks. Vaatamiseks hoia paremat hiirenuppu ja lohista.");
+    if (!window.chrome?.webview) say("Ringivaatamiseks lohista parema hiirenupuga.");
   }
 }
 function captureMouseLook() {
@@ -3497,7 +3500,6 @@ document.addEventListener("pointerlockchange", () => {
     if (!request || request.cancelled || !lookInputMode()) return releaseMouseLook();
     mouseLookOwned = true;
     mouseLookFallback = false;
-    say("Vaba hiirevaade • Esc vabastab hiire");
   } else {
     mouseLookLeaving = false;
     if (mouseLookOwned) {
@@ -17569,7 +17571,7 @@ const roadside = (() => {
       bell();save();
     });
   }
-  function hud(W,H){
+  function hud(W,H,showShortcut){
     if(nearCyclist()){
       const out=s.car||!s.foot||s.scooter;
       return promptRow(out?"G":"E",out?"Astu ratta juurde":"Pumpa rehv täis",W/2-140,H-282,280);
@@ -17579,8 +17581,8 @@ const roadside = (() => {
     if(near()){
       const out=s.car||!s.foot;
       promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
-    }else if(!drive&&!stars){
-      shade("V   Teeabi  •  "+point[2]+"  +"+economy.jobs.roadside+" €",W-30,154,17,ui.gold,"right");
+    }else if(showShortcut&&!drive&&!stars){
+      shade("V  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
@@ -18008,7 +18010,11 @@ const bmwShop = [
   { kind: "gls", name: dealerFleet.gls.name, plate: "600 GLS", colour: new T.Color().fromArray(carBodies.gls.at.importMaterials.paint.color).getHex(), price: economy.cars.gls.price, paint: "Tehasevärv" },
 ];
 let bmwOpen = false;
-const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };
+const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null, entered: -Infinity };
+const dealerDoor = shopPlan.at(0, 4.35);
+function nearDealerDoor() {
+  return s.foot && !s.car && !s.scooter && !s.ride && !craft && !heroControlsLocked() && dist(...dealerDoor) < 1.65;
+}
 function bmwSave(g) {
   return { bmws: bmwShop.map((a) => a.kind).filter((id) => Array.isArray(g.bmws) && g.bmws.includes(id)) };
 }
@@ -18157,7 +18163,7 @@ function bmwKey(e) {
     return true;
   }
   if (
-    k !== "ä" ||
+    (k !== "ä" && (k !== "e" || !nearDealerDoor())) ||
     !renderer ||
     mapOpen ||
     book.open ||
@@ -18173,9 +18179,9 @@ function bmwKey(e) {
   e.preventDefault();
   if (e.repeat) return true;
   if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
-  else if (!nearBMW()) {
+  else if (k === "ä") {
     setWaypoint(...dealer);
-    if (waypoint) say("Kärdla autopood  •  Kohal vajuta Ä");
+    if (waypoint) say("Kärdla autopood  •  Mine jalgsi ukse juurde");
   } else {
     Object.assign(s, bmwSave(s));
     keysOpen = false;
@@ -18185,6 +18191,7 @@ function bmwKey(e) {
     quiet();
     bmwStudio.room ??= bmwRoom();
     bmwStudio.turn = 0.86;
+    bmwStudio.entered = matchMedia("(prefers-reduced-motion: reduce)").matches ? -Infinity : performance.now();
     bmwSelect(
       Math.max(
         0,
@@ -18215,10 +18222,10 @@ function studioFrame(sign, name, plate, car) {
   renderer.render(stage, lens);
   ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const sky = "#77dfff",
-    white = "#f5f8ff",
-    muted = "#acc4da",
-    dark = "#0d1929",
+  const sky = "#a9ecd2",
+    white = "#eef9f4",
+    muted = "#a9c2c1",
+    dark = "#102127",
     x = split + (w - split - 406) / 2,
     y = (h - 746) / 2;
   bmwStudio.hit = [];
@@ -18239,19 +18246,19 @@ function studioFrame(sign, name, plate, car) {
   box(split, 0, w - split, h, dark);
   txt("MU GARAAŽ", x, y + 27, 20, sky);
   txt(s.money + " €", x + 406, y + 28, 28, white, "right");
-  return { x, y, split, sky, white, muted, dark, button };
+  return { x, y, w, h, split, sky, white, muted, dark, button };
 }
 function drawBMW() {
   if (workshop.open) return drawWorkshop();
   const { at, cars, note } = bmwStudio, spec = bmwShop[at], { car, preview } = cars.get(spec.plate),
     owned = s.bmws.includes(spec.kind),
     kit = car.userData.kit,
-    { x, y, sky, white, muted, dark, button } = studioFrame("A U T O P O O D", spec.name, spec.plate, preview);
+    { x, y, w, h, sky, white, muted, dark, button } = studioFrame("A U T O P O O D", spec.name, spec.plate, preview);
   const row = Math.min(65, Math.floor(458 / bmwShop.length));
   bmwShop.forEach(({ name, plate, kind, colour, price, paint }, i) => {
     const b = y + 50 + i * row,
       sel = at === i;
-    box(x, b, 406, row - 6, sel ? white : "#1b3148", 13);
+    box(x, b, 406, row - 6, sel ? white : "#1d353b", 6);
     dot(x + 32, b + 30, 15, "#869fb5");
     dot(x + 32, b + 30, 13, "#" + colour.toString(16).padStart(6, "0"));
     txt(name, x + 62, b + 26, 21, sel ? dark : white);
@@ -18277,6 +18284,8 @@ function drawBMW() {
   txt("←  →   Vali auto", x, y + 709, 20, white);
   txt("Esc    Loobu", x + 406, y + 709, 20, white, "right");
   button(x + 246, y + 666, 160, 63, "escape");
+  const fade = 1 - (performance.now() - bmwStudio.entered) / 360;
+  if (fade > 0) box(0, 0, w, h, `rgba(8,18,23,${Math.min(1, fade) ** 2})`);
 }
 canvas.addEventListener(
   "pointerdown",
@@ -18525,20 +18534,19 @@ function title(text, x, y, size, align = "left", color = ui.cream) {
   ctx.fillText(".", from + w, y);
 }
 function goalCard([kicker, text, hint]) {
-  // The goal on a card that fades out towards the middle of the screen.
-  ctx.font = "800 25px " + uiFont;
-  const w = Math.max(330, ctx.measureText(text).width + 110), fade = ctx.createLinearGradient(26, 0, 26 + w, 0);
-  fade.addColorStop(0, "rgba(13,28,41,.86)");
-  fade.addColorStop(0.55, "rgba(13,28,41,.62)");
-  fade.addColorStop(1, "rgba(13,28,41,0)");
-  box(26, 22, w, 104, fade, 6);
-  box(26, 22, 5, 104, ui.peach, 2);
-  txt(kicker, 48, 49, 16, ui.gold, "left", 700, uiFont);
-  txt(text, 48, 80, 25, ui.cream, "left", 800, uiFont);
   const key = /^(\S)   (?=\S)/.exec(hint);
-  txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 48, 111, 14) : 48, 111, 16, ui.soft, "left", 600, uiFont);
+  ctx.font = "750 20px " + uiFont;
+  const heading = ctx.measureText(text).width;
+  ctx.font = "600 14px " + uiFont;
+  const detail = Math.max(ctx.measureText(kicker).width, ctx.measureText(hint).width + (key ? 18 : 0));
+  const width = Math.max(196, Math.ceil(Math.max(heading, detail)) + 37);
+  box(25, 22, width, hint ? 84 : 62, "rgba(13,26,34,.91)", 8);
+  box(25, 34, 3, 28, "#83c7b1", 1.5);
+  txt(kicker, 42, 44, 13, "#a9e3ce", "left", 700, uiFont);
+  txt(text, 42, 68, 20, ui.cream, "left", 750, uiFont);
+  if (hint) txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 42, 92, 12) : 42, 92, 14, ui.soft, "left", 600, uiFont);
 }
-let mouseHint = 0;
+const hudCurrency = new Intl.NumberFormat("et-EE");
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
@@ -18785,36 +18793,35 @@ function hud() {
     shade(race ? t.toFixed(2) : clockText(t), W / 2, 62, 40, !race && t < 15 ? ui.red : ui.cream, "center", 900);
   }
   // Money and police stars, top right.
-  shade(s.money + " €", W - 30, 56, 34, s.money < 0 ? ui.red : ui.green, "right", 900);
+  const showClock = !race && !s.jail;
+  box(W - 198, 22, 172, showClock ? 63 : 38, "rgba(13,26,34,.88)", 8);
+  txt(hudCurrency.format(s.money) + " €", W - 39, 49, 23, s.money < 0 ? ui.red : ui.cream, "right", 750, uiFont);
+  if (showClock) txt(islandTime(), W - 39, 72, 13, ui.soft, "right", 650, uiFont);
   if (stars) {
     const fade = calm > 0 && Math.floor(clock * 4) % 2;
     for (let i = 0; i < 3; i++)
-      shade("★", W - 30 - (2 - i) * 34, 98, 34, i < Math.ceil(stars) ? (fade ? ui.soft : ui.cream) : "rgba(255,255,255,.22)", "right");
+      shade("★", W - 34 - (2 - i) * 24, 111, 23, i < Math.ceil(stars) ? (fade ? ui.soft : ui.gold) : "rgba(255,255,255,.22)", "right");
   }
   if (!race && !s.jail) {
     // Every key is listed for the first minute, afterwards only the way to the list.
-    const keys = prefs.tips === 2 ? [] : clock > 60 && !prefs.tips ? [["Tab", "klahvid"]] : [["P", "telefon"], ["M", "kaart"],
-      ...(craft ? [] : classicMode ? [["V", "tegevused"], ["J", "päevik"]] : [["F1", "vaade"]]),
-      ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
+    const keys = prefs.tips === 2 ? [] : !prefs.tips ? [["Tab", "klahvid"]] :
+      [["P", "telefon"], ["M", "kaart"], ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
+    const keysY = stars ? 137 : 108;
     let right = W - 30;
     for (const [key, name] of keys.reverse()) {
       ctx.font = "700 15px " + uiFont;
       const w = ctx.measureText(name).width;
       ctx.font = "800 13px " + uiFont;
       const cap = Math.max(20.8, ctx.measureText(key).width + 10.4) + 7.15;
-      shade(name, right, stars ? 164 : 122, 15, ui.soft, "right", 700);
-      keycap(key, right - w - cap, stars ? 164 : 122, 13);
+      shade(name, right, keysY, 15, ui.soft, "right", 700);
+      keycap(key, right - w - cap, keysY, 13);
       right -= w + cap + 16;
     }
-    shade(islandTime(), W - 30, stars ? 132 : 88, 17, ui.cream, "right", 700);
-    if (!classicMode) roadside.hud(W,H);
-    // The reminder shows for a while each time the mouse is free.
-    if (isMouseLookLocked() || !lookInputMode()) mouseHint = clock + 12;
-    else if (clock < Math.max(mouseHint, 20) && !(banner && clock < banner.until)) {
+    if (!classicMode) roadside.hud(W,H, prefs.tips !== 2);
+    if (!window.chrome?.webview && clock < 15 && !isMouseLookLocked() && lookInputMode() && !(banner && clock < banner.until)) {
       const hint = mouseLookFallback || typeof canvas.requestPointerLock !== "function" ?
-        "Ringivaatamiseks hoia paremat hiirenuppu ja lohista" :
-        "Vaba hiirevaade  ·  Klõpsa mängupildi keskele või vajuta F2";
-      shade(hint, W / 2, H * .24, 17, ui.cream, "center", 700);
+        "Ringivaatamine  ·  Parem hiir" : "Ringivaatamine  ·  F2";
+      shade(hint, W - 30, H - 19, 13, ui.soft, "right", 600);
     }
   }
   // On foot, align the map with the camera-relative movement controls.
@@ -18903,7 +18910,8 @@ function prompts(W, H) {
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
   if (jobPrompt()) rows.push(["E", jobPrompt()]);
-  if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
+  if (nearDealerDoor()) rows.push(["E", "Sisene autopoodi"]);
+  else if (nearBMW()) rows.push(["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
   const ship = nearCraft();
@@ -18939,7 +18947,7 @@ function sheet(x, y, w, h) {
 function drawKeys(W, H) {
   const groups = [
     ["Liikumine", [movementLabel("walk"), "Liigu jalgsi"], [movementLabel("car"), "Juhi autot"], [bindingLabel(prefs.bindings.walk.sprint), "Jookse"], [bindingLabel(prefs.bindings.walk.jump), "Hüppa"], [bindingLabel(prefs.bindings.car.handbrake), "Käsipidur"], ["⇧", "Drift rooliga"], [bindingLabel(prefs.bindings.walk.crouch), "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
-    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
+    ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Autopoe GPS"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
     ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
   ];
   box(0, 0, W, H, "rgba(8,21,32,.86)");
@@ -25632,6 +25640,20 @@ const ambience = (() => {
     follow(graph.nature, 0, t, 0.025);
     follow(graph.effects, 0, t, 0.025);
   }
+  function pause() {
+    if (!renderer || document.hidden) return;
+    const g = prepare();
+    if (!g) return;
+    const t = g.ctx.currentTime;
+    look();
+    weather(g, t);
+    sea(g, t);
+    follow(g.nature, 0.19, t, 0.33);
+    follow(g.effects, 0, t, 0.11);
+    follow(g.muffle, 720, t, 0.29);
+    g.awake = true;
+    due = 0;
+  }
   function tick() {
     if (paused()) return quiet();
     const g = prepare();
@@ -25656,8 +25678,11 @@ const ambience = (() => {
     cars(g, t);
     bicycle(g, t);
   }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) quiet(); });
-  return { tick, quiet, around: E, get graph() { return graph; } };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) quiet();
+    else if (optionsPanel.open) pause();
+  });
+  return { tick, quiet, pause, around: E, get graph() { return graph; } };
 })();
 
 // Each chapter contributes one illustrated page to the island's travelling exhibition.
@@ -28761,7 +28786,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ], [
       ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
       ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
-      ["tips", "Klahvide meeldetuletus", 0, "Üleval paremal olev klahvirida. Algul näidatakse kõiki klahve ühe minuti.", ["Algul","Alati","Peidus"]],
+      ["tips", "Klahvide meeldetuletus", 0, "Vali lühike või täielik klahvirida ekraani ülaservas.", ["Lühike","Täielik","Peidus"]],
       ["counters", "Kogumise loendur", true, "Näita minikaardi kõrval leitud kristalle ja külastatud paiku."],
     ],
   ];
@@ -28773,6 +28798,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   const prefs = {}, all = groups.slice(0, bindingTab).flat();
   const rangeSteps = {fov: 1, viewDistance: 1};
   const rangeLabels = {fov: n => n + "°", viewDistance: n => n + " m"};
+  const controlScales = new Set(["steering", "distance", "follow", "mouseLook"]);
+  const toControl = (n, min, max) => Math.round((n - min) / (max - min) * 100);
+  const fromControl = (n, min, max) => min + (max - min) * (n / 100);
   let stored;
   try { stored = JSON.parse(localStorage.hiiuSettings); } catch {}
   for (const [id,,initial,,min,max] of all) {
@@ -28891,6 +28919,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     cancelReset();
     if (Array.isArray(min)) prefs[id] = (prefs[id] + direction + min.length) % min.length;
     else if (typeof prefs[id] === "boolean") prefs[id] = !prefs[id];
+    else if (controlScales.has(id)) prefs[id] = fromControl(
+      value ?? Math.max(0, Math.min(100, toControl(prefs[id], min, max) + direction)), min, max);
     else prefs[id] = value ?? Math.min(max, Math.max(min,
       Math.round((prefs[id] + direction * (rangeSteps[id] || .05)) * 100) / 100));
     if (id === "quality") setQualityChoice(prefs.quality);
@@ -28902,7 +28932,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     refresh();
   }
   function refresh() {
-    groups[tab].forEach(([id,,,,min], i) => {
+    groups[tab].forEach(([id,,,,min,max], i) => {
       const row = list.children[i], value = prefs[id], disabled = !enabled(id);
       row.classList.toggle("locked",disabled);
       row.querySelectorAll("input,button").forEach(el => el.disabled = disabled);
@@ -28917,10 +28947,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button.setAttribute("aria-label", groups[tab][i][1] + ", " + min[value]);
       } else if (typeof value === "boolean") row.querySelector(".switch").setAttribute("aria-checked", String(value && !disabled));
       else {
-        const input = row.querySelector("input");
-        input.value = value;
-        input.style.setProperty("--fill", (value - min) / (input.max - min) * 100 + "%");
-        row.querySelector("output").textContent = rangeLabels[id]?.(value) ?? Math.round(value * 100) + "%";
+        const input = row.querySelector("input"), scaled = controlScales.has(id);
+        input.value = scaled ? toControl(value, min, max) : value;
+        input.style.setProperty("--fill", (input.valueAsNumber - input.min) / (input.max - input.min) * 100 + "%");
+        row.querySelector("output").textContent = scaled ? input.value : rangeLabels[id]?.(value) ?? Math.round(value * 100) + "%";
       }
     });
     select(selected);
@@ -28960,7 +28990,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button("",title,"switch",1).setAttribute("role","switch");
       } else {
         const range = document.createElement("input");
-        Object.assign(range,{type:"range",min,max,step:rangeSteps[id] || .05});
+        if (controlScales.has(id)) {
+          Object.assign(range, {type:"range", min:0, max:100, step:1});
+        } else Object.assign(range,{type:"range",min,max,step:rangeSteps[id] || .05});
         range.setAttribute("aria-label",title);
         range.oninput = () => change(index,0,range.valueAsNumber);
         controls.append(range,document.createElement("output"));
@@ -28987,7 +29019,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     prefs.voices = !voiceOff;
     if (!prefs.quality) autoLite = lite;
     canvas.style.visibility = renderer ? "hidden" : "";
+    vehicleSounds.quiet();
     panel.showModal();
+    ambience.pause();
     showTab(renderer ? 0 : 1);
     panel.focus({preventScroll:true});
   }
@@ -30430,7 +30464,7 @@ function stopOpeningSound() {
 const startPanel = document.getElementById("start");
 const { beginMenu, menuFrame, menuOpen } = (() => {
   const item = (name) => startPanel.querySelector(`[data-do="${name}"]`);
-  let waiting = false, camera, sure = false;
+  let waiting = false, camera, sure = false, nextSceneFrame = 0;
   // The Windows program has a window of its own to close, a browser tab does not.
   const ownWindow = !!window.chrome?.webview;
   const started = () => s.stage > 0 || s.story > 0 || s.seen.length > 1 || s.gems?.length > 0 || s.journal?.task > 0;
@@ -30439,6 +30473,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   }
   function open() {
     waiting = false;
+    nextSceneFrame = 0;
     const old = started(), play = item("play");
     play.textContent = old ? "Jätka mängu" : "Alusta mängu";
     if (old) {
@@ -30509,7 +30544,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     if (optionsPanel.open) return true; // The picture behind the settings stands still, as during play.
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, canvas.width, canvas.height);
-    if (renderer) {
+    if (renderer && ms >= nextSceneFrame) {
       // A slow evening circle around Kõpu lighthouse.
       camera ??= new T.PerspectiveCamera(50, 1, 0.12, 1550);
       camera.aspect = innerWidth / Math.max(1, innerHeight);
@@ -30520,8 +30555,10 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
       camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.17, 0, innerWidth, innerHeight);
       camera.updateProjectionMatrix();
       renderOpeningWorld(camera, true, false, ms / 1000);
-      drawOpeningFade(ms);
+      // Leave time for the dialog's input even when WebGL is running in software.
+      nextSceneFrame = performance.now() + (lite ? 200 : 33);
     }
+    if (renderer) drawOpeningFade(ms);
     return true;
   }
   return { beginMenu, menuFrame, menuOpen: () => waiting || startPanel.open };
@@ -30558,7 +30595,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     beginMenu();
     let last = 0;
     function frame(ms) {
-      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
+      if (document.hidden || mapOpen || openingActive || menuOpen() || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
       // The island goes on around the player while a work window is open.
       else if (workPanel) { vehicleSounds.quiet(); ambience.tick(); }
       syncMouseLook();

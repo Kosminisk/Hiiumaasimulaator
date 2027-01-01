@@ -555,6 +555,20 @@ const ambience = (() => {
     follow(graph.nature, 0, t, 0.025);
     follow(graph.effects, 0, t, 0.025);
   }
+  function pause() {
+    if (!renderer || document.hidden) return;
+    const g = prepare();
+    if (!g) return;
+    const t = g.ctx.currentTime;
+    look();
+    weather(g, t);
+    sea(g, t);
+    follow(g.nature, 0.19, t, 0.33);
+    follow(g.effects, 0, t, 0.11);
+    follow(g.muffle, 720, t, 0.29);
+    g.awake = true;
+    due = 0;
+  }
   function tick() {
     if (paused()) return quiet();
     const g = prepare();
@@ -579,6 +593,9 @@ const ambience = (() => {
     cars(g, t);
     bicycle(g, t);
   }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) quiet(); });
-  return { tick, quiet, around: E, get graph() { return graph; } };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) quiet();
+    else if (optionsPanel.open) pause();
+  });
+  return { tick, quiet, pause, around: E, get graph() { return graph; } };
 })();

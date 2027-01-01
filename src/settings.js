@@ -100,7 +100,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ], [
       ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
       ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
-      ["tips", "Klahvide meeldetuletus", 0, "Üleval paremal olev klahvirida. Algul näidatakse kõiki klahve ühe minuti.", ["Algul","Alati","Peidus"]],
+      ["tips", "Klahvide meeldetuletus", 0, "Vali lühike või täielik klahvirida ekraani ülaservas.", ["Lühike","Täielik","Peidus"]],
       ["counters", "Kogumise loendur", true, "Näita minikaardi kõrval leitud kristalle ja külastatud paiku."],
     ],
   ];
@@ -112,6 +112,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   const prefs = {}, all = groups.slice(0, bindingTab).flat();
   const rangeSteps = {fov: 1, viewDistance: 1};
   const rangeLabels = {fov: n => n + "°", viewDistance: n => n + " m"};
+  const controlScales = new Set(["steering", "distance", "follow", "mouseLook"]);
+  const toControl = (n, min, max) => Math.round((n - min) / (max - min) * 100);
+  const fromControl = (n, min, max) => min + (max - min) * (n / 100);
   let stored;
   try { stored = JSON.parse(localStorage.hiiuSettings); } catch {}
   for (const [id,,initial,,min,max] of all) {
@@ -230,6 +233,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     cancelReset();
     if (Array.isArray(min)) prefs[id] = (prefs[id] + direction + min.length) % min.length;
     else if (typeof prefs[id] === "boolean") prefs[id] = !prefs[id];
+    else if (controlScales.has(id)) prefs[id] = fromControl(
+      value ?? Math.max(0, Math.min(100, toControl(prefs[id], min, max) + direction)), min, max);
     else prefs[id] = value ?? Math.min(max, Math.max(min,
       Math.round((prefs[id] + direction * (rangeSteps[id] || .05)) * 100) / 100));
     if (id === "quality") setQualityChoice(prefs.quality);
@@ -241,7 +246,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     refresh();
   }
   function refresh() {
-    groups[tab].forEach(([id,,,,min], i) => {
+    groups[tab].forEach(([id,,,,min,max], i) => {
       const row = list.children[i], value = prefs[id], disabled = !enabled(id);
       row.classList.toggle("locked",disabled);
       row.querySelectorAll("input,button").forEach(el => el.disabled = disabled);
@@ -256,10 +261,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button.setAttribute("aria-label", groups[tab][i][1] + ", " + min[value]);
       } else if (typeof value === "boolean") row.querySelector(".switch").setAttribute("aria-checked", String(value && !disabled));
       else {
-        const input = row.querySelector("input");
-        input.value = value;
-        input.style.setProperty("--fill", (value - min) / (input.max - min) * 100 + "%");
-        row.querySelector("output").textContent = rangeLabels[id]?.(value) ?? Math.round(value * 100) + "%";
+        const input = row.querySelector("input"), scaled = controlScales.has(id);
+        input.value = scaled ? toControl(value, min, max) : value;
+        input.style.setProperty("--fill", (input.valueAsNumber - input.min) / (input.max - input.min) * 100 + "%");
+        row.querySelector("output").textContent = scaled ? input.value : rangeLabels[id]?.(value) ?? Math.round(value * 100) + "%";
       }
     });
     select(selected);
@@ -299,7 +304,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button("",title,"switch",1).setAttribute("role","switch");
       } else {
         const range = document.createElement("input");
-        Object.assign(range,{type:"range",min,max,step:rangeSteps[id] || .05});
+        if (controlScales.has(id)) {
+          Object.assign(range, {type:"range", min:0, max:100, step:1});
+        } else Object.assign(range,{type:"range",min,max,step:rangeSteps[id] || .05});
         range.setAttribute("aria-label",title);
         range.oninput = () => change(index,0,range.valueAsNumber);
         controls.append(range,document.createElement("output"));
@@ -326,7 +333,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     prefs.voices = !voiceOff;
     if (!prefs.quality) autoLite = lite;
     canvas.style.visibility = renderer ? "hidden" : "";
+    vehicleSounds.quiet();
     panel.showModal();
+    ambience.pause();
     showTab(renderer ? 0 : 1);
     panel.focus({preventScroll:true});
   }
