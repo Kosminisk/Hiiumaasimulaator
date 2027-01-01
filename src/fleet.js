@@ -5,7 +5,6 @@ const dealerFleet = {
   e36: { name: "WMB E36", top: 36, pull: 5.2, tone: 1 },
   e46: { name: "WMB E46", top: 41, pull: 6.4, tone: 1.04 },
   e60: { name: "WMB E60", top: 45, pull: 7.1, tone: .92 },
-  e92: { name: "WMB E92", top: 48, pull: 8.3, tone: 1.14 },
   omega: { name: "Obel Omega", top: 35, pull: 5.1, tone: .84 },
   passat: { name: "Wolksvagen Passat 1.9 TDI", diesel: true, top: 37, pull: 5.5, tone: .77 },
   ponyche: { name: "Ponyche 911", top: 52, pull: 8.9, tone: 1.25 },

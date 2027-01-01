@@ -3,7 +3,6 @@
 const rimStyles = [["Tehase veljed", null], ["Viis kodarat", "five"], ["Topeltkodarad", "double"], ["Mitu kodarat", "multi"], ["Terasveljed", "steel"]];
 const paints = [["Tehase värv", null], ["Süsimust", 0x121417], ["Lumivalge", 0xe9edf0], ["Tulipunane", 0xb3141b], ["Merisinine", 0x0d4f9e], ["Metsaroheline", 0x14532d],
   ["Päikesekollane", 0xe9b417], ["Oranž", 0xd9560f], ["Sirel", 0x6b3fa0], ["Türkiis", 0x0b8a8f], ["Hõbe", 0xa9b0b6]];
-const RACE = { power: 4.2, launch: 2.7 };
 // Levels are bought one after another. Choices are tried on with ← → and paid once.
 const workshopRows = [
   { id: "engine", name: "Mootor", levels: 4 },
@@ -32,9 +31,8 @@ const buildOf = (car) => s.builds?.[car.userData.look?.[1]];
 const partLevel = (id) => (id === "engine" ? s.tune : buildOf(myCar)?.[id]) || 0;
 function fitParts(b = buildOf(myCar) || {}, engine = s.tune || 0) {
   // Read by driveFourWheels before every step.
-  // The fourth engine level is a race engine: about two seconds to a hundred.
-  tuning.power = engine >= 4 ? RACE.power : 1 + 0.08 * engine;
-  tuning.launch = engine >= 4 ? RACE.launch : 1;
+  // Each level adds 10% to the previous level's power.
+  tuning.power = 1.1 ** Math.max(0, Math.min(4, engine));
   tuning.shift = 0.2 - 0.07 * (b.gearbox || 0);
   tuning.grip = 1 + 0.035 * (b.tyres || 0) + 0.01 * (b.springs || 0);
   tuning.brake = 1 + 0.07 * (b.brakes || 0);
