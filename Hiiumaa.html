@@ -18770,8 +18770,11 @@ function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
 // On foot the screen stays clean until the map has something to guide.
+function guiding() {
+  return !prefs.mapAuto || !!(s.car || s.ride || s.scooter || craft || waypoint || route.length || drive || stars);
+}
 function miniShown() {
-  return prefs.map < 2 && (!prefs.mapAuto || !!(s.car || s.ride || s.scooter || craft || waypoint || route.length || drive || stars));
+  return prefs.map < 2 && guiding();
 }
 function drawCompass(W, heading) {
   const place = (bearing) => Math.atan2(sin(bearing - heading), cos(bearing - heading));
@@ -19070,7 +19073,7 @@ function hud() {
   // On foot, align the map with the camera-relative movement controls.
   const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
   const shown = miniShown(), y = H - (shown ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
-  if (shown && prefs.compass) drawCompass(W, miniYaw);
+  if (prefs.compass && guiding()) drawCompass(W, miniYaw);
   if (shown) {
     ctx.save();
     ctx.beginPath();

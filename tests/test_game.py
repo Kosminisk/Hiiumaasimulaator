@@ -226,6 +226,10 @@ with sync_playwright() as pw:
             page.locator('[data-option="hud"] input').press("ArrowRight")
             page.locator('[data-option="map"] .next').click()
             assert page.evaluate("prefs.hud===1.05 && prefs.map===1 && mini.w===366")
+            # On foot with nothing to guide the minimap hides; the compass does not depend on its size.
+            assert page.evaluate("""()=>{const saved={s,waypoint,map:prefs.map,route,drive};s={...s,car:false,ride:false,scooter:false};
+                waypoint=drive=null;route=[];const hidden=!miniShown()&&!guiding();waypoint=[0,0];const shown=miniShown();prefs.map=2;
+                const compass=guiding()&&!miniShown();({s,waypoint,route,drive}=saved);prefs.map=saved.map;return hidden&&shown&&compass}""")
             assert abs(page.evaluate("hudWidth") - wide / 1.05) < .01
             page.locator("#options .reset").click()
             page.locator("#options .reset").click()
