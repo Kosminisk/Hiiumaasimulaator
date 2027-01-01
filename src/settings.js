@@ -74,6 +74,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["brightness", "Heledus", 1, "Muuda mängupildi heledust. Menüüd ja tekstid jäävad sama heledaks.", .7, 1.3],
       ["weather", "Ilm", 0, "Vaheta ilma kohe või lase sellel saare kella järgi muutuda. Mängus teeb sama klahv Y.", ["Automaatne","Vihm","Selge"]],
       ["season", "Aastaaeg", 0, "Talvel katab saart lumi.", ["Suvi","Talv"]],
+      ["dev", "Arendaja režiim", false, "Mängu testimiseks: raha ei saa otsa. Välja lülitades tuleb sinu päris rahakott tagasi."],
       ["reflections", "Merepeegeldused", true, "Ranniku lähedal peegelduvad vees laevad, kivid ja puud."],
       ["fog", "Ruumiline udu", true, "Puude vahelt läbi udu paistvad päikesekiired muudavad maastiku sügavamaks."],
       ["bloom", "Valguskuma", true, "Esituled, tänavalaternad ja päike heidavad pehmet kuma."],

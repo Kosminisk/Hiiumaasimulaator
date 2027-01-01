@@ -4,6 +4,7 @@ import os
 import sys
 import traceback
 from time import perf_counter
+from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -250,6 +251,13 @@ check = """() => {
     const gripped = slide(0), snowy = slide(1)
     if (!(gripped < 0.17 && snowy > 0.25 && snowy < 0.7)) stop('Winter drift', gripped, snowy)
     prefs.season = season; atmosphereTick(0)
+    // Developer money is lent, not given: the real purse returns.
+    const purse = s.money, dev = prefs.dev
+    prefs.dev = true; update(1/60)
+    if (s.money !== 999999 || driveSave(s).money !== purse) stop('Developer money', s.money, driveSave(s).money)
+    s.money -= 500; prefs.dev = false; update(1/60)
+    if (s.money !== purse || 'purse' in s) stop('Real purse', s.money, purse)
+    prefs.dev = dev
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
     let most = 0
@@ -329,11 +337,21 @@ class QuietGameHandler(SimpleHTTPRequestHandler):
         pass
 
 
-# Stable HTTP origin for storage, rather than Chromium's unspecified file:// storage.
-handler = partial(QuietGameHandler, directory=root)
-with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server, sync_playwright() as p:
-    Thread(target=server.serve_forever, daemon=True).start()
-    url = f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
+@contextmanager
+def serve_game():
+    # Keep one HTTP origin for the browser storage and stop it before Python exits.
+    handler = partial(QuietGameHandler, directory=root)
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        worker = Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05})
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/Hiiumaa.html"
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+with serve_game() as url, sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
     page = browser.new_page(viewport={"width": 640, "height": 400})
     errors = []

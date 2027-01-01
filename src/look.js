@@ -13,7 +13,8 @@ const glsl = (v) => Number(v).toFixed(5);
 
 // 1 in winter. Every copy of a material shares this one array, so no shader has to be rebuilt.
 const snowNow = new Float32Array(1);
-for (const lib of Object.values(T.ShaderLib)) lib.uniforms.snowNow = { value: snowNow };
+// Only lit surfaces take snow: rings, GPS line, lamp patches and shadows are unlit and stay as they are.
+for (const name of ["lambert", "phong", "standard", "physical"]) T.ShaderLib[name].uniforms.snowNow = { value: snowNow };
 
 // One fog for all materials: thicker near the ground and golden towards the sun.
 // In winter it also lays snow on whatever faces up and frosts everything green, except
@@ -792,6 +793,7 @@ function makeWater() {
   };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, reflection);
+    sh.uniforms.snowNow = { value: new Float32Array(1) }; // The sea stays open.
     sh.uniforms.ripples = { value: ripples };
     sh.uniforms.depths = { value: depths };
     sh.uniforms.time = windTime;

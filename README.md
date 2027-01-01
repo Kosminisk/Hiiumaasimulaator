@@ -72,6 +72,8 @@ Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning k
 
 Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida.
 
+Mängu testimiseks on seadetes **Arendaja režiim**: raha ei saa otsa ja päris rahakott jääb alles.
+
 Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade elu ja sinu sammud muutuvad koha, kellaaja ja ilmaga. Looduse tugevust muudad seadetes valikust „Loodus“.
 
 ## Klahvid
