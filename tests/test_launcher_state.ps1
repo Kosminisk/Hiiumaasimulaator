@@ -9,6 +9,7 @@ public static class LauncherStateSmoke {
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
   [StructLayout(LayoutKind.Sequential)] public struct MonitorInfo { public int Size; public Rect Monitor, Work; public uint Flags; }
   [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+  [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr hwnd, uint msg, UIntPtr w, IntPtr l);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
   [DllImport("user32.dll")] public static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
   [DllImport("user32.dll", EntryPoint="GetMonitorInfoW")] public static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
@@ -26,6 +27,22 @@ function Await([string]$Condition, [scriptblock]$Ready) {
         Start-Sleep -Milliseconds 100
     } while ([DateTime]::UtcNow -lt $end)
     throw "Timeout: $Condition"
+}
+function Exit-Fullscreen([IntPtr]$Handle) {
+    $screen = New-Object LauncherStateSmoke+MonitorInfo
+    $screen.Size = 40
+    if (![LauncherStateSmoke]::GetMonitorInfo([LauncherStateSmoke]::MonitorFromWindow($Handle,2),[ref]$screen)) { throw 'Missing monitor' }
+    Await 'borderless game fills the monitor' {
+        $r = Get-WindowRect $Handle
+        $r.Left -eq $screen.Monitor.Left -and $r.Top -eq $screen.Monitor.Top -and
+            $r.Right -eq $screen.Monitor.Right -and $r.Bottom -eq $screen.Monitor.Bottom
+    }
+    if (![LauncherStateSmoke]::PostMessageW($Handle,0x8002,[UIntPtr]::Zero,[IntPtr]::Zero)) { throw 'Cannot toggle fullscreen' }
+    Await 'restored window frame' {
+        $r = Get-WindowRect $Handle
+        $r.Left -ne $screen.Monitor.Left -or $r.Top -ne $screen.Monitor.Top -or
+            $r.Right -ne $screen.Monitor.Right -or $r.Bottom -ne $screen.Monitor.Bottom
+    }
 }
 function Get-WindowRect([IntPtr]$Handle) {
     $rect = New-Object LauncherStateSmoke+Rect
@@ -71,6 +88,7 @@ try {
     if ([System.IO.File]::GetLastWriteTimeUtc($html) -ne $stamp) { throw 'Second launch rewrote unchanged HTML' }
     if ([LauncherStateSmoke]::GetForegroundWindow() -ne $hwnd) { Write-Host 'Foreground not granted by Windows on this desktop; minimized-window restoration passed.' }
 
+    Exit-Fullscreen $hwnd
     [void][LauncherStateSmoke]::ShowWindowAsync($hwnd,9)
     Await 'normal game window' { ![LauncherStateSmoke]::IsZoomed($hwnd) -and ![LauncherStateSmoke]::IsIconic($hwnd) }
     $monitor = New-Object LauncherStateSmoke+MonitorInfo
@@ -87,6 +105,7 @@ try {
 
     $third = Start-Process -FilePath $Exe -PassThru
     $restored = Require-NativeWindow $third
+    Exit-Fullscreen $restored
     Await 'saved bounds restored' {
         $actual = Get-WindowRect $restored
         ![LauncherStateSmoke]::IsZoomed($restored) -and
@@ -102,6 +121,7 @@ try {
     [System.IO.File]::WriteAllText($html,'sentinel')
     $fourth = Start-Process -FilePath $Exe -PassThru
     $fallback = Require-NativeWindow $fourth
+    Exit-Fullscreen $fallback
     Await 'safe maximized default after corrupt placement' { [LauncherStateSmoke]::IsZoomed($fallback) }
     if ((Get-FileHash -LiteralPath $html).Hash -ne $contentHash) { throw 'Changed HTML was not restored from the executable' }
     Close-Game $fourth

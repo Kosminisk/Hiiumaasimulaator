@@ -2281,6 +2281,11 @@ function makeKardla() {
       }
     }
     window.onkeydown = (e) => {
+      if (e.key === "F11" && window.chrome?.webview) {
+        e.preventDefault();
+        if (!e.repeat) fullscreen();
+        return;
+      }
       if (optionsPanel.open) return optionsKey(e);
       syncHeldGameKeys();
       if (mouseLookKey(e)) return;
@@ -3024,6 +3029,7 @@ function toggleMap() {
 }
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
+  else if (window.chrome?.webview) window.chrome.webview.postMessage("toggle-fullscreen");
   else document.documentElement.requestFullscreen().catch(() => {});
 }
 function hudClick(x, y, mouse = true) {
