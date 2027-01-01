@@ -40,6 +40,22 @@ C. **Trepid.** Leia, kas mängus on mõni trepp, mida mööda peaks saama kõndi
 D. **Tuli läbi seina.** Palade küla leiu kohta: kirjuta täpne koht, sammud ja millisest valgusest see tuleb.
 E. **Talve võrdluspildid.** Tee skript `tests/` alla, mis pildistab samad 8 kohta (küla, linn, mets, maantee, kruusatee, rand; päeval ja öösel) ja paneb kõrvuti lehele. Siis saab talve enne ja pärast võrrelda.
 
+## Uus ring (1.01, tee enne vana ringi)
+
+Claude muudab praegu faile `src/drive.js`, `src/tuning.js`, `src/economy.js` ja `src/settings.js`: neid ära muuda.
+
+0. **Drifti-ala (Pleo soov, tee esimesena).** Lennujaama kõrval punktis (780, 300) on vaba ja peaaegu tasane 56 × 40 m maa (maailma meetrites), teest 36 m.
+   - Asfaltplats: `pavements` ja `flatSpots` failis `src/atlas.js`, juurdesõit teelt, koonused või rehvivirnad, silt „DRIFTIPLATS“, koht kaardil (`landmarks` lõppu, pärast `widen` rida).
+   - Punktid: platsil autoga küljele sõites kogunevad punktid (libisemisnurk × kiirus), parim tulemus salvestub (`s.drift`, vaikimisi 0; lisa ka `driveSave`-i).
+   - Ära lisa `rnd()` kutseid. Tee test ja pilt suvel ning talvel.
+1. **Mustandid lõpuni:** #184, #186, #187 ja #188. Too sisse värske `origin/main`, käivita testid ja märgi valmis. #186 viga on parandatud (PR #193), jäta sealt ainult raport.
+2. **Talve sõidutest:** seadega `season = 1` iga autotüüp paigalt, pöördes ja pidurdusel maanteel, kruusal ja murul. Kirjuta, mis jääb kinni või ei tule libisemisest välja.
+3. **Talvised tööd:** kas kõik ajasõidud ja taksotööd on talvise haardega tehtavad.
+4. **Inimeste test:** vana ülesanne 3.
+5. **Trepid ja müürid talvel ja öösel:** kõnni kõigi majatüüpide uksetrepile ja roni üle müüride. Kirjuta, kus jalg on õhus või astme sees.
+6. **Käivitaja kontroll** (`updater/`, Kosmi tehtud): loe kood läbi ja kirjuta PR-i, mis juhtub ilma internetita, poolelijäänud allalaadimisel ja vale kontrollsummaga. Koodi ära muuda.
+7. **Väljalaske märkmed:** `docs/releases/v1.2.1.md` sellest, mis jõudis `main`'i pärast v1.2.0. Ära avalda.
+
 ## Ootel, ära praegu tee
 - #44: pärast avaldamist.
 - #61: vajab Pleolt Discordi rakenduse ID-d.
