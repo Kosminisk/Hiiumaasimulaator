@@ -204,7 +204,7 @@ const roadside = (() => {
       bell();save();
     });
   }
-  function hud(W,H){
+  function hud(W,H,showShortcut){
     if(nearCyclist()){
       const out=s.car||!s.foot||s.scooter;
       return promptRow(out?"G":"E",out?"Astu ratta juurde":"Pumpa rehv täis",W/2-140,H-282,280);
@@ -214,8 +214,8 @@ const roadside = (() => {
     if(near()){
       const out=s.car||!s.foot;
       promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
-    }else if(!drive&&!stars){
-      shade("V   Teeabi  •  "+point[2]+"  +"+economy.jobs.roadside+" €",W-30,154,17,ui.gold,"right");
+    }else if(showShortcut&&!drive&&!stars){
+      shade("V  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}

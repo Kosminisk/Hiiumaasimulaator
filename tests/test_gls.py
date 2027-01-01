@@ -21,11 +21,12 @@ with sync_playwright() as playwright:
     page.goto(game.as_uri(), timeout=200000)
     assert page.evaluate("""() => {
         if (!renderer) return false;
-        Object.assign(s, {x:dealer[0],y:dealer[1],foot:true,car:false,
+        Object.assign(s, {x:dealerDoor[0],y:dealerDoor[1],foot:true,car:false,
             ride:false,scooter:false,money:100000});
         route=[]; velocity=0;
-        return bmwKey({code:'Quote',key:'ä',preventDefault(){}});
+        return nearDealerDoor();
     }""")
+    page.keyboard.press("e")
     page.keyboard.press("ArrowLeft")
     assert page.evaluate("bmwOpen && bmwShop[bmwStudio.at].kind === 'gls'")
     page.keyboard.press("Enter")

@@ -269,6 +269,14 @@ with sync_playwright() as pw:
         }""")
         if "disable" not in mode:
             page.keyboard.press("3")
+            steering = page.locator('[data-option="steering"] input')
+            assert steering.get_attribute("min") == "0" and steering.get_attribute("max") == "100"
+            steering.press("Home")
+            assert page.evaluate("prefs.steering===.7")
+            steering.press("End")
+            assert page.evaluate("prefs.steering===1.3")
+            steering.evaluate("el => { el.value = 50; el.dispatchEvent(new Event('input')) }")
+            assert abs(page.evaluate("prefs.steering") - 1) < 1e-8
             page.locator('[data-option="fov"] input').press("Home")
             page.locator('[data-option="invertY"] .switch').click()
             page.locator('[data-option="viewDistance"] input').press("Home")

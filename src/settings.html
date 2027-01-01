@@ -1,15 +1,19 @@
 <style>
 #options {
-  --ink:#101c29; --gold:#ffe184; --peach:#ff976e; --dim:#c2d1d6;
+  --ink:#111f26; --gold:#a9ecd2; --peach:#6fbcaa; --dim:#bbcdce;
   color:#fff9ed; border:none; margin:0; width:100vw; max-width:none;
   height:100dvh; max-height:none; padding:0;
-  background:linear-gradient(90deg,rgba(8,21,32,.98),rgba(8,21,32,.94) 27%,rgba(9,24,34,.79) 43%,rgba(7,19,29,.1) 76%),
-    linear-gradient(0deg,#071421d9,transparent 45%,#02122045);
+  background:linear-gradient(92deg,#0e2429fa,#101f28f2 36%,#102027b8 59%,#101b2824 100%),
+    linear-gradient(0deg,#0d1b24e8,transparent 50%);
   font:500 clamp(14px,1.14vw,20px)/1.3 "Segoe UI",system-ui,sans-serif;
   user-select:none;
 }
 #options::backdrop {background:transparent}
-#options[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.4vh,30px);padding:4.7vh 5vw 3.8vh}
+#options[open] {display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.4vh,30px);padding:4.7vh 5vw 3.8vh;animation:open-pause .32s ease-out both}
+@keyframes open-pause {from{opacity:0}to{opacity:1}}
+#options[open] main {animation:open-pause-panel .36s cubic-bezier(.15,.7,.25,1) both}
+@keyframes open-pause-panel {from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){#options[open],#options[open] main{animation:none}}
 #options button {cursor:pointer;color:inherit;font:inherit;border:0;background:none;padding:0}
 #options :focus-visible {outline:3px solid var(--gold);outline-offset:3px}
 #options header,#options footer,#options nav,#options .brand,#options .row,#options .adjust,#options .keytips {display:flex;align-items:center}
@@ -18,22 +22,21 @@
 #options .brand span {font-weight:600;letter-spacing:.13em;color:var(--dim);border-left:1px solid #ffffff50;padding-left:17px}
 #options .brand svg {width:3.3em;height:3.3em}
 #options .resume {background:var(--gold);color:var(--ink);font-weight:800;padding:.76em 1.45em;border-radius:4px;box-shadow:0 6px 26px #01101c29}
-#options .resume:hover {background:#fff1b7}
+#options .resume:hover {background:#d0f7e8}
 #options .resume b {margin-left:1em;font-size:1.15em}
 #options main {display:flex;flex-direction:column;justify-content:center;min-height:0;width:min(47vw,780px);min-width:min(495px,90vw)}
-#options h1 {font:italic 1000 clamp(42px,min(7.7vw,10vh),122px)/1 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.052em;margin:0 0 .24em -.035em;text-transform:uppercase}
-#options h1 span {color:var(--peach)}
+#options h1 {font:750 clamp(36px,min(5.6vw,7.8vh),82px)/1.08 "Segoe UI",sans-serif;letter-spacing:-.04em;margin:0 0 .28em}
 #options nav {gap:clamp(.65em,1.5vw,1.6em);border-bottom:1px solid #d5faff45;margin-bottom:1em}
 #options nav button {display:flex;align-items:center;gap:.45em;font-size:1.03em;padding:.6em 0 .8em;color:var(--dim);font-weight:700;position:relative}
 #options nav svg {width:1.24em;height:1.24em;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #options nav button[aria-pressed=true],#options nav button:hover {color:var(--gold)}
 #options nav button[aria-pressed=true]::after {content:"";position:absolute;inset:auto 0 -2px;height:4px;background:linear-gradient(90deg,var(--gold),var(--peach))}
 #options .choices {display:grid;gap:4px;overflow:auto;scrollbar-color:#ffc278 #122834;min-height:0;overscroll-behavior:contain}
-#options .row {min-height:clamp(41px,6.15vh,70px);border-radius:4px;padding:0 .9em 0 1.15em;background:#142c3dbf;gap:.6em;cursor:pointer;font-weight:600}
-#options .row.selected {background:#fff7e6;color:var(--ink);box-shadow:inset 5px 0 var(--peach)}
+#options .row {min-height:clamp(41px,6.15vh,70px);border-radius:5px;padding:0 .9em 0 1.15em;background:#142d34c7;gap:.6em;cursor:pointer;font-weight:600}
+#options .row.selected {background:#d8f1e7;color:var(--ink);box-shadow:inset 4px 0 var(--peach)}
 #options .row.locked {opacity:.55;cursor:default}
 #options .adjust {gap:.6em;justify-content:flex-end;color:var(--gold)}
-#options .selected .adjust {color:#95411f}
+#options .selected .adjust {color:#236558}
 #options .adjust button {min-width:1.8em;height:1.8em;font-size:1.16em;font-weight:800;border-radius:4px}
 #options .adjust button:hover {background:#a991762f}
 #options button.value,#options button.binding {font-size:.96em;min-width:7.3em;font-weight:700}
@@ -41,7 +44,7 @@
 #options .adjust input {appearance:none;width:clamp(88px,11vw,195px);height:22px;cursor:pointer;margin:0;background:linear-gradient(90deg,var(--gold),var(--peach)) 0/var(--fill,50%) 6px no-repeat,linear-gradient(#ffffff38,#ffffff38) 0/100% 6px no-repeat;background-position:0 50%;border-radius:3px}
 #options .adjust input::-webkit-slider-thumb {appearance:none;width:9px;height:20px;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
 #options .adjust input::-moz-range-thumb {width:9px;height:20px;border:0;border-radius:3px;background:#fff9ed;box-shadow:0 1px 5px #0008}
-#options .selected .adjust input {background-image:linear-gradient(90deg,#ff976e,#c0552a),linear-gradient(#101c2933,#101c2933)}
+#options .selected .adjust input {background-image:linear-gradient(90deg,#71b9a2,#28745f),linear-gradient(#101c2933,#101c2933)}
 #options .selected input::-webkit-slider-thumb {background:var(--ink)}
 #options .selected input::-moz-range-thumb {background:var(--ink)}
 #options output {font-size:.93em;font-weight:700;min-width:3.35em;text-align:right;font-variant-numeric:tabular-nums}
@@ -49,7 +52,7 @@
 #options .switch::after {content:"";position:absolute;inset:.19em auto auto .2em;width:.97em;height:.97em;border-radius:50%;background:white}
 #options .switch[aria-checked=true] {background:var(--gold)!important}
 #options .switch[aria-checked=true]::after {left:1.38em;background:var(--ink)}
-#options .selected .switch[aria-checked=true] {background:#ff9968!important}
+#options .selected .switch[aria-checked=true] {background:#78bdab!important}
 #options aside {position:absolute;right:5vw;bottom:15vh;width:min(29vw,420px);text-shadow:0 2px 6px #000;line-height:1.45}
 #options aside strong {display:block;font-weight:800;font-size:1.35em;margin-bottom:.3em;color:var(--gold)}
 #options footer {padding-top:1.2em;border-top:1px solid #fff4;font-size:.89em;font-weight:600}
@@ -101,7 +104,7 @@
     <button class="resume">Jätka mängu <b aria-hidden="true">▶</b></button>
   </header>
   <main>
-    <h1>Seaded<span>.</span></h1>
+    <h1>Seaded</h1>
     <nav aria-label="Seadete rühmad">
     </nav>
     <div class="choices"></div>
