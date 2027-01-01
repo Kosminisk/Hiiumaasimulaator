@@ -79,6 +79,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["fog", "Ruumiline udu", true, "Puude vahelt läbi udu paistvad päikesekiired muudavad maastiku sügavamaks."],
       ["bloom", "Valguskuma", true, "Esituled, tänavalaternad ja päike heidavad pehmet kuma."],
       ["blur", "Liikumishägu", true, "Kiirel sõidul muutub teeäär kergelt uduseks. Lülita välja, kui eelistad teravat pilti."],
+      ["gpuLook", "WebGPU pilditöötlus", false, "Katsetus, mis teravdab pilti ja muudab toonid kontrastsemaks. Kui WebGPU pole saadaval, kuvatakse tavaline pilt."],
       ["opening", "Näita introt", true, "Mängi avamisel Hiiumaa avafilm. Säästlikus või 2D-vaates kuvatakse ainult pealkiri."],
       ["menu", "Näita avamenüüd", true, "Mängu avamisel Jätka, Uus mäng ja Seaded. Välja lülitatuna algab mäng kohe."],
     ], [
@@ -173,6 +174,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   }
   function enabled(id) {
     if (tab === 1 || tab === bindingTab || id === "opening" || id === "menu") return true;
+    if (id === "gpuLook") return !!renderer && !lite && !!navigator.gpu;
     return !!renderer && (!lite || !["reflections","fog","bloom","blur"].includes(id));
   }
   function select(index, scroll = false) {
@@ -180,7 +182,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     Array.from(list.children).forEach((row,i) => row.classList.toggle("selected", i === index));
     const [id,title,,text] = groups[tab][index];
     panel.querySelector("aside strong").textContent = title;
-    panel.querySelector("aside div").textContent = enabled(id) ? text : renderer ?
+    panel.querySelector("aside div").textContent = enabled(id) ? text : id === "gpuLook" && !navigator.gpu ?
+      "See brauser või seade ei paku WebGPU tuge." : renderer ?
       "Vali detailne pildikvaliteet, et seda efekti kasutada." : "Selle seade jaoks on vaja 3D-vaadet.";
     if (scroll) list.children[index].scrollIntoView({ block:"nearest" });
   }
