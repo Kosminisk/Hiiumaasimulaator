@@ -205,8 +205,13 @@ check = """() => {
     const car = traffic[0].car, was = s.islandSeconds, kept = car.position.clone(), shown = car.visible
     car.visible = true; car.position.set(s.x, ground(s.x, s.y), s.y + 6)
     const beams = () => scene.getObjectByName('carBeams').count
+    wetness.value = 1
     s.islandSeconds = (24 - 15 - 1 / 3) * 120; atmosphereTick(0)
-    const night = beams()
+    const night = beams(), red = scene.getObjectByName('carGlare'), laid = new T.Matrix4()
+    red.getMatrixAt(0, laid)
+    // The patch has to face up, or nobody ever sees it.
+    if (!red.count || laid.elements[5] <= 0) stop('Tail glare', red.count, laid.elements[5])
+    wetness.value = 0
     s.islandSeconds = 0; atmosphereTick(0)
     if (!night || beams()) stop('Car light on the road', night, beams())
     s.islandSeconds = was; car.visible = shown; car.position.copy(kept)
