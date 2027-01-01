@@ -58,9 +58,13 @@ Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algs
 
 Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada menüüs **Esc → Graafika → Näita introt**. Säästlikus ja 2D-vaates kuvatakse ainult tiitel.
 
+**Esc → Graafika → WebGPU pilditöötlus** lülitab sisse katsetusel oleva teravustuse ja värvitöötluse. See töötab toetatud seadmel ka võrguta. Stseen renderdatakse WebGL-is ja seade on vaikimisi väljas.
+
 Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. Seadetest toovad **Esc** ja **Tagasi** avamenüüsse.
 
 ## Mida saarel teha
+
+Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbrimärgiga 217 HII.
 
 | | |
 |---|---|
