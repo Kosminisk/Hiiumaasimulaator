@@ -9,7 +9,7 @@ const economy = {
   sight: 25, drift: { points: 600, most: 40 },
   fines: [80, 250, 600], schoolFine: 80, bail: 250, planeRepair: 150,
   tune: [300, 900, 2400, 6000],
-  parts: { tyres: [250, 700, 1800], brakes: [200, 600, 1500], weight: [400, 1200, 3000], springs: [300, 800, 2000], low: 250, rims: 400, tint: 150, wing: 350, paint: 200, exhaust: 300 },
+  parts: { tyres: [250, 700, 1800], brakes: [200, 600, 1500], weight: [400, 1200, 3000], springs: [300, 800, 2000], gearbox: [600, 1800], diff: 1500, low: 250, rims: 400, tint: 150, wing: 350, paint: 200, exhaust: 300 },
   fuel: 1.8, canister: { litres: 10, price: 40 }, tow: 150,
   burn: 8, // Fuel goes this many times faster than in a real car, because the island is small.
   // price: at the dealer, tank: litres, value: cost of repairing a complete wreck.
