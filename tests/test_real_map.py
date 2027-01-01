@@ -115,6 +115,22 @@ with sync_playwright() as pw:
     page.keyboard.type("posti tn 1")
     press("Enter")
     page.evaluate("clock=postiSlot*120+35.5")
+    # Near trees reuse the campaign geometries. Distant trees must use
+    # the rendered atlas, not just another low-poly version of the crown.
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      let valid=false;
+      renderer.render=function(area,eye){
+        const close=area.children.filter(m=>m.isInstancedMesh && m.visible &&
+          nearTrees.some(pair=>pair.some(model=>model.geometry===m.geometry)));
+        valid=close.some(m=>m.count>0 && m.count<=m.instanceMatrix.count) &&
+          area.children.some(m=>m.geometry?.attributes.spot && m.geometry.attributes.kind &&
+            m.material.map?.isRenderTargetTexture && m.geometry.instanceCount>0);
+        return render.call(this,area,eye);
+      };
+      try { drawIsland(); } finally { renderer.render=render; }
+      return valid;
+    }""")
     draw("Posti tn 1", "posti")
     page.evaluate("clock+=120")
     draw("Posti tn 1")
