@@ -2,6 +2,8 @@
 
 <h1 align="center">Hiiumaa simulaator 3D</h1>
 
+Käivitaja avalehel saab vahetada Hiiumaa vaateid ja avada uudisest vastava arenduslogi lõigu. **Mängujuhend** avab juhendi brauseris. Uus Windowsi mäng avaneb täisekraanil. **F11** vahetab täisekraani ja aknavaadet, mängus töötab ka **F**. Eraldi brauseris tuleb täisekraan ise sisse lülitada.
+
 Windowsis ava **HiiumaaLauncher.exe** ja klõpsa **Laadi mäng alla**. Edaspidi saad valida **Mängi** või uue väljalaske korral **Uuenda mängu**. Nupp **Arenduslogi** näitab muudatusi ka enne paigaldamist. Sulge mäng enne uuendamist. Käivitaja kasutab kaustas `%LOCALAPPDATA%\HiiumaaLauncher` või käivitaja kõrval olevat uuemat mängu. Pärast esimest allalaadimist saab mängida ka internetita.
 
 <p align="center"><b>Avatud maailma mäng Hiiumaast. Sõida, lenda, ratsuta ja päästa Selveri külmikud.</b></p>

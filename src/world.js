@@ -401,6 +401,7 @@ function toggleMap() {
 }
 function fullscreen() {
   if (document.fullscreenElement) document.exitFullscreen();
+  else if (window.chrome?.webview) window.chrome.webview.postMessage("toggle-fullscreen");
   else document.documentElement.requestFullscreen().catch(() => {});
 }
 function hudClick(x, y, mouse = true) {
