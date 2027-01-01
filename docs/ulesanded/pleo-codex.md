@@ -2,6 +2,15 @@
 
 Tööta selle nimekirja järgi ise edasi, kuni kõik on tehtud. Küsi ainult siis, kui sa tõesti edasi ei saa.
 
+## Claude'i jagatud töö (tee enne kõike muud)
+
+Claude'i mustandid, mida **ära muuda**: #225 (`car.js`, `economy.js`), #230 (`town.js`, `island.js`), #232 (`hud.js`, `settings.js`), #233 (`.claude/skills/`). Kui ülesanne vajab neid faile, alusta pärast nende ühendamist.
+
+1. **Kontrolli mustandid.** Proovi #225, #230 ja #232 päriselt mängides (pärisgraafikaga, öösel ja talvel). Kirjuta leiud PR-i kommentaari, koodi ära muuda.
+2. **Kaardi udu.** Käimata alad on kaardil uduga, kuni mängija sealt läbi käib (jalgsi, sõites või lennates). Seades sisse/välja, vaikimisi väljas. Salvestuse uus väli vaikeväärtusega, ka `driveSave`-i. Failid: `maps.js`, `play.js`.
+3. **Politsei mäletab tunnuseid.** Kui mängija vahetab nähtamatuna autot või riideid, lõpeb otsimine kiiremini. Ikoonid tärnide all näitavad, mida politsei teab (auto, riided). Olemas on juba `lastSeen` ja `sightBlocked` failis `play.js`.
+4. **Liiklus takistuste ees.** Teised juhid (`drivers.js`, `carAhead`) pidurdavad ka seisma jäänud veereva auto ja jalakäija ees. Näita viga enne testiga. Uut teeki (nt Yuka) ära lisa.
+
 ## Praegu esimesena (2027-01-01)
 
 Claude teeb praegu autopoe salongi ja graafikat: ära muuda faile `src/autoshop.js`, `src/island.js`, `src/look.js` ja `src/world.js`.
