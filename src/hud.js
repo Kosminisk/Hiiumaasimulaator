@@ -54,11 +54,33 @@ const hudCurrency = new Intl.NumberFormat("et-EE");
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
+// On foot the screen stays clean until the map has something to guide.
+function guiding() {
+  return !prefs.mapAuto || !!(s.car || s.ride || s.scooter || craft || waypoint || route.length || drive || stars);
+}
+function miniShown() {
+  return prefs.map < 2 && guiding();
+}
+function drawCompass(W, heading) {
+  const place = (bearing) => Math.atan2(sin(bearing - heading), cos(bearing - heading));
+  box(W / 2 - 170, 12, 340, 26, "rgba(13,28,41,.62)", 8);
+  box(W / 2 - 1, 34, 2, 6, ui.gold);
+  ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].forEach((name, i) => {
+    const off = place((i * pi) / 4);
+    if (Math.abs(off) < 1.35) txt(name, W / 2 + off * 118, 30, i % 2 ? 11 : 15, i % 2 ? ui.soft : ui.cream, "center", 800, uiFont);
+  });
+  for (const cop of cops) {
+    if (!cop.on || dist(cop.x, cop.z) > 250) continue;
+    const off = place(Math.atan2(cop.x - s.x, s.y - cop.z));
+    box(W / 2 + Math.max(-1.35, Math.min(1.35, off)) * 118 - 7, 38, 14, 5, "#e0323c", 2);
+  }
+}
 function mapMarks(k, turn = 0) {
   // Everything that moves on the map, drawn at the same screen size at any zoom.
   if (gps && !route.length) {
     trail([[s.x, s.y], ...gps.path], 7 / k, "#2b1746");
-    trail([[s.x, s.y], ...gps.path], 4.4 / k, ui.line);
+    // The player's own pin is cyan, the way to a mission is pink.
+    trail([[s.x, s.y], ...gps.path], 4.4 / k, waypoint && !drive ? "#46d9d0" : "#ff6fb5");
   }
   if (route.length) {
     const line = rideLine();
@@ -96,8 +118,13 @@ function mapMarks(k, turn = 0) {
     ctx.lineWidth = 3.5;
     ctx.stroke();
   });
-  for (const cop of cops)
-    if (cop.on) mark(cop.x, cop.z, 7, Math.floor(clock * 5) % 2 ? "#2f6bff" : "#e0323c");
+  // No dot per officer: the area they are searching flashes around where they last saw the player.
+  if (stars > 0) {
+    ctx.beginPath();
+    ctx.arc(lastSeen.x, lastSeen.z, 85, 0, 7);
+    ctx.fillStyle = Math.floor(clock * 3) % 2 ? "rgba(47,107,255,.28)" : "rgba(224,50,60,.28)";
+    ctx.fill();
+  }
   if (race) mark(...circuit[race.next], 10, ui.gold);
 }
 function playerArrow(k, angle) {
@@ -330,8 +357,9 @@ function hud() {
   }
   // On foot, align the map with the camera-relative movement controls.
   const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
-  const y = H - (prefs.map < 2 ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
-  if (prefs.map < 2) {
+  const shown = miniShown(), y = H - (shown ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
+  if (prefs.compass && guiding()) drawCompass(W, miniYaw);
+  if (shown) {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
@@ -349,6 +377,11 @@ function hud() {
     ctx.restore();
     ctx.beginPath();
     ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
+    const hour = islandHour();
+    if (hour < 6 || hour > 21) {
+      ctx.fillStyle = "rgba(8,14,44,.38)";
+      ctx.fill();
+    }
     ctx.lineWidth = 7;
     ctx.strokeStyle = "rgba(13,28,41,.8)";
     ctx.stroke();
@@ -367,7 +400,7 @@ function hud() {
     if (s.power) box(mini.x, y - 20, (mini.w * s.power) / 100, 11, ui.gold, 5);
     shade("Aku " + Math.floor(s.power) + "%", mini.x, y - 30, 17, ui.cream);
   }
-  if (prefs.counters) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", prefs.map < 2 ? mini.x + mini.w + 18 : mini.x, H - 32, 17, ui.cream);
+  if (prefs.counters) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", shown ? mini.x + mini.w + 18 : mini.x, H - 32, 17, ui.cream);
   if (s.car && ride.points > 60) {
     shade(String(Math.round(ride.points)), W / 2, 118, 46, ui.gold, "center", 900);
     shade("Triiv  ×" + ride.times, W / 2, 146, 19, ui.cream, "center");
@@ -393,6 +426,10 @@ function hud() {
     title(banner.top.replace(/[.!]$/, ""), W / 2, H * 0.3, 58, "center", banner.bad ? ui.red : ui.cream);
     shade(banner.low, W / 2, H * 0.3 + 46, 26, ui.gold, "center", 700);
     ctx.globalAlpha = 1;
+  }
+  if (stars) {
+    const leads = [seenAs.plate && ["AUTO", !(s.car && myCar.userData.look[1] === seenAs.plate)], ["RIIDED", s.outfit !== seenAs.outfit]].filter(Boolean);
+    leads.forEach(([name, broken], i) => shade(broken ? name + " ✓" : name, W - 120 - (leads.length - 1 - i) * 74, 108, 12, broken ? ui.green : ui.soft, "right", 800));
   }
   if (stars && lastSeen.hidden && calm > 0.5) shade("Sind ei nähta  •  püsi peidus " + Math.ceil(escapeTime() - calm) + " s", W / 2, 118, 22, ui.gold, "center");
   if (ride.tip > 0.35) shade("Liiga järsk kalle – lase pöördest lahti!", W / 2, 150, 24, ui.gold, "center");
