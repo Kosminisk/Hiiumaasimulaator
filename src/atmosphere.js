@@ -411,8 +411,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const previous = new T.Vector3();
     return (t, dt, daylight) => {
       const power = rainAmount.value;
-      flakes.visible = power > 0.01 && !!snowNow[0] && !inSalon();
-      drops.visible = power > 0.01 && !snowNow[0] && !inSalon();
+      flakes.visible = power > 0.01 && !!snowNow[0] && !inSalon() && !inGarage();
+      drops.visible = power > 0.01 && !snowNow[0] && !inSalon() && !inGarage();
       spray.visible = drops.visible && !lite;
       if (!drops.visible && !flakes.visible) return;
       uniforms.time.value = t;

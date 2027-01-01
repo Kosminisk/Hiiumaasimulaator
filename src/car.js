@@ -187,7 +187,13 @@ function turnWheels(car, travel, angle) {
 function toggleCar() {
   if (!renderer || mapOpen || race) return;
   if (s.car) {
+    const speed = velocity, car = !myCar.userData.kit?.bike;
     leaveCar();
+    if (car && Math.abs(speed) > 1.5) {
+      Object.assign(runaway, { v: speed, at: s.carAt });
+      // Jumping out faster than reversing speed ends in a tumble.
+      if (Math.abs(speed) > 8.5) startHeroFall(sin(yaw) * Math.sign(speed), -cos(yaw) * Math.sign(speed), Math.min(7, 2 + Math.abs(speed) * 0.25), true);
+    }
     return;
   }
   if (!s.foot && (drive?.steps[drive.step]?.foot || nearWardrobe())) {
@@ -211,6 +217,28 @@ function toggleCar() {
     velocity = 0;
     route = [];
   }
+}
+// A car that was jumped out of rolls on until drag, water or something solid stops it.
+const runaway = { v: 0, at: null };
+function rollCar(dt) {
+  if (!runaway.v) return;
+  const at = runaway.at;
+  // Taken again, towed, swapped or a new game: the parked place is no longer ours to move.
+  if (s.car || s.carAt !== at) return void (runaway.v = 0);
+  const [x, z, heading] = at, way = Math.sign(runaway.v), step = runaway.v * dt,
+    nx = x + sin(heading) * step, nz = z - cos(heading) * step,
+    nose = [nx + sin(heading) * 2.2 * way, nz - cos(heading) * 2.2 * way];
+  // shortcut: only the nose and the trunks are checked, so a corner can clip a wall; use wallContact if it shows.
+  if (!shallow(...nose) || blocked(...nose) || trunkHit(x, z, nx, nz, heading, 1.04, 2.2)) runaway.v = 0;
+  else {
+    at[0] = nx;
+    at[1] = nz;
+    turnWheels(myCar, step, 0);
+    // Engine braking with nobody on the pedals, plus what the ground takes.
+    runaway.v -= way * (0.9 + getSurfaceAt(nx, nz).slow) * dt;
+    if (runaway.v * way < 0.3) runaway.v = 0;
+  }
+  if (!runaway.v) save();
 }
 function leaveCar(fall = 0) {
   if (!s.car) return;
