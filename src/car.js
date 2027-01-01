@@ -778,25 +778,36 @@ function settleBody(car) {
 }
 const glsRecovery = { left: 0, blend: 0, phase: 0 };
 const glsCrawlSpeed = 3.65, glsRecoveryLimit = 5.2;
+function hasGls() {
+  return myCar?.userData.look?.[2] === "gls";
+}
 function drivingGls() {
-  return s.car && myCar?.userData.look?.[2] === "gls";
+  return s.car && hasGls();
+}
+function nearParkedGls() {
+  return hasGls() && s.foot && !s.car && !s.scooter && !craft && !s.jail &&
+    dist(s.carAt[0], s.carAt[1]) <= 6;
 }
 function canGlsRecover(maxSpeed = 3.2) {
-  return drivingGls() && !route.length && !mapOpen && !phone && !race &&
-    ride.air < 0.06 && !(ride.ramp > 0) && ground(s.x, s.y) >= SEA &&
-    Math.hypot(velocity, ride.side) < maxSpeed && !roadEngineCutoff();
+  if (!hasGls() || craft || mapOpen || phone || race || outOfFuel() || carDamage() >= 100) return false;
+  if (!s.car) {
+    const [x, z] = s.carAt;
+    return !(runaway.at === s.carAt && runaway.v) && !rampHeight(x, z) && ground(x, z) >= SEA;
+  }
+  return !route.length && ride.air < 0.06 && !(ride.ramp > 0) && ground(s.x, s.y) >= SEA &&
+    Math.hypot(velocity, ride.side) < maxSpeed;
 }
 function toggleGlsRecovery() {
   if (glsRecovery.left) {
     glsRecovery.left = 0;
     return;
   }
-  if (!canGlsRecover()) return say("Taastumisrežiim töötab maapinnal aeglasel sõidul.");
+  if (!canGlsRecover()) return say("Taastumisrežiim töötab maapinnal paigal või aeglasel sõidul.");
   glsRecovery.left = 8;
   glsRecovery.phase = 0;
 }
 function tickGlsRecovery(dt) {
-  if (!drivingGls()) {
+  if (!hasGls()) {
     glsRecovery.left = glsRecovery.blend = 0;
     return;
   }
@@ -806,7 +817,7 @@ function tickGlsRecovery(dt) {
   if (glsRecovery.blend) glsRecovery.phase = (glsRecovery.phase + dt * 2.7 * Math.PI) % (2 * Math.PI);
 }
 function glsPulling() {
-  if (!glsRecovery.left || !canGlsRecover(glsRecoveryLimit)) return false;
+  if (!drivingGls() || !glsRecovery.left || !canGlsRecover(glsRecoveryLimit)) return false;
   const { name } = getSurfaceAt(s.x, s.y);
   return name === "grass" || name === "sand";
 }
@@ -823,7 +834,7 @@ function assistGlsRecovery(gas, dt) {
 function suspendBody(shell, dt) {
   // Signed lateral acceleration also rolls the body correctly in reverse.
   // Route following supplies no tyre forces. Let the body settle on autopilot.
-  const loaded = !route.length && ride.air < 0.1;
+  const loaded = s.car && !route.length && ride.air < 0.1;
   const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
   const soft = (carSpec()?.soft || 1) * tuning.soft, pitch = loaded ? ride.push * 0.0042 * soft : 0;
   shell.rotation.z += (lateral * 0.006 * soft - shell.rotation.z) * (1 - Math.exp(-dt * 7));
@@ -832,7 +843,7 @@ function suspendBody(shell, dt) {
   shell.rotation.x += (pitch + lift * 0.036 * sin(glsRecovery.phase + 0.5) - shell.rotation.x) * (1 - Math.exp(-dt * 9));
   // Damped impulse on the sprung mass only. Wheel contact and the ramp
   // trajectory stay independent of frame rate and suspension travel.
-  const t = ride.rebound;
+  const t = s.car ? ride.rebound : 1;
   shell.position.y = (t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0) - (myCar.userData.drop || 0) +
     lift * 0.125;
 }
@@ -872,6 +883,7 @@ function updateCars(dt) {
     }
     myCar.rotation.z = myCar.userData.kit?.bike ? (ride.down ? -ride.down * 1.35 : 0.15) : 0;
     if (ride.down) myCar.position.y += 0.2;
+    if (hasGls()) suspendBody(myCar.userData.shell, dt);
     ride.y = null;
     ride.air = ride.vy = 0;
     ride.side = 0;
