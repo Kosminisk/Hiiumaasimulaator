@@ -84,9 +84,8 @@ function bake() {
 }
 const block = (...a) => fixed(cube, ...a);
 function blocked(x, z) {
-  return obstacles.some(
-    ([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d,
-  ) || (s.car && inShop(x, z));
+  // Indexed on purpose: destructuring 1300 obstacles on every call made a heap of garbage each frame.
+  return obstacles.some((o) => Math.abs(o[0] - x) < o[2] && Math.abs(o[1] - z) < o[3]) || (s.car && inShop(x, z));
 }
 // Old saves can predate a building. Move only obstructed land positions.
 function savedPosition(x, z) {
@@ -645,6 +644,9 @@ function farShade() {
   });
   farPixel ||= new T.WebGLRenderTarget(1, 1);
   wide.shadow.needsUpdate = true;
+  // The meadow casts no far shadow, yet was a million triangles of this pass.
+  const meadow = [grassMesh, lawnMesh, flowerMesh].filter((m) => m?.visible);
+  for (const m of meadow) m.visible = false;
   // Only the shadow map is wanted: a camera that sees nothing skips the picture
   // itself, and the sharp map is left for the real frame.
   const sun = scene.userData.sun, far = camera.far;
@@ -658,6 +660,7 @@ function farShade() {
   camera.updateProjectionMatrix();
   sun.shadow.autoUpdate = true;
   for (const m of moving) m.castShadow = true;
+  for (const m of meadow) m.visible = true;
 }
 
 function lighting() {

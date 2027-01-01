@@ -2758,9 +2758,8 @@ function bake() {
 }
 const block = (...a) => fixed(cube, ...a);
 function blocked(x, z) {
-  return obstacles.some(
-    ([a, b, w, d]) => Math.abs(a - x) < w && Math.abs(b - z) < d,
-  ) || (s.car && inShop(x, z));
+  // Indexed on purpose: destructuring 1300 obstacles on every call made a heap of garbage each frame.
+  return obstacles.some((o) => Math.abs(o[0] - x) < o[2] && Math.abs(o[1] - z) < o[3]) || (s.car && inShop(x, z));
 }
 // Old saves can predate a building. Move only obstructed land positions.
 function savedPosition(x, z) {
@@ -3319,6 +3318,9 @@ function farShade() {
   });
   farPixel ||= new T.WebGLRenderTarget(1, 1);
   wide.shadow.needsUpdate = true;
+  // The meadow casts no far shadow, yet was a million triangles of this pass.
+  const meadow = [grassMesh, lawnMesh, flowerMesh].filter((m) => m?.visible);
+  for (const m of meadow) m.visible = false;
   // Only the shadow map is wanted: a camera that sees nothing skips the picture
   // itself, and the sharp map is left for the real frame.
   const sun = scene.userData.sun, far = camera.far;
@@ -3332,6 +3334,7 @@ function farShade() {
   camera.updateProjectionMatrix();
   sun.shadow.autoUpdate = true;
   for (const m of moving) m.castShadow = true;
+  for (const m of meadow) m.visible = true;
 }
 
 function lighting() {
@@ -5132,15 +5135,19 @@ function makeSeaReflection(sea, uniforms) {
     // Keep the atmosphere centred on this eye. Reuse the main view's shadows.
     sky ??= scene.children.find((m) => m.material?.uniforms?.clouds);
     const previous = renderer.getRenderTarget(),
-      shadows = renderer.shadowMap.autoUpdate;
+      shadows = renderer.shadowMap.autoUpdate,
+      meadow = [grassMesh, lawnMesh, flowerMesh].filter((m) => m?.visible);
     try {
       sea.visible = false;
+      // Blades are too small to see in the water and cost a million triangles there.
+      for (const m of meadow) m.visible = false;
       sky?.position.copy(mirror.position);
       renderer.shadowMap.autoUpdate = false;
       renderer.setRenderTarget(target);
       renderer.render(scene, mirror);
       last = now;
     } finally {
+      for (const m of meadow) m.visible = true;
       renderer.setRenderTarget(previous);
       renderer.shadowMap.autoUpdate = shadows;
       sky?.position.copy(eye);
@@ -15699,7 +15706,7 @@ function scheduleTraffic(slot) {
 }
 function refillTraffic(slot) {
   pendingTraffic.delete(slot);
-  const spare = parked.filter((c) => !c.userData.police && !ownedAuto(c) && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
+  const spare = parked.filter((c) => !c.userData.police && !ownedAuto(c) && !c.userData.kit?.bike && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
   if (!spare) {
     scheduleTraffic(slot);
     return;
@@ -15888,9 +15895,10 @@ function sendCop(cop) {
           z = road[i - 1][1] + (road[i][1] - road[i - 1][1]) * t,
           d = dist(x, z),
           behind = (x - s.x) * sin(camYaw) - (z - s.y) * cos(camYaw) < 0;
-        if (d < 105 || !inside(x, z) || cops.some((c) => c.on && Math.hypot(c.x - x, c.z - z) < 20)) continue;
         const score = Math.abs(d - 135) + (behind ? 0 : 60);
-        if (!best || score < best.score) best = { x, z, score };
+        // The coastline test is the dear one, so it runs only for a better spot.
+        if (d < 105 || (best && score >= best.score) || !inside(x, z) || cops.some((c) => c.on && Math.hypot(c.x - x, c.z - z) < 20)) continue;
+        best = { x, z, score };
       }
   if (!best) return;
   calm = 0;
@@ -19341,10 +19349,12 @@ function hud() {
     ctx.translate(-s.x, -s.y);
     ctx.save();
     ctx.globalAlpha = 0.72;
-    ctx.filter = "saturate(.38) brightness(.88)";
     drawSheet(ctx, bg);
     roadLines(ctx, k, false, 0.55);
     ctx.restore();
+    // A veil mutes the sheet; a canvas filter on every stroke cost most of the HUD.
+    ctx.fillStyle = "rgba(24,34,40,.2)";
+    ctx.fillRect(s.x - 4000, s.y - 4000, 8000, 8000);
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
