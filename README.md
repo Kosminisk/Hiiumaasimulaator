@@ -79,6 +79,7 @@ Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbr
 
 Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid.
 
+**Külaelu.** Emmaste, Palade, Kassari ja Reigi külapoed ostavad metsamarju ja kukeseeni, mida korjad küla ümbert (**E**, korvi mahub 12). Tühja korviga saad sealt kohvi ja piruka. Kalana ja Sarve saunas saad 12 € eest magada hommikuni.
 Päikese varje heidavad ka kaugemad majad ja puud (umbes 150 meetrini). Madala graafikaga varje ei ole.
 
 Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida.
