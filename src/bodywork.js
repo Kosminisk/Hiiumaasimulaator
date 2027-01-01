@@ -35,7 +35,8 @@ function detailMaterials() {
 }
 const bodyShapes = new Map(), importedMaterials = new Map();
 function sourceCarMaterials(kind) {
-  const values = carBodies[kind].at?.importMaterials;
+  const { at, importMaterials } = carBodies[kind];
+  const values = importMaterials || at?.importMaterials;
   if (!values) return {};
   if (!importedMaterials.has(kind)) {
     const slots = {};
@@ -55,7 +56,7 @@ function sourceCarMaterials(kind) {
 function modelledBody(shell, kind, paint) {
   // A body from Blender (tools/make_cars.py). Cars of one kind share their geometry.
   if (!bodyShapes.has(kind)) {
-    const parts = {}, { at, ...pieces } = carBodies[kind];
+    const parts = {}, { at, importMaterials, ...pieces } = carBodies[kind];
     for (const [name, [verts, count, text]] of Object.entries(pieces)) {
       const raw = Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer, geo = new T.BufferGeometry();
       geo.setAttribute("position", new T.BufferAttribute(Float32Array.from(new Int16Array(raw, 0, verts * 3), (n) => n / 8000), 3));

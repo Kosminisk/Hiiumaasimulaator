@@ -144,7 +144,9 @@ def metadata(objects, by_name, origin, front, rear, radius, materials):
                 glass=rounded(front_windshield[0]-oy, front_windshield[1]-oy, 2.36-oy, 2.08-oy),
                 doors=2, pipe=None, dash=round(-0.74-oy,5),
                 originalCabin=True, steering=rounded(-steering[0], steering[2]-oz, steering[1]-oy),
-                driverSeat=rounded(-centre(driver)[0], 0.68-oz, centre(driver)[1]-oy),
+                # The driver sits forward of the midpoint of the full seat mesh,
+                # whose bounds also include the reclined back and headrest.
+                driverSeat=rounded(-centre(driver)[0], 0.68-oz, centre(driver)[1]-oy-0.11),
                 importMaterials=materials)
 
 
@@ -211,9 +213,9 @@ def main():
     body, material = pack_parts(shell, origin)
     wheel, wheel_mat = pack_parts([tyres[1], rims[1]], front, scale=0.31/radius, wheel=True)
     body["at"] = metadata(shell, by_name, origin, front, rear, radius, material)
-    wheel["at"] = {"importMaterials": wheel_mat}
+    wheel["importMaterials"] = wheel_mat
     print("IMPORTED GLS", len(by_name), "mesh objects", "body", sum(n[1]//3 for key,n in body.items() if key!="at"),
-          "wheel", sum(n[1]//3 for key,n in wheel.items() if key!="at"), flush=True)
+          "wheel", sum(n[1]//3 for key,n in wheel.items() if key!="importMaterials"), flush=True)
     print("GLS BASIS", body["at"], flush=True)
     replace_gls(opt.output, body, wheel)
     if opt.render:
