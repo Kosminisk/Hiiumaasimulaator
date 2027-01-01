@@ -70,7 +70,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   });
   const groups = [
     [
-      ["quality", "Pildi kvaliteet", 0, "Automaatne režiim valib arvutile sobiva kvaliteedi. Säästlik režiim vähendab varje ja peegeldusi.", ["Automaatne","Detailne","Säästlik"]],
+      ["quality", "Pildi kvaliteet", 0, "Madal vähendab varje ja rohtu. Keskmine, kõrge ja ultra kasutavad kuni 1280, 1680 või 1920 pikslit laiuses.", ["Automaatne","Kõrge","Madal","Keskmine","Ultra"]],
       ["brightness", "Heledus", 1, "Muuda mängupildi heledust. Menüüd ja tekstid jäävad sama heledaks.", .7, 1.3],
       ["weather", "Ilm", 0, "Vaheta ilma kohe või lase sellel saare kella järgi muutuda. Mängus teeb sama klahv Y.", ["Automaatne","Vihm","Selge"]],
       ["season", "Aastaaeg", 0, "Talvel katab saart lumi.", ["Suvi","Talv"]],
@@ -101,7 +101,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     ], [
       ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
       ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
-      ["tips", "Klahvide meeldetuletus", 0, "Üleval paremal olev klahvirida. Algul näidatakse kõiki klahve ühe minuti.", ["Algul","Alati","Peidus"]],
+      ["tips", "Klahvide meeldetuletus", 0, "Vali lühike või täielik klahvirida ekraani ülaservas.", ["Lühike","Täielik","Peidus"]],
       ["counters", "Kogumise loendur", true, "Näita minikaardi kõrval leitud kristalle ja külastatud paiku."],
     ],
   ];
@@ -111,8 +111,13 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   groups.push(Object.entries(bindRows).map(([id,{title}]) => [id, title, null,
     "Vali klahv, seejärel vajuta uut klahvi. Esc katkestab muutmise. Nooleklahvid töötavad edasi."]));
   const prefs = {}, all = groups.slice(0, bindingTab).flat();
+  // Keep the existing stored values: 0 = auto, 1 = detail, 2 = lite.
+  const qualitySteps = [0, 2, 3, 1, 4];
   const rangeSteps = {fov: 1, viewDistance: 1};
   const rangeLabels = {fov: n => n + "°", viewDistance: n => n + " m"};
+  const controlScales = new Set(["steering", "distance", "follow", "mouseLook"]);
+  const toControl = (n, min, max) => Math.round((n - min) / (max - min) * 100);
+  const fromControl = (n, min, max) => min + (max - min) * (n / 100);
   let stored;
   try { stored = JSON.parse(localStorage.hiiuSettings); } catch {}
   for (const [id,,initial,,min,max] of all) {
@@ -137,10 +142,23 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     slowFrames = n || autoLite ? -1 : 0;
     const low = n ? n === 2 : autoLite;
     if (low !== lite) quality(low);
+    else resize();
+    applyQualityResolution();
+  }
+  function applyQualityResolution() {
+    if (!renderer) return;
+    const widthLimit = prefs.quality === 3 ? 1280 : prefs.quality === 4 ? 1920 : 0;
+    if (!widthLimit) return;
+    const scale = Math.min(1.5, devicePixelRatio, widthLimit / innerWidth);
+    renderer.setSize(innerWidth * scale, innerHeight * scale, false);
+    resizePost(renderer.domElement.width, renderer.domElement.height);
   }
   function layout() {
     [mini.w, mini.h] = prefs.map === 1 ? [366, 228] : [282, 176];
-    if (renderer) resize();
+    if (renderer) {
+      resize();
+      applyQualityResolution();
+    }
   }
   function mixSound() {
     applyVolume(prefs.master, prefs.engine, prefs.effects, prefs.speech, prefs.nature);
@@ -149,7 +167,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     prefs.voices = !voiceOff;
     autoLite = lite;
     // setupWorld installs its resize handler before this one.
-    addEventListener("resize", () => { if (panel.open) preview("resize"); });
+    addEventListener("resize", () => {
+      applyQualityResolution();
+      if (panel.open) preview("resize");
+    });
     setQualityChoice(prefs.quality);
     mixSound();
     layout();
@@ -184,7 +205,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     panel.querySelector("aside strong").textContent = title;
     panel.querySelector("aside div").textContent = enabled(id) ? text : id === "gpuLook" && !navigator.gpu ?
       "See brauser või seade ei paku WebGPU tuge." : renderer ?
-      "Vali detailne pildikvaliteet, et seda efekti kasutada." : "Selle seade jaoks on vaja 3D-vaadet.";
+      "Vali vähemalt keskmine pildikvaliteet, et seda efekti kasutada." : "Selle seade jaoks on vaja 3D-vaadet.";
     if (scroll) list.children[index].scrollIntoView({ block:"nearest" });
   }
   const reset = panel.querySelector(".reset");
@@ -231,11 +252,15 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     if (!enabled(id)) return;
     if (bindRows[id]) return startCapture(id);
     cancelReset();
-    if (Array.isArray(min)) prefs[id] = (prefs[id] + direction + min.length) % min.length;
+    if (id === "quality") {
+      const step = qualitySteps.indexOf(prefs.quality);
+      setQualityChoice(qualitySteps[(step + direction + qualitySteps.length) % qualitySteps.length]);
+    } else if (Array.isArray(min)) prefs[id] = (prefs[id] + direction + min.length) % min.length;
     else if (typeof prefs[id] === "boolean") prefs[id] = !prefs[id];
+    else if (controlScales.has(id)) prefs[id] = fromControl(
+      value ?? Math.max(0, Math.min(100, toControl(prefs[id], min, max) + direction)), min, max);
     else prefs[id] = value ?? Math.min(max, Math.max(min,
       Math.round((prefs[id] + direction * (rangeSteps[id] || .05)) * 100) / 100));
-    if (id === "quality") setQualityChoice(prefs.quality);
     if (id === "voices" && prefs.voices === voiceOff) toggleVoice();
     if (tab === 1) mixSound();
     else if (tab === 3) layout();
@@ -244,7 +269,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     refresh();
   }
   function refresh() {
-    groups[tab].forEach(([id,,,,min], i) => {
+    groups[tab].forEach(([id,,,,min,max], i) => {
       const row = list.children[i], value = prefs[id], disabled = !enabled(id);
       row.classList.toggle("locked",disabled);
       row.querySelectorAll("input,button").forEach(el => el.disabled = disabled);
@@ -259,10 +284,10 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button.setAttribute("aria-label", groups[tab][i][1] + ", " + min[value]);
       } else if (typeof value === "boolean") row.querySelector(".switch").setAttribute("aria-checked", String(value && !disabled));
       else {
-        const input = row.querySelector("input");
-        input.value = value;
-        input.style.setProperty("--fill", (value - min) / (input.max - min) * 100 + "%");
-        row.querySelector("output").textContent = rangeLabels[id]?.(value) ?? Math.round(value * 100) + "%";
+        const input = row.querySelector("input"), scaled = controlScales.has(id);
+        input.value = scaled ? toControl(value, min, max) : value;
+        input.style.setProperty("--fill", (input.valueAsNumber - input.min) / (input.max - input.min) * 100 + "%");
+        row.querySelector("output").textContent = scaled ? input.value : rangeLabels[id]?.(value) ?? Math.round(value * 100) + "%";
       }
     });
     select(selected);
@@ -302,7 +327,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
         button("",title,"switch",1).setAttribute("role","switch");
       } else {
         const range = document.createElement("input");
-        Object.assign(range,{type:"range",min,max,step:rangeSteps[id] || .05});
+        if (controlScales.has(id)) {
+          Object.assign(range, {type:"range", min:0, max:100, step:1});
+        } else Object.assign(range,{type:"range",min,max,step:rangeSteps[id] || .05});
         range.setAttribute("aria-label",title);
         range.oninput = () => change(index,0,range.valueAsNumber);
         controls.append(range,document.createElement("output"));
@@ -329,7 +356,9 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     prefs.voices = !voiceOff;
     if (!prefs.quality) autoLite = lite;
     canvas.style.visibility = renderer ? "hidden" : "";
+    vehicleSounds.quiet();
     panel.showModal();
+    ambience.pause();
     showTab(renderer ? 0 : 1);
     panel.focus({preventScroll:true});
   }

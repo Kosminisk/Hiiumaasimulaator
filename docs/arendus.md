@@ -38,6 +38,10 @@ Pakitud kered on failis `src/carmodels.js`. Blenderi import sobitas väliskered 
 | [VAZ 2101](https://sketchfab.com/3d-models/vaz-2101-95d34f63b5b14e2197fd41383776e031) | Javkal | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Mercedes Vito Utility Car](https://sketchfab.com/3d-models/mercedes-vito-utility-car-fe704a2aa87a4921990d4973a6eef36d) | solid3DDD | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
+## Kärdla fassaadid
+
+Kärdla majade laudise ja krohvi allikad on Amal Kumari [Wood Planks](https://polyhaven.com/a/wood_planks) ja [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall). Kivikatuse allikas on Stephan Seeligeri [Roof Tiles](https://polyhaven.com/a/roof_tiles). Kõik kolm on [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Failis `src/soil.js` on 192 × 192 korduvad tekstuurid, mille kanalites on heledus, karedus ja reljeefi kaks komponenti. Pakitud PNG-andmeid on kokku 155 972 baiti enne Base64 kodeerimist.
+
 ## Inimesed
 
 Tegelaste kehad, näod, juuksed ja riided on [MakeHumani](https://static.makehumancommunity.org/) põhivarad litsentsiga CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier). `tools/make_people.py` seab need mängu liigestele, arvutab ilmed ja paneb kõik pildid ühte tekstuuri. Tulemus on failis `figures.js`, riietab `figure.js`.

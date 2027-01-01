@@ -58,11 +58,13 @@ def load(path):
     bpy.context.view_layer.update()
 
 
-def colours(pattern, model):
+def colours(pattern, model, linear=False):
     """The base colour picture of a one-material model, as an array."""
     files = [p for f in folders for p in f.rglob(pattern) if p.suffix.lower() in (".png", ".jpg", ".jpeg")]
     assert files, f"no picture {pattern} beside {model.name}"
     img = bpy.data.images.load(str(files[0]))
+    if linear:
+        img.colorspace_settings.name = "Non-Color"
     w, h = img.size
     return np.array(img.pixels[:], np.float32).reshape(h, w, 4)
 
@@ -75,6 +77,7 @@ def read(kind):
     f, u = axis(nose), axis(top)
     turn = np.array([np.cross(f, u), u, -f])
     pixels = colours(picture, path) if picture else None
+    alpha = colours(picture.replace("Base_Color", "Opacity"), path, linear=True) if kind == "e46" else None
     deps = bpy.context.evaluated_depsgraph_get()
     corners, parts = [], []
     for o in bpy.context.scene.objects:
@@ -105,10 +108,16 @@ def read(kind):
             mid = uv.reshape(-1, 2)[loops.reshape(t, 3)].mean(1) % 1
             h, w = pixels.shape[:2]
             rgb = pixels[(mid[:, 1] * (h - 1)).astype(int), (mid[:, 0] * (w - 1)).astype(int), :3]
+            if alpha is not None:
+                ah, aw = alpha.shape[:2]
+                pane = alpha[(mid[:, 1] * (ah - 1)).astype(int), (mid[:, 0] * (aw - 1)).astype(int), 0] < 0.88
+            else:
+                pane = np.zeros(t, dtype=bool)
             for i, part in enumerate(mine):
                 if part == "paint":
                     r, g, b = rgb[i]
-                    mine[i] = ("red" if r > 0.35 and g < r * 0.4 and b < r * 0.4 else
+                    mine[i] = ("glass" if pane[i] else
+                               "red" if r > 0.35 and g < r * 0.4 and b < r * 0.4 else
                                "amber" if r > 0.5 and 0.35 * r < g < 0.75 * r and b < 0.35 * r else
                                "trim" if (r + g + b) / 3 < 0.09 else "paint")
         parts += [None] * t if re.search(WHEEL_OBJECT, o.name, re.I) else mine
