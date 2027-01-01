@@ -258,6 +258,14 @@ check = """() => {
     s.money -= 500; prefs.dev = false; update(1/60)
     if (s.money !== purse || 'purse' in s) stop('Real purse', s.money, purse)
     prefs.dev = dev
+    // Feet stand on the door steps of a village house, wheels do not.
+    {
+      const { at, out, level } = porchSteps[0], onTop = [at[0] + out[0] * 0.3, at[1] + out[1] * 0.3], car = s.car
+      const height = (driving) => { s.car = driving; return ground(...onTop) + rampHeight(...onTop) }
+      const walking = height(false), wheels = height(true)
+      s.car = car
+      if (!(Math.abs(walking - Math.max(level + 0.43, ground(...onTop))) < 0.01 && wheels === ground(...onTop))) stop('Door steps', walking, wheels, level)
+    }
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
     let most = 0

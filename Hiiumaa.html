@@ -8585,6 +8585,15 @@ const planBox = (one, u, v, w, d) => [...one.at(u, v), ...(one.odd ? [d, w] : [w
 const homesteads = [], yardLanes = [], yardTrees = [];
 // Obstacles with grass growing beside them, unlike the walls of buildings.
 const yardWalls = new Set();
+const porchSteps = []; // The three steps before each village door, so that feet can stand on them.
+function stairLift(x, z) {
+  for (const { at, out, level, half } of porchSteps) {
+    const a = x - at[0], b = z - at[1], far = a * out[0] + b * out[1];
+    if (far < 0 || far > 0.9 || Math.abs(a * out[1] - b * out[0]) > half) continue;
+    return Math.max(0, level + (far < 0.4 ? 0.43 : far < 0.7 ? 0.29 : 0.15) - ground(x, z));
+  }
+  return 0;
+}
 function yardWall(box) {
   box.low = true; // Low enough to climb over, see startClimb.
   yardWalls.add(box);
@@ -8668,7 +8677,11 @@ function buildHome(kind, one) {
     put(homeShapes[shape], tone, 0, eave - rise * (k - 1) + 0.16, 0, w + side * 2, rise * k, d + front * 2, S[skin]);
   };
   const chimney = (u, ridge) => { put(cube, 0x9d5b46, u, ridge + 0.05, 0, 0.62, 1.7, 0.62, S.brick); put(cube, 0x6d675f, u, ridge + 0.93, 0, 0.76, 0.1, 0.76); };
-  const steps = (v, a) => { for (let i = 0; i < 3; i++) put(cube, 0xa09a8e, 0, 0.36 - i * 0.14, v + 0.2 + i * 0.3, a, 0.14, 0.4 + i * 0.04, S.concrete); };
+  const steps = (v, a) => {
+    const at = plan.at(0, v), one = plan.at(0, v + 1);
+    porchSteps.push({ at, out: [one[0] - at[0], one[1] - at[1]], level: plan.level ?? ground(...at), half: a / 2 });
+    for (let i = 0; i < 3; i++) put(cube, 0xa09a8e, 0, 0.36 - i * 0.14, v + 0.2 + i * 0.3, a, 0.14, 0.4 + i * 0.04, S.concrete);
+  };
   const battens = (tone, eave) => {
     for (const side of [0, 1, 2, 3]) on(side, (v) => { const a = side % 2 ? d : w; for (let u = -a / 2 + 0.3; u < a / 2; u += 0.42) put(cube, tone, u, (eave + 0.45) / 2, v, 0.05, eave - 0.45, 0.05); });
   };
@@ -16028,7 +16041,8 @@ function rampAt(x, z) {
 }
 function rampHeight(x, z) {
   const r = rampAt(x, z);
-  return r ? (4 + (x - r.x) * r.fx + (z - r.z) * r.fz) * 1.7 / 8 : 0;
+  // Door steps are a deck for people only, never for wheels.
+  return r ? (4 + (x - r.x) * r.fx + (z - r.z) * r.fz) * 1.7 / 8 : s.car || s.ride ? 0 : stairLift(x, z);
 }
 function rampPitch(x, z, heading) {
   const r = rampAt(x, z);
