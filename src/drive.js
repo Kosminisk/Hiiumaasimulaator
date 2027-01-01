@@ -161,8 +161,8 @@ function driveFourWheels(q, turn, gas, dt) {
     const sliding = Math.abs(drift) > 0.09, against = steerNow * ride.side > 0.05;
     const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && drifting ? 0.35 : sliding && gas > 0 && rear && (turn || !snowNow[0]) ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
     ride.spin *= Math.exp(-h * calm);
-    // A powered slide turns at a pace that keeps its speed, instead of winding into a standing donut.
-    if (sliding && gas > 0 && !handbrake) ride.spin = Math.max(-0.7, Math.min(0.7, ride.spin));
+    // A Shift or drift-kit slide turns at a pace that keeps its speed, instead of winding into a standing donut.
+    if (sliding && drifting && !handbrake) ride.spin = Math.max(-0.7, Math.min(0.7, ride.spin));
     // With the wheel let go the car straightens itself, even with the throttle open.
     const straighten = !turn && !handbrake && sliding;
     if (Math.abs(drift) > 0.6 || straighten) {
