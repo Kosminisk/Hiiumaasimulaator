@@ -230,6 +230,13 @@ check = """() => {
     if (heroFall || !hop) stop('Climbed a high wall', hop)
     low.low = true; hop = hopSpeed = 0; yaw = stood.yaw
     Object.assign(s, { x: stood.x, y: stood.y, foot: stood.foot, car: stood.car })
+    // Developer money is lent, not given: the real purse returns.
+    const purse = s.money, dev = prefs.dev
+    prefs.dev = true; update(1/60)
+    if (s.money !== 999999 || driveSave(s).money !== purse) stop('Developer money', s.money, driveSave(s).money)
+    s.money -= 500; prefs.dev = false; update(1/60)
+    if (s.money !== purse || 'purse' in s) stop('Real purse', s.money, purse)
+    prefs.dev = dev
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
     let most = 0
