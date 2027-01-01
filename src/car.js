@@ -341,10 +341,17 @@ function driftScore(dt) {
     ride.practice = false;
   }
 }
-const puffs = [];
+const puffs = [], tyreMarks = { mesh: null, next: 0, count: 0, last: [] };
+let tyrePuffWait = 0, nextTyrePuff = 0, tyreHaze, tyreSnow;
+const tyreWeather = {
+  snow: { colour: 0xe9f9ff, life: 0.62, size: 0.50, growth: 1.05, opacity: 0.82, rise: 1.1, fall: 3.8 },
+  smoke: { colour: 0xcac9c7, life: 0.9, size: 0.64, growth: 2.3, opacity: 0.49, rise: 1.15, fall: 0 },
+  spray: { colour: 0xc7d7e2, life: 0.5, size: 0.34, growth: 1.6, opacity: 0.45, rise: 0.9, fall: 2.6 },
+  dust: { colour: 0xbbab92, life: 0.75, size: 0.48, growth: 2.0, opacity: 0.46, rise: 1.0, fall: 0 },
+};
 function tyreSmoke(dt) {
   if (!puffs.length) {
-    const map = canvasTexture(64, 64, (g) => {
+    tyreHaze = canvasTexture(64, 64, (g) => {
       const haze = g.createRadialGradient(32, 32, 2, 32, 32, 32);
       haze.addColorStop(0, "rgba(255,255,255,1)");
       haze.addColorStop(0.45, "rgba(255,255,255,.45)");
@@ -353,41 +360,151 @@ function tyreSmoke(dt) {
       g.fillStyle = haze;
       g.fillRect(0, 0, 64, 64);
     });
+    tyreSnow = canvasTexture(48, 48, (g) => {
+      for (const [x, y, r] of [[11, 33, 2], [18, 19, 3.2], [24, 29, 4], [27, 11, 2.4], [29, 37, 2], [35, 23, 3.4], [42, 30, 1.4]]) {
+        const flake = g.createRadialGradient(x, y, 0, x, y, r);
+        flake.addColorStop(0.35, "#fff");
+        flake.addColorStop(1, "transparent");
+        g.fillStyle = flake;
+        g.fillRect(x - r, y - r, 2 * r, 2 * r);
+      }
+    });
     for (let i = 0; i < 26; i++) {
-      const m = new T.Sprite(new T.SpriteMaterial({ map, color: 0xb9b5ad, transparent: true, depthWrite: false, rotation: i }));
+      const m = new T.Sprite(new T.SpriteMaterial({ map: tyreHaze, transparent: true, depthWrite: false, rotation: i }));
       scene.add(m);
       m.visible = false;
-      puffs.push({ m, age: 9 });
+      puffs.push({ m, age: 0 });
     }
   }
-  const sliding = s.car && !myCar.userData.kit?.bike && ride.air < 0.05 && Math.abs(ride.side) > 2.6;
   for (const p of puffs) {
+    if (!p.m.visible) continue;
+    const { life, size, growth, opacity, rise, fall } = p.style;
     p.age += dt;
-    if (sliding && p.age > 0.9 && Math.random() < dt * 9) {
-      const f = Math.random() < 0.5 ? -0.7 : 0.7, x = s.x - sin(yaw) * 1.3 + cos(yaw) * f, z = s.y + cos(yaw) * 1.3 + sin(yaw) * f;
-      p.m.position.set(x, ground(x, z) + 0.45, z);
-      p.age = 0;
-    }
-    p.m.visible = p.age < 0.9;
-    // Lift the centre by the growing radius so the road never cuts off the fade.
-    if (p.age > 0) p.m.position.y += dt * 1.3;
-    p.m.scale.setScalar(0.7 + p.age * 2.6);
-    p.m.material.opacity = Math.max(0, 0.42 - p.age * 0.47);
+    if (p.age >= life) { p.m.visible = false; continue; }
+    p.m.position.x += p.dx * dt;
+    p.m.position.z += p.dz * dt;
+    p.m.position.y += (rise - fall * p.age) * dt;
+    p.m.scale.setScalar(size + p.age * growth);
+    p.m.material.opacity = opacity * (1 - p.age / life);
   }
+  const sliding = s.car && !myCar.userData.kit?.bike && !route.length && ride.air < 0.05 &&
+    Math.hypot(velocity, ride.side) > 5 && Math.abs(ride.side) > 1.65;
+  if (tyreMarks.mesh) tyreMarks.mesh.visible = !snowNow[0];
+  if (!sliding) {
+    tyrePuffWait = 0;
+    tyreMarks.last.length = 0;
+    return;
+  }
+  const surface = getSurfaceAt(s.x, s.y).name;
+  const style = snowNow[0] ? tyreWeather.snow : wetness.value > 0.35 ? tyreWeather.spray :
+    surface === "asphalt" ? tyreWeather.smoke : tyreWeather.dust;
+  const mark = style === tyreWeather.smoke && ride.ramp < 0.05;
+  tyrePuffWait = Math.max(0, tyrePuffWait - dt);
+  if (!mark) tyreMarks.last.length = 0;
+  if (tyrePuffWait && !mark) return;
+  const rear = myCar.userData.wheels.slice(-2);
+  if (!lastSpot) tyreMarks.last.length = 0;
+  rear.forEach(({ wheel }, side) => {
+    const pivot = wheel.parent.position;
+    const x = s.x - sin(yaw) * pivot.z + cos(yaw) * pivot.x;
+    const z = s.y + cos(yaw) * pivot.z + sin(yaw) * pivot.x;
+    if (!tyrePuffWait) {
+      const p = puffs[nextTyrePuff];
+      nextTyrePuff = (nextTyrePuff + 1) % puffs.length;
+      p.age = 0;
+      p.style = style;
+      p.dx = (Math.random() - 0.5) * 1.2 - ride.side * cos(yaw) * 0.12;
+      p.dz = (Math.random() - 0.5) * 1.2 - ride.side * sin(yaw) * 0.12;
+      p.m.position.set(x, ground(x, z) + ride.ramp + 0.17, z);
+      p.m.scale.setScalar(style.size);
+      p.m.material.map = style === tyreWeather.snow ? tyreSnow : tyreHaze;
+      p.m.material.color.setHex(style.colour);
+      p.m.material.opacity = style.opacity;
+      p.m.visible = true;
+    }
+    if (mark && getSurfaceAt(x, z).name === "asphalt") layTyreMark(side, x, z);
+    else tyreMarks.last[side] = null;
+  });
+  if (!tyrePuffWait) tyrePuffWait = lite ? 0.124 : style === tyreWeather.snow ? 0.043 : 0.066;
 }
-// A small ring of reusable soot sprites shares the soft tyre smoke texture.
-// Keep each puff in world space after it leaves the moving tailpipe.
+const tyreMarkLimit = 1024;
+function layTyreMark(side, x, z) {
+  const last = tyreMarks.last[side];
+  if (last) {
+    const dx = x - last.x, dz = z - last.z, dist = Math.hypot(dx, dz);
+    if (dist < 0.36) return;
+    if (dist < 2.6) {
+      const mesh = tyreMarks.mesh ??= makeTyreMarks();
+      const p = mesh.geometry.attributes.position;
+      const nx = -dz * 0.105 / dist, nz = dx * 0.105 / dist;
+      const a = last.edge || markEdge(last.x, last.z, nx, nz);
+      const b = markEdge(x, z, nx, nz);
+      p.array.set([...a, ...b], tyreMarks.next * 12);
+      tyreMarks.next = (tyreMarks.next + 1) % tyreMarkLimit;
+      tyreMarks.count = Math.min(tyreMarkLimit, tyreMarks.count + 1);
+      mesh.geometry.setDrawRange(0, tyreMarks.count * 6);
+      p.needsUpdate = true;
+      tyreMarks.last[side] = { x, z, edge: b };
+      return;
+    }
+  }
+  tyreMarks.last[side] = { x, z };
+}
+function markEdge(x, z, nx, nz) {
+  const y = ground(x, z), ray = tyreMarks.ray;
+  const hits = tyreMarks.hits;
+  hits.length = 0;
+  ray.ray.origin.set(x, y + 0.68, z);
+  ray.intersectObjects(tyreMarks.roads, false, hits);
+  const height = (hits[0]?.point.y ?? y + 0.055) + 0.012;
+  return [x + nx, height, z + nz, x - nx, height, z - nz];
+}
+function makeTyreMarks() {
+  const geo = new T.BufferGeometry(), uv = [], indices = [];
+  for (let i = 0; i < tyreMarkLimit; i++) {
+    const v = i * 4;
+    uv.push(0, 0, 1, 0, 0, 1, 1, 1);
+    indices.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+  }
+  geo.setAttribute("position", new T.BufferAttribute(new Float32Array(tyreMarkLimit * 12), 3).setUsage(T.DynamicDrawUsage));
+  geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+  geo.setIndex(indices);
+  const map = canvasTexture(16, 2, (g) => {
+    const fade = g.createLinearGradient(0, 0, 16, 0);
+    fade.addColorStop(0, "transparent");
+    fade.addColorStop(0.2, "#fff");
+    fade.addColorStop(0.78, "#fff");
+    fade.addColorStop(1, "transparent");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 16, 2);
+  });
+  const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({
+    map, color: 0x171719, side: T.DoubleSide, transparent: true, opacity: 0.68, depthWrite: false,
+  }));
+  mesh.frustumCulled = false;
+  tyreMarks.roads = scene.children.filter((piece) => piece.material === asphalt);
+  for (const road of tyreMarks.roads) road.geometry.computeBoundingBox();
+  tyreMarks.ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.8);
+  tyreMarks.hits = [];
+  scene.add(mesh);
+  return mesh;
+}
+// Reuse the exhaust pool and leave the puffs behind in world space.
 const soot = { pool: [], next: 0, wait: 0 };
-function dieselThrottle() {
-  return s.car && myCar.userData.kit?.diesel && !keys[" "] &&
+function exhaustThrottle() {
+  return s.car && !keys[" "] &&
     ((velocity >= 0 && (keys.w || keys.arrowup)) || (velocity <= 0 && (keys.s || keys.arrowdown)));
 }
-function dieselSmoke(dt) {
-  const pulling = dieselThrottle();
+function dieselThrottle() {
+  return myCar.userData.kit?.diesel && exhaustThrottle();
+}
+function exhaustSmoke(dt) {
+  const { kit, shell, outlet, look, size } = myCar.userData;
+  const pulling = !kit?.bike && !route.length && exhaustThrottle() && !outOfFuel();
   if (pulling && !soot.pool.length) {
     for (let i = 0; i < 22; i++) {
       const m = new T.Sprite(new T.SpriteMaterial({
-        map: puffs[0].m.material.map, color: 0x161518, transparent: true, depthWrite: false,
+        map: tyreHaze, transparent: true, depthWrite: false,
       }));
       m.visible = false;
       scene.add(m);
@@ -407,15 +524,22 @@ function dieselSmoke(dt) {
   if (!pulling) { soot.wait = 0; return; }
   soot.wait -= dt;
   if (soot.wait > 0) return;
-  const p = soot.pool[soot.next], { shell, outlet } = myCar.userData;
+  const p = soot.pool[soot.next], diesel = kit?.diesel || carSpec()?.diesel;
   soot.next = (soot.next + 1) % soot.pool.length;
-  soot.wait += 0.06;
+  soot.wait = diesel ? 0.06 : 0.13;
   p.age = 0;
-  p.density = 0.72;
+  p.density = diesel ? 0.72 : 0.39;
   p.dx = -sin(yaw) * 1.8 + Math.random() - 0.5;
   p.dz = cos(yaw) * 1.8 + Math.random() - 0.5;
-  shell.localToWorld(p.m.position.copy(outlet));
+  if (outlet) p.m.position.copy(outlet);
+  else {
+    const pipe = carBodies[look[2]]?.at.pipe;
+    if (pipe) p.m.position.fromArray(pipe);
+    else p.m.position.set(-0.45, 0.27, (size?.L ?? kit?.L ?? 4.3) / 2 + 0.04);
+  }
+  shell.localToWorld(p.m.position);
   p.m.scale.setScalar(0.23);
+  p.m.material.color.setHex(diesel ? 0x161518 : 0x5a5552);
   p.m.material.opacity = p.density;
   p.m.visible = true;
 }
@@ -594,7 +718,7 @@ function updateCars(dt) {
     ride.side = 0;
   }
   tyreSmoke(dt);
-  dieselSmoke(dt);
+  exhaustSmoke(dt);
   lastSpot = [s.x, s.y];
   // The dealer's automatic stop is directly in front of the preview camera.
   const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;
