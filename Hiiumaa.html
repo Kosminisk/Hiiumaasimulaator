@@ -28149,7 +28149,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
   function headlampRange(x, z, dx, dz, near, wide) {
     // Clip the player spotlight against buildings along the centre and the
     // edges of its useful beam. No extra light or shadow map per headlamp.
-    let reach = 58;
+    let reach = 70 + near;
     for (const [a, b, halfX, halfZ] of obstacles) {
       if (halfX < 1.5 || halfZ < 1.5 || Math.abs(a-x) > reach+halfX || Math.abs(b-z) > reach+halfZ) continue;
       for (const offset of [-wide, 0, wide]) {
@@ -28176,7 +28176,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const glows = carGlows(halo);
     // A single unshadowed moving light follows the player across hills,
     // whether on foot, on a bicycle or driving. No extra light per car.
-    const headlamp = new T.SpotLight(0xffecd0, 0, 58, 0.32, 0.77, 0.85);
+    const headlamp = new T.SpotLight(0xffecd0, 0, 70, 0.32, 0.77, 0.85);
     headlamp.name = "headlamp";
     scene.add(headlamp, headlamp.target);
     paneMaterial.emissive.set(0xffbd63);
