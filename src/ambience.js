@@ -339,7 +339,7 @@ const ambience = (() => {
       if (d < near) { near = d; fieldAt[0] = at[0]; fieldAt[1] = at[1]; }
     }
     E.field = 1 - smooth(60, 150, near);
-    E.rain = rainAmount.value;
+    E.rain = snowNow[0] ? 0 : rainAmount.value; // Snow falls silently.
     E.wet = wetness.value;
     // Morning mist also covers the sky, but it comes without wind.
     const cover = scene.userData.sky?.material.uniforms.overcast.value || 0;

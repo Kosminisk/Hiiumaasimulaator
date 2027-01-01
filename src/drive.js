@@ -22,12 +22,12 @@ const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1 };
 const motor = { gear: 0, rev: 0, pedal: 0, change: 0, car: null };
 // The latest state of the driven car for sounds and dials. speed is km/h, gear -1 is reverse, slipAngle is in radians.
 const telemetry = { speed: 0, rpm: 0, maxRpm: 0, gear: 1, throttle: 0, brake: 0, handbrake: false, surface: "asphalt", slipAngle: 0 };
-// grip: share of dry asphalt grip, slow: rolling resistance in m/s², rain: grip lost when soaked.
+// grip: share of dry asphalt grip, slow: rolling resistance in m/s², rain: grip lost when soaked, snow: grip lost in winter.
 const surfaceTypes = {
-  asphalt: { grip: 1, slow: 0.13, rain: 0.28 },
-  gravel: { grip: 0.6, slow: 0.3, rain: 0.12 },
-  grass: { grip: 0.45, slow: 0.6, rain: 0.12 },
-  sand: { grip: 0.35, slow: 1.1, rain: 0.12 },
+  asphalt: { grip: 1, slow: 0.13, rain: 0.28, snow: 0.45 },
+  gravel: { grip: 0.6, slow: 0.3, rain: 0.12, snow: 0.3 },
+  grass: { grip: 0.45, slow: 0.6, rain: 0.12, snow: 0.25 },
+  sand: { grip: 0.35, slow: 1.1, rain: 0.12, snow: 0.2 },
 };
 const surfaceHere = { name: "asphalt", grip: 1, slow: 0.13, loose: 0 };
 const specOf = new Map(); // Found once per kind of car.
@@ -64,8 +64,8 @@ function getSurfaceAt(x, z, out = surfaceHere) {
   let most = -1;
   for (const name in surfaceTypes) {
     const share = name === "asphalt" ? 1 - gravel : name === "sand" ? sand : (gravel - sand) * (name === "grass" ? grass : 1 - grass);
-    const { grip, slow, rain } = surfaceTypes[name];
-    out.grip += share * grip * (1 - rain * wetness.value);
+    const { grip, slow, rain, snow } = surfaceTypes[name];
+    out.grip += share * grip * (1 - (snowNow[0] ? snow : rain * wetness.value));
     out.slow += share * slow;
     if (share > most) [most, out.name] = [share, name];
   }

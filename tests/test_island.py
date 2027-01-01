@@ -229,6 +229,13 @@ check = """() => {
     if (heroFall || !hop) stop('Climbed a high wall', hop)
     low.low = true; hop = hopSpeed = 0; yaw = stood.yaw
     Object.assign(s, { x: stood.x, y: stood.y, foot: stood.foot, car: stood.car })
+    // Winter takes grip away, and summer gives all of it back.
+    const summer = getSurfaceAt(757, 262, {}).grip, season = prefs.season
+    prefs.season = 1; atmosphereTick(0)
+    const winter = getSurfaceAt(757, 262, {}).grip
+    prefs.season = 0; atmosphereTick(0)
+    if (!(winter < summer * .8 && winter > summer * .4) || getSurfaceAt(757, 262, {}).grip !== summer) stop('Winter grip', summer, winter)
+    prefs.season = season; atmosphereTick(0)
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
     let most = 0

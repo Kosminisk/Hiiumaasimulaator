@@ -11,15 +11,27 @@ const SEA = -0.55,
   TREE_NEAR = 46;
 const glsl = (v) => Number(v).toFixed(5);
 
+// 1 in winter. Every copy of a material shares this one array, so no shader has to be rebuilt.
+const snowNow = new Float32Array(1);
+for (const lib of Object.values(T.ShaderLib)) lib.uniforms.snowNow = { value: snowNow };
+
 // One fog for all materials: thicker near the ground and golden towards the sun.
+// In winter it also lays snow on whatever faces up and frosts everything green, except
+// within a few metres of the eye, so the inside of a car stays as it is.
 T.ShaderChunk.fog_pars_vertex = "#ifdef USE_FOG\nvarying vec3 vFogView;\n#endif";
 T.ShaderChunk.fog_vertex =
   "#ifdef USE_FOG\nvFogView = mvPosition.xyz;\n#endif";
 T.ShaderChunk.fog_pars_fragment =
-  "#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogDensity;varying vec3 vFogView;\n#endif";
+  "#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogDensity,snowNow[1];varying vec3 vFogView;\n#endif";
 T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   vec3 fogDir=(vec4(vFogView,0.)*viewMatrix).xyz;float fogLen=length(fogDir);fogDir/=fogLen;
   float fogY=cameraPosition.y+fogDir.y*fogLen;
+  if(snowNow[0]>0.){
+    vec3 c=gl_FragColor.rgb,face=normalize(cross(dFdx(vFogView),dFdy(vFogView)));
+    float cover=max(smoothstep(.45,.8,dot(face,viewMatrix[1].xyz)),smoothstep(0.,.015,c.g-max(c.r,c.b))*.6);
+    float white=min(max(sqrt(dot(c,vec3(.3,.55,.15)))*1.35,dot(fogColor,vec3(.3,.55,.15))*.7),.72);
+    gl_FragColor.rgb=mix(c,white*vec3(.94,.98,1.05),cover*snowNow[0]*smoothstep(2.2,3.,fogLen));
+  }
   float fogAmount=1.-exp(-pow(fogLen*fogDensity,1.5));
   fogAmount+=(1.-fogAmount)*(1.-exp(-fogLen*.008))*(1.-smoothstep(1.,9.,fogY))*.4;
   float fogSun=pow(max(dot(fogDir,vec3(${SUN.toArray().map(glsl)})),0.),5.);

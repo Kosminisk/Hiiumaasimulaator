@@ -282,7 +282,7 @@ function driveCar(turn, gas, dt) {
   if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
   if (kit.bike) turn *= wheelieSteering();
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
-  const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
+  const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1) * (snowNow[0] ? 0.65 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
   // The bike first has to lean, and at speed it turns only as much as it leans.
@@ -290,7 +290,7 @@ function driveCar(turn, gas, dt) {
   ride.lean += within(aim - ride.lean, dt * 1.5);
   if (speed > 4) rate += (Math.tan(ride.lean) * 9.8 / velocity - rate) * smooth(4, 8, speed);
   // Holding a full lean at speed ends on the side, sooner on loose or wet ground.
-  if (speed > 14 && Math.abs(ride.lean) > 0.7 && turn * ride.lean * velocity > 0) ride.tip += dt * (rough || wetness.value > 0.4 ? 1.5 : 1);
+  if (speed > 14 && Math.abs(ride.lean) > 0.7 && turn * ride.lean * velocity > 0) ride.tip += dt * (rough || wetness.value > 0.4 || snowNow[0] ? 1.5 : 1);
   else ride.tip = Math.max(0, ride.tip - dt * 2);
   ride.spin += (rate - ride.spin) * Math.min(1, dt * 12);
   if (speed < 1) ride.spin = rate;
