@@ -347,6 +347,7 @@ function hud() {
   drawAid();
 }
 function prompts(W, H) {
+  if (waking || craft?.wreck) return;
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
   if (race || phone || shop.open || aid.open || atWork()) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
@@ -399,10 +400,10 @@ function drawKeys(W, H) {
   const groups = [
     ["Liikumine", [movementLabel("walk"), "Liigu jalgsi"], [movementLabel("car"), "Juhi autot"], [bindingLabel(prefs.bindings.walk.sprint), "Jookse"], [bindingLabel(prefs.bindings.walk.jump), "Hüppa"], [bindingLabel(prefs.bindings.car.handbrake), "Käsipidur"], ["⇧", "Drift rooliga"], [bindingLabel(prefs.bindings.walk.crouch), "Hoia kükitamiseks"], ["G", "Auto, lennuk või paat"], ["B", "Ratas, talli järel ka hobune"], ["R", "Sõida ise sihini"], ["X", "Peata automaatsõit"]],
     ["Tegevused", ["E", "Räägi või anna raha"], ["N", "Alusta lugu tegelase juures"], ["P", "Telefon ja tööd"], ["M", "Saarekaart"], ["J", classicMode ? "Reisipäevik" : "Pompsude garaaž"], ["V", classicMode ? "11 minimängu" : "Teeabi GPS"], ["I", "Võta relv"], ["Z", "Lase või löö"], ["8", "Samaaria riidepood"], ["Ä", "Autopoe GPS"], ["O", "Kärdla rolleripood"], ["L", "Oma roller"], ["9", "Teeabi: kütus, puksiir, remont"]],
-    ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"]],
+    ["Vaade ja mäng", ["F1", "Esimene / kolmas isik"], ["F2", "Vaba hiirevaade"], ["Parem hiir", "Hoia ja vaata ringi"], ["C", "Kaamera kaugus"], ["Q", "Graafika"], ["F", "Täisekraan"], ["H", "Kell"], ["K", "Hääled sisse või välja"], ["Y", "Ilm"], ["Esc", "Vabasta hiir või ava seaded"], ["T", "Heltermaa sprint Selveri juures"], ["5", "GLS taastumisrežiim"], ["␣ / ⇧", "Lennuk üles / alla"]],
   ];
   box(0, 0, W, H, "rgba(8,21,32,.86)");
-  const x = W * 0.055, gap = (W - 2 * x) / 3, row = Math.min(44, (H - 330) / 12);
+  const x = W * 0.055, gap = (W - 2 * x) / 3, row = Math.min(44, (H - 330) / 13);
   title("KLAHVID", x, 128, 74);
   groups.forEach(([name, ...keys], i) => {
     const left = x + i * gap;

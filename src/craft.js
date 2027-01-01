@@ -285,6 +285,7 @@ function boardCraft(one) {
   armed = null;
   [s.x, s.y, yaw] = [one.x, one.z, one.heading];
   camYaw = yaw;
+  orbitLook.azimuth = orbitLook.pitch = orbitLook.toAzimuth = orbitLook.toPitch = eyeLook.azimuth = eyeLook.pitch = 0;
   craftHint = clock + 16;
 }
 function landHero(x, z) {
@@ -334,17 +335,86 @@ function jumpOut() {
   craftHint = clock + 9;
 }
 function craftTrouble(text, low) {
-  // Nobody gets hurt: the plane goes to the workshop and you to the last dry place.
-  const one = craft, [x, z] = one.home;
+  // The camera stays at the wreck while it burns, then you wake up in the bin behind Selver.
+  const one = craft;
   if (errand) endErrand("");
   if (one.repair) s.money -= one.repair;
+  one.wreck = 4;
+  one.speed = one.vy = 0;
+  keys = {};
+  blast(one.x, one.alt, one.z);
+  vehicleSounds.crash(30);
+  banner = { top: "Said surma", low: text + "  •  −" + one.repair + " €", until: clock + 4, bad: true };
+}
+// Comic only: fire, smoke and a dustbin. Nothing bloody.
+let flames = null, waking = 0;
+function blast(x, y, z) {
+  if (!flames) {
+    const glow = canvasTexture(64, 64, (g) => {
+      const fade = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+      fade.addColorStop(0, "#fff");
+      fade.addColorStop(0.6, "rgba(255,255,255,.75)");
+      fade.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = fade;
+      g.fillRect(0, 0, 64, 64);
+    });
+    flames = Array.from({ length: 22 }, (_, i) => {
+      const smoke = i > 11;
+      const m = new T.Sprite(new T.SpriteMaterial({ map: glow, color: smoke ? 0x2b2826 : i % 2 ? 0xffb02e : 0xff5a1f,
+        transparent: true, depthWrite: false, blending: smoke ? T.NormalBlending : T.AdditiveBlending }));
+      scene.add(m);
+      return m;
+    });
+  }
+  for (const m of flames) {
+    m.visible = true;
+    m.position.set(x, y + 0.8, z);
+    m.userData = { x: (Math.random() - 0.5) * 7, y: Math.random() * 5, z: (Math.random() - 0.5) * 7, age: 0 };
+  }
+}
+function wreckTick(dt) {
+  for (const m of flames || []) {
+    if (!m.visible) continue;
+    const d = m.userData, smoke = m.material.blending === T.NormalBlending;
+    d.age += dt;
+    const life = smoke ? 3.8 : 1.4, t = d.age / life, slow = Math.exp(-d.age * 2.2);
+    if (t >= 1) { m.visible = false; continue; }
+    m.position.x += d.x * slow * dt;
+    m.position.z += d.z * slow * dt;
+    m.position.y += (d.y * slow + (smoke ? 1.6 : 0.4)) * dt;
+    m.scale.setScalar(1 + (smoke ? 7 : 5) * Math.sqrt(t));
+    m.material.opacity = (1 - t) * (smoke ? 0.7 : 1);
+  }
+  const one = craft;
+  if (!one?.wreck || (one.wreck -= dt) > 0) return;
+  delete one.wreck;
   sendHome(one);
-  landHero(...(blocked(x, z) || !dryGround(x, z) ? clearSpot(x, z, 0, 0.6) : [x, z]));
-  banner = { top: text, low, until: clock + 5, bad: true };
+  const [x, z] = trashBin.out;
+  landHero(x, z);
+  yaw = camYaw = trashBin.face;
+  waking = 3.2;
+  banner = { top: "Ärkasid Selveri prügikastis", low: "Lennuk viidi remonti lennujaama", until: clock + 4 };
+}
+function wakeTick(dt) {
+  // The saved spot is beside the bin; only the picture is inside it.
+  if (!waking) return;
+  waking = Math.max(0, waking - dt);
+  if (!waking) return;
+  const [x, z] = trashBin.at, rise = Math.min(1, Math.max(0, 2.6 - waking));
+  hero.visible = avatar.visible = true;
+  avatar.position.set(x, ground(x, z) - 0.75 + rise * 0.55, z);
+  avatar.rotation.set(0, -trashBin.face, 0, "YXZ");
+  trashBin.lid.rotation.x = -1.9 * Math.min(1, rise * 2);
+  camera.rotation.order = "XYZ";
+  const cx = x + sin(trashBin.face) * 4.2, cz = z - cos(trashBin.face) * 4.2;
+  camera.position.set(cx, ground(cx, cz) + 2.4, cz);
+  camera.lookAt(x, ground(x, z) + 0.9, z);
+  cameraHeight = null;
 }
 
 // ---- Steering. Called from update() instead of walking ----
 function steerCraft(dt) {
+  if (craft.wreck) return;
   const input = +(keys.d || keys.arrowright || 0) - +(keys.a || keys.arrowleft || 0);
   const turn = input * prefs.steering * (prefs.invert ? -1 : 1);
   if (craft.kind === "plane") flyPlane(turn, dt);
@@ -374,7 +444,7 @@ function treeAt(x, z, y) {
 function flyPlane(turn, dt) {
   // Short equal steps, so that a slow computer flies the same plane. A crash ends the flight halfway.
   const c = craft, steps = Math.ceil(dt * 120 - 1e-6);
-  for (let i = 0; i < steps && craft === c; i++) flyStep(turn, dt / steps);
+  for (let i = 0; i < steps && craft === c && !c.wreck; i++) flyStep(turn, dt / steps);
 }
 function flyStep(turn, dt) {
   const c = craft, up = +!!(keys[" "] || keys.arrowup) - +!!(keys.shift || keys.arrowdown);
@@ -394,7 +464,7 @@ function flyStep(turn, dt) {
     c.heading += turn * dt * Math.min(1.1, Math.abs(c.speed) * 0.22) * (c.speed < 0 ? -1 : 1);
     const x = c.x + sin(c.heading) * c.speed * dt, z = c.z - cos(c.heading) * c.speed * dt;
     if (!dryGround(x, z) || blocked(x, z) || (Math.abs(c.speed) > 6 && treeAt(x, z, floor + 1))) {
-      if (Math.abs(c.speed) > 13) return craftTrouble("Lennuk vajab remonti", "Sina oled terve. Mehaanik viis lennuki lennujaama  •  −" + c.repair + " €");
+      if (Math.abs(c.speed) > 13) return craftTrouble("Lendasid vastu takistust");
       c.speed = c.throttle = c.power = 0;
     } else [c.x, c.z] = [x, z];
     c.alt = ground(c.x, c.z) + 0.07;
@@ -433,14 +503,14 @@ function flyStep(turn, dt) {
   c.z -= cos(c.heading) * Math.cos(c.pitch) * c.speed * dt;
   c.alt += c.vy * dt;
   const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
-  if (!dryGround(c.x, c.z) && c.alt < SEA + 0.7) return craftTrouble("Maandusid merre", "Kaluripaat tõi sind randa ja puksiiris lennuki koju  •  −" + c.repair + " €");
+  if (!dryGround(c.x, c.z) && c.alt < SEA + 0.7) return craftTrouble("Lendasid merre");
   const tall = landmarks.some((one) => one.icon === "A" && Math.hypot(one.at[0] - c.x, one.at[1] - c.z) < 5) || Math.hypot(places[4][0] - c.x, places[4][1] - c.z) < 7 ? 18 : 6.5;
   if ((over < tall && blocked(c.x, c.z)) || (over < 14 && treeAt(c.x, c.z, c.alt + 0.6)))
-    return craftTrouble("Lennuk jäi kinni", "Ronisid ise välja. Mehaanik viis lennuki lennujaama  •  −" + c.repair + " €");
+    return craftTrouble("Lendasid vastu takistust");
   if (over > 0) return;
   // Touchdown. The slope counts: flying into a hillside is not a landing.
   const sink = c.vy - (land - floor) / dt;
-  if (sink < -6.5 || Math.abs(c.roll) > 0.6) return craftTrouble("Liiga kõva maandumine", "Telik vajab remonti, sina mitte  •  −" + c.repair + " €");
+  if (sink < -6.5 || Math.abs(c.roll) > 0.6) return craftTrouble("Liiga kõva maandumine");
   const long = c.air > 30, runwayHit = Math.abs(c.x - runway[0]) < runway[2] + 6 && Math.abs(c.z - runway[1]) < runway[3] + 3;
   c.alt = land;
   c.air = c.vy = 0;
@@ -643,6 +713,8 @@ function updateWake(dt) {
 }
 function craftTick(dt) {
   if (!crafts.length) return;
+  wreckTick(dt);
+  wakeTick(dt);
   for (const one of crafts) {
     one.obj.visible = dist(one.x, one.z) < (lite ? 220 : 380);
     if (one === craft || (one.obj.visible && one.kind === "boat")) poseCraft(one, dt);
@@ -651,6 +723,7 @@ function craftTick(dt) {
   }
   updateWake(dt);
   if (!craft) return;
+  if (craft.wreck) craft.obj.visible = false;
   if (errand) updateErrand(dt);
   if (!craft) return;
   const c = craft, over = c.kind === "boat" ? 9 : c.alt - ground(c.x, c.z);
@@ -696,26 +769,32 @@ function craftTick(dt) {
     canopy.scale.set(0.15 + c.open * 0.85, 0.4 + c.open * 0.6, 0.15 + c.open * 0.85);
   }
   heroHead.visible = !firstPerson;
-  if (firstPerson) {
+  if (firstPerson && !c.wreck) {
     // F1: over the engine cover, or through the eyes of the hero.
     const body = c.obj || avatar, eye = c.kind === "plane" ? [0, 2.02, -0.98] : c.kind === "boat" ? [0, 1.42, 0.1] : [0, 1.72, -0.25];
     camera.position.copy(body.localToWorld(craftPoint.set(...eye)));
-    camera.rotation.set((c.pitch || 0) - (c.kind === "chute" ? 0.35 : 0.05), -yaw, -(c.roll || 0), "YXZ");
+    const look = c.kind === "plane" ? eyeLook : { azimuth: 0, pitch: 0 };
+    camera.rotation.set((c.pitch || 0) - (c.kind === "chute" ? 0.35 : 0.05) + look.pitch, -yaw - look.azimuth, -(c.roll || 0), "YXZ");
     cameraHeight = null;
     return;
   }
   camera.rotation.order = "XYZ";
   back *= prefs.distance;
-  const x = c.x - sin(camYaw) * back, z = c.z + cos(camYaw) * back;
-  camera.position.set(x, Math.max(base + up - (c.pitch || 0) * back * 0.35, Math.max(SEA, ground(x, z)) + 1.1), z);
-  camera.lookAt(c.x + sin(camYaw) * 9, base + (c.kind === "chute" && c.open ? 1.9 : 0.6) + (c.pitch || 0) * 7, c.z - cos(camYaw) * 9);
-  if (c.kind === "plane") camera.rotateZ(-c.roll * 0.28);
+  // Right mouse swings the camera round the plane; the banking only shows from behind.
+  const plane = c.kind === "plane", around = plane ? orbitLook.azimuth : 0, tilt = plane ? orbitLook.pitch : 0;
+  const heading = camYaw + around, behind = Math.cos(around), out = back * Math.cos(tilt);
+  const x = c.x - sin(heading) * out, z = c.z + cos(heading) * out;
+  camera.position.set(x, Math.max(base + up + sin(tilt) * back - (c.pitch || 0) * back * 0.35 * behind, Math.max(SEA, ground(x, z)) + 1.1), z);
+  const ahead = around || tilt ? 9 * Math.max(0, 1 - Math.abs(around) - Math.abs(tilt) * 2) : 9;
+  camera.lookAt(c.x + sin(heading) * ahead, base + (c.kind === "chute" && c.open ? 1.9 : 0.6) + (c.pitch || 0) * 7 * behind, c.z - cos(heading) * ahead);
+  if (plane) camera.rotateZ(-c.roll * 0.28 * behind);
   cameraHeight = null;
 }
 
 // ---- Keys and screen ----
 function craftKey(k, e) {
   // Returns true when the key is used up here.
+  if (waking || craft?.wreck) return !["escape", ","].includes(k);
   if (!craft) {
     if (k !== "g" || e.repeat || phone || mapOpen || intro || shop.open) return false;
     if (nearLadder() && !nearCar()) {
@@ -762,6 +841,7 @@ function craftRows() {
     if (!c.air && c.speed > c.lift) rows.push(["␣", "Tõuse õhku"]);
     else if (!c.air && Math.abs(c.speed) < 3) rows.push(["G", "Välju"]);
     if (c.air && c.speed < c.stall + 1.5) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
+    if (help) rows.push(["🖱", "Parem hiirenupp   Vaata ringi"]);
     if (help) rows.push(["W", "Gaas   •   S vähem   •   Tühik üles   •   Shift alla   •   A D pööra"]);
     return rows;
   }
@@ -795,6 +875,7 @@ function craftMarks(mark) {
 }
 function drawCraft(W, H) {
   if (!craft) return;
+  if (craft.wreck) return box(0, 0, W, H, "rgba(20,4,2," + Math.max(0, Math.min(0.96, (3 - craft.wreck) / 1.8)) + ")");
   const c = craft, x = W - 34;
   if (c.kind === "ladder") {
     shade(Math.round(c.alt - tower.base), x - 34, H - 34, 58, ui.cream, "right", 900);

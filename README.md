@@ -107,6 +107,15 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 | **G** | Sisse ja välja, redelile | **R** | Näita teed |
 | **E** | Räägi, osta, tegutse | **F1** | Esimese isiku vaade |
 | **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
+| **B** | Ratas, talli järel hobune | **F2** või parem hiir | Vaata ringi (ka lennukis) |
+| **U** | Kükita | **C** | Kaamera kaugus |
+| **J** | Pompsude garaaž | **9** | Teeabi: kütus, puksiir, remont |
+| **I** ja **Z** | Võta mängurelv ja lase | **O** ja **L** | Rolleripood ja oma roller |
+| **8** ja **Ä** | Riidepood ja autopoe GPS | **V** | Teeabi GPS |
+| **X** | Peata automaatsõit või katkesta töö | **T** | Heltermaa sprint Selveri juures |
+| **Q**, **F**, **H**, **K** | Graafika, täisekraan, kell, hääled | **5** | GLS taastumisrežiim |
+
+**Lennukis:** **W** ja **S** gaas, **Tühik** üles, **Shift** alla, **A D** pööra, **G** välju või hüppa, **E** õhupost. Parema hiirenupuga (või **F2**) vaatad ringi. Kui lennuk alla kukub, ärkad Selveri prügikastis ja maksad remondi.
 
 **Tab** näitab mängus kõiki klahve.
 
