@@ -669,7 +669,12 @@ def details(car, skin, cabin):
     x = half + 0.055
     big = k["tall"]
     car.box("paint", x, y + big * 0.05, z, 0.2, 0.125 + big * 0.12, 0.1, 0.035, turn=-0.18, both=True)
-    car.box("chrome", x + 0.003, y + 0.003 + big * 0.05, z + 0.052, 0.165, 0.09 + big * 0.12, 0.006, 0.002, turn=-0.18, both=True)
+    # Rubber gasket between the painted mirror shell and the inset glass.
+    mirror_y = y + 0.003 + big * 0.05
+    car.box("dark", x + 0.003, mirror_y, z + 0.052,
+            0.181, 0.109 + big * 0.12, 0.008, 0.008, turn=-0.18, both=True)
+    car.box("chrome", x + 0.003, mirror_y, z + 0.055,
+            0.162, 0.09 + big * 0.12, 0.006, 0.004, turn=-0.18, both=True)
     car.box("trim", half - 0.05, y - 0.05, z, 0.14, 0.03, 0.07, 0.01, both=True)
     car.box("trim", x, y - 0.05 - big * 0.01, z, 0.17, 0.03, 0.085, 0.012, turn=-0.18, both=True)
     if not k["boxy"]:
@@ -683,8 +688,14 @@ def details(car, skin, cabin):
     car.box("amber", on_side(skin, y, z) + 0.002, y, z, 0.01, 0.022, 0.055, 0.003, both=True)
     for x, y in k["pipes"]:
         z = k["L"] / 2 - 0.2
-        car.disc("chrome", x, y, z, 0.031, 0.34, steps=16)
-        car.disc("dark", x, y, z + 0.171, 0.025, 0.002, steps=16)
+        # The rolled lip turns into a hollow chamber instead of ending in a flat cap.
+        profile = [(0.029, -0.170), (0.029, 0.157), (0.031, 0.163), (0.030, 0.170),
+                   (0.025, 0.170), (0.023, 0.165), (0.023, 0.109), (0.024, -0.170)]
+        tip = lathe([*profile, profile[0]], 20)
+        tip.rotation_euler.z = -math.pi / 2
+        tip.location = v(x, y, z)
+        car.add(tip, "chrome")
+        car.disc("dark", x, y, z + 0.111, 0.024, 0.004, steps=20)
     for x0, x1 in ((-0.65, 0.0), (0.02, 0.62)):
         points = []
         for t in range(6):
