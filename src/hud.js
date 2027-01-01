@@ -44,13 +44,12 @@ function goalCard([kicker, text, hint]) {
   ctx.font = "600 14px " + uiFont;
   const detail = Math.max(ctx.measureText(kicker).width, ctx.measureText(hint).width + (key ? 18 : 0));
   const width = Math.max(196, Math.ceil(Math.max(heading, detail)) + 37);
-  box(25, 22, width, hint ? 84 : 62, "rgba(13,26,34,.91)", 8);
-  box(25, 34, 3, 28, "#83c7b1", 1.5);
+  box(25, 22, width, hint ? 84 : 62, "rgba(10,26,39,.63)", 7);
+  box(25, 34, 2, 28, "#83c7b1", 1);
   txt(kicker, 42, 44, 13, "#a9e3ce", "left", 700, uiFont);
   txt(text, 42, 68, 20, ui.cream, "left", 750, uiFont);
   if (hint) txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 42, 92, 12) : 42, 92, 14, ui.soft, "left", 600, uiFont);
 }
-const hudCurrency = new Intl.NumberFormat("et-EE");
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
@@ -296,31 +295,19 @@ function hud() {
     const t = race ? (performance.now() - race.start) / 1000 : left;
     shade(race ? t.toFixed(2) : clockText(t), W / 2, 62, 40, !race && t < 15 ? ui.red : ui.cream, "center", 900);
   }
-  // Money and police stars, top right.
-  const showClock = !race && !s.jail;
-  box(W - 198, 22, 172, showClock ? 63 : 38, "rgba(13,26,34,.88)", 8);
-  txt(hudCurrency.format(s.money) + " €", W - 39, 49, 23, s.money < 0 ? ui.red : ui.cream, "right", 750, uiFont);
-  if (showClock) txt(islandTime(), W - 39, 72, 13, ui.soft, "right", 650, uiFont);
+  // Keep the upper right for a phone shortcut and active police warnings.
+  if (!race && !s.jail) {
+    box(W - 115, 22, 89, 35, phone ? "#265963" : "rgba(10,26,39,.72)", 9);
+    drawIcon("mobile", W - 97, 39.5, 18);
+    txt("Telefon", W - 84, 44, 13, ui.cream, "left", 700, uiFont);
+  }
   if (stars) {
-    const fade = calm > 0 && Math.floor(clock * 4) % 2;
+    const fade = calm > 0 && Math.floor(clock * 4) % 2, y = race || s.jail ? 39 : 82;
     for (let i = 0; i < 3; i++)
-      shade("★", W - 34 - (2 - i) * 24, 111, 23, i < Math.ceil(stars) ? (fade ? ui.soft : ui.gold) : "rgba(255,255,255,.22)", "right");
+      shade("★", W - 30 - (2 - i) * 23, y, 21, i < Math.ceil(stars) ? (fade ? ui.soft : "#ff9d87") : "rgba(255,255,255,.32)", "right");
   }
   if (!race && !s.jail) {
-    // Every key is listed for the first minute, afterwards only the way to the list.
-    const keys = prefs.tips === 2 ? [] : !prefs.tips ? [["Tab", "klahvid"]] :
-      [["P", "telefon"], ["M", "kaart"], ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
-    const keysY = stars ? 137 : 108;
-    let right = W - 30;
-    for (const [key, name] of keys.reverse()) {
-      ctx.font = "700 15px " + uiFont;
-      const w = ctx.measureText(name).width;
-      ctx.font = "800 13px " + uiFont;
-      const cap = Math.max(20.8, ctx.measureText(key).width + 10.4) + 7.15;
-      shade(name, right, keysY, 15, ui.soft, "right", 700);
-      keycap(key, right - w - cap, keysY, 13);
-      right -= w + cap + 16;
-    }
+    if (prefs.tips === 1 && clock < 60) shade("P  telefon   ·   M  kaart   ·   Tab  klahvid", W - 31, stars ? 103 : 82, 13, ui.soft, "right", 650);
     if (!classicMode) roadside.hud(W,H, prefs.tips !== 2);
     if (!window.chrome?.webview && clock < 15 && !isMouseLookLocked() && lookInputMode() && !(banner && clock < banner.until)) {
       const hint = mouseLookFallback || typeof canvas.requestPointerLock !== "function" ?
@@ -335,32 +322,39 @@ function hud() {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
-    ctx.fillStyle = "#82bcd8";
+    ctx.fillStyle = "rgba(22,41,57,.86)";
     ctx.fill();
     ctx.clip();
     ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
     ctx.scale(k, k);
     ctx.rotate(-miniYaw);
     ctx.translate(-s.x, -s.y);
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.filter = "saturate(.38) brightness(.88)";
     drawSheet(ctx, bg);
-    roadLines(ctx, k, false, 0.6);
+    roadLines(ctx, k, false, 0.55);
+    ctx.restore();
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
     ctx.beginPath();
     ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = "rgba(13,28,41,.8)";
-    ctx.stroke();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = ui.cream;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(206,237,236,.68)";
     ctx.stroke();
     // Intersect the true north ray from the rider with the inset map border.
     const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
     const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
       ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
-    shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
+    shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 13, ui.cream, "center");
+    const trip = directions();
+    if (trip) {
+      const first = gps.path[0], remaining = trip.total + dist(...first) - Math.hypot(trip.x - first[0], trip.y - first[1]);
+      shade(km(Math.max(0, remaining)), mini.x + 12, y + 25, 14, ui.cream);
+    }
   }
+  if (!race && !s.jail) shade(islandTime(), mini.x, H - 10, 12, ui.soft, "left", 650);
   // Quest battery and counters above the minimap.
   if (s.stage === 3 || s.stage === 4) {
     box(mini.x, y - 20, mini.w, 11, "rgba(8,15,18,.8)", 5);

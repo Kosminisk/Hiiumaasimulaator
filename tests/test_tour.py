@@ -211,9 +211,31 @@ def test_tour():
             };
             finishLook();
         }""")
-        page.mouse.click(760, 50)
+        phone_x, phone_y = ev("""[(hudWidth - 68) * innerWidth / hudWidth, 39 * innerHeight / hudHeight]""")
+        page.mouse.click(phone_x, phone_y)
         assert ev("phone && pointerLockTest.calls === 0"), "Normal HUD clicks must not request pointer lock"
+        ev("""() => {
+            window.walletSavedMoney = s.money;
+            s.money = -321;
+            phoneSlide = 1;
+            window.walletText = () => {
+                const texts = [], fillText = ctx.fillText;
+                ctx.fillText = (...args) => { texts.push(args[0]); fillText.apply(ctx, args); };
+                try { hud(); } finally { ctx.fillText = fillText; }
+                return texts;
+            };
+        }""")
+        assert ev("!walletText().includes(balanceFormat.format(-321) + ' €')")
+        press("r")
+        assert ev("phoneWallet && walletText().includes(balanceFormat.format(-321) + ' €')")
+        assert ev("""() => {
+            const {x,y}=phoneFrame();
+            return phoneClick(x+30,y+70) && !phoneWallet &&
+                phoneClick(x+30,y+100) && phoneWallet;
+        }""")
+        ev("s.money = walletSavedMoney")
         press("p")
+        assert ev("!phone && !phoneWallet")
         page.mouse.click(400, 245)
         assert ev("document.pointerLockElement === canvas && pointerLockTest.calls === 1"), (
             "A neutral canvas click should activate free mouse look"

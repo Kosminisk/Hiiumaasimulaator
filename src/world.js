@@ -418,7 +418,7 @@ function hudClick(x, y, mouse = true) {
   if (intro) return introClick(px, py);
   if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
-  if (px > hudWidth - 480 && py < 145) phone = !phone;
+  if (px > hudWidth - 115 && px < hudWidth - 26 && py >= 22 && py <= 57) togglePhone();
   else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
   else if (px < 520 && py < 125) navigate();
