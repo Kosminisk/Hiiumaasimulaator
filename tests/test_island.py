@@ -247,8 +247,8 @@ check = """() => {
       Object.assign(s, { x: kept.x, y: kept.y, car: kept.car, foot: kept.foot }); keys = kept.keys
       return most
     }
-    const dry = slide(0), snowy = slide(1)
-    if (!(dry < 0.17 && snowy > 0.25 && snowy < 0.7)) stop('Winter drift', dry, snowy)
+    const gripped = slide(0), snowy = slide(1)
+    if (!(gripped < 0.17 && snowy > 0.25 && snowy < 0.7)) stop('Winter drift', gripped, snowy)
     prefs.season = season; atmosphereTick(0)
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
