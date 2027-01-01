@@ -16534,7 +16534,7 @@ function shopWalls(frame) {
   // Thin overlapping boxes follow the tilted walls and keep the doorway open.
   Object.assign(shop, frame);
   const bound = (u, v, w, d) => {
-    const along = w >= d, count = Math.ceil(2 * Math.max(w, d) / 0.8);
+    const along = w >= d, count = Math.ceil(2 * Math.max(w, d) / 0.5);
     const cw = along ? w / count : w, cd = along ? d : d / count;
     const c = Math.abs(cos(frame.turn)), t = Math.abs(sin(frame.turn));
     for (let i = 0; i < count; i++) {
@@ -16546,7 +16546,7 @@ function shopWalls(frame) {
   bound(0, -4.3, 8.7, 0.6);
   for (const side of [-1, 1]) {
     bound(side * 8.2, 0, 0.6, 4.7);
-    bound(side * 4.95, 4.2, 3.7, 0.55);
+    bound(side * 4.95, 4.18, 3.7, 0.4);
   }
   for (const dx of [-6, -3.6, 3.4, 5.8]) bound(dx, -0.7, 0.8, 2.45);
   for (const dx of [-1.6, 1.2]) bound(dx, 1.6, 0.55, 1.1);

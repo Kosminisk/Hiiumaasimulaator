@@ -1901,6 +1901,7 @@ with sync_playwright() as pw:
                 // Back against Selver: keep the camera outside the wall and the hero in frame.
                 start()
                 ;[s.x,s.y]=shop.at(-7,4.76);yaw=camYaw=pi-shop.turn
+                if(blocked(s.x,s.y))stop('wall extends onto Selver pavement')
                 walk(.5,{})
                 camera.updateMatrixWorld()
                 if(blocked(camera.position.x,camera.position.z))stop('camera in wall')
