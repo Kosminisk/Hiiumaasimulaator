@@ -36,7 +36,7 @@ Kõik pildid on tehtud mängus.
 
 1. **Windows:** laadi ülalt alla `Hiiumaa.exe` ja ava see või mängi brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
-3. Istu autosse klahviga **G** ja sõida, kuhu tahad. Sõidu pealt väljudes veereb auto edasi, kuni peatub või millegi vastu jääb.
+3. Istu autosse klahviga **G** ja sõida, kuhu tahad. Sõidu pealt väljudes veereb auto edasi, kuni peatub või millegi vastu jääb. Kui auto jääb kinni, paneb **9** → **Auto teele tagasi** selle lähimale teele.
 
 Ava **Seaded → Klahvid**, et muuta jalgsi liikumise või auto juhtimise klahve. Sama juhtimisviisi puhul peab igal tegevusel olema eri klahv. **Taasta vaikeseaded** lähtestab kõik seaded, sealhulgas klahvid. Autos annab vaikimisi **W** täisgaasi ning roolimise ajal all hoitud **Shift** laseb auto driftima. Töökojast saab osta **Drifti komplekti**, millega auto driftib ka ilma Shiftita, kiirema käigukasti ja 4. taseme võidusõidumootori (sajani umbes 2 sekundiga). Tab näitab valitud klahve jalgsi ja autos eraldi. Liikumisreas tähistab ⇧ tõstuklahvi ja ␣ tühikut. Nooleklahvid töötavad edasi. **Seaded → Juhtimine** all saad pöörata hiire Y-telje ümber ning muuta 3D-vaatevälja ja vaatekaugust. Seaded salvestatakse selles seadmes mänguseisust eraldi.
 

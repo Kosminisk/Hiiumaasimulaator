@@ -1274,6 +1274,8 @@
       if (prefs.dev) { s.purse ??= s.money; s.money = 999999; }
       else if (s.purse != null) { s.money = s.purse; delete s.purse; }
     }
+    // A hard head-on hit throws the car back a little; a gentle one just stops it.
+    const bounce = () => (s.car && Math.abs(velocity) > 6 ? -velocity * 0.2 : 0);
     function update(dt) {
       syncHeldGameKeys();
       devMoney();
@@ -1361,7 +1363,7 @@
           if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
           else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
-          velocity = 0;
+          velocity = bounce();
           if (s.car) ride.side = ride.spin = 0;
           return;
         }
@@ -1408,7 +1410,7 @@
               ride.stuck = (gas * previousStop > 0 ? previousStop : 0) + gas * dt;
               if (turn) yaw += turn * gas * dt;
             }
-            velocity = 0;
+            velocity = bounce();
           } else velocity *= Math.exp(-dt * 2.5);
           ride.side *= Math.exp(-dt * 2.5);
         }

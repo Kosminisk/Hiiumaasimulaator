@@ -96,6 +96,11 @@ coasting = """() => {
     const [rolled, inside_] = out(50); check(rolled > 40 && rolled < 120 && !inside_, 'rolled ' + rolled)
     const wall = [spot[0], spot[1] - 20, 4, .5]; obstacles.push(wall); const [stopped] = out(50); obstacles.splice(obstacles.indexOf(wall), 1)
     check(stopped > 10 && stopped < 20, 'wall ' + stopped)
+    // A hard hit bounces back; the help menu puts a stuck car on the road.
+    s = {...saved.s, car: true, foot: false, damage: {}, x: spot[0], y: spot[1]}; yaw = 0; velocity = 14; keys = {}
+    obstacles.push(wall); let back = 0; for (let i = 0; i < 180; i++) { update(1/60); back = Math.min(back, velocity) }
+    obstacles.splice(obstacles.indexOf(wall), 1); check(back < -1 && back > -5, 'bounce ' + back)
+    s.x += 30; backToRoad(); check(!blocked(s.x, s.y) && freeRoadSpot(0).d < 1 && velocity === 0, 'not put back on the road')
     ;({s, myCar, keys, route, yaw, velocity} = saved)
 }"""
 
@@ -186,9 +191,9 @@ tree_contacts = """() => {
         try {
             for (const hz of [30,60,144]) {
                 begin(28);
-                for (let n=0; n<4*hz && velocity; n++) frame(1/hz);
+                for (let n=0; n<4*hz && velocity > 0; n++) frame(1/hz);
                 const nose = s.y - 2.26 - (z+1);
-                check(!velocity && nose > -.6 && nose < .2 && carDamage() > 20, 'nose in the wall at '+hz+' fps: '+nose);
+                check(velocity <= 0 && velocity > -8 && nose > -.6 && nose < .2 && carDamage() > 20, 'nose in the wall at '+hz+' fps: '+nose);
             }
             const from = s.y;
             keys = {s:true};
