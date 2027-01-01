@@ -12,25 +12,8 @@ const bmwShop = [
 ];
 let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null, entered: -Infinity };
-const dealerDoor = shopPlan.at(0, 4.35);
-function nearDealerDoor() {
-  return s.foot && !s.car && !s.scooter && !s.ride && !craft && !heroControlsLocked() && dist(...dealerDoor) < 1.65;
-}
 function bmwSave(g) {
   return { bmws: bmwShop.map((a) => a.kind).filter((id) => Array.isArray(g.bmws) && g.bmws.includes(id)) };
-}
-function nearBMW() {
-  return !!(
-    renderer &&
-    !mapOpen &&
-    !intro &&
-    !race &&
-    !s.jail &&
-    !shopping &&
-    !wardrobeOpen &&
-    !shop.open &&
-    dist(...dealer) <= 5
-  );
 }
 function resetBMW() {
   for (const { plate } of bmwShop) {
@@ -139,9 +122,9 @@ function bmwCollect() {
   placeCar(car, ...at);
   turnWheels(car, 0, 0);
   bmwOpen = false;
-  takeCar({ kind: "own", car });
+  save();
   bell();
-  say(spec.name + "   •   " + plate + "   •   G välju");
+  say(spec.name + "   •   " + plate + "   •   Ootab väljas, istu rooli G-ga");
 }
 function bmwAction(k) {
   if (workshop.open) workshopAction(k);
@@ -164,7 +147,7 @@ function bmwKey(e) {
     return true;
   }
   if (
-    (k !== "ä" && (k !== "e" || !nearDealerDoor())) ||
+    (k !== "ä" && (k !== "e" || !(nearDealerDoor() || nearDesk()))) ||
     !renderer ||
     mapOpen ||
     book.open ||
@@ -179,10 +162,11 @@ function bmwKey(e) {
     return false;
   e.preventDefault();
   if (e.repeat) return true;
-  if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
+  if (k === "e" && nearDealerDoor()) salonDoor();
+  else if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
   else if (k === "ä") {
     setWaypoint(...dealer);
-    if (waypoint) say("Kärdla autopood  •  Mine jalgsi ukse juurde");
+    if (waypoint) say("Kärdla autopood  •  Mine jalgsi uksest sisse");
   } else {
     Object.assign(s, bmwSave(s));
     keysOpen = false;

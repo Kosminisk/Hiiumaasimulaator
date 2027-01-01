@@ -68,7 +68,7 @@ with sync_playwright() as pw:
         const book={open:false}, optionsPanel={open:false}, aid={open:false}, shop={open:false}, menuOpen=()=>false, startAudio=()=>true;
         const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
         const s={x:0,y:0,foot:true,car:false,scooter:false,ride:false}, myCar={userData:{}}, forest="wood", shoreGap="shore", SEA=-.55;
-        const sample=(field,x)=>field==="wood"?place.wood||0:(place.shore??70)+x, ground=()=>0, rampHeight=()=>0, inShop=()=>false, getSurfaceAt=(x,z,out)=>Object.assign(out,{name:"gravel",loose:1});
+        const sample=(field,x)=>field==="wood"?place.wood||0:(place.shore??70)+x, ground=()=>0, rampHeight=()=>0, inShop=()=>false, inSalon=()=>false, getSurfaceAt=(x,z,out)=>Object.assign(out,{name:"gravel",loose:1});
         const islandHour=()=>hour, rainAmount={value:0}, wetness={value:0}, snowNow=[0], camera={matrixWorld:{elements:[1,0,0,0]}}, scene={userData:{}};
         const villages=[], places=Array.from({length:10},()=>[9e3,9e3]), fields=[{at:[9e3,9e3]}];
         const gait={active:false,speed:0,feet:[{held:true},{held:true}]}, heroControlsLocked=()=>false, onBicycle=()=>!s.foot&&!s.car, routeSpeed=()=>10;

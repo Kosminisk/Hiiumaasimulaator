@@ -24,10 +24,10 @@ with sync_playwright() as playwright:
     page.goto(url, timeout=200000)
     assert page.evaluate("""() => {
         if (!renderer) return false;
-        Object.assign(s, {x:dealerDoor[0],y:dealerDoor[1],foot:true,car:false,
+        Object.assign(s, {x:dealerDesk[0],y:dealerDesk[1],foot:true,car:false,
             ride:false,scooter:false,money:100000});
         route=[]; velocity=0;
-        return nearDealerDoor();
+        return nearDesk();
     }""")
     page.keyboard.press("e")
     page.keyboard.press("ArrowLeft")
@@ -35,7 +35,7 @@ with sync_playwright() as playwright:
     page.keyboard.press("Enter")
     assert page.evaluate("""() => {
         const {look, wheels, shell, size} = myCar.userData;
-        return s.car && !bmwOpen && s.money===12000 && s.bmws.includes('gls') &&
+        return !s.car && !bmwOpen && s.money===12000 && s.bmws.includes('gls') &&
             look[2]==='gls' && wheels.length===4 && carSpec().drive==='a' &&
             fuelLeft()===90 && size.originalCabin && shell.children.some(mesh => mesh.userData.whole);
     }""")
