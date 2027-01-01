@@ -8,6 +8,7 @@ const bmwShop = [
   { kind: "omega", name: "Obel Omega", plate: "200 OPL", colour: 0x125441, price: economy.cars.omega.price, paint: "Metsaroheline" },
   { kind: "passat", name: "Wolksvagen Passat", plate: "190 VW", colour: 0x85898d, price: economy.cars.passat.price, paint: "Metallikhall" },
   { kind: "ponyche", name: "Ponyche 911", plate: "911 HII", colour: 0xe8b21a, price: economy.cars.ponyche.price, paint: "Kiirkollane" },
+  { kind: "gls", name: dealerFleet.gls.name, plate: "600 GLS", colour: new T.Color().fromArray(carBodies.gls.at.importMaterials.paint.color).getHex(), price: economy.cars.gls.price, paint: "Tehasevärv" },
 ];
 let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };
@@ -86,7 +87,8 @@ function bmwSelect(at) {
 function bmwDelivery(spec) {
   // Leave the roller display and space for the old car clear. Check the
   // whole footprint, including vehicles parked on mission points.
-  const selected = findPlate(spec.plate);
+  const selected = findPlate(spec.plate), shape = dealerFleet[spec.kind];
+  const width = Math.max(1.15, shape.W + 0.1), depth = Math.max(2.5, shape.L + 0.1);
   const returning = bmwShop.some((a) => a.plate === myCar.userData.look[1]);
   const other = [myCar, ...parked, ...traffic.map((t) => t.car)].filter(
     (car) => car !== selected && !(returning && car === myCar),
@@ -95,9 +97,9 @@ function bmwDelivery(spec) {
   for (const dz of [2, 3, 4, 5, 6, 7, 8, 9]) {
     for (const dx of [0, 4, -4, 6, -6, 9, -9]) {
       const [x, z] = shopPlan.at(dx, 9.55 + dz);
-      if (!inside(x, z) || walls.some(([a, b, w, d]) => Math.abs(a - x) < w + 1.15 && Math.abs(b - z) < d + 2.5))
+      if (!inside(x, z) || walls.some(([a, b, w, d]) => Math.abs(a - x) < w + width && Math.abs(b - z) < d + depth))
         continue;
-      if (other.some(({ position: p }) => Math.abs(x - p.x) < 3.7 && Math.abs(z - p.z) < 5.1)) continue;
+      if (other.some(({ position: p }) => Math.abs(x - p.x) < 3.7 + width - 1.15 && Math.abs(z - p.z) < 5.1 + depth - 2.5)) continue;
       return [x, z, pi - shopPlan.turn];
     }
   }
@@ -248,10 +250,11 @@ function drawBMW() {
     owned = s.bmws.includes(spec.kind),
     kit = car.userData.kit,
     { x, y, sky, white, muted, dark, button } = studioFrame("A U T O P O O D", spec.name, spec.plate, preview);
+  const row = Math.min(65, Math.floor(458 / bmwShop.length));
   bmwShop.forEach(({ name, plate, kind, colour, price, paint }, i) => {
-    const b = y + 50 + i * 65,
+    const b = y + 50 + i * row,
       sel = at === i;
-    box(x, b, 406, 59, sel ? white : "#1b3148", 13);
+    box(x, b, 406, row - 6, sel ? white : "#1b3148", 13);
     dot(x + 32, b + 30, 15, "#869fb5");
     dot(x + 32, b + 30, 13, "#" + colour.toString(16).padStart(6, "0"));
     txt(name, x + 62, b + 26, 21, sel ? dark : white);
@@ -264,10 +267,10 @@ function drawBMW() {
       sel ? dark : sky,
       "right",
     );
-    button(x, b, 406, 59, i);
+    button(x, b, 406, row - 6, i);
   });
-  txt("Tippkiirus", x, y + 516, 21, muted);
-  txt(carSpec().top + " km/h", x + 406, y + 516, 23, white, "right");
+  txt("Tippkiirus", x, y + 528, 21, muted);
+  txt(carSpec(car).top + " km/h", x + 406, y + 528, 23, white, "right");
   txt("Teljevahe", x, y + 552, 21, muted);
   txt(((kit?.base ?? 2.7) * 100).toFixed(0) + " cm", x + 406, y + 552, 23, white, "right");
   const text = note || (owned ? "Võta kasutusele" : "Osta  ·  " + spec.price + " €");

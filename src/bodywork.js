@@ -33,7 +33,25 @@ function detailMaterials() {
   clearGlass ??= carGloss(new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide }), "glass");
   cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), bulb: new T.MeshStandardMaterial({ color: 0xdfe3e4, roughness: 0.12, metalness: 0.6 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
 }
-const bodyShapes = new Map();
+const bodyShapes = new Map(), importedMaterials = new Map();
+function sourceCarMaterials(kind) {
+  const values = carBodies[kind].at?.importMaterials;
+  if (!values) return {};
+  if (!importedMaterials.has(kind)) {
+    const slots = {};
+    for (const [name, data] of Object.entries(values)) {
+      if (name === "paint") continue;
+      const transparent = data.opacity < 0.995;
+      const material = new T.MeshPhysicalMaterial({
+        color: new T.Color().fromArray(data.color), roughness: data.roughness, metalness: data.metalness,
+        opacity: data.opacity, transparent, depthWrite: !transparent, side: transparent ? T.DoubleSide : T.FrontSide,
+      });
+      slots[name] = name === "glass" ? carGloss(material, "glass") : material;
+    }
+    importedMaterials.set(kind, slots);
+  }
+  return importedMaterials.get(kind);
+}
 function modelledBody(shell, kind, paint) {
   // A body from Blender (tools/make_cars.py). Cars of one kind share their geometry.
   if (!bodyShapes.has(kind)) {
@@ -49,11 +67,16 @@ function modelledBody(shell, kind, paint) {
   }
   detailMaterials();
   const looks = { ...carParts, paint, steel: carParts.chrome, glass: clearGlass, lens: cabinTone.lens, lamp: cabinTone.bulb };
+  const imported = sourceCarMaterials(kind);
   for (const [name, geo] of Object.entries(bodyShapes.get(kind))) {
-    const m = model(shell, geo, looks[name], 0, 0, 0);
-    m.castShadow = name !== "glass" && name !== "lens";
+    const tag = name.split(".", 1)[0], material = imported[tag] || looks[tag];
+    const m = model(shell, geo, material, 0, 0, 0);
+    m.castShadow = tag !== "glass" && tag !== "lens" && !material?.transparent;
     m.receiveShadow = true;
     m.userData.whole = geo;
+    if (imported[tag] && tag === "glass") m.userData.originalGlass = true;
+    if (imported[tag] && ["red", "amber", "white", "lamp", "lens"].includes(tag))
+      m.userData.originalLamp = tag === "lamp" ? "head" : tag;
   }
 }
 // ---- Dents ----

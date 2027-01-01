@@ -1,4 +1,8 @@
 <!doctype html>
+<!-- GLS 600 model: Black Snow, CC BY 4.0, adapted for this game.
+     https://sketchfab.com/3d-models/mersedes-benz-maybach-gls-600-34c4687ba8204efaa7551afea9f5689f
+     Matching ZIP listing by dairyears: https://sketchfab.com/3d-models/mersedes-benz-maybach-gls-600-0cc4ca24098c4c8891d7819eb733b411
+     Licence: https://creativecommons.org/licenses/by/4.0/ -->
 <html lang="et">
   <meta charset="utf-8" /><meta
     name="viewport"
@@ -1765,6 +1769,7 @@
       if (renderer && !mapOpen && !race && k === "p") phone = !phone;
       // A key that chose a job must not go on as a walking key, U would leave the player crouching.
       if (phoneKey(k)) { keys[k] = false; return; }
+      if (renderer && k === "5" && drivingGls()) return toggleGlsRecovery();
       if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
