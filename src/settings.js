@@ -154,7 +154,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     resizePost(renderer.domElement.width, renderer.domElement.height);
   }
   function layout() {
-    [mini.w, mini.h] = prefs.map === 1 ? [366, 228] : [282, 176];
+    [mini.w, mini.h] = prefs.map === 1 ? [308, 192] : [222, 136];
     if (renderer) {
       resize();
       applyQualityResolution();

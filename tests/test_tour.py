@@ -236,6 +236,22 @@ def test_tour():
         ev("s.money = walletSavedMoney")
         press("p")
         assert ev("!phone && !phoneWallet")
+        assert ev("""() => {
+            const original = {car:s.car, foot:s.foot, damage:s.damage, fuel:s.fuel, slide:phoneSlide};
+            const plate = myCar.userData.look[1];
+            try {
+                Object.assign(s,{car:true, foot:false, damage:{[plate]:75}, fuel:{[plate]:carClass().tank * .1}});
+                phoneSlide=0;
+                const visible=walletText();
+                return mini.w===222 && mini.h===136 && visible.includes("Kere") &&
+                    visible.includes("Kütus") && visible.includes("25%") && visible.includes("10%") &&
+                    !visible.includes("km/h");
+            } finally {
+                const {slide, ...state} = original;
+                Object.assign(s,state);
+                phoneSlide=slide;
+            }
+        }""")
         page.mouse.click(400, 245)
         assert ev("document.pointerLockElement === canvas && pointerLockTest.calls === 1"), (
             "A neutral canvas click should activate free mouse look"

@@ -50,6 +50,8 @@ const appIcons = {
   flag: "M5 21V4M5 4h13l-3 4 3 4H5",
   mobile: "M7 3h10v18H7zM10 6h4M11 18h2",
   wallet: "M4 7V5l13-2v4M3 7h18v13H3zM21 11h-7v5h7M16.5 13.5h.01",
+  condition: "M3 8h4l2-3h7l2 3h3v9h-3l-2 2H8l-2-2H3zM8 11h7",
+  fuel: "M5 19V5h9v14M3 19h13M6 11h7M14 12h2l2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3",
 };
 const iconPaths = {};
 function drawIcon(name, x, y, size) {
