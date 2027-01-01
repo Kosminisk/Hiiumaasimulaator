@@ -3,7 +3,7 @@
 const gait = {
   yaw: null, view: 0, shown: 0, turn: 0, // steering and pose
   owner: null, vx: 0, vz: 0, px: 0, pz: 0, // manual movement between collision checks
-  active: false, x: 0, z: 0, speed: 0, push: 0, phase: 0, // measured movement
+  active: false, x: 0, z: 0, speed: 0, top: 0, push: 0, phase: 0, // measured movement
   sink: 0, sinkSpeed: 0, slope: 0, wasUp: false, // hips
   tired: 0, breath: 0, look: 0, flinch: 0, heard: 0, // layers added on top of any stride
   feet: [-1, 1].map((f) => ({ f, held: false, q: 1, at: [f * 0.1, 0], from: [f * 0.1, 0], y: 0 })), // at: world when held, else sideways and forward
@@ -101,7 +101,7 @@ function strideHero(dt) {
   if (jumped) {
     // A seat or teleport changes position without a stride or a landing.
     g.active = true;
-    g.speed = g.push = g.phase = g.slope = g.sink = g.sinkSpeed = 0;
+    g.speed = g.top = g.push = g.phase = g.slope = g.sink = g.sinkSpeed = 0;
     g.wasUp = hop > 0.03;
   }
   [g.x, g.z] = [s.x, s.y];
@@ -191,7 +191,9 @@ function strideHero(dt) {
   g.look += ((Math.abs(aside) < 2 && !up ? within(aside, 1.05) : 0) - g.look) * (1 - Math.exp(-dt * 7));
   const run = Math.min(1, v / 9), bob = walking && !up ? -cos((g.phase - duty / 2) * pi * 4) * (0.01 + run * 0.03) : 0;
   // Stopping from speed: the weight drops back onto the heels and the arms go out for balance.
-  const brake = up ? 0 : Math.min(1, Math.max(0, -g.push - 1) / 9);
+  // Only from a run: the top speed of the last moment decides, a stop from a walk stays upright.
+  g.top = Math.max(g.speed, g.top - dt * 5);
+  const brake = up ? 0 : Math.min(1, Math.max(0, -g.push - 1) / 9) * Math.max(0, Math.min(1, (g.top - 5) / 3));
   const lean = within(v * 0.013 + g.push * 0.013 - brake * 0.16, 0.3) + still * (g.tired * (0.24 + chest * 0.03)) + duck * 0.2,
     roll = within(g.turn * v * 0.011, 0.24) + still * sin(clock * 0.47) * 0.018;
   hero.position.set(0, -0.095 - run * 0.045 + bob + g.slope + g.sink + chest * (0.003 + g.tired * 0.006) - duck * 0.07 - brake * 0.11, 0);
