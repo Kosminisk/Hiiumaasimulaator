@@ -765,8 +765,19 @@ function makeSeaReflection(sea, uniforms) {
     }
   };
 }
-function makeWater() {
-  const ripples = dataTexture(256, (u, v) => {
+function seaReflectionUniforms() {
+  return {
+    seaImage: { value: null },
+    seaProjection: { value: new T.Matrix4() },
+    seaStrength: { value: 0 },
+  };
+}
+
+// Share only the immutable normal texture. Each map has its own metre-space
+// depth grid, water level and clock, and only the campaign renders a mirror.
+let seaRipples;
+function makeWaterMaterial(depths,origin,span,time,reflection=seaReflectionUniforms()) {
+  const ripples = seaRipples ??= dataTexture(256, (u, v) => {
     const e = 1 / 256,
       h = (a, b) => fbm(a * 8 + 1, b * 8 + 1, 5, 8);
     return [
@@ -776,13 +787,6 @@ function makeWater() {
       1,
     ];
   });
-  // Depth of the water in every ground cell, from -0.5 to 4 m.
-  const depths = new T.DataTexture(
-    Uint8Array.from(heights, (h) => Math.max(0, Math.min(255, ((SEA + 0.03 - h + 0.5) / 4.5) * 255))),
-    GW, GH, T.RedFormat);
-  depths.unpackAlignment = 1;
-  depths.magFilter = depths.minFilter = T.LinearFilter;
-  depths.needsUpdate = true;
   const material = new T.MeshStandardMaterial({
     color: 0x16343a,
     roughness: 0.13,
@@ -790,17 +794,14 @@ function makeWater() {
     envMapIntensity: 1.1,
     transparent: true,
   });
-  const reflection = {
-    seaImage: { value: null },
-    seaProjection: { value: new T.Matrix4() },
-    seaStrength: { value: 0 },
-  };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, reflection);
     sh.uniforms.snowNow = { value: new Float32Array(1) }; // The sea stays open.
     sh.uniforms.ripples = { value: ripples };
     sh.uniforms.depths = { value: depths };
-    sh.uniforms.time = windTime;
+    sh.uniforms.time = time;
+    sh.uniforms.depthOrigin = {value:origin};
+    sh.uniforms.depthSpan = {value:span};
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vSea; varying vec4 seaUV; uniform mat4 seaProjection;")
       .replace(
@@ -816,16 +817,18 @@ function makeWater() {
         `#include <common>
         uniform sampler2D ripples,seaImage,depths;
         uniform float time,seaStrength;
+        uniform vec3 depthOrigin;
+        uniform vec2 depthSpan;
         varying vec2 vSea;
         varying vec4 seaUV;`,
       )
       .replace(
         "#include <color_fragment>",
-        `vec2 cell=(vSea-vec2(${MAP.x.toFixed(1)},${MAP.z.toFixed(1)}))/${CELL.toFixed(3)}+.5;
-        float deep=texture2D(depths,cell/vec2(${GW}.,${GH}.)).r*4.5-.5;
+        `vec2 cell=(vSea-depthOrigin.xz)/depthSpan;
+        float deep=texture2D(depths,cell).r*4.5-.5;
         vec2 slow=texture2D(ripples,vSea*.021+time*vec2(.004,-.003)).xy-.5;
         vec2 fine=texture2D(ripples,vSea*.31+time*.02).xy-.5;
-        float away=length(vViewPosition),down=clamp((cameraPosition.y-(${(SEA + 0.03).toFixed(2)}))/away,.0,1.);
+        float away=length(vViewPosition),down=clamp((cameraPosition.y-depthOrigin.y)/away,.0,1.);
         // The bottom shows through clear shallows. Far off it is not drawn, so the water closes.
         float murk=max(1.-exp(-max(deep,0.)*1.5/max(.22,down)),smoothstep(120.,260.,away));
         diffuseColor.rgb=mix(vec3(.075,.17,.15),diffuseColor.rgb,smoothstep(.2,2.2,deep));
@@ -861,6 +864,21 @@ function makeWater() {
         }`,
       );
   };
+  return material;
+}
+
+function makeWater() {
+  // Depth of the water in every ground cell, from -0.5 to 4 m.
+  const depths = new T.DataTexture(
+    Uint8Array.from(heights, (h) => Math.max(0, Math.min(255, ((SEA + 0.03 - h + 0.5) / 4.5) * 255))),
+    GW, GH, T.RedFormat);
+  depths.unpackAlignment = 1;
+  depths.magFilter = depths.minFilter = T.LinearFilter;
+  depths.needsUpdate = true;
+  const reflection = seaReflectionUniforms();
+  const material = makeWaterMaterial(depths,
+    new T.Vector3(MAP.x-CELL*.5,SEA+.03,MAP.z-CELL*.5),
+    new T.Vector2(GW*CELL,GH*CELL),windTime,reflection);
   const sea = new T.Mesh(new T.PlaneGeometry(9000, 9000), material);
   sea.rotation.x = -pi / 2;
   sea.position.set(MAP.x + MAP.w / 2, SEA + 0.03, MAP.z + MAP.h / 2);
