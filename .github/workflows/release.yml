@@ -103,3 +103,24 @@ jobs:
           fi
           gh release create "$tag" --verify-tag --title "Hiiumaa simulaator 3D $tag" \
             --notes-file "docs/releases/$tag.md" "${assets[@]}"
+
+  verify-download:
+    if: github.event_name == 'push'
+    needs: release
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the released Windows updater on a clean profile
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Set-Location $env:RUNNER_TEMP
+          gh release download $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --pattern HiiumaaLauncher.exe --pattern SHA256SUMS.txt
+          if ($LASTEXITCODE) { throw 'Release assets unavailable' }
+          & "$env:GITHUB_WORKSPACE/tests/test_update_download.ps1"
