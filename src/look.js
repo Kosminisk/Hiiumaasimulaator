@@ -765,8 +765,19 @@ function makeSeaReflection(sea, uniforms) {
     }
   };
 }
-function makeWater() {
-  const ripples = dataTexture(256, (u, v) => {
+function seaReflectionUniforms() {
+  return {
+    seaImage: { value: null },
+    seaProjection: { value: new T.Matrix4() },
+    seaStrength: { value: 0 },
+  };
+}
+
+// Share only the immutable normal texture. Each map has its own metre-space
+// depth grid, water level and clock, and only the campaign renders a mirror.
+let seaRipples;
+function makeWaterMaterial(depths,origin,span,time,reflection=seaReflectionUniforms()) {
+  const ripples = seaRipples ??= dataTexture(256, (u, v) => {
     const e = 1 / 256,
       h = (a, b) => fbm(a * 8 + 1, b * 8 + 1, 5, 8);
     return [
@@ -776,13 +787,6 @@ function makeWater() {
       1,
     ];
   });
-  // Depth of the water in every ground cell, from -0.5 to 4 m.
-  const depths = new T.DataTexture(
-    Uint8Array.from(heights, (h) => Math.max(0, Math.min(255, ((SEA + 0.03 - h + 0.5) / 4.5) * 255))),
-    GW, GH, T.RedFormat);
-  depths.unpackAlignment = 1;
-  depths.magFilter = depths.minFilter = T.LinearFilter;
-  depths.needsUpdate = true;
   const material = new T.MeshStandardMaterial({
     color: 0x16343a,
     roughness: 0.13,
@@ -790,17 +794,14 @@ function makeWater() {
     envMapIntensity: 1.1,
     transparent: true,
   });
-  const reflection = {
-    seaImage: { value: null },
-    seaProjection: { value: new T.Matrix4() },
-    seaStrength: { value: 0 },
-  };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, reflection);
     sh.uniforms.snowNow = { value: new Float32Array(1) }; // The sea stays open.
     sh.uniforms.ripples = { value: ripples };
     sh.uniforms.depths = { value: depths };
-    sh.uniforms.time = windTime;
+    sh.uniforms.time = time;
+    sh.uniforms.depthOrigin = {value:origin};
+    sh.uniforms.depthSpan = {value:span};
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vSea; varying vec4 seaUV; uniform mat4 seaProjection;")
       .replace(
@@ -816,16 +817,18 @@ function makeWater() {
         `#include <common>
         uniform sampler2D ripples,seaImage,depths;
         uniform float time,seaStrength;
+        uniform vec3 depthOrigin;
+        uniform vec2 depthSpan;
         varying vec2 vSea;
         varying vec4 seaUV;`,
       )
       .replace(
         "#include <color_fragment>",
-        `vec2 cell=(vSea-vec2(${MAP.x.toFixed(1)},${MAP.z.toFixed(1)}))/${CELL.toFixed(3)}+.5;
-        float deep=texture2D(depths,cell/vec2(${GW}.,${GH}.)).r*4.5-.5;
+        `vec2 cell=(vSea-depthOrigin.xz)/depthSpan;
+        float deep=texture2D(depths,cell).r*4.5-.5;
         vec2 slow=texture2D(ripples,vSea*.021+time*vec2(.004,-.003)).xy-.5;
         vec2 fine=texture2D(ripples,vSea*.31+time*.02).xy-.5;
-        float away=length(vViewPosition),down=clamp((cameraPosition.y-(${(SEA + 0.03).toFixed(2)}))/away,.0,1.);
+        float away=length(vViewPosition),down=clamp((cameraPosition.y-depthOrigin.y)/away,.0,1.);
         // The bottom shows through clear shallows. Far off it is not drawn, so the water closes.
         float murk=max(1.-exp(-max(deep,0.)*1.5/max(.22,down)),smoothstep(120.,260.,away));
         diffuseColor.rgb=mix(vec3(.075,.17,.15),diffuseColor.rgb,smoothstep(.2,2.2,deep));
@@ -861,6 +864,21 @@ function makeWater() {
         }`,
       );
   };
+  return material;
+}
+
+function makeWater() {
+  // Depth of the water in every ground cell, from -0.5 to 4 m.
+  const depths = new T.DataTexture(
+    Uint8Array.from(heights, (h) => Math.max(0, Math.min(255, ((SEA + 0.03 - h + 0.5) / 4.5) * 255))),
+    GW, GH, T.RedFormat);
+  depths.unpackAlignment = 1;
+  depths.magFilter = depths.minFilter = T.LinearFilter;
+  depths.needsUpdate = true;
+  const reflection = seaReflectionUniforms();
+  const material = makeWaterMaterial(depths,
+    new T.Vector3(MAP.x-CELL*.5,SEA+.03,MAP.z-CELL*.5),
+    new T.Vector2(GW*CELL,GH*CELL),windTime,reflection);
   const sea = new T.Mesh(new T.PlaneGeometry(9000, 9000), material);
   sea.rotation.x = -pi / 2;
   sea.position.set(MAP.x + MAP.w / 2, SEA + 0.03, MAP.z + MAP.h / 2);
@@ -1121,6 +1139,7 @@ function makeRoads() {
   const stone = fieldStone(1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
+    const previous = {};
     for (let i = 1; i < road.length; i++) {
       const [x, z] = road[i - 1],
         [a, b] = road[i],
@@ -1144,14 +1163,17 @@ function makeRoads() {
             continue;
           // The skipped stones still take their random numbers, so that nothing else moves.
           const gate = onTrack(u, v) < 3 || paved(u, v) || lots.some((one) => Math.hypot(one.x - u, one.z - v) < 24);
-          if (!gate) solidStone(u, v, 0.4);
+          previous[side] = gate ? null : wallStone(u, v, previous[side]);
           const luck = Array.from({ length: 10 }, lrnd);
           if (gate) continue;
-          // Three courses, each laid over the joints of the one below. Granite is grey or pinkish, some stones carry lichen.
+          // Seat all three courses on one footing even on a slope. Keep the
+          // stagger within the lower stone's shoulder at the end of a run.
+          const footing = ground(u, v);
           for (let k = 0; k < 3; k++) {
-            const a = luck[k], b = luck[k + 3], c = luck[k + 6], g = 0.42 + a * 0.3, along = (k % 2) * 0.31 + (b - 0.5) * 0.14, out = (c - 0.5) * 0.16;
+            const a = luck[k], b = luck[k + 3], c = luck[k + 6], g = 0.42 + a * 0.3, along = (k % 2) * 0.18 + (b - 0.5) * 0.08, out = (c - 0.5) * 0.1;
+            const px = u + dx * along - dz * out, pz = v + dz * along + dx * out;
             fixed(stone, new T.Color(g * (1 + 0.1 * c), g * (0.96 + (c < 0.25 ? 0.1 : 0)), g * (0.92 - 0.12 * b)),
-              u + dx * along - dz * out, 0.13 + k * 0.3, v + dz * along + dx * out, 0.72 + b * 0.26, 0.42 + a * 0.14, 0.62 - k * 0.07 + c * 0.16,
+              px, footing - ground(px, pz) + 0.12 + k * 0.285, pz, 0.76 + b * 0.22, 0.47 + a * 0.09, 0.62 - k * 0.07 + c * 0.16,
               -Math.atan2(dz, dx) + (a - 0.5) * 0.7 + (b < 0.5 ? pi : 0), surfaces.stone);
           }
         }

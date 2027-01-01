@@ -47,7 +47,7 @@ Kui väljalaske juures on ZIP-pakk, leiad sealt Windowsi ja brauseri failid koos
 - **Windowsi hoiatus:** laadi EXE ainult selle hoidla lingilt või [väljalasete lehelt](https://github.com/maidla63/Hiiumaasimulaator/releases). Väljalaske failil saad kontrollida kontrollsummat: kui juures on `SHA256SUMS.txt`, käivita EXE kaustas PowerShellis `Get-FileHash .\Hiiumaa.exe -Algorithm SHA256` ja võrdle tulemust sama väljalaske `Hiiumaa.exe` reaga. Kui summa ei klapi või Windows blokeerib faili, ära ava seda. Kasuta selle asemel HTML-i. [Microsofti juhend Windowsi hoiatuste kohta](https://support.microsoft.com/en-us/windows/security/windows-security/app-browser-control-in-the-windows-security-app).
 
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
-Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Kärdlas proovi otsingus „Rookopli”, „idapeatus” või „läänepeatus”. **Home** toob tagasi Keskväljaku vaatesse. Mujal proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”.
+Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Lugu jätkub endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Kärdlas proovi otsingus „Rookopli”, „idapeatus” või „läänepeatus”. **Home** toob tagasi Keskväljaku vaatesse. Mujal proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”. Kaardi taevas ja pilved järgivad põhimängu ilma ning kellaaega. Lähedalt näeb põhimängu puid, kaugemal samade puude pilte. 1:1 kaardil liigub meri nagu põhimängus. Kalda lähedal murduvad lained vahuks. Otsi „Kärdla Põhikool” või „Selver”. Otsing jätab mängija lähimast seinast vähemalt 12 meetri kaugusele.
 
 Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks ava telefonis (**P**) klahviga **N** „Minu lugu“, vali **Varukoopia** ja **Laadi varukoopia alla**, teises mängus **Taasta failist**. 2D-kaardil on samad nupud reisipäevikus (**J**).
 
@@ -88,6 +88,8 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 | **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
 
 **Tab** näitab mängus kõiki klahve.
+
+Teeäärsest kiviaiast üle ronimiseks astu jalgsi aia ette, pööra nägu aia poole ja vajuta **tühikut**. Teisel pool peab olema ruumi maandumiseks.
 
 ## Rohkem infot
 

@@ -3111,7 +3111,7 @@ function renderWorld(dt) {
   updateCars(dt);
   updateZ3Route(dt);
   animatePlayer(dt);
-  if (!heroControlsLocked()) poseHands(dt);
+  if (!heroControlsLocked()) posePhoneHands(dt);
   animateScooters(dt);
   updatePeople(dt);
   trafficTick(dt);
@@ -5011,8 +5011,19 @@ function makeSeaReflection(sea, uniforms) {
     }
   };
 }
-function makeWater() {
-  const ripples = dataTexture(256, (u, v) => {
+function seaReflectionUniforms() {
+  return {
+    seaImage: { value: null },
+    seaProjection: { value: new T.Matrix4() },
+    seaStrength: { value: 0 },
+  };
+}
+
+// Share only the immutable normal texture. Each map has its own metre-space
+// depth grid, water level and clock, and only the campaign renders a mirror.
+let seaRipples;
+function makeWaterMaterial(depths,origin,span,time,reflection=seaReflectionUniforms()) {
+  const ripples = seaRipples ??= dataTexture(256, (u, v) => {
     const e = 1 / 256,
       h = (a, b) => fbm(a * 8 + 1, b * 8 + 1, 5, 8);
     return [
@@ -5022,13 +5033,6 @@ function makeWater() {
       1,
     ];
   });
-  // Depth of the water in every ground cell, from -0.5 to 4 m.
-  const depths = new T.DataTexture(
-    Uint8Array.from(heights, (h) => Math.max(0, Math.min(255, ((SEA + 0.03 - h + 0.5) / 4.5) * 255))),
-    GW, GH, T.RedFormat);
-  depths.unpackAlignment = 1;
-  depths.magFilter = depths.minFilter = T.LinearFilter;
-  depths.needsUpdate = true;
   const material = new T.MeshStandardMaterial({
     color: 0x16343a,
     roughness: 0.13,
@@ -5036,17 +5040,14 @@ function makeWater() {
     envMapIntensity: 1.1,
     transparent: true,
   });
-  const reflection = {
-    seaImage: { value: null },
-    seaProjection: { value: new T.Matrix4() },
-    seaStrength: { value: 0 },
-  };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, reflection);
     sh.uniforms.snowNow = { value: new Float32Array(1) }; // The sea stays open.
     sh.uniforms.ripples = { value: ripples };
     sh.uniforms.depths = { value: depths };
-    sh.uniforms.time = windTime;
+    sh.uniforms.time = time;
+    sh.uniforms.depthOrigin = {value:origin};
+    sh.uniforms.depthSpan = {value:span};
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec2 vSea; varying vec4 seaUV; uniform mat4 seaProjection;")
       .replace(
@@ -5062,16 +5063,18 @@ function makeWater() {
         `#include <common>
         uniform sampler2D ripples,seaImage,depths;
         uniform float time,seaStrength;
+        uniform vec3 depthOrigin;
+        uniform vec2 depthSpan;
         varying vec2 vSea;
         varying vec4 seaUV;`,
       )
       .replace(
         "#include <color_fragment>",
-        `vec2 cell=(vSea-vec2(${MAP.x.toFixed(1)},${MAP.z.toFixed(1)}))/${CELL.toFixed(3)}+.5;
-        float deep=texture2D(depths,cell/vec2(${GW}.,${GH}.)).r*4.5-.5;
+        `vec2 cell=(vSea-depthOrigin.xz)/depthSpan;
+        float deep=texture2D(depths,cell).r*4.5-.5;
         vec2 slow=texture2D(ripples,vSea*.021+time*vec2(.004,-.003)).xy-.5;
         vec2 fine=texture2D(ripples,vSea*.31+time*.02).xy-.5;
-        float away=length(vViewPosition),down=clamp((cameraPosition.y-(${(SEA + 0.03).toFixed(2)}))/away,.0,1.);
+        float away=length(vViewPosition),down=clamp((cameraPosition.y-depthOrigin.y)/away,.0,1.);
         // The bottom shows through clear shallows. Far off it is not drawn, so the water closes.
         float murk=max(1.-exp(-max(deep,0.)*1.5/max(.22,down)),smoothstep(120.,260.,away));
         diffuseColor.rgb=mix(vec3(.075,.17,.15),diffuseColor.rgb,smoothstep(.2,2.2,deep));
@@ -5107,6 +5110,21 @@ function makeWater() {
         }`,
       );
   };
+  return material;
+}
+
+function makeWater() {
+  // Depth of the water in every ground cell, from -0.5 to 4 m.
+  const depths = new T.DataTexture(
+    Uint8Array.from(heights, (h) => Math.max(0, Math.min(255, ((SEA + 0.03 - h + 0.5) / 4.5) * 255))),
+    GW, GH, T.RedFormat);
+  depths.unpackAlignment = 1;
+  depths.magFilter = depths.minFilter = T.LinearFilter;
+  depths.needsUpdate = true;
+  const reflection = seaReflectionUniforms();
+  const material = makeWaterMaterial(depths,
+    new T.Vector3(MAP.x-CELL*.5,SEA+.03,MAP.z-CELL*.5),
+    new T.Vector2(GW*CELL,GH*CELL),windTime,reflection);
   const sea = new T.Mesh(new T.PlaneGeometry(9000, 9000), material);
   sea.rotation.x = -pi / 2;
   sea.position.set(MAP.x + MAP.w / 2, SEA + 0.03, MAP.z + MAP.h / 2);
@@ -5367,6 +5385,7 @@ function makeRoads() {
   const stone = fieldStone(1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
+    const previous = {};
     for (let i = 1; i < road.length; i++) {
       const [x, z] = road[i - 1],
         [a, b] = road[i],
@@ -5390,14 +5409,17 @@ function makeRoads() {
             continue;
           // The skipped stones still take their random numbers, so that nothing else moves.
           const gate = onTrack(u, v) < 3 || paved(u, v) || lots.some((one) => Math.hypot(one.x - u, one.z - v) < 24);
-          if (!gate) solidStone(u, v, 0.4);
+          previous[side] = gate ? null : wallStone(u, v, previous[side]);
           const luck = Array.from({ length: 10 }, lrnd);
           if (gate) continue;
-          // Three courses, each laid over the joints of the one below. Granite is grey or pinkish, some stones carry lichen.
+          // Seat all three courses on one footing even on a slope. Keep the
+          // stagger within the lower stone's shoulder at the end of a run.
+          const footing = ground(u, v);
           for (let k = 0; k < 3; k++) {
-            const a = luck[k], b = luck[k + 3], c = luck[k + 6], g = 0.42 + a * 0.3, along = (k % 2) * 0.31 + (b - 0.5) * 0.14, out = (c - 0.5) * 0.16;
+            const a = luck[k], b = luck[k + 3], c = luck[k + 6], g = 0.42 + a * 0.3, along = (k % 2) * 0.18 + (b - 0.5) * 0.08, out = (c - 0.5) * 0.1;
+            const px = u + dx * along - dz * out, pz = v + dz * along + dx * out;
             fixed(stone, new T.Color(g * (1 + 0.1 * c), g * (0.96 + (c < 0.25 ? 0.1 : 0)), g * (0.92 - 0.12 * b)),
-              u + dx * along - dz * out, 0.13 + k * 0.3, v + dz * along + dx * out, 0.72 + b * 0.26, 0.42 + a * 0.14, 0.62 - k * 0.07 + c * 0.16,
+              px, footing - ground(px, pz) + 0.12 + k * 0.285, pz, 0.76 + b * 0.22, 0.47 + a * 0.09, 0.62 - k * 0.07 + c * 0.16,
               -Math.atan2(dz, dx) + (a - 0.5) * 0.7 + (b < 0.5 ? pi : 0), surfaces.stone);
           }
         }
@@ -6588,10 +6610,10 @@ function updateLook() {
 // The existing 24 m scenery bins are independent of tree mesh LOD. Stone walls and boulders share them.
 const trunkWidth = [0.0195, 0.019, 0.0145, 0.12];  // Pine, spruce, birch, juniper.
 const stoneCells = new Map();
-function solidStone(x, z, r) {
+function solidStone(x, z, r, wall = null) {
   const cell = Math.floor(x / 24) + ":" + Math.floor(z / 24);
   if (!stoneCells.has(cell)) stoneCells.set(cell, []);
-  stoneCells.get(cell).push({ x, z, r });
+  stoneCells.get(cell).push({ x, z, r, wall });
 }
 // Obstacles only stop the middle of a car, which jumps over thin boards at speed. Takes the same four numbers.
 function solidFence(x, z, w, d) {
@@ -6675,24 +6697,44 @@ function wallContact(x, z, heading, halfWidth, halfLength) {
   }
   return wallPush[0] || wallPush[1] ? wallPush : null;
 }
-// Walkers, cyclists and riders slide around a trunk. A jump clears the stones.
+// Short capsules join adjacent wall stones, so feet follow the wall instead
+// of slipping into each joint. Break the run at gates and wide bends.
+function wallStone(x, z, previous) {
+  const dx = previous ? previous.x - x : 0, dz = previous ? previous.z - z : 0;
+  const length2 = dx * dx + dz * dz;
+  solidStone(x, z, 0.4, { dx, dz, inverse: length2 > 0 && length2 < 1 ? 1 / length2 : 0 });
+  return { x, z };
+}
+
+// Walkers, cyclists and riders slide around a trunk. Only a high jump
+// clears a three-course wall. Space at its foot uses the climb animation.
 const passSpot = [0, 0];
-function passTrunks(x, z, radius, high) {
+function passTrunks(x, z, radius, high, wallsOnly = false) {
   passSpot[0] = x;
   passSpot[1] = z;
   for (let i = Math.floor((x - 2) / 24); i <= Math.floor((x + 2) / 24); i++)
     for (let j = Math.floor((z - 2) / 24); j <= Math.floor((z + 2) / 24); j++) {
-      const key = i + ":" + j, trees = treeCells.get(key), stones = high > 0.35 ? null : stoneCells.get(key);
+      const key = i + ":" + j, trees = wallsOnly ? null : treeCells.get(key), stones = high > 0.86 ? null : stoneCells.get(key);
       const many = trees?.length || 0, all = many + (stones?.length || 0);
       for (let k = 0; k < all; k++) {
         const t = k < many ? trees[k] : stones[k - many], room = radius + trunkRadius(t);
-        const dx = passSpot[0] - t.x, dz = passSpot[1] - t.z, d = Math.hypot(dx, dz);
-        if (d >= room || !d) continue;
-        passSpot[0] = t.x + (dx / d) * room;
-        passSpot[1] = t.z + (dz / d) * room;
+        if (!t.wall && (wallsOnly || (k >= many && high > 0.35))) continue;
+        let dx = passSpot[0] - t.x, dz = passSpot[1] - t.z;
+        if (t.wall) {
+          const wall = t.wall;
+          const along = Math.max(0, Math.min(1, (dx * wall.dx + dz * wall.dz) * wall.inverse));
+          dx -= along * wall.dx;
+          dz -= along * wall.dz;
+        }
+        const d = Math.hypot(dx, dz);
+        if (d >= room) continue;
+        if (wallsOnly) return true;
+        if (!d) continue;
+        passSpot[0] += dx * ((room - d) / d);
+        passSpot[1] += dz * ((room - d) / d);
       }
     }
-  return passSpot;
+  return wallsOnly ? false : passSpot;
 }
 
 // Gravel roads, forest tracks, fields, bus stops, signposts and the ferry queue.
@@ -14224,17 +14266,19 @@ function heroFallSlide(f, x, z) {
 // controls stay locked and cars stop for the hero.
 function startClimb() {
   if (!heroCanFall() || heroControlsLocked() || drive?.carry || isCrouching()) return false;
-  let met = 0;
+  let met = 0, stone = false;
   for (let d = 0.1; d <= 2.6; d += 0.1) {
     const x = s.x + sin(yaw) * d, z = s.y - cos(yaw) * d;
     const here = obstacles.filter(([a, b, w, h]) => Math.abs(a - x) < w + 0.2 && Math.abs(b - z) < h + 0.2);
     if (here.some((box) => !box.low)) return false;
-    if (here.length) met ||= d;
+    const atStone = passTrunks(x, z, 0.25, 0, true);
+    if (atStone) stone = true;
+    if (here.length || atStone) met ||= d;
     if (!met && d > 0.9) return false;
-    if (!met || here.length || d < met + 0.6 || !heroFallClear(x, z)) continue;
+    if (!met || here.length || atStone || d < met + 0.6 || !heroFallClear(x, z)) continue;
     const [a, b] = passTrunks(x, z, 0.25, 0);
     if (a !== x || b !== z || Math.abs(heroFloor(x, z) - heroFloor(s.x, s.y)) > 0.6) continue;
-    heroFall = { owner: s, phase: "climb", t: 0, turn: yaw, x0: s.x, z0: s.y, x1: x, z1: z };
+    heroFall = { owner: s, phase: "climb", stone, t: 0, turn: yaw, x0: s.x, z0: s.y, x1: x, z1: z };
     route = [];
     velocity = 0;
     gait.active = false;
@@ -14298,7 +14342,7 @@ function poseHeroFall(dt) {
   if (f.phase === "climb") {
     // One hand on the top, both legs swung over.
     const up = sin(pi * Math.min(1, f.t / 0.9));
-    hero.position.y += 0.75 * up;
+    hero.position.y += (f.stone ? 0.96 : 0.75) * up;
     hero.rotation.set(-0.35 * up, 0, 0.3 * up);
     for (const { f: side, leg, shin, arm, fore } of hero.userData.limbs) {
       leg.rotation.set(1.3 * up, 0, 0);
@@ -16554,7 +16598,7 @@ function makePhone() {
   phoneProp.rotation.set(-1.2, 0, 0);
   phoneProp.visible = false;
 }
-function poseHands(dt) {
+function posePhoneHands(dt) {
   // Runs after animateHero: lift the phone or aim the gadget.
   phoneSlide += ((phone ? 1 : 0) - phoneSlide) * Math.min(1, dt * 9);
   phoneProp.visible = s.foot && !s.car && phoneSlide > 0.1;
@@ -19155,20 +19199,78 @@ function buildRealBuildings(root, T, features, roofMeshes) {
     for(const h of list) {
       if(h.feature[0]===1123673924)continue; // open ruin walls in detailKaina
       if(x<h.left-radius || x>h.right+radius || z<h.top-radius || z>h.bottom+radius) continue;
-      let inside=false;
-      for(let n=2;n<h.feature.length;n++){
-        const ring=h.feature[n];
-        for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
-          const a=ring[j], b=ring[j+1], dx=ring[i]-a, dz=ring[i+1]-b;
-          if((b>z)!==(ring[i+1]>z) && x<a+(z-b)*dx/dz) inside=!inside;
-          const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
-          const u=x-a-dx*t,v=z-b-dz*t;
-          if(u*u+v*v<radius*radius) return true;
-        }
-      }
-      if(inside) return true;
+      if(gapSquared(h,x,z,radius*radius)===0)return true;
     }
     return false;
+  }
+  // Movement only needs a yes/no overlap. A search needs the actual gap
+  // to the nearest segment, including the inside walls of courtyards.
+  function gapSquared(h,x,z,stop=0){
+    let inside=false,best=Infinity;
+    for(let n=2;n<h.feature.length;n++){
+      const ring=h.feature[n];
+      for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+        const a=ring[j], b=ring[j+1], dx=ring[i]-a, dz=ring[i+1]-b;
+        if((b>z)!==(ring[i+1]>z) && x<a+(z-b)*dx/dz) inside=!inside;
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+        const u=x-a-dx*t,v=z-b-dz*t;
+        best=Math.min(best,u*u+v*v);
+        if(best<stop)return 0;
+      }
+    }
+    return inside?0:best;
+  }
+  // Unlike walking collisions, this query can reach past the 2 m cell padding.
+  function nearest(x,z,limit){
+    let distance=limit,feature=null;
+    for(let i=cell(x-limit);i<=cell(x+limit);i++)for(let j=cell(z-limit);j<=cell(z+limit);j++){
+      const list=cells.get(key(i,j));
+      if(!list)continue;
+      for(const h of list){
+        if(x<h.left-distance||x>h.right+distance||z<h.top-distance||z>h.bottom+distance)continue;
+        const gap=Math.sqrt(gapSquared(h,x,z));
+        if(gap<distance){distance=gap;feature=h.feature;}
+      }
+    }
+    return {distance,feature};
+  }
+  function wallDistance(x,z,limit=12){
+    return nearest(x,z,limit).distance;
+  }
+  const school=[236.25,-23.74,.516,20];
+  const fronts=new Map([["Kärdla Kool",school],["Kärdla Põhikool",school],
+    ["Selver",[966.1,902.93,.336,18]],["Coop Hiiu Konsum",[11.1,-87.3,0,20]]]);
+  function searchView(name,x,z,canStand){
+    if(name.endsWith("tuletorn"))return null;
+    const target=nearest(x,z,5).feature;
+    if(!target)return null;
+    function clear([a,b,angle,zoom]){
+      const dx=Math.sin(angle),dz=-Math.cos(angle);
+      if(wallDistance(a,b)<12||!canStand(a,b,1.5))return false;
+      if(firstWall(a,b,dx,dz).hit!==target)return false;
+      // The eye moves back by the zoom distance. Keep that whole path clear.
+      return firstWall(a,b,-dx,-dz).best>zoom+1;
+    }
+    const front=fronts.get(name);
+    if(front&&clear(front))return front;
+    // The longest edge is where decorate places the door. Try shorter
+    // facades too, for narrow streets, nearby buildings and waterfronts.
+    const ring=target[2],edges=[];
+    let area=0;
+    for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+      const dx=ring[i]-ring[j],dz=ring[i+1]-ring[j+1],w=Math.hypot(dx,dz);
+      area+=ring[j]*ring[i+1]-ring[i]*ring[j+1];
+      if(w>0)edges.push({x:(ring[i]+ring[j])/2,z:(ring[i+1]+ring[j+1])/2,w,dx:dx/w,dz:dz/w});
+    }
+    edges.sort((a,b)=>b.w-a.w);
+    const sign=area>0?1:-1;
+    // Oblique views can look along a street when the opposite wall is close.
+    for(const [d,offset,zoom] of [[18,0,18],[13,0,13],[16,.5,10],[16,-.5,10],[20,.75,10],[20,-.75,10]])for(const edge of edges){
+      const angle=Math.atan2(-sign*edge.dz,-sign*edge.dx)+offset;
+      const view=[edge.x-d*Math.sin(angle),edge.z+d*Math.cos(angle),angle,zoom];
+      if(clear(view))return view;
+    }
+    return null;
   }
   const texture=canvasTexture(128,128,g=>{
     g.fillStyle="#fff";g.fillRect(0,0,128,128);
@@ -19356,7 +19458,7 @@ function buildRealBuildings(root, T, features, roofMeshes) {
     refreshDetails(x,z);
   }
   // Inspect the first facade straight ahead. Only trace on an explicit request.
-  function inspect(x,z,dx,dz) {
+  function firstWall(x,z,dx,dz) {
     let best=120, hit=null;
     for(let i=cell(x-best);i<=cell(x+120);i++)for(let j=cell(z-120);j<=cell(z+120);j++){
       const list=cells.get(key(i,j));
@@ -19373,6 +19475,10 @@ function buildRealBuildings(root, T, features, roofMeshes) {
         }
       }
     }
+    return {best,hit};
+  }
+  function inspect(x,z,dx,dz){
+    const {best,hit}=firstWall(x,z,dx,dz);
     if(!hit)return "Vaata maja poole kuni 120 meetri kauguselt.";
     let area=0;
     for(const ring of hit.slice(2)){
@@ -19383,7 +19489,7 @@ function buildRealBuildings(root, T, features, roofMeshes) {
     return "Hoone "+hit[0]+"   ·   "+Math.round(best)+" m ees   ·   aluspind ≈ "+Math.round(Math.abs(area)/2)+
       " m²   ·   "+(height<0?"hinnanguline kõrgus ":"kaardile märgitud kõrgus ")+Math.abs(height).toFixed(1).replace(".",",")+" m";
   }
-  return {update,blockedAt,inspect};
+  return {update,blockedAt,inspect,wallDistance,searchView};
 }
 
 // The two iron lighthouses have point locations instead of building polygons.
@@ -19568,17 +19674,36 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
   const ocean=sea.finish();
   floor(ocean, -30);
   const rippleTime={value:0};
-  const waves=background.clone();
-  waves.onBeforeCompile=shader=>{
-    shader.uniforms.seconds=rippleTime;
-    shader.fragmentShader="uniform float seconds;\n"+shader.fragmentShader.replace("#include <map_fragment>",`
-      vec2 uv = vMapUv;
-      float wave=sin(uv.y*17.0+sin(uv.x*2.7+seconds*.6)+seconds*1.1);
-      float chop=texture2D(map,uv*vec2(.21,1.15)+vec2(.0,seconds*.032)).r;
-      diffuseColor.rgb*=.87+.13*chop+.06*wave;
-      diffuseColor.rgb+=vec3(.18,.21,.23)*smoothstep(1.86,2.,wave+chop);
-    `);
-  };
+  // The land contours mask the ocean. Infer a gently sloping seabed for the
+  // campaign's foam shader from the nearest coastline, not from its heightmap.
+  // Refresh only the visible patch, snapped to metres so foam never swims
+  // when the camera moves. Leave its outer texel deep for clamp-to-edge.
+  const extent=768, depth=new Uint8Array(extent*extent);
+  const depths=new T.DataTexture(depth,extent,extent,T.RedFormat);
+  depths.magFilter=depths.minFilter=T.LinearFilter;
+  const origin=new T.Vector3(0,-.1,0);
+  const waves=makeWaterMaterial(depths,origin,new T.Vector2(extent,extent),rippleTime);
+  group.environment=scene.environment;
+  waves.transparent=false;
+  waves.depthWrite=false;
+  function shallows({x,z,u,v,len}) {
+    const radius=16;
+    x-=origin.x+.5;
+    z-=origin.z+.5;
+    const left=Math.max(1,Math.floor(Math.min(x,x+u*len)-radius));
+    const right=Math.min(extent-2,Math.ceil(Math.max(x,x+u*len)+radius));
+    if(left>right)return;
+    const top=Math.max(1,Math.floor(Math.min(z,z+v*len)-radius));
+    const bottom=Math.min(extent-2,Math.ceil(Math.max(z,z+v*len)+radius));
+    for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+      const dx=i-x,dz=j-z,t=Math.max(0,Math.min(len,dx*u+dz*v));
+      const d=Math.sqrt((dx-u*t)**2+(dz-v*t)**2);
+      // The shared depth texture encodes -0.5 to 4 m. The final wave breaks
+      // in water shallower than 0.75 m, within three metres of the beach.
+      const k=j*extent+i;
+      depth[k]=Math.min(depth[k],Math.round((.5+d*4/radius)*255/4.5));
+    }
+  }
   ocean.material=waves;
   surfaces(land, coast, 0, 0x85a559,-29);
   const palette={industrial:0x989893,commercial:0xb6b3a5,farmland:0xb4b36e,meadow:0x9ca960,
@@ -19728,6 +19853,10 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
     if (Math.hypot(x-lastX,z-lastZ) < 64) return;
     lastX = x;
     lastZ = z;
+    origin.x=Math.floor(x)-extent/2;
+    origin.z=Math.floor(z)-extent/2;
+    depth.fill(255);
+    ocean.visible=!contains(coast,x,z);
     // Keep an extra border for segment ends, plus hysteresis when turning back.
     const i = Math.floor(x/size), j = Math.floor(z/size);
     for (const [id,mesh] of active) {
@@ -19741,12 +19870,19 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
     for (let a = i-5; a <= i+5; a++) for (let b = j-5; b <= j+5; b++) {
       if (Math.hypot((a+.5)*size-x,(b+.5)*size-z) > 1400) continue;
       const id = key(a,b);
-      if (chunks.has(id) && !active.has(id)) {
-        const mesh = build(chunks.get(id));
+      const paths=chunks.get(id);
+      if(!paths)continue;
+      for(const path of paths)if(path.kind==="shore"){
+        ocean.visible=true;
+        shallows(path);
+      }
+      if (!active.has(id)) {
+        const mesh = build(paths);
         mesh.geometry.computeBoundingSphere();
         active.set(id,mesh);
       }
     }
+    if(ocean.visible)depths.needsUpdate=true;
   }
   function dispose() {
     group.remove(ground);
@@ -19754,6 +19890,7 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
     material.dispose();
     background.dispose();
     waves.dispose();
+    depths.dispose();
     grain.dispose();
     active.clear();
     chunks.clear();
@@ -19807,51 +19944,38 @@ function buildRealWoods(group,T,woods,buildings,roads) {
     return false;
   }
 
-  // The same mesh carries both bark and foliage. At a distance each stand
-  // keeps its silhouette but drops the trunk and separate tiers of branches.
-  function model(pine,near) {
-    const pos=[],rgb=[],sides=near?7:5;
-    function crown(profile) {
-      let previous;
-      for(const [height,width,tint] of profile) {
-        const colour=new T.Color(tint),ring=[];
-        for(let i=0;i<sides;i++) {
-          const a=2*Math.PI*i/sides,r=width*(1+.09*Math.sin(i*17));
-          ring.push([r*Math.cos(a),height,r*Math.sin(a),colour]);
-        }
-        function triangle(a,b,c) {
-          for(const [x,y,z,col] of [a,b,c]) {
-            pos.push(x,y,z);
-            rgb.push(col.r,col.g,col.b);
-          }
-        }
-        if(previous)for(let i=0;i<sides;i++) {
-          const j=(i+1)%sides;
-          triangle(previous[i],ring[i],previous[j]);
-          if(width)triangle(previous[j],ring[i],ring[j]);
-        }
-        previous=ring;
-      }
-    }
-    if(near)crown([[0,.27,0x49382b],[7,.14,pine?0x956949:0xd9d3bb]]);
-    if(!near)crown([[2.8,2.4,pine?0x224537:0x416035],[13,0,pine?0x67965a:0x9dba57]]);
-    else if(pine) {
-      crown([[3,.32,0x203525],[3.5,2.6,0x254837],[9.1,.3,0x568453]]);
-      crown([[5,.4,0x1d392d],[5.7,2.3,0x2d5942],[11,.27,0x628f52]]);
-      crown([[7.3,.28,0x284935],[7.7,1.8,0x3e714c],[13,0,0x82a85d]]);
-    } else {
-      crown([[3.5,.15,0x394b25],[5.3,2.7,0x466730],[8.6,3,0x658a3b],
-        [11.6,1.8,0x91ab4c],[13,0,0xb2c55c]]);
-    }
-    const geo=new T.BufferGeometry();
-    geo.setAttribute("position",new T.Float32BufferAttribute(pos,3));
-    geo.setAttribute("color",new T.Float32BufferAttribute(rgb,3));
-    geo.computeVertexNormals();
-    return geo;
+  // makeTrees has already photographed all four species. Reuse its models,
+  // maps and shader hooks. Only the map camera and LOD centre move here.
+  const source=scene.children.find(o=>o.geometry?.attributes.spot && o.geometry.attributes.kind &&
+    o.material.map?.isRenderTargetTexture);
+  const centre={value:new T.Vector2()}, eye={value:new T.Vector3()};
+  const materials=new Map();
+  function localMaterial(original) {
+    if(materials.has(original))return materials.get(original);
+    const copy=original.clone();
+    copy.onBeforeCompile=(shader,renderer)=>{
+      original.onBeforeCompile(shader,renderer);
+      shader.uniforms.viewer=eye;
+      shader.uniforms.lodCentre=centre;
+    };
+    copy.customProgramCacheKey=original.customProgramCacheKey.bind(original);
+    materials.set(original,copy);
+    return copy;
   }
-  const shapes=[model(false,false),model(false,true),model(true,false),model(true,true)];
-  const material=new T.MeshLambertMaterial({vertexColors:true});
-  const matrix=new T.Matrix4(),colour=new T.Color(),scale=new T.Vector3();
+  const far=localMaterial(source.material);
+  far.onBeforeRender=(renderer,scene,camera)=>eye.value.copy(camera.position);
+  // One candidate per cell. Even a single-species stand fits these buffers.
+  const capacity=(Math.ceil(2*TREE_NEAR/step)+1)**2;
+  const pose=new T.Object3D();
+  const close=nearTrees.map(pair=>pair.map(original=>{
+    const mesh=new T.InstancedMesh(original.geometry,localMaterial(original.material),capacity);
+    if(original.customDepthMaterial)mesh.customDepthMaterial=localMaterial(original.customDepthMaterial);
+    mesh.castShadow=mesh.receiveShadow=true;
+    mesh.frustumCulled=false;
+    mesh.count=0;
+    group.add(mesh);
+    return mesh;
+  }));
   // Address each candidate by its 9 m cell. Collision tests can then
   // check a destination before the first frame after a map search.
   function candidate(i,j) {
@@ -19885,36 +20009,63 @@ function buildRealWoods(group,T,woods,buildings,roads) {
       seed=(Math.imul(seed,1664525)+1013904223)|0;
       return (seed>>>0)/4294967296;
     }
-    const kind=random()<.74?2:0;
-    const trees=[];
+    const patch=random(), dominant=patch<.42?0:patch<.74?1:2;
+    const positions=[], kinds=[];
     for(let i=a*size/step;i<(a+1)*size/step;i++)for(let j=b*size/step;j<(b+1)*size/step;j++) {
       const seed=candidate(i,j),x=i*step+offset(seed),z=j*step+offset(seed>>>16);
-      if(allowed(x,z))trees.push(x,z);
+      if(!allowed(x,z))continue;
+      const pick=random(),type=pick<.08?3:pick<.32?Math.floor(random()*3):dominant;
+      positions.push(x,0,z);
+      kinds.push([11,12,10,1.7][type]*(.68+.62*random()),type,random()*40);
     }
-    if(!trees.length)return {a,b};
-    const mesh=new T.InstancedMesh(shapes[kind],material,trees.length/2);
-    for(let i=0;i<trees.length;i+=2) {
-      const height=.55+random()*.85, width=.6+height*.4;
-      matrix.makeRotationY(random()*Math.PI*2);
-      matrix.scale(scale.set(width,height,width));
-      matrix.setPosition(trees[i],0,trees[i+1]);
-      mesh.setMatrixAt(i/2,matrix);
-      colour.setRGB(.75+random()*.4,.79+random()*.32,.7+random()*.48);
-      mesh.setColorAt(i/2,colour);
-    }
-    mesh.castShadow=mesh.receiveShadow=true;
+    if(!positions.length)return {a,b};
+    // Keep each chunk independently disposable without freeing the game's quad.
+    const geo=new T.InstancedBufferGeometry();
+    geo.setIndex(source.geometry.index.clone());
+    for(const name of ["position","normal","uv"])geo.setAttribute(name,source.geometry.attributes[name].clone());
+    geo.setAttribute("spot",new T.InstancedBufferAttribute(new Float32Array(positions),3));
+    geo.setAttribute("kind",new T.InstancedBufferAttribute(new Float32Array(kinds),3));
+    geo.instanceCount=positions.length/3;
+    geo.boundingSphere=new T.Sphere(new T.Vector3((a+.5)*size,6,(b+.5)*size),size/Math.SQRT2+12);
+    const mesh=new T.Mesh(geo,far);
     group.add(mesh);
-    return {a,b,kind,mesh};
+    return {a,b,mesh};
   }
   function remove(chunk) {
     if(!chunk.mesh)return;
     group.remove(chunk.mesh);
-    chunk.mesh.dispose();
+    chunk.mesh.geometry.dispose();
+  }
+  function nearby(x,z) {
+    centre.value.set(x,z);
+    for(const pair of close)for(const mesh of pair)mesh.count=0;
+    for(const {a,b,mesh} of active.values()) {
+      if(!mesh||Math.abs((a+.5)*size-x)>size/2+TREE_NEAR||Math.abs((b+.5)*size-z)>size/2+TREE_NEAR)continue;
+      // Use the very same float coordinates as the atlas distance test.
+      const {spot,kind}=mesh.geometry.attributes;
+      for(let i=0;i<spot.count;i++) {
+        const u=spot.getX(i),v=spot.getZ(i);
+        if((u-x)**2+(v-z)**2>=TREE_NEAR**2)continue;
+        const h=kind.getX(i),turn=kind.getZ(i),w=h*(.86+.3*(turn%1));
+        pose.position.set(u,0,v);
+        pose.rotation.set(Math.sin(turn*5)*.035,turn,Math.sin(turn*9)*.035);
+        pose.scale.set(w,h,w);
+        pose.updateMatrix();
+        for(const m of close[kind.getY(i)])m.setMatrixAt(m.count++,pose.matrix);
+      }
+    }
+    for(const pair of close)for(const mesh of pair) {
+      mesh.visible=mesh.count>0;
+      if(mesh.visible)mesh.instanceMatrix.needsUpdate=true;
+    }
   }
   let lastA,lastB;
   function update(x,z) {
     const a=Math.floor(x/size),b=Math.floor(z/size);
-    if(a===lastA&&b===lastB)return;
+    if(a===lastA&&b===lastB) {
+      if((x-centre.value.x)**2+(z-centre.value.y)**2>=16)nearby(x,z);
+      return;
+    }
     lastA=a;lastB=b;
     for(const [id,chunk] of active) {
       if(Math.abs(chunk.a-a)<=radius&&Math.abs(chunk.b-b)<=radius)continue;
@@ -19924,14 +20075,16 @@ function buildRealWoods(group,T,woods,buildings,roads) {
     for(let i=-radius;i<=radius;i++)for(let j=-radius;j<=radius;j++) {
       const id=key(a+i,b+j);
       if(!active.has(id))active.set(id,plant(a+i,b+j));
-      const chunk=active.get(id);
-      if(chunk.mesh)chunk.mesh.geometry=shapes[chunk.kind+(Math.max(Math.abs(i),Math.abs(j))<=1?1:0)];
     }
+    nearby(x,z);
   }
   function dispose() {
     for(const chunk of active.values())remove(chunk);
-    for(const shape of shapes)shape.dispose();
-    material.dispose();
+    for(const pair of close)for(const mesh of pair) {
+      group.remove(mesh);
+      mesh.dispose();
+    }
+    for(const material of materials.values())material.dispose();
     active.clear();
     rows.clear();
   }
@@ -21535,13 +21688,14 @@ function detailPosti(root,T,names,views,roads) {
 // distances and save coordinates, and stays paused like it does on the 2D map.
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
-  const keysDown=new Set(), sky=0xb6d5e4;
+  const keysDown=new Set();
+  let dome;
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
   const views={"Kärdla Keskväljak":[x,z,angle,zoom],
     "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
-    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0],"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
+    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0]};
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
@@ -21553,8 +21707,20 @@ const realIsland = (() => {
   async function load() {
     const [data,roofMeshes]=await Promise.all([unpack(realMapData),unpack(realRoofs)]);
     area=new T.Scene();
-    area.background=scene.background || new T.Color(sky);
-    area.fog=new T.FogExp2(sky,.0029);
+    // setupAtmosphere moves makeSky's panorama into the dome's clouds uniform.
+    // Share its textures and weather uniforms, but follow the map camera.
+    const source=scene.userData.sky;
+    dome=source.clone();
+    // The map draws directly to the screen. The campaign instead converts
+    // linear light to display colour in its final post-processing pass.
+    dome.material=new T.ShaderMaterial({
+      uniforms:source.material.uniforms,side:T.BackSide,depthWrite:false,
+      vertexShader:source.material.vertexShader,
+      fragmentShader:source.material.fragmentShader.replace(/}\s*$/, "\n#include <colorspace_fragment>\n}")
+    });
+    dome.renderOrder=-40; // before the sea (-30) and land, which do not write depth
+    area.add(dome);
+    area.fog=new T.FogExp2(scene.fog.color,.0029);
     eye=new T.PerspectiveCamera(55,1,.09,1050);
     sun=new T.DirectionalLight(0xffefd7,2.1);
     sun.castShadow=true;
@@ -21630,7 +21796,7 @@ const realIsland = (() => {
     if(!row)return;
     const [a,b]=row.point;
     beaconView=false;
-    const entrance=views[row.name];
+    const entrance=views[row.name] || houses.searchView(row.name,a,b,canStand);
     if(entrance && canStand(entrance[0],entrance[1],1.2)){
       [x,z,angle,zoom]=entrance;
       speed=0;focus=row.name;driving=search=false;notice="";
@@ -21641,6 +21807,8 @@ const realIsland = (() => {
     for(let d=beacon?32:0;d<=90;d+=2)for(let t=0;t<6.28;t+=.42){
       const u=a+d*Math.sin(t),v=b+d*Math.cos(t);
       if(!canStand(u,v,1.2))continue;
+      if((row.name==="Selver" || row.name==="Kärdla Kool" || row.name==="Kärdla Põhikool") &&
+        houses.wallDistance(u,v)<12)continue;
       x=u;z=v;angle=d?Math.atan2(a-u,v-b):Math.PI;
       speed=0;beaconView=beacon;zoom=beacon?52:Math.max(22,d+9);
       focus=row.name;
@@ -21740,6 +21908,9 @@ const realIsland = (() => {
     car.visible=driving&&zoom>1;
     car.position.set(x,.12,z);car.rotation.set(0,-angle,0);
     renderer.domElement.style.display="block";
+    dome.position.copy(eye.position);
+    dome.children[0].visible=scene.userData.sky.children[0].visible;
+    area.fog.color.copy(scene.fog.color);
     renderer.render(area,eye);
     const ink="#102b37ed",white="#fff8e9";
     box(18,18,376,78,ink,13);
