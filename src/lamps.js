@@ -40,8 +40,9 @@ const { lampTick, setLamps } = (() => {
     set.red.setScalar(brake ? 3.2 : running ? 0.9 * dark : 0);
     set.white.setScalar(back ? 3 : 0);
     set.amber.set(left ? 4 : 0, right ? 4 : 0);
-    set.head.setScalar(running ? 1 + 11 * dark : 0);
-    set.lens.copy(set.head).multiplyScalar(0.63);
+    const beam = running ? 1 + 11 * dark : 0;
+    set.head.setScalar(beam);
+    set.lens.setScalar(beam * 0.63);
   }
   let last = null;
   function lampTick() {
