@@ -233,6 +233,10 @@ The publishing jobs use the stable GitHub repository ID so transfers do not disa
 
 The owner enabled automatic publishing in `.github/workflows/check.yml` for `maidla63/Hiiumaasimulaator`. Keep work in draft until ready. After the read-only game tests, the separate publish job can push the tested merge and an EXE-only commit to main for same-repository, non-draft game PRs by Kosminisk, nfinity2 and maidla63. It also checks the EXE on main pushes. Workflow, launcher and other out-of-scope changes need manual review. If the branch or base moves, rerun checks on an up-to-date PR. Do not force-push.
 
+## Windows updater
+
+`updater/main.c` builds the separate HiiumaaLauncher.exe via `ZIG="python -m ziglang" sh tools/build-updater.sh`. Keep the versioned ZIP line in the external SHA256SUMS.txt. The updater reads its version and verifies the game with the Hiiumaa.exe line. Update docs/Arenduslogi.txt before tagging. The ZIP also contains the updater and the log. Test the parser with `cc tests/test_updater.c -o /tmp/test_updater && /tmp/test_updater`.
+
 ## Windows EXE
 
 `launcher.rc` embeds the launcher icon from `hiiumaa.ico`; it does not change in-game graphics.
