@@ -350,6 +350,14 @@ function sightBlocked(x, z) {
   });
 }
 const escapeTime = () => 6 + 3 * Math.ceil(stars);
+// What the police have seen: the car (if any) and the clothes. Changing either out of sight breaks that lead.
+const seenAs = { plate: null, outfit: 0 };
+function noteSuspect() {
+  Object.assign(seenAs, { plate: s.car ? myCar.userData.look[1] : null, outfit: s.outfit });
+}
+function brokenLeads() {
+  return (seenAs.plate && !(s.car && myCar.userData.look[1] === seenAs.plate) ? 1 : 0) + (s.outfit !== seenAs.outfit ? 1 : 0);
+}
 function makeCops() {
   for (let i = 0; i < 2; i++) {
     const { car, lights } = makePatrol(i);
@@ -361,6 +369,7 @@ function crime(level, text) {
   if (!renderer || race) return;
   // The first patrol needs time to arrive.
   if (!stars) copDue = clock + 9;
+  noteSuspect(); // Somebody saw this one.
   stars = Math.min(3, stars + level);
   calm = 0;
   if (text) say(text);
@@ -472,8 +481,9 @@ function updatePolice(dt) {
     const chased = cops.some((c) => c.on) || clock > copDue; // Nobody able to come also counts.
     const seen = cops.some((c) => c.on && dist(c.x, c.z) < 85 && (dist(c.x, c.z) < 12 || !sightBlocked(c.x, c.z)));
     if (seen || !cops.some((c) => c.on)) Object.assign(lastSeen, { x: s.x, z: s.y });
+    if (seen) noteSuspect();
     lastSeen.hidden = !seen;
-    calm = chased && !seen ? calm + dt : Math.max(0, calm - dt * 2);
+    calm = chased && !seen ? calm + dt * (1 + brokenLeads()) : Math.max(0, calm - dt * 2);
     if (calm > escapeTime()) {
       clearPolice();
       community.escape();

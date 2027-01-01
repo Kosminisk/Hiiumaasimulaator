@@ -427,6 +427,10 @@ function hud() {
     shade(banner.low, W / 2, H * 0.3 + 46, 26, ui.gold, "center", 700);
     ctx.globalAlpha = 1;
   }
+  if (stars) {
+    const leads = [seenAs.plate && ["AUTO", !(s.car && myCar.userData.look[1] === seenAs.plate)], ["RIIDED", s.outfit !== seenAs.outfit]].filter(Boolean);
+    leads.forEach(([name, broken], i) => shade(broken ? name + " ✓" : name, W - 120 - (leads.length - 1 - i) * 74, 108, 12, broken ? ui.green : ui.soft, "right", 800));
+  }
   if (stars && lastSeen.hidden && calm > 0.5) shade("Sind ei nähta  •  püsi peidus " + Math.ceil(escapeTime() - calm) + " s", W / 2, 118, 22, ui.gold, "center");
   if (ride.tip > 0.35) shade("Liiga järsk kalle – lase pöördest lahti!", W / 2, 150, 24, ui.gold, "center");
   if (held > 0.3) shade("Politsei peab su kinni – sõida minema!", W / 2, 118, 24, ui.red, "center");
