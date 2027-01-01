@@ -862,6 +862,45 @@ def kidneys(x0, x1, y0, y1):
     return (((x0, x1, y0, y1), "up"),)
 
 
+def paired_bumper_trim(car, skin, outline, bars=(), accent="trim"):
+    """Build paired bumper inserts that follow the finished nose curvature."""
+    reach = -car.spec["L"] / 2 + 0.6
+    patches = [("dark", outline, 0.022)]
+    patches.extend((accent, quad(x0, x1, y - 0.004, y + 0.004), 0.028) for x0, x1, y in bars)
+    for material, shape, lift in patches:
+        cutter = prism(soften(shape, 0.012), "z", -3, reach, mirror=True)
+        piece = surface(skin, cutter, lift)
+        keep_outer(piece, skin, lift)
+        shade_like(piece, skin)
+        car.add(piece, material)
+
+
+def omega_trim(car, skin, cabin, k):
+    """The long sedan has broad black fog pockets with a bright dividing blade."""
+    outline = [(0.51, 0.28), (0.72, 0.29), (0.76, 0.37), (0.51, 0.365)]
+    paired_bumper_trim(car, skin, outline, [(0.54, 0.714, 0.334)], "chrome")
+
+
+def passat_trim(car, skin, cabin, k):
+    """Twin dark blades below the swept headlamps sit inside a tapered insert."""
+    outline = [(0.478, 0.26), (0.72, 0.275), (0.73, 0.379), (0.50, 0.392)]
+    paired_bumper_trim(car, skin, outline, [(0.51, 0.704, 0.311), (0.52, 0.70, 0.35)])
+
+
+def superb_trim(car, skin, cabin, k):
+    """Keep the estate rails and add bumper air curtains and a loading protector."""
+    rails(car, skin, cabin, k)
+    outlet = [(0.56, 0.272), (0.725, 0.285), (0.759, 0.395), (0.61, 0.367)]
+    paired_bumper_trim(car, skin, outlet, [(0.605, 0.728, 0.334)], "chrome")
+    # Broad rear scuff strip sits below the registration plate and hatch opening.
+    outline = [(-0.49, 0.54), (0.49, 0.54), (0.53, 0.58), (-0.53, 0.58)]
+    lift = 0.022
+    piece = surface(skin, prism(soften(outline), "z", k["L"] / 2 - 0.5, 3), lift)
+    keep_outer(piece, skin, lift)
+    shade_like(piece, skin)
+    car.add(piece, "chrome")
+
+
 def rails(car, skin, cabin, k):
     """Roof rails of an estate."""
     x, a, b = k["W"] / 2 * k["lean"][4] * 0.98, k["F"][1] + 0.45, k["R"][1] - 0.1
@@ -886,6 +925,13 @@ def surf_board(car, skin, cabin, k):
     for grown, y0, y1, tone in ((0, 0.02, 0.075, "white"), (0.004, 0.036, 0.052, "red")):
         car.add(prism(grow(outline, grown), "y", top + y0, top + y1), tone)
     car.add(prism([(1.42, top + 0.07), (1.62, top + 0.07), (1.68, top + 0.27), (1.6, top + 0.26)], "x", -0.008, 0.008), "trim")
+    # Webbing wraps over the board above each crossbar and closes at one edge.
+    for z in (0.1, 1.0):
+        width = 0.54 * math.sin(math.pi * (z + 0.95) / 2.7) ** 0.62
+        car.box("dark", 0, top + 0.077, z, width + 0.006, 0.007, 0.045, 0.003)
+        car.box("dark", width / 2, top + 0.044, z, 0.009, 0.065, 0.045, 0.003, both=True)
+        car.box("chrome", width * 0.35, top + 0.084, z, 0.043, 0.012, 0.055, 0.004)
+        car.box("trim", width * 0.35, top + 0.091, z, 0.026, 0.005, 0.033, 0.002)
 
 
 def lada_extras(car, skin, cabin, k):
@@ -919,7 +965,10 @@ def bed_extras(car, skin, cabin, k):
 
 
 def ponyche_extras(car, skin, cabin, k):
-    """Small ducktail spoiler and the slats of the engine lid."""
+    """Ducktail spoiler, engine lid slats and paired lower cooling ducts."""
+    outline = [(0.43, 0.278), (0.685, 0.283), (0.712, 0.32), (0.695, 0.371),
+               (0.47, 0.396), (0.43, 0.368)]
+    paired_bumper_trim(car, skin, outline, [(0.455, 0.682, 0.32), (0.455, 0.687, 0.355)])
     for i in range(6):
         z = 1.62 + i * 0.05
         y = spline(k["profile"], z)[0]
@@ -957,13 +1006,13 @@ cars = {
                open=(-0.33, 1.02, 0.66, 0.42), doors=(0.74,), grilles=kidneys(0.03, 0.215, 0.49, 0.585), hips=0.045, pipes=((-0.44, 0.25), (-0.53, 0.25)), plates=(0.37, 0.5), extra=gills, badges=((0.63, False), (0.68, True))),
     "omega": plan(4.788, 1.785, 1.455, 2.73, 0.92, 0.314, [(-2.37, 0.67), (-2.22, 0.78), (-1.9, 0.875), (-1.5, 0.94), (-1.15, 0.97), (1.7, 1.04), (2.15, 1.03), (2.37, 0.95)],
                   (-1.12, -0.38), (1.7, 1.12), 0.95, (1.24, 0.95), (0.2, 0.86), [(0.36, 0.615), (0.72, 0.6), (0.9, 0.66), (0.9, 0.71), (0.36, 0.715)], tail_lamp(0.45, 0.96, 0.72, 0.92),
-                  grilles=(((-0.3, 0.3, 0.62, 0.705), "across"),), strip="trim", pipes=((-0.5, 0.27),), style="multi", plates=(0.4, 0.68)),
+                  grilles=(((-0.3, 0.3, 0.62, 0.705), "across"),), extra=omega_trim, strip="trim", pipes=((-0.5, 0.27),), style="multi", plates=(0.4, 0.68)),
     "passat": plan(4.675, 1.74, 1.46, 2.703, 0.87, 0.318, [(-2.31, 0.65), (-2.18, 0.755), (-1.9, 0.86), (-1.5, 0.92), (-1.1, 0.95), (1.65, 1.02), (2.1, 1.005), (2.31, 0.95)],
                    (-1.08, -0.45), (1.7, 1.17), 0.94, (1.3, 1.01), (0.18, 0.93), [(0.39, 0.575), (0.7, 0.57), (0.86, 0.63), (0.84, 0.71), (0.39, 0.69)], tail_lamp(0.47, 0.94, 0.68, 0.92),
-                   grilles=(((-0.34, 0.34, 0.58, 0.68), "across"),), strip="trim", pipes=((-0.52, 0.26), (-0.6, 0.26)), style="multi", plates=(0.4, 0.66)),
+                   grilles=(((-0.34, 0.34, 0.58, 0.68), "across"),), extra=passat_trim, strip="trim", pipes=((-0.52, 0.26), (-0.6, 0.26)), style="multi", plates=(0.4, 0.66)),
     "superb": plan(4.856, 1.864, 1.477, 2.841, 0.9, 0.334, [(-2.41, 0.69), (-2.22, 0.815), (-1.9, 0.91), (-1.5, 0.97), (-1.12, 0.99), (2.1, 1.0), (2.41, 0.97)],
                    (-1.1, -0.42), (2.3, 1.76), 0.985, (1.8, 1.53), (0.17, 1.07), [(0.42, 0.665), (0.7, 0.65), (0.93, 0.725), (0.93, 0.775), (0.42, 0.735)], tail_lamp(0.55, 0.99, 0.78, 0.93, "wide"),
-                   grilles=(((-0.38, 0.38, 0.575, 0.735), "up"),), extra=rails, style="multi", plates=(0.41, 0.72), bows=(0.25, 0.12), sill=0.06),
+                   grilles=(((-0.38, 0.38, 0.575, 0.735), "up"),), extra=superb_trim, style="multi", plates=(0.41, 0.72), bows=(0.25, 0.12), sill=0.06),
     "vito": plan(5.14, 1.928, 1.86, 3.2, 0.88, 0.344, [(-2.55, 0.76), (-2.42, 0.92), (-2.1, 1.05), (-1.65, 1.14), (0.0, 1.09), (2.3, 1.08), (2.55, 1.06)],
                  (-1.63, -0.85), (2.5, 2.38), 1.08, (2.26, 2.2), (-0.12, 1.05), [(0.5, 0.75), (0.8, 0.735), (0.94, 0.9), (0.94, 0.96), (0.62, 0.87)], tail_lamp(0.76, 0.99, 0.72, 1.0, "tall"),
                  low=0.2, tall=1, lean=(0.955, 0.95, 0.925, 0.885, 0.79), bows=(0.22, 0.05), bow=(0.3, 0.07), grilles=(((-0.45, 0.45, 0.75, 0.86), "across"),), doors=(-0.12,), extra=van_doors, style="steel", plates=(0.46, 0.62), sill=0.09),
