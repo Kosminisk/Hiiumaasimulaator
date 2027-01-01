@@ -1077,8 +1077,32 @@ function makeRoads() {
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
   if (selverAccess) {
     const { from, to, width } = selverAccess;
-    const strip = ribbon([from, to], width, 0.08, asphalt);
+    const [x, z, halfWidth, halfDepth] = lot;
+    const lotAsphalt = asphalt.clone();
+    lotAsphalt.vertexColors = true;
+    lotAsphalt.onBeforeCompile = asphalt.onBeforeCompile;
+    const parking = ribbon([[x, z - halfDepth], [x, z + halfDepth]], halfWidth, 0.075, lotAsphalt);
+    parking.name = "Selveri parkla";
+    const strip = ribbon([from, to], width, 0.075, lotAsphalt);
+    strip.name = "Selveri sissesõit";
     meetRoad(strip.geometry, from, to);
+    // Keep the entire joint flush, including where the driveway lands between parking vertices.
+    const edge = parking.geometry.attributes.position, join = strip.geometry.attributes.position, start = edge.count - 5;
+    for (let i = 0; i < 5; i++) {
+      const along = Math.max(0, Math.min(4, 2 * (edge.getX(start) - join.getX(i)) / halfWidth));
+      const left = Math.min(3, Math.floor(along));
+      join.setY(i, T.MathUtils.lerp(edge.getY(start + left), edge.getY(start + left + 1), along - left));
+    }
+    strip.geometry.computeVertexNormals();
+    // Fade the darker lot asphalt into the street without a hard patch across the junction.
+    for (const mesh of [parking, strip]) {
+      const pos = mesh.geometry.attributes.position, color = [];
+      for (let i = 0; i < pos.count; i++) {
+        const shade = mesh === parking ? 0.28 : 0.28 + 0.72 * smooth(from[1] + 1, to[1] - 1.7, pos.getZ(i));
+        color.push(shade, shade, shade);
+      }
+      mesh.geometry.setAttribute("color", new T.Float32BufferAttribute(color, 3));
+    }
   }
   drawTracks();
   for (const line of yardLanes) {
@@ -1145,7 +1169,9 @@ function makeRoads() {
             dash.push(u, ground(u, v) + 0.07 + r * 0.004, v);
             if (t && off > f) {
               const k = dash.length / 3 - 4;
-              index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+              const [x, z] = selverAccess?.to ?? [Infinity, Infinity];
+              const atDriveway = Math.abs(u - x) < (selverAccess?.width ?? 0) + 0.5 && v < z && v > z - 4;
+              if (!atDriveway) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
             }
           }
     }

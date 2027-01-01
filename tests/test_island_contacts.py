@@ -74,6 +74,22 @@ audit = r"""() => {
             if (!dryGround(x, z) || !paved(x, z) && offRoad(x, z) > 3.3)
                 failures.push(["Selveri parklatee", x, z, "asfalt katkes"]);
         }
+        // The parking lot and access meshes must meet at the same height across the opening.
+        const parking = scene.getObjectByName("Selveri parkla");
+        const access = scene.getObjectByName("Selveri sissesõit");
+        if (!parking || !access || parking.material !== access.material) throw Error("Selveri asfalt on eri pindadest");
+        const ray = new T.Raycaster(), point = new T.Vector3(), down = new T.Vector3(0, -1, 0);
+        scene.updateMatrixWorld(true);
+        const top = (mesh, x, z) => {
+            ray.set(point.set(x, ground(x, z) + 2, z), down);
+            return ray.intersectObject(mesh)[0]?.point.y;
+        };
+        for (const edge of [-width + .1, -width / 2, 0, width / 2, width - .1]) {
+            const x = from[0] + edge, z = from[1];
+            const a = top(parking, x, z - .02), b = top(access, x, z + .02);
+            if (!Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a - b) > .02)
+                failures.push(["Selveri parklatee", x, z, "pind katkeb parklaserval"]);
+        }
         // Check the turn and the open doorway using the building's own coordinates.
         for (const u of [-4, 4]) probe("Selveri esisein", ...shop.at(u, 4.2));
         s.car = false;
