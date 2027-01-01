@@ -32,72 +32,33 @@ function stickName(parent, name, tone, fn) {
   sign.geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
 }
 function planeModel() {
-  const plane = new T.Group(), white = craftPaint(0xf1f2ee), blue = craftPaint(0x0f62ae), black = craftPaint(0x17191c), metal = mat(0xb4babd), rubber = mat(0x17181a);
-  const glass = new T.MeshPhysicalMaterial({ color: 0x10191f, roughness: 0.04, metalness: 0.25, envMapIntensity: 1.6, side: T.DoubleSide });
-  // Fuselage rings: z, half width, bottom, top.
-  const rings = [[-2.56, 0.27, 1, 1.46], [-2.3, 0.44, 0.86, 1.6], [-1.6, 0.52, 0.77, 1.7], [-0.95, 0.56, 0.75, 1.79], [-0.35, 0.57, 0.75, 2.27], [0.5, 0.57, 0.76, 2.3], [1.15, 0.52, 0.82, 2.17], [1.9, 0.37, 0.98, 1.9], [3.2, 0.2, 1.24, 1.74], [4.6, 0.05, 1.46, 1.64]];
-  const ring = (z) => {
-    let i = 0;
-    while (i < rings.length - 2 && rings[i + 1][0] < z) i++;
-    const [a, b] = [rings[i], rings[i + 1]], p = rings[Math.max(0, i - 1)], q = rings[Math.min(rings.length - 1, i + 2)], t = Math.max(0, Math.min(1, (z - a[0]) / (b[0] - a[0])));
-    return [1, 2, 3].map((k) => {
-      const span = b[0] - a[0], m = ((b[k] - p[k]) / (b[0] - p[0] || 1)) * span, n = ((q[k] - a[k]) / (q[0] - a[0] || 1)) * span;
-      return a[k] + (b[k] - a[k]) * (3 * t * t - 2 * t ** 3) + (m * (t ** 3 - 2 * t * t + t) + n * (t ** 3 - t * t)) * 0.7;
-    });
+  // The meshes come from planemesh.js; the moving surfaces are separate groups on their hinges.
+  const plane = new T.Group(), parts = {};
+  const paints = {
+    base: craftPaint(0xd8700c), glass: new T.MeshPhysicalMaterial({ color: 0x10191f, roughness: 0.04, metalness: 0.25, transparent: true, opacity: 0.45, envMapIntensity: 1.6, side: T.DoubleSide }),
+    internals_alu: mat(0x9a9fa3), internals_b: mat(0x17191c), mirror: craftPaint(0xc6cbd0, 0.15), prop: craftPaint(0x17191c), tires: mat(0x17181a),
   };
-  const N = 2.9;
-  const skin = (z, a, out = 0) => {
-    const [w, lo, hi] = ring(z), c = cos(a), n = sin(a);
-    return [Math.sign(c) * Math.abs(c) ** (2 / N) * (w + out), (lo + hi) / 2 + Math.sign(n) * Math.abs(n) ** (2 / N) * ((hi - lo) / 2 + out), z];
-  };
-  const flank = (f, z, y, out) => {
-    const [w, lo, hi] = ring(z), h = (y - (lo + hi) / 2) / ((hi - lo) / 2);
-    return [f * ((w + 0.002) * (1 - Math.min(1, Math.abs(h)) ** N) ** (1 / N) + out), y, z];
-  };
-  patchMesh(plane, white, 44, 64, (u, v) => skin(-2.56 + v * 7.16, u * pi * 2));
-  patchMesh(plane, black, 44, 2, (u, v) => { const p = skin(-2.56, u * pi * 2); return [p[0] * v, 1.23 + (p[1] - 1.23) * v, -2.56 - (1 - v) * 0.05]; });
-  patchMesh(plane, glass, 24, 12, (u, v) => skin(-0.93 + v * 0.55, 0.42 + u * (pi - 0.84), 0.012));
-  for (const f of [-1, 1]) {
-    for (const [a, b] of [[-0.5, 0.22], [0.3, 1.02]])
-      patchMesh(plane, glass, 14, 8, (u, v) => { const z = a + u * (b - a); return flank(f, z + (a < 0 ? (1 - u) * (0.5 - v) * -0.35 : 0), 1.58 + v * (0.5 - (a > 0 ? u * 0.16 : 0)), 0.012); });
-    patchMesh(plane, blue, 60, 4, (u, v) => { const z = -2.4 + u * 6.7, [, lo, hi] = ring(z); return flank(f, z, Math.min((lo + hi) / 2 + 0.02, 1.36 + u * 0.16) + (v - 0.5) * 0.15 * (1 - u * 0.5), 0.01); });
-    patchMesh(plane, black, 60, 2, (u, v) => { const z = -2.4 + u * 6.7, [, lo, hi] = ring(z); return flank(f, z, Math.min((lo + hi) / 2 + 0.02, 1.36 + u * 0.16) - 0.11 * (1 - u * 0.5) + v * 0.03, 0.01); });
-    // Door outline and handle.
-    for (const z of [-0.56, 0.26]) bone(plane, black, flank(f, z, 0.95, 0.004), flank(f, z, 1.55, 0.004), 0.006);
-    model(plane, cube, metal, f * 0.585, 1.46, 0.12, 0.02, 0.03, 0.13);
-    foil(plane, white, [f * 0.2, 2.33, 0.12], [f * 5.3, 2.5, 0.2], 1.46, 1.08, 0.12);
-    foil(plane, blue, [f * 4.45, 2.475, 0.187], [f * 5.32, 2.503, 0.2], 1.17, 1.1, 0.14);
-    foil(plane, white, [f * 0.03, 1.58, 4.12], [f * 1.72, 1.6, 4.25], 0.98, 0.66, 0.09);
-    bone(plane, metal, [f * 0.5, 0.92, -0.12], [f * 2.55, 2.38, 0], 0.035);
-    // Spring legs and wheels under streamlined covers.
-    bone(plane, metal, [f * 0.4, 0.8, 0.35], [f * 1.12, 0.36, 0.4], 0.045);
-    model(plane, trunk, rubber, f * 1.17, 0.21, 0.4, 0.21, 0.13, 0.21).rotation.z = pi / 2;
-    model(plane, round, white, f * 1.17, 0.31, 0.46, 0.12, 0.17, 0.42);
-    model(plane, round, mat(f < 0 ? 0xd8221c : 0x1ca04a), f * 5.3, 2.5, 0.0, 0.05, 0.05, 0.09);
-    // The name follows the curve of the fuselage.
-    stickName(plane, "KOHUKE", "#17191c", (u, v) => flank(f, 2.35 + (u - 0.5) * 1.15 * -f, 1.53 + v * 0.21, 0.012));
+  const bytes = (text, Kind) => new Kind(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer);
+  for (const [name, { pivot, mesh }] of Object.entries(planeMesh)) {
+    const group = parts[name] = new T.Group();
+    group.position.set(...pivot);
+    plane.add(group);
+    for (const [paint, [p, n, i]] of Object.entries(mesh)) {
+      const shape = new T.BufferGeometry();
+      shape.setAttribute("position", new T.BufferAttribute(Float32Array.from(bytes(p, Int16Array), (v) => v / 1000), 3));
+      shape.setAttribute("normal", new T.BufferAttribute(bytes(n, Int8Array), 3, true));
+      shape.setIndex(new T.BufferAttribute(bytes(i, Uint16Array), 1));
+      const piece = new T.Mesh(shape, paints[paint] || paints.base);
+      piece.castShadow = paint !== "glass";
+      group.add(piece);
+    }
   }
-  foil(plane, blue, [0, 1.55, 4], [0, 2.12, 4.22], 1.28, 1.02, 0.09, true);
-  foil(plane, black, [0, 2.1, 4.21], [0, 2.52, 4.38], 1.03, 0.86, 0.095, true);
-  foil(plane, white, [0, 2.5, 4.37], [0, 3.05, 4.58], 0.87, 0.6, 0.1, true);
-  bone(plane, metal, [0, 0.85, -1.95], [0, 0.35, -2.05], 0.04);
-  model(plane, trunk, rubber, 0, 0.18, -2.06, 0.18, 0.11, 0.18).rotation.z = pi / 2;
-  model(plane, round, white, 0, 0.28, -2.0, 0.1, 0.15, 0.34);
-  model(plane, round, black, 0, 0.92, -2.5, 0.2, 0.09, 0.08);
-  for (const f of [-1, 1]) model(plane, round, mat(0xf9f4dc), f * 0.2, 1.12, -2.56, 0.065, 0.065, 0.035);
-  bone(plane, black, [0, 2.36, 1], [0, 2.75, 1.12], 0.01);
-  compact(plane);
-  const prop = new T.Group();
-  plane.add(prop);
-  prop.position.set(0, 1.23, -2.68);
-  const spinner = model(prop, cone, blue, 0, 0, -0.1, 0.17, 0.36, 0.17);
-  spinner.rotation.x = -pi / 2;
-  for (const f of [-1, 1]) model(prop, round, black, 0, f * 0.47, 0, 0.075, 0.47, 0.025).rotation.y = f * 0.45;
-  const blur = model(plane, new T.CircleGeometry(0.95, 40), new T.MeshBasicMaterial({ color: 0x20262a, transparent: true, opacity: 0.13, depthWrite: false, side: T.DoubleSide }), 0, 1.23, -2.7);
-  const beacon = model(plane, round, new T.MeshBasicMaterial({ color: 0xff2a1a }), 0, 3.09, 4.6, 0.05, 0.05, 0.05);
-  plane.userData = { prop, blur, beacon };
+  const blur = model(plane, new T.CircleGeometry(1.05, 40), new T.MeshBasicMaterial({ color: 0x20262a, transparent: true, opacity: 0.13, depthWrite: false, side: T.DoubleSide }), 0, 1.23, -3.27);
+  const beacon = model(plane, round, new T.MeshBasicMaterial({ color: 0xff2a1a }), 0, 2.75, 3.3, 0.05, 0.05, 0.05);
+  plane.userData = { ...parts, blur, beacon };
   return plane;
 }
+
 function boatModel(tone, name) {
   const boat = new T.Group(), hull = craftPaint(tone), white = craftPaint(0xf0efe8, 0.4), inside = new T.MeshStandardMaterial({ color: 0xcfcabb, roughness: 0.8, side: T.DoubleSide }), dark = mat(0x1b1f22), steel = mat(0xc3c9cb);
   const L = 2.7;
@@ -490,7 +451,9 @@ function flyStep(turn, dt) {
   // Near the ground the air under the wings holds an idling plane up, so Shift can't slam it down.
   const dive = c.throttle < 0.3 ? 0.38 * Math.min(1, 0.25 + (c.alt - floor) / 16) : 0.38;
   const nose = up * (up > 0 ? 0.3 * (1 - stall) : dive) + trim * (1 - stall) - stall * 0.45;
-  flyAir(c, { pitch: nose, roll: turn * 0.85 }, c.power, dt);
+  // Flare assist: close to the ground the nose comes up before the wheels hit too hard.
+  const sinking = -c.vy - (2 + (c.alt - floor) * 0.3);
+  flyAir(c, { pitch: sinking > 0 ? Math.max(nose, Math.min(0.28, sinking * 0.15 - 0.05)) : nose, roll: turn * 0.85 }, c.power, dt);
   if (flaps && c.vel) c.speed = c.was[0] = c.speed - flaps * dt, c.vel.setLength(c.speed), c.vy = c.was[1] = c.vel.y;
   const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
   if (!dryGround(c.x, c.z) && c.alt < SEA + 0.7) return craftTrouble("Lendasid merre");
@@ -553,7 +516,7 @@ function glide(turn, dt) {
   if (c.alt > floor + 0.02) return;
   if (dryGround(c.x, c.z)) {
     landHero(...(blocked(c.x, c.z) ? footing(c.x, c.z, 20) || c.home : [c.x, c.z]));
-    banner = { top: "Maandusid langevarjuga", low: "G lennuki juures viib uuesti taevasse", until: clock + 4 };
+    banner = { top: "Maandusid langevarjuga", low: "F lennuki juures viib uuesti taevasse", until: clock + 4 };
   } else {
     landHero(...(footing(c.x, c.z, 60) || c.home));
     banner = { top: "Märg maandumine", low: "Kaluripaat tõi sind randa", until: clock + 4 };
@@ -671,7 +634,13 @@ function poseCraft(one, dt) {
   }
   obj.position.set(one.x, one.alt, one.z);
   obj.rotation.set(one.pitch, -one.heading, -one.roll);
-  const { prop, blur, beacon } = obj.userData, on = craft === one;
+  const { prop, blur, beacon, aileronL, aileronR, elevator, rudder, flapL, flapR } = obj.userData, on = craft === one;
+  const move = on && one.air && one.controls || { aileron: 0, elevator: 0, rudder: 0 };
+  aileronL.rotation.x = move.aileron * 0.35;
+  aileronR.rotation.x = -move.aileron * 0.35;
+  elevator.rotation.x = -move.elevator * 0.4;
+  rudder.rotation.y = move.rudder * 0.4;
+  flapL.rotation.x = flapR.rotation.x = on && keys.s && !one.throttle ? 0.5 : 0;
   prop.rotation.z += dt * (on ? 9 + one.power * 60 : 0);
   blur.visible = on && one.power > 0.15;
   beacon.visible = on && Math.floor(clock * 2.2) % 2 === 0;
@@ -761,7 +730,7 @@ function craftTick(dt) {
   heroHead.visible = !firstPerson;
   if (firstPerson && !c.wreck) {
     // F1: over the engine cover, or through the eyes of the hero.
-    const body = c.obj || avatar, eye = c.kind === "plane" ? [0, 2.02, -0.98] : c.kind === "boat" ? [0, 1.42, 0.1] : [0, 1.72, -0.25];
+    const body = c.obj || avatar, eye = c.kind === "plane" ? [0, 1.75, -1.35] : c.kind === "boat" ? [0, 1.42, 0.1] : [0, 1.72, -0.25];
     camera.position.copy(body.localToWorld(craftPoint.set(...eye)));
     const look = c.kind === "plane" ? eyeLook : { azimuth: 0, pitch: 0 };
     camera.rotation.set((c.pitch || 0) - (c.kind === "chute" ? 0.35 : 0.05) + look.pitch, -yaw - look.azimuth, -(c.roll || 0), "YXZ");
@@ -831,14 +800,14 @@ function craftRows() {
     if (errand?.kind === "mail" && errand.step < 3 && c.air && !errand.fall) rows.push(["E", "Lase pakk lahti"]);
     if (!errand && !c.air && Math.abs(c.speed) < 4) rows.push(["E", "Võta õhupost peale"]);
     if (!c.air && c.speed > c.lift) rows.push(["␣", "Tõuse õhku"]);
-    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["G", "Välju"]);
+    else if (!c.air && Math.abs(c.speed) < 3) rows.push(["F", "Välju"]);
     if (c.air && c.speed < c.stall + 1.5) rows.push(["W", "Liiga aeglane, lisa gaasi"]);
     if (help) rows.push(["🖱", "Parem hiirenupp   Vaata ringi"]);
     if (help) rows.push(["W", "Gaas   •   S vähem   •   Tühik üles   •   Shift alla   •   A D pööra"]);
     return rows;
   }
   if (!errand && Math.abs(c.speed) < 4) rows.push(["E", "Otsi võrke merelt"]);
-  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["G", "Astu kaldale"]);
+  if (Math.abs(c.speed) <= 3 && footing(c.x, c.z, c.reach)) rows.push(["F", "Astu kaldale"]);
   if (help) rows.push(["W", "Sõida   •   Shift täiskäik   •   S tagasi"]);
   return rows;
 }
@@ -848,7 +817,7 @@ function craftLines() {
     if (drive) return null;
     if (craft.kind === "chute") return ["Langevari", craft.open ? "Leia maandumiskoht" : "Vabalangemine", craft.open ? "A D   Pööra" : "Tühik   Ava langevari"];
     if (craft.kind === "ladder") return ["Kõpu tuletorn", onGallery() ? "Rõdu" : "Redel", onGallery() ? "Tühik   Hüppa langevarjuga" : "W   Roni üles"];
-    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "G   Hüppa vähemalt 28 m kõrguselt"];
+    if (craft.air) return ["Lennuk", waypoint ? "Lenda sihtmärgi poole" : "Kärdla lennurada", "F   Hüppa vähemalt 28 m kõrguselt"];
     return [craft.name, waypoint ? "Järgi suunamärki" : craft.kind === "boat" ? "Kalavõrgud" : "Õhupost", "Peatu ja vajuta E, et tööd alustada"];
   }
   if (errand.kind === "mail") return ["Õhupost  " + Math.min(3, errand.step + 1) + " / 3", errand.step < 3 ? "Vii pakk: " + errand.stops[errand.step].name : "Maandu Kärdla lennurajale", "X   Katkesta"];

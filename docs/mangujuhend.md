@@ -90,7 +90,7 @@ Esimese rolleri raha teenid nelja teeabiotsaga. W on täisgaas. Zip kiirendab k�
 
 ## Lennuk, langevari ja paadid
 
-Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid Orjakul, Heltermaal ja Sõrus. Kaardil on need märgitud ✈ ja ⚓ märgiga.
+Astu jalgsi ligi ja vajuta **F**. Lennuk ootab Kärdla lennurajal, mootorpaadid Orjakul, Heltermaal ja Sõrus. Kaardil on need märgitud ✈ ja ⚓ märgiga.
 
 | Klahv | Lennuk | Paat | Langevari |
 | --- | --- | --- | --- |
@@ -105,10 +105,10 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 
 - **Õhkutõus.** Hoia W all. Lennuk kogub hoogu ja tõuseb umbes 60 km/h juures, tühikuga veidi varem. 200 km/h saavutamine võtab ligi pool minutit. Tõustes hoog kahaneb, laskudes kasvab. Liiga aeglaselt lennates vajub nina alla: lase tühik lahti ja lisa gaasi.
 - **Langevari.** Hüppa vähemalt 28 m kõrguselt maa või veepinna kohal. Ava vari tühikuga või oota automaatset avanemist.
-- **Kõpu tuletorn.** Redel on torni idaküljel. **G** haarab redelist, **W** ja **S** viivad üles ja alla ning **Shift** kiirendab. Rõdul kõnnid W, A ja D-ga ringi, S pöörab ümber, **E** võtab binokli (A ja D pööravad, W ja S suumivad), tühik hüppab langevarjuga ja redeli juures viib **G** tagasi alla.
+- **Kõpu tuletorn.** Redel on torni idaküljel. **F** haarab redelist, **W** ja **S** viivad üles ja alla ning **Shift** kiirendab. Rõdul kõnnid W, A ja D-ga ringi, S pöörab ümber, **E** võtab binokli (A ja D pööravad, W ja S suumivad), tühik hüppab langevarjuga ja redeli juures viib **F** tagasi alla.
 - **Maandumine.** Lähene merelt ja võta aegsasti gaas maha. Kui gaas on maas ja hoiad S-i all, aitavad tagatiivad kiirust vähendada kuni umbes 60 km/h-ni. Lennuk laskub ise. Pärast maandumist pidurda S-iga ja peatumisel vabasta klahv, et vältida tagurdamist. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 150 €. Sinuga ei juhtu midagi.
 - **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 45 € ja rõnga äär 28 €. Kui kõik kolm pakki on kohal, maandu lennurajal ja vähenda kiirust alla 14,4 km/h, et saada veel 40 €.
-- **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **G**. Siis ulatud ka paati tagasi.
+- **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **F**. Siis ulatud ka paati tagasi.
 - **Kaart ja politsei.** Lennukis ja paadis näitab suunamärk sihtkohta. Pärast väljumist saad R-iga kaardil teed vaadata, kuid liigud ise. Õhuposti ja võrkude ajal saad kinnipidamisel trahvi ning töö jätkub.
 - **Politsei.** Patrull ei lenda ega uju. Paadis või lennukiga maapinnast üle 5 m kõrgusel kaob jälitus umbes 14 sekundiga. Maal kaob jälitus, kui ükski patrull sind ei näe: mine maja taha ja püsi igast patrullist vähemalt 12 m kaugusel või sõida kõigist patrullidest vähemalt 85 m kaugusele ja püsi peidus 9–15 sekundit.
 
@@ -128,7 +128,7 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Metsloomad ja remont.** Maanteel võib vahel põder või metskits üle tee joosta. Pidurda S-iga. Märg asfalt ja kruus vähendavad haardumist. Kokkupõrkel kaotab auto võimsust, raske avarii korral mootor seiskub. Kahju jääb numbrimärgi järgi meelde. Kahju teeb ka kõva löök vastu seina või teist autot. Kui kahju ületab 25%, peatu, vajuta roolis **9** ja vali „Paranda ise“: kinnita poldid õiges järjekorras, siis jääb alles 25% kahju. See on tasuta. Lõpuni parandab auto Pompsude garaaž, hind sõltub autost ja kahjust.
 - **Kütus.** Riba kiiruse all näitab paaki. Täisgaas kulutab rohkem ja diisel vähem. Hiiu Kütuse tanklad on Kärdla, Luidja, Suuremõisa ja Emmaste juures. Peatu tankuri kõrval ja vajuta **9**, liiter maksab 1,80 €. Tühja paagiga mootor seiskub. Klahviga **9** ava teeabi ja vali tanklast eemal kanister (40 €) või väljaspool garaaži puksiir (150 €). Tagaajamise ajal autot garaaži pukseerida ei saa. Kui raha ei jätku, maksad nii palju, kui on. Jalgsi saad väljaspool tööd tellida oma auto lähimale teele kuni 150 € eest. Kaherattalised kütust ei vaja.
 - **Metsareiv.** Vaata DJ-puldi kõrvale, kus üks neoonprillides metskits tantsib muusika taktis.
-- **Teeabi.** Märka tee ääres suitsevat autot või vajuta V ja seejärel R. Peatu, tule G-ga sõidukist välja ja vajuta auto kõrval E. Kinnita poldid numbrite järjekorras. Juht maksab 90 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
+- **Teeabi.** Märka tee ääres suitsevat autot või vajuta 0 ja seejärel R. Peatu, tule F-iga sõidukist välja ja vajuta auto kõrval E. Kinnita poldid numbrite järjekorras. Juht maksab 90 € ja sõidab edasi. Järgmine kutse tuleb mujalt, kokku on kümme asukohta.
 - **Läänetuule järel.** Seitsmendas loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.

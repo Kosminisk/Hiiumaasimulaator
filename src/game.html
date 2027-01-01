@@ -1737,6 +1737,8 @@
         return;
       }
       if (optionsKey(e) || mapKey(e)) return;
+      // GTA layout: F gets in and out, V changes the camera, 0 points to roadside jobs. G and F1 still work.
+      if (renderer && boundGameKey(controlProfile(), k) === k) k = { f: "g", v: "f1", 0: "v" }[k] || k;
       if (renderer && craftKey(k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && k === "f1") {
@@ -1821,7 +1823,7 @@
       if (k === "e" && jobKey()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
-        if (s.car) say("Väljumiseks vajuta G.");
+        if (s.car) say("Väljumiseks vajuta F.");
         else if (s.foot || s.scooter) mountBike();
         else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");

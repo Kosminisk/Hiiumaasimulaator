@@ -60,6 +60,7 @@ function flyAir(c, want, power, dt) {
     // Yaw damper: steers out of any sideslip.
     rudder: clampOne((Math.atan2(-flightBody.x, -flightBody.z) * 2 + spin.y * 0.6) * stiff),
   };
+  c.controls = controls;
   aeroForces(flightBody, spin, rho, controls, flightForce, flightTorque);
   flightForce.z -= ultralight.thrust * power * (rho / 1.225) * Math.max(0, 1 - speed * 0.0065);
   const [ix, iy, iz] = ultralight.inertia;
