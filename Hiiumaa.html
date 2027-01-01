@@ -1606,7 +1606,6 @@ function makeKardla() {
     const navPrev = new Int32Array(safe.length), navCosts = new Float64Array(safe.length);
     function go(x, y) {
       route = [];
-      if (inGarage()) return say("Sõida enne garaažist välja.");
       if (!inside(x, y)) {
         say("Meri ees! Vali koht saarel.");
         return;
