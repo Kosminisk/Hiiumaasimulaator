@@ -71,18 +71,25 @@ measure = """() => {
         let most = 0; for (let i = 0; i < 240; i++) { keys = shift && i < 90 ? {shift: true} : {}; driveFourWheels(carSpec(), i < 90 ? 1 : 0, 1, 1 / 60); if (i < 90) most = Math.max(most, Math.abs(Math.atan2(ride.side, velocity))) }
         keys = {}; s.builds = {}; return [most, Math.abs(Math.atan2(ride.side, velocity))] }
     const drifts = {grip: slide(false, false), shift: slide(true, false), kit: slide(false, true)}
-    // Steering on the throttle may cost some speed, never most of it: stock, drift kit and race engine.
+    // Steering on the throttle may cost some speed, never most of it: stock, drift kit and upgraded engine.
     const held = (name, turn, kmh, diff = 0, tune = 0) => { start(dealerFleet[name], road, kmh); s.tune = tune; s.builds = diff ? {TEST: {diff: 1}} : {}
         for (let i = 0; i < 240; i++) driveCar(turn, 1, 1 / 60)
         const v = Math.hypot(velocity, ride.side) * 3.6; s.builds = {}; s.tune = 0; return v }
-    const cornering = {away: held('e36', 1, 0) / held('e36', 0, 0), drift: held('e36', 1, 60, 1), race: held('e46', 1, 0, 0, 4)}
+    const cornering = {away: held('e36', 1, 0) / held('e36', 0, 0), drift: held('e36', 1, 60, 1), upgraded: held('e46', 1, 0, 0, 4)}
+    const glsLevels = Array.from({length:5}, (_, level) => {
+        start(dealerFleet.gls); s.tune = level;
+        const to100 = drive(0, 1, 25, 60, () => velocity * 3.6 >= 100);
+        const to200 = to100 + drive(0, 1, 40, 60, () => velocity * 3.6 >= 200);
+        drive(0, 1, 120);
+        return {to100, to200, power:tuning.power, top:velocity * 3.6};
+    });
     const kept = savedBuilds({AAA: {gearbox: 2, diff: 1}, BBB: {gearbox: 9, diff: 2}})
     start(); s.tune = 4; const tuned = drive(0, 1, 30, 60, () => velocity * 3.6 >= 100)
     start(undefined, road, 100); wetness.value = 1; let wet = 0
     drive(0, -1, 20, 60, () => { wet += Math.max(0, velocity) / 60; return velocity <= .1 }); wetness.value = 0
     start(undefined, road, 60); drive(0, 0, .1); const live = {...telemetry}
     myCar = real
-    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, kept, cornering}
+    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, kept, cornering, glsLevels}
 }"""
 
 tree_contacts = """() => {
@@ -413,6 +420,31 @@ with sync_playwright() as p:
     traversal.wait_for_function("!!renderer && !!myCar && !!roadGap", timeout=120000)
     print(f"driving traversal startup: {perf_counter() - started:.1f} s", flush=True)
     started = perf_counter()
+    assert traversal.evaluate("""() => {
+        const [x,z] = roads[0][1], original = myCar;
+        Object.assign(s,{x,y:z,car:true,foot:false,ride:false,scooter:false,damage:{},fuel:{}});
+        for (const kind of ["e36","passat","gls"]) {
+            myCar = vehicle([0x445566,"BURN TEST",kind]);
+            for (const season of [0,1]) {
+                prefs.season=season; atmosphereTick(0);
+                resetCarMotion();
+                Object.assign(s,{x,y:z});
+                route=[]; velocity=0; keys={w:true,s:true};
+                const wheels = myCar.userData.wheels;
+                const before = wheels.map(w=>w.wheel.rotation.x);
+                for (let i=0;i<20;i++) { update(1/60); updateCars(1/60); }
+                if (!ride.burnout || Math.hypot(s.x-x,s.y-z)>.06 || telemetry.rpm<1900 ||
+                    !puffs.some(p=>p.m.visible && p.style===(season ? tyreWeather.snow : tyreWeather.smoke))) return false;
+                for (const [i, wheel] of wheels.entries())
+                    if ((Math.abs(wheel.wheel.rotation.x-before[i])>1) !== drivenWheel(carSpec(),wheel.steer)) return false;
+                keys={w:true}; update(1/60);
+                if (ride.burnout || velocity <= 0) return false;
+            }
+            myCar.removeFromParent();
+        }
+        prefs.season=0; atmosphereTick(0); myCar=original;
+        return true;
+    }"""), "Burnout should hold the car, spin its driven axle(s), and release normally"
     assert traversal.evaluate(traverse_island)
     print(f"driving seven-lap traversal: {perf_counter() - started:.1f} s", flush=True)
     print("island traversal: seven laps, stable scene and GPU resource counts", flush=True)
@@ -421,10 +453,10 @@ with sync_playwright() as p:
 
 # Seconds to 100 km/h, top speed in km/h and metres from 100 km/h to rest on dry asphalt.
 targets = {
-    "sedan": (17, 145, 48), "hatch": (14, 160, 44), "van": (15.6, 150, 47), "pickup": (11, 165, 46),
-    "passat": (11.5, 190, 42), "omega": (10, 200, 42), "e36": (9.5, 215, 40), "e46": (7, 235, 38),
-    "superb": (10.4, 205, 41),
-    "e60": (6.5, 245, 37), "e92": (5.5, 250, 36), "ponyche": (4.8, 280, 35), "gls": (4.9, 250, 42),
+    "sedan": (23, 130, 48), "hatch": (17, 144, 44), "van": (19.3, 135, 47), "pickup": (13.2, 148, 46),
+    "passat": (13.3, 171, 42), "omega": (11.8, 180, 42), "e36": (10.9, 194, 40), "e46": (8.2, 212, 38),
+    "superb": (11.5, 184, 41),
+    "e60": (7.6, 220, 37), "ponyche": (5.5, 252, 35), "gls": (5.5, 225, 42),
 }
 assert not errors, errors
 assert set(result["rows"]) == set(targets), "Give every new car a row in carSpecs and in targets"
@@ -450,9 +482,16 @@ assert 45 < result["coast"] < 56, ("engine braking", result["coast"])
 assert result["road"] == "asphalt" and result["field"] == "grass"
 assert {"asphalt", "gravel", "grass"} <= set(result["names"]) and result["jump"] < 0.12, (result["names"], result["jump"])
 assert result["shifted"] == result["plain"], "Shift must not change a car"
-assert result["tuned"] < 3, result["tuned"]
+assert 7 < result["tuned"] < 8, result["tuned"]
+levels = result["glsLevels"]
+for level, row in enumerate(levels):
+    assert abs(row["power"] - 1.1 ** level) < 1e-9, levels
+    assert abs(row["top"] - 225) < 1, levels
+    if level:
+        assert row["to100"] < levels[level - 1]["to100"] and row["to200"] < levels[level - 1]["to200"], levels
+assert 25 < levels[0]["to200"] < 30 and 14 < levels[-1]["to200"] < 18, levels
 c = result["cornering"]
-assert c["away"] > .7 and c["drift"] > 45 and c["race"] > 90, ("steering eats the speed", c)
+assert c["away"] > .7 and c["drift"] > 45 and c["upgraded"] > 65, ("steering eats the speed", c)
 d = result["drifts"]
 assert d["shift"][0] > d["grip"][0] + .25 and d["kit"][0] > d["grip"][0] + .25, d
 assert max(d["shift"][1], d["kit"][1]) < .12, d
