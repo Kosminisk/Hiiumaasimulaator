@@ -87,7 +87,7 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 |---|---|---|---|
 | **W A S D** | Liigu | **M** | Saarekaart (otsing **/**, pikad nimed kuvatakse väiksemas kirjas) |
 | **Shift** | Jookse | **P** | Telefon ja tööd |
-| **Tühik** | Hüppa või roni üle madala aia, autos käsipidur | **N** | Alusta lugu |
+| **Tühik** | Hüppa või roni üle madala aia (ka Käina talli juures), autos käsipidur | **N** | Alusta lugu |
 | **G** | Sisse ja välja, redelile | **R** | Näita teed |
 | **E** | Räägi, osta, tegutse | **F1** | Esimese isiku vaade |
 | **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
