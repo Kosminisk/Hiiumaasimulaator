@@ -2,6 +2,16 @@
 
 Tööta selle nimekirja järgi ise edasi, kuni kõik on tehtud. Küsi ainult siis, kui sa tõesti edasi ei saa.
 
+## Praegu esimesena (2027-01-01)
+
+Claude teeb praegu autopoe salongi ja graafikat: ära muuda faile `src/autoshop.js`, `src/island.js`, `src/look.js` ja `src/world.js`.
+
+1. **Uute autokerede kontroll.** E36, E46, E60, Omega, Passat, Ponyche, Žiguli ja Vito: tuled öösel (pidur, tagurdus, ohutuled), mõlgid, töökoja osad (spoiler, madaldus, veljed) ja vaade roolist. Pildid PR-i. Parandused tee failis `tools/import_car.py` ja genereeri kered uuesti.
+2. **E46 klaasid** on tumedad ja läbipaistmatud. Tee need samasuguseks nagu teistel autodel.
+3. **E92 ja Superb.** Otsi uued mudelid, mille litsents on CC0 või CC BY ja mis ei pärine teisest mängust. Autor ja litsents kirja `docs/arendus.md`-sse.
+4. **#208 lõpuni** (pausimenüü, HUD, liugurid). Salongi sisemust ära ehita.
+5. **Ebakindlad testid.** `file://` lehel kaob testibrauseris vahel salvestus pärast uuesti laadimist. Leia teised testid, mis laadivad lehe uuesti, ja tee neile sama parandus mis `tests/test_gls.py`-s.
+
 ## Enne iga ülesannet
 1. Loe `AGENTS.md` algusest lõpuni.
 2. `git fetch origin` ja uus haru värskest `origin/main`'ist: `pleo-codex/<teema>`. Vanad `codex/` harud jäävad oma nimega.
