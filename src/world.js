@@ -501,6 +501,7 @@ function renderWorld(dt) {
   updateStoryProps();
   updateSquare(dt);
   updateSigns(dt);
+  updateActivities();
   updateAction(dt);
   updatePrison(dt);
   craftTick(dt);

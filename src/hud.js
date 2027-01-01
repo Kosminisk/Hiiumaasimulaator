@@ -415,6 +415,7 @@ function prompts(W, H) {
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
+  if (activityPrompt()) rows.push(["E", activityPrompt()]);
   if (jobPrompt()) rows.push(["E", jobPrompt()]);
   if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);

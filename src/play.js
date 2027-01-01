@@ -916,6 +916,7 @@ function driveSave(g) {
     story: savedStory(g.story), ending: count(g.ending, 0, 2),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
+    ...forageSave(g),
     car: false,
     foot: false,
     carAt: validParked ? parked : s.carAt,

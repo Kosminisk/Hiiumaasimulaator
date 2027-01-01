@@ -420,6 +420,7 @@ function town() {
   });
   bench(beggars[0].x + 0.4, beggars[0].z - 0.9);
   makeVillages();
+  makeActivities();
 }
 
 // ---- People ----
