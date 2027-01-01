@@ -1,3 +1,20 @@
+v1.4.0    •    Autod, külaelu ja graafika
+
+AUTOD    /    Kärdla autopood
+Ava uks E-ga ja vali auto salongis müügileti juures.
+Ostetud auto ootab väljas. Käinas ootab Skooda Superb.
+
+KÜLAD    /    Poed, saunad ja marjad
+Astu külapoodi, käi saunas või korja metsast marju ja seeni.
+
+GRAAFIKA    /    Varjud ja WebGPU
+Seadetes on neli kvaliteediastet ja valikuline WebGPU
+pilditöötlus. Ööd ja Kärdla hooned said uue ilme.
+
+WINDOWS    /    Discordi olek
+Soovi korral saad pausimenüüst jagada Discordis üldist
+tegevust ja mänguaega.
+
 v1.3.0    •    Uus avaleht ja täisekraan
 
 KÄIVITAJA    /    Uus avaleht
