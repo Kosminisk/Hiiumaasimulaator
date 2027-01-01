@@ -1280,6 +1280,7 @@
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
+      rollCar(dt);
       if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
       let u =

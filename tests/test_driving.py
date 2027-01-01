@@ -85,6 +85,20 @@ measure = """() => {
     return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, kept, cornering}
 }"""
 
+coasting = """() => {
+    const saved = {s, myCar, keys, route, yaw, velocity}, check = (ok, label) => { if (!ok) throw Error('Coasting: ' + label) }
+    const spot = roads.flat().find(([x, z]) => [-3, 0, 3].every(dx => Array.from({length: 40}, (_, i) => i * 3 - 100).every(dz =>
+        inside(x+dx, z+dz) && dryGround(x+dx, z+dz) && !blocked(x+dx, z+dz) && !trunkHit(x, z+3, x, z+dz, 0, 1, 2))))
+    check(spot, 'no clear lane')
+    const out = (kmh) => { s = {...saved.s, car: true, foot: false, damage: {}, x: spot[0], y: spot[1]}; yaw = 0; velocity = kmh / 3.6; keys = {}; route = []
+        toggleCar(); const from = [...s.carAt]; for (let i = 0; i < 900; i++) update(1/60); return [from[1] - s.carAt[1], s.car] }
+    check(out(0)[0] === 0, 'a standing car moved')
+    const [rolled, inside_] = out(50); check(rolled > 40 && rolled < 120 && !inside_, 'rolled ' + rolled)
+    const wall = [spot[0], spot[1] - 20, 4, .5]; obstacles.push(wall); const [stopped] = out(50); obstacles.splice(obstacles.indexOf(wall), 1)
+    check(stopped > 10 && stopped < 20, 'wall ' + stopped)
+    ;({s, myCar, keys, route, yaw, velocity} = saved)
+}"""
+
 tree_contacts = """() => {
     const cells = new Map(treeCells);
     const saved = {s, keys, route, yaw, velocity, clock, crashAt, driveCar, ride: {...ride}};
@@ -394,6 +408,7 @@ with sync_playwright() as p:
     )
     print(f"driving first startup: {perf_counter() - started:.1f} s", flush=True)
     started = perf_counter()
+    page.evaluate(coasting)
     page.evaluate(tree_contacts)
     page.evaluate(rider_rules)
     result = page.evaluate(measure)
