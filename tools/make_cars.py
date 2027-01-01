@@ -749,6 +749,12 @@ def details(car, skin, cabin):
                 x = mix(-w, w, (j + 0.5) / 8)
                 car.box("trim", x, y, on_nose(skin, x, y) + 0.012, w / 4 + 0.004, 0.007, 0.02, 0)
     k["plate_spots"] = plate_spots(k, skin)
+    if "roof_spoiler_z" in k:
+        z = k["roof_spoiler_z"]
+        hit, point, _, _ = cabin.ray_cast(v(0, 4, z), Vector((0, 0, -1)))
+        if not hit:
+            raise ValueError(f"{car.kind}: missing roof under spoiler")
+        k["roof_spoiler_mount"] = (point.z + 0.006, z)
     for (y, z), end in zip(k["plate_spots"], (-1, 1)):
         car.box("trim", 0, y, z - end * 0.011, 0.532, 0.134, 0.018, 0.006)
     y = k["plates"][1] + 0.088
@@ -1424,7 +1430,8 @@ cars = {
         grilles=(((-0.343, 0.343, 0.568, 0.728), "across"),),
         bulbs=((0.493, 0.65, 0.04), (0.656, 0.652, 0.045)),
         extra=passat_trim, strip="trim", pipes=((-0.52, 0.26), (-0.6, 0.26)),
-        style="multi", plates=(0.4, 0.696), soft=0.012, wrap=1.99, sill=0.064),
+        style="multi", plates=(0.4, 0.696), soft=0.012, wrap=1.99, sill=0.064,
+        roof_spoiler_z=1.73),
     "superb": plan(4.856, 1.864, 1.477, 2.841, 0.9, 0.334, [(-2.41, 0.69), (-2.22, 0.815), (-1.9, 0.91), (-1.5, 0.97), (-1.12, 0.99), (2.1, 1.0), (2.41, 0.97)],
                    (-1.1, -0.42), (2.3, 1.76), 0.985, (1.8, 1.53), (0.17, 1.07), [(0.42, 0.665), (0.7, 0.65), (0.93, 0.725), (0.93, 0.775), (0.42, 0.735)], tail_lamp(0.55, 0.99, 0.78, 0.93, "wide"),
                    grilles=(((-0.38, 0.38, 0.575, 0.735), "up"),), extra=superb_trim, style="multi", plates=(0.41, 0.72), bows=(0.25, 0.12), sill=0.06),
@@ -1654,9 +1661,12 @@ def measures(car):
     k = car.spec
     n = lambda x: round(x, 3)
     front, rear = k["F"][0] + 0.38, k["R"][0]
-    return {"L": n(k["L"] / 2), "W": n(k["W"] / 2), "roof": k["H"], "wheel": k["wheel"], "base": n(k["axles"][1] - k["axles"][0]), "axles": [n(z) for z in k["axles"]], "belt": k["belt"], "arch": n(k["arch"]),
+    out = {"L": n(k["L"] / 2), "W": n(k["W"] / 2), "roof": k["H"], "wheel": k["wheel"], "base": n(k["axles"][1] - k["axles"][0]), "axles": [n(z) for z in k["axles"]], "belt": k["belt"], "arch": n(k["arch"]),
             "low": k["low"], "rim": k["style"], "plates": [[y, n(z)] for y, z in k["plate_spots"]],
             "glass": [n(z) for z in (*k["F"], *k["R"])], "doors": len(k["handles"]), "pipe": [k["pipes"][0][0], k["pipes"][0][1], n(k["L"] / 2 + 0.04)] if k["pipes"] else None, "dash": n(front)}
+    if "roof_spoiler_mount" in k:
+        out["roofSpoiler"] = [n(v) for v in k["roof_spoiler_mount"]]
+    return out
 
 
 def make(name, folder=None):
