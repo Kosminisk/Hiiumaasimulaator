@@ -1880,7 +1880,7 @@ with sync_playwright() as pw:
                 if(contact<20||s.x<-736)stop('uphill sprint')
                 // Back against Selver: keep the camera outside the wall and the hero in frame.
                 start()
-                ;[s.x,s.y]=[747,251.26];yaw=camYaw=pi
+                ;[s.x,s.y]=[747,246.76];yaw=camYaw=pi
                 walk(.5,{})
                 camera.updateMatrixWorld()
                 if(blocked(camera.position.x,camera.position.z))stop('camera in wall')

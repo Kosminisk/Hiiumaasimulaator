@@ -7777,7 +7777,9 @@ function supermarket(x, b) {
   board(x + 6.4, 1.75, front + 0.1, 1.15, 1.5, offer("RÄIM KG", "3,49", "#1f5b7d"), 0.12);
   board(x + 1.75, 1.6, front + 0.12, 0.42, 0.6, offer("AVATUD", "8–22", "#2f3437"), 0.12);
   // Pavement, trolleys, bins and bollards.
-  fixed(cube, 0xa5a29a, x, 0.05, front + 0.95, 17, 0.12, 1.7, 0, surfaces.concrete);
+  fixed(cube, 0xa5a29a, x, 0.05, front + 2, 17, 0.12, 3.8, 0, surfaces.concrete);
+  fixed(cube, 0x9d9a92, x, 0.1, front + 3.95, 17, 0.22, 0.2, 0, surfaces.concrete);
+  pavements.push([x, front + 2, 8.5, 2]); // No grass through the forecourt.
   for (let i = 0; i < 6; i++) {
     const tx = x - 7.6 + i * 0.3,
       tz = front + 0.9;
@@ -7993,7 +7995,7 @@ function town() {
     [0x5f7f78, "planks", 0x3f4548],
   ];
   places.forEach(([x, z, label], i) => {
-    const b = z - (i === 0 ? 11.5 : 10);
+    const b = z - (i === 0 ? 16 : 10); // Selver stands back from the road.
     if (i === 7) x += 11;
     const homeX = x;
     if (![0, 4, 5, 7, 8].includes(i)) x = besideRoad(x, b);
@@ -8020,7 +8022,7 @@ function town() {
           sample(shoreGap, a, d) < 9 ||
           offRoad(a, d) < 8 ||
           obstacles.some(([p, q, w, h]) => Math.abs(p - a) < w + 4.5 && Math.abs(q - d) < h + 4) ||
-          (i === 0 && j === 1 && n < 2) ||
+          (i === 0 && (j === 1 ? n < 2 : !n)) || // No house against Selver.
           places.some(([u, v]) => Math.hypot(a - u, d - v) < 12)
         )
           continue;
@@ -16192,7 +16194,7 @@ function updateHop(dt) {
 }
 
 // ---- Selver inside ----
-const shop = { x: 754, z: 246.5, open: false, doors: [] };
+const shop = { x: 754, z: 242, open: false, doors: [] };
 const goods = [
   ["Kohuke", 1, "10 s kiirendus", () => (boost = clock + 10)],
   ["Kohv", 3, "30 s kiirendus", () => (boost = clock + 30)],
