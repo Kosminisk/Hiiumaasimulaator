@@ -38,6 +38,10 @@ Pleo on need ülesanded sulle andnud, ka uued mänguosad.
 Sinu käes on KESKMISED tööd: üks süsteem korraga, paar faili ja test juurde.
 Eelmine nimekiri (klahvid, saare helid, vangla, Selver, Pitsu, kõrvaltööd, sündmused, telefon, loomad) on tehtud ja mängus. Aitäh! Siit läheb edasi:
 
+UUS, TEE ENNE TEISI: KOHTUMISED TEE ÄÄRES. Nagu lammas ja tühja rehviga rattur: veel kuus juhuslikku olukorda (nt kütuseta auto, eksinud turist, heinakoorem teel, kalamees küüti ootamas, lahti pääsenud lehm, maha kukkunud kast).
+- Kasuta olemasolevat lamba ja ratturi loogikat, ära tee uut süsteemi. Korraga üks kohtumine, mitte tihedamini kui praegu.
+- Üks kohtumine = üks PR koos testiga. Keegi ei saa viga.
+
 1. LOOMADE VÄLIMUS (src/wildlife-model.js). Põder, metskits ja koer Pitsu (src/coastlife.js) peavad välja nägema nagu päris loomad: õige kehakuju, jalad liigestega, karv ja sarved. Tee mudel Blenderis ilma aknata (skript kausta tools/, nagu tools/make_cars.py) või ainult CC0 mudelist. Kõnd ja põgenemine peavad jääma tööle. Üks loom = üks PR, pilt enne ja pärast.
 2. LIIKLUS (src/drivers.js). Sõida tunni aja jagu testiga kaasa ja otsi: autod üksteise sees, seisma jäänud autod, vales suunas ringi sõitmine, möödasõit kurvis. Paranda põhjus.
 3. LIIKLUS ÖÖSEL JA VIHMAS (src/drivers.js, src/lamps.js). Teised autod panevad pimedas tuled põlema, sõidavad vihmas aeglasemalt ja hoiavad pikemat vahet.
