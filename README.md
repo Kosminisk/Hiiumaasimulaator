@@ -79,6 +79,8 @@ Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbr
 
 Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid.
 
+Selveri parklasse viib maanteelt eraldi asfalttee. Poe esikülg järgib maantee suunda.
+
 Kärdla autopoodi kõnnid jalgsi sisse: **E** avab ukse, autod vaatad ja ostad müügileti juures ning ostetud auto ootab maja ees.
 
 

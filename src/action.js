@@ -37,17 +37,29 @@ const goods = [
   ["Parkimiskell", 5, "Üks politseitäht vähem", () => (stars = Math.max(0, stars - 1))],
 ];
 function inShop(x = s.x, z = s.y) {
-  return Math.abs(x - shop.x) < 7.6 && Math.abs(z - shop.z) < 4.1;
+  const turn = shop.turn || 0, dx = x - shop.x, dz = z - shop.z;
+  return Math.abs(dx * cos(turn) - dz * sin(turn)) < 7.6 && Math.abs(dx * sin(turn) + dz * cos(turn)) < 4.1;
 }
-function shopWalls(x, b) {
-  // Thin walls with an open doorway, shelves and tills instead of one solid block.
-  Object.assign(shop, { x, z: b });
-  obstacles.push(
-    [x, b - 4.3, 8.7, 0.6], [x - 8.2, b, 0.6, 4.7], [x + 8.2, b, 0.6, 4.7],
-    [x - 4.95, b + 4.2, 3.7, 0.55], [x + 4.95, b + 4.2, 3.7, 0.55],
-    ...[-6, -3.6, 3.4, 5.8].map((dx) => [x + dx, b - 0.7, 0.8, 2.45]),
-    ...[-1.6, 1.2].map((dx) => [x + dx, b + 1.6, 0.55, 1.1]),
-  );
+function shopWalls(frame) {
+  // Thin overlapping boxes follow the tilted walls and keep the doorway open.
+  Object.assign(shop, frame);
+  const bound = (u, v, w, d) => {
+    const along = w >= d, count = Math.ceil(2 * Math.max(w, d) / 0.8);
+    const cw = along ? w / count : w, cd = along ? d : d / count;
+    const c = Math.abs(cos(frame.turn)), t = Math.abs(sin(frame.turn));
+    for (let i = 0; i < count; i++) {
+      const centre = 2 * i + 1 - count;
+      obstacles.push([...frame.at(u + (along ? centre * cw : 0), v + (along ? 0 : centre * cd)),
+        c * cw + t * cd, t * cw + c * cd]);
+    }
+  };
+  bound(0, -4.3, 8.7, 0.6);
+  for (const side of [-1, 1]) {
+    bound(side * 8.2, 0, 0.6, 4.7);
+    bound(side * 4.95, 4.2, 3.7, 0.55);
+  }
+  for (const dx of [-6, -3.6, 3.4, 5.8]) bound(dx, -0.7, 0.8, 2.45);
+  for (const dx of [-1.6, 1.2]) bound(dx, 1.6, 0.55, 1.1);
 }
 function shopKey(k) {
   if (!shop.open) return false;
@@ -79,9 +91,10 @@ function shopUse() {
 }
 function updateShop(dt) {
   if (shop.open && !inShop()) shop.open = false;
-  const near = !s.car && dist(shop.x, shop.z + 4) < 4.5;
+  if (!shop.doors.length) return;
+  const near = !s.car && dist(...shop.at(0, 4)) < 4.5;
   shop.doors.forEach((d, i) => {
-    const goal = shop.x + (i ? 1 : -1) * (near ? 2.05 : 0.7);
+    const goal = (i ? 1 : -1) * (near ? 2.05 : 0.7);
     d.position.x += (goal - d.position.x) * Math.min(1, dt * 7);
   });
 }
