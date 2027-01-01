@@ -29,7 +29,7 @@ function updateHop(dt) {
 }
 
 // ---- Selver inside ----
-const shop = { x: 754, z: 246.5, open: false, doors: [] };
+const shop = { x: 754, z: 242, open: false, doors: [] };
 const goods = [
   ["Kohuke", 1, "10 s kiirendus", () => (boost = clock + 10)],
   ["Kohv", 3, "30 s kiirendus", () => (boost = clock + 30)],

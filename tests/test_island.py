@@ -54,6 +54,9 @@ check = """() => {
     for (const b of beggars) {
         if (!near([b.x,b.z],shop,5) || blocked(b.x,b.z)) stop('Away from Hiiu Konsum',b.name)
     }
+    // Selver has a forecourt: the asphalt does not reach its front.
+    const [cx, cz, cw, cd] = pavements.find(([, , w, d]) => w === 8.5 && d === 2)
+    for (let dx = -cw; dx <= cw; dx += 1) if (offRoad(cx + dx, cz + cd) < 3.3) stop('Road runs into Selver forecourt', dx)
     for (const [x, z, name] of places) dry(name, x, z)
     for (const [name, x, z] of villages) dry(name, x, z)
     // On a steeper plot one end of a building hangs in the air.
