@@ -1738,7 +1738,8 @@
       }
       if (optionsKey(e) || mapKey(e)) return;
       // GTA layout: F gets in and out, V changes the camera, 0 points to roadside jobs. G and F1 still work.
-      if (renderer && boundGameKey(controlProfile(), k) === k) k = { f: "g", v: "f1", 0: "v" }[k] || k;
+      // Not while the phone or a shop is open: 0 and other keys pick things there.
+      if (renderer && !classicMode && !phone && !shop.open && !aid.open && boundGameKey(controlProfile(), k) === k) k = { f: "g", v: "f1", 0: "v" }[k] || k;
       if (renderer && craftKey(k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && k === "f1") {
