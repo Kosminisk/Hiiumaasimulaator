@@ -418,7 +418,7 @@ with sync_playwright() as p:
 targets = {
     "sedan": (17, 145, 48), "hatch": (14, 160, 44), "van": (15.6, 150, 47), "pickup": (11, 165, 46),
     "passat": (11.5, 190, 42), "omega": (10, 200, 42), "e36": (9.5, 215, 40), "e46": (7, 235, 38),
-    "e60": (6.5, 245, 37), "e92": (5.5, 250, 36), "ponyche": (4.8, 280, 35),
+    "e60": (6.5, 245, 37), "e92": (5.5, 250, 36), "ponyche": (4.8, 280, 35), "gls": (5.2, 250, 42),
 }
 assert not errors, errors
 assert set(result["rows"]) == set(targets), "Give every new car a row in carSpecs and in targets"

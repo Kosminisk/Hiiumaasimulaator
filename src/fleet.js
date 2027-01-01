@@ -9,6 +9,7 @@ const dealerFleet = {
   omega: { name: "Obel Omega", top: 35, pull: 5.1, tone: .84 },
   passat: { name: "Wolksvagen Passat 1.9 TDI", diesel: true, top: 37, pull: 5.5, tone: .77 },
   ponyche: { name: "Ponyche 911", top: 52, pull: 8.9, tone: 1.25 },
+  gls: { name: "Mertsedees GLS 600", top: 49, pull: 8.4, tone: 0.79 },
 };
 const fleet = {
   sedan: { name: "Žiguli", top: 31, pull: 6.4, tone: 0.85, square: 1 },
@@ -62,10 +63,10 @@ function plateMesh(parent, plate, y, z, turn, w = 0.5, h = 0.11) {
   });
   model(parent, new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map, roughness: 0.5 }), 0, y, z).rotation.y = turn;
 }
-function blenderWheels(car, { W, wheel: R, axles, rim }, paint) {
+function blenderWheels(car, { W, wheel: R, axles, rim, track }, paint) {
   return axles.flatMap((z) => [-1, 1].map((f) => {
     const steer = new T.Group(), wheel = new T.Group();
-    steer.position.set(f * (W - 0.125), R, z);
+    steer.position.set(track?.[f < 0 ? 0 : 1] ?? f * (W - 0.125), R, z);
     car.add(steer);
     steer.add(wheel);
     wheel.scale.setScalar(R / 0.31);
@@ -80,20 +81,36 @@ function blenderCar(colour, plate, kind) {
   const car = new T.Group(), shell = new T.Group();
   car.add(shell);
   scene.add(car);
-  const paint = carGloss(new T.MeshPhysicalMaterial({ color: colour, roughness: 0.34, metalness: 0.42, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25 }), "paint");
+  const basePaint = at.importMaterials?.paint;
+  const paint = carGloss(new T.MeshPhysicalMaterial({
+    color: colour, roughness: basePaint?.roughness ?? 0.34, metalness: basePaint?.metalness ?? 0.42,
+    clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.25,
+  }), "paint");
   const front = dash + 0.72, blind = kind === "van" || kind === "vito", rear = blind ? null : Math.min(front + 0.8, glass[3] - 0.24);
   const room = { belt: at.belt - 0.03, roof: roof - 0.035, dash, front, rear, back: blind ? 0.1 : Math.min(rear + 0.55, glass[2] - 0.2), w: W * 0.75 };
-  carInterior(shell, room);
-  if (blind) model(shell, cube, P.trim, 0, (at.belt + roof) / 2, front + 0.3, W * 1.62, roof - at.belt - 0.1, 0.03);
-  model(shell, cube, P.dark, 0, low + 0.19, 0, W * 1.3, 0.32, L * 1.75);
-  model(shell, cube, P.dark, 0, low + 0.06, 0, W * 1.76, 0.08, axles[1] - axles[0] - 2 * at.arch);
-  for (const f of [-1, 1]) for (const z of axles) wheelArch(shell, f * (W - 0.17), R, z, at.arch);
-  compact(shell);
+  if (at.originalCabin) {
+    detailMaterials();
+    room.wheelZ = Math.min(dash + 0.36, front - 0.32);
+  } else {
+    carInterior(shell, room);
+    if (blind) model(shell, cube, P.trim, 0, (at.belt + roof) / 2, front + 0.3, W * 1.62, roof - at.belt - 0.1, 0.03);
+    model(shell, cube, P.dark, 0, low + 0.19, 0, W * 1.3, 0.32, L * 1.75);
+    model(shell, cube, P.dark, 0, low + 0.06, 0, W * 1.76, 0.08, axles[1] - axles[0] - 2 * at.arch);
+    for (const f of [-1, 1]) for (const z of axles) wheelArch(shell, f * (W - 0.17), R, z, at.arch);
+    compact(shell);
+  }
   modelledBody(shell, kind, paint);
-  plateMesh(shell, plate, ...plates[0], pi);
-  plateMesh(shell, plate, ...plates[1], 0);
+  if (!at.originalCabin) {
+    plateMesh(shell, plate, ...plates[0], pi);
+    plateMesh(shell, plate, ...plates[1], 0);
+  }
   const wheels = blenderWheels(car, at, paint), rim = steeringWheel(shell, room), mount = rim.parent;
-  const seat = { x: mount.position.x, y: room.roof - 0.89, z: front - 0.1, wheel: [mount.position.y, mount.position.z], rim: 0.175, tilt: mount.rotation.x };
+  if (at.originalCabin) {
+    mount.visible = false;
+    if (at.steering) mount.position.fromArray(at.steering);
+  }
+  const [seatX, seatY, seatZ] = at.driverSeat ?? [mount.position.x, room.roof - 0.89, front - 0.1];
+  const seat = { x: seatX, y: seatY, z: seatZ, wheel: [mount.position.y, mount.position.z], rim: 0.175, tilt: mount.rotation.x };
   contact(car, W * 2.5, L * 2.2, 0.85);
   const outlet = at.pipe && new T.Vector3(...at.pipe);
   car.userData = { wheels, shell, outlet, rim, seat, size: at, look: [colour, plate], driver: carDriver(shell, seat, plate.charCodeAt(1) + plate.length) };

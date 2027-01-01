@@ -391,7 +391,7 @@ with serve_game() as url, sync_playwright() as p:
 
     # Reload the real 3D game for each saved vehicle, not just its JSON validator.
     modern_dealer = page.evaluate("bmwShop.map(({kind, plate, colour}) => [kind, plate, colour])")
-    assert {car[0] for car in modern_dealer} == {car[0] for car in old_dealer} | {"ponyche"}
+    assert {car[0] for car in modern_dealer} == {car[0] for car in old_dealer} | {"ponyche", "gls"}
     modern_spawn = page.evaluate("worldAt(210, 398)")
     modern_parked = page.evaluate("worldAt(214, 397)")
     page.close()
@@ -451,12 +451,15 @@ with serve_game() as url, sync_playwright() as p:
                     Object.keys(s.builds[plate]).length === 3 && s.builds["036 HIU"]?.low === 2)""",
                 {"kind": kind, "plate": plate, "tune": tune, "parked": modern_parked,
                  "modern": modern, "raw": raw}), (modern, kind, plate)
-            if not (modern and kind == "ponyche"):
+            if modern and kind == "ponyche":
+                ponyche_page = page
+            else:
                 page.close()
 
     print(f"island car fixtures: {perf_counter() - started:.1f} s", flush=True)
     started = perf_counter()
-    # Reload the last modern car again from the game's own autosave.
+    # Reload the modern Ponyche again from the game's own autosave.
+    page = ponyche_page
     assert page.evaluate("""() => {
         if (!save()) return false;
         history.replaceState(null, "", location.pathname);

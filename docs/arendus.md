@@ -17,6 +17,12 @@ Mäng kasutab Poly Haveni [CC0-litsentsiga](https://polyhaven.com/license) mater
 
 Detailvaates kasutab mäng sügavuskaarti kontaktvarjude ja liikumishägu jaoks. Päikese varjukaart määrab, kui palju valgust läbi udu paistab. Lehtedest läbikumav valgus on ligikaudne. Merel peegeldub ranniku lähedal teine kaameravaade kuni 24 korda sekundis. Säästlik vaade jätab need lisaarvutused ära ja vähendab vihmapiiskade hulka.
 
+## GLS 600 mudel
+
+GLS 600 kere, salong ja veljed pärinevad Black Snow’ mudelist [Mersedes- Benz Maybach GLS 600](https://sketchfab.com/3d-models/mersedes-benz-maybach-gls-600-34c4687ba8204efaa7551afea9f5689f). Kasutatud ZIP vastab [dairyearsi samanimelisele üleslaadimisele](https://sketchfab.com/3d-models/mersedes-benz-maybach-gls-600-0cc4ca24098c4c8891d7819eb733b411). Mõlemal kirjel on litsents [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Mängu import muudab teljestikku ja nullpunkti, eraldab rattad ning valib kattuvate salongidetailide seast ühe viimistluse. Blender 4.0-s taastab GLS-i pakitud andmed käsk `blender -b --python tools/import_gls.py -- --asset <FBX> --output src/carbodies.js`. Seejärel käivita `python3 tools/pack.py`.
+
 ## Inimesed
 
 Tegelaste kehad, näod, juuksed ja riided on [MakeHumani](https://static.makehumancommunity.org/) põhivarad litsentsiga CC0 1.0 (Data Collection AB, Joel Palmius, Jonas Hauquier). `tools/make_people.py` seab need mängu liigestele, arvutab ilmed ja paneb kõik pildid ühte tekstuuri. Tulemus on failis `figures.js`, riietab `figure.js`.
