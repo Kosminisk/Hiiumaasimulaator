@@ -11056,14 +11056,16 @@ function driveTraffic(dt) {
     const straight = h + gear * Math.atan2(t.slip * Math.min(1, t.speed / 3), Math.max(3, t.speed)), before = t.turn ?? h;
     t.turn = t.turn == null ? h : t.turn + Math.max(-2.2 * dt, Math.min(2.2 * dt, angleGap(straight, t.turn) * Math.min(1, dt * 10)));
     if (!nudge && t.speed > 0 && trafficHitsHero(t.car, px, pz, gear < 0 ? t.turn + pi : t.turn, t.speed * dt, t.speed)) t.speed = 0;
-    if (t.speed > 0 && carAhead(t, px, pz, gear)) t.speed = t.slip = 0;
+    if (t.speed > 0 && !(t.through > clock) && carAhead(t, px, pz, gear, !nudge)) t.speed = t.slip = 0;
     // A knot of cars that doesn't come undone: once nobody looks, this one starts again somewhere else.
     t.still = t.speed < 0.2 && !blockedByPlayer && !(t.stall > clock) ? (t.still || 0) + dt : 0;
-    if (t.still > 20 && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
+    if (t.still > 8 && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
       Object.assign(t, { at: dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : t.total - 30, turn: null, pass: 0, still: 0 });
       if (t.roams) t.total = 0;
       continue;
     }
+    // In plain view nobody can be moved, so as a last resort one car of the knot pushes through.
+    if (t.still > 12) t.through = clock + 3;
     const travel = t.speed * dt * gear;
     if (t.speed > 0.3) t.wheel += (Math.max(-0.6, Math.min(0.6, Math.atan((2.7 * (t.turn - before)) / travel))) - t.wheel) * Math.min(1, dt * 8);
     if (arc) {
@@ -11089,14 +11091,14 @@ function driveTraffic(dt) {
 }
 
 // Is there another car right in front of the bumper? Whatever the drivers above decided, two cars never share a place.
-function carAhead(t, x, z, gear) {
+function carAhead(t, x, z, gear, hero) {
   const a = sin(t.turn) * gear, b = -cos(t.turn) * gear, body = vehicleFootprint(t.car, x + a * 0.35, z + b * 0.35, t.turn);
   const near = (car) => {
     if (car === t.car || !car.visible || Math.abs(car.position.x - x) > 6 || Math.abs(car.position.z - z) > 6) return false;
     const hit = vehicleContact(body, vehicleFootprint(car));
     return !!hit && hit.nx * a + hit.nz * b < 0;
   };
-  return (s.car && near(myCar)) || traffic.some((o) => near(o.car)) || parked.some(near) || cops.some((cop) => cop.on && near(cop.car));
+  return (hero && s.car && near(myCar)) || traffic.some((o) => near(o.car)) || parked.some(near) || cops.some((cop) => cop.on && near(cop.car));
 }
 
 // The driver of a stolen car: one figure for all of them, built at the first theft and kept out of `people`.
@@ -27365,6 +27367,49 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     return new T.CanvasTexture(sheet);
   }
 
+  // Other cars light the road with a patch of glow, not a real lamp: one draw call for all of them,
+  // plus one for the red smear their tail lamps leave on a wet road.
+  function carGlows(halo) {
+    const dummy = new T.Object3D();
+    dummy.rotation.order = "YXZ";
+    const kind = (color, width, length) => {
+      const geometry = new T.PlaneGeometry(width, length).rotateX(-Math.PI / 2);
+      const mesh = new T.InstancedMesh(geometry, new T.MeshBasicMaterial({
+        map: halo, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+      }), 32);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      scene.add(mesh);
+      return mesh;
+    };
+    const beams = kind(0xffe2b0, 7, 16), glare = kind(0xff2a18, 2.4, 9);
+    beams.name = "carBeams";
+    glare.name = "carGlare";
+    const lay = (mesh, car, from, to) => {
+      const { x, z } = car.position, h = car.rotation.y, dx = -sin(h), dz = -cos(h), mid = (from + to) / 2;
+      const near = ground(x + dx * from, z + dz * from), far = ground(x + dx * to, z + dz * to);
+      dummy.position.set(x + dx * mid, (near + far) / 2 + 0.16, z + dz * mid);
+      dummy.rotation.set(Math.atan2(far - near, to - from), h, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(mesh.count++, dummy.matrix);
+    };
+    const add = (car) => {
+      if (car === myCar || !car.visible || beams.count > 31 || dist(car.position.x, car.position.z) > 150) return;
+      lay(beams, car, 1.5, 17.5);
+      if (glare.visible) lay(glare, car, -11, -2);
+    };
+    return (night) => {
+      beams.count = glare.count = 0;
+      beams.material.opacity = night * 0.42;
+      glare.material.opacity = night * wetness.value * 0.5;
+      glare.visible = glare.material.opacity > 0.01;
+      if (night < 0.05) return;
+      for (const t of traffic) add(t.car);
+      for (const cop of cops) if (cop.on) add(cop.car);
+      beams.instanceMatrix.needsUpdate = glare.instanceMatrix.needsUpdate = true;
+    };
+  }
+
   function lights() {
     const additive = {
       transparent: true,
@@ -27372,6 +27417,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       blending: T.AdditiveBlending,
     };
     const halo = lampTexture();
+    const glows = carGlows(halo);
     // A single unshadowed moving light follows the player across hills,
     // whether on foot, on a bicycle or driving. No extra light per car.
     const headlamp = new T.SpotLight(0xffedc4, 0, 70, 0.36, 1, 0.8);
@@ -27440,6 +27486,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       lastNight = -1;
     return (time, night, cover) => {
       nightNow = night;
+      glows(night);
       const light = (1 - night * 0.8) * (1 - cover * 0.28);
       if (Math.abs(light - lastLight) > 0.002) {
         for (const [mat, intensity] of reflections)

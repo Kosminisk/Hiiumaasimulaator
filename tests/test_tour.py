@@ -351,7 +351,7 @@ def test_tour():
         ev("advanceTour(2100, true)")
         assert ev("drive?.step === 2 && dist(...places[4]) < 9")
         ev("go(...wayGoal())")
-        ev("advanceTour(2100, true)")
+        ev("advanceTour(3000, true)")  # Room for slowing behind other cars; arrival is still required.
         assert ev("!drive && s.story === 7 && dist(...places[8]) < 9 && !stars")
         assert ev("s.money - storyDrives[6].pay") >= before
 

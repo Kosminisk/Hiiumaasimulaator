@@ -201,6 +201,20 @@ check = """() => {
     for (const i of [4, 5, 6, 7, 8]) { const t = performance.now(); findRoute(...places[i]); slow = Math.max(slow, performance.now() - t); if (!route.length) stop('No way to', places[i][2]) }
     route = []
     if (slow > 300) stop('Slow route', slow)
+    // At night the other cars light the road ahead of them.
+    const car = traffic[0].car, was = s.islandSeconds, kept = car.position.clone(), shown = car.visible
+    car.visible = true; car.position.set(s.x, ground(s.x, s.y), s.y + 6)
+    const beams = () => scene.getObjectByName('carBeams').count
+    wetness.value = 1
+    s.islandSeconds = (24 - 15 - 1 / 3) * 120; atmosphereTick(0)
+    const night = beams(), red = scene.getObjectByName('carGlare'), laid = new T.Matrix4()
+    red.getMatrixAt(0, laid)
+    // The patch has to face up, or nobody ever sees it.
+    if (!red.count || laid.elements[5] <= 0) stop('Tail glare', red.count, laid.elements[5])
+    wetness.value = 0
+    s.islandSeconds = 0; atmosphereTick(0)
+    if (!night || beams()) stop('Car light on the road', night, beams())
+    s.islandSeconds = was; car.visible = shown; car.position.copy(kept)
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
     let most = 0
