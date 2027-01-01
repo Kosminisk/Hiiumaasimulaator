@@ -58,6 +58,8 @@ Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algs
 
 Avafilmi jätab vahele suvaline klahv või klõps. Selle saab välja lülitada menüüs **Esc → Graafika → Näita introt**. Säästlikus ja 2D-vaates kuvatakse ainult tiitel.
 
+**Esc → Graafika → WebGPU pilditöötlus** lülitab sisse katsetusel oleva teravustuse ja värvitöötluse. See töötab toetatud seadmel ka võrguta. Stseen renderdatakse WebGL-is ja seade on vaikimisi väljas.
+
 Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. Seadetest toovad **Esc** ja **Tagasi** avamenüüsse.
 
 ## Mida saarel teha
@@ -76,6 +78,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Mootori heli ja tahhomeeter järgivad samu pöördeid.
 
 **Külaelu.** Emmaste, Palade, Kassari ja Reigi külapoed ostavad metsamarju ja kukeseeni, mida korjad küla ümbert (**E**, korvi mahub 12). Tühja korviga saad sealt kohvi ja piruka. Kalana ja Sarve saunas saad 12 € eest magada hommikuni.
+Päikese varje heidavad ka kaugemad majad ja puud (umbes 150 meetrini). Madala graafikaga varje ei ole.
 
 Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida.
 
@@ -128,7 +131,7 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 <details>
 <summary><b>Autod, liikumine ja teed</b></summary>
 
-Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Hiire tundlikkust saad muuta menüüs **Esc → Juhtimine**. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on WMB E36, E46, E60 ja E92, Obel Omega, Wolksvagen Passat, Ponyche 911 ning nelikveoline Mertsedees GLS 600. GLS-is vajuta paigal või aeglaselt sõites **5**, et käivitada kuni kaheksaks sekundiks taastumisrežiim. Vedrustus tõstab vaheldumisi kere esi- ja tagaosa. Murul ja liival annab režiim lisavedu ning hoiab täisgaasiga roomamiskiirust.
+Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Rooli ja hiire tundlikkust ning kaamera kaugust ja jälgimiskiirust saad seadetes **Juhtimine** muuta skaalal 0–100. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** märgib Kärdla autopoe. Mine autopoe ukse juurde jalgsi ja vajuta sisenemiseks **E**. Müügil on WMB E36, E46, E60 ja E92, Obel Omega, Wolksvagen Passat, Ponyche 911 ning nelikveoline Mertsedees GLS 600. GLS-is vajuta paigal või aeglaselt sõites **5**, et käivitada kuni kaheksaks sekundiks taastumisrežiim. Vedrustus tõstab vaheldumisi kere esi- ja tagaosa. Murul ja liival annab režiim lisavedu ning hoiab täisgaasiga roomamiskiirust.
 
 Imporditud kered on WMB E36-l, E46-l ja E60-l, Obel Omegal, Wolksvagen Passatil, Ponyche 911-l, Žigulil ning patrulli kaubikul. Passat on sedaan. [Mudelite allikad ja litsentsid](docs/arendus.md#imporditud-autokered).
 

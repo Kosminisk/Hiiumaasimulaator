@@ -476,8 +476,13 @@ def test_tour():
         assert ev("wardrobeSave(JSON.parse(localStorage.hiiu1))") == {"outfits": [0, 1], "outfit": 1}
 
         ev("([s.x, s.y] = dealer)")
-        # Quote is the physical Ä key on an Estonian layout.
+        # Quote sets the route. Entry is on foot at the showroom door.
         press("'")
+        assert ev("!bmwOpen")
+        press("e")
+        assert ev("!bmwOpen")
+        ev("([s.x, s.y] = dealerDoor)")
+        press("e")
         press("Enter")
         assert ev("bmwOpen && !s.car && !s.bmws.length && s.money === 1")
         press("Escape")
@@ -487,8 +492,11 @@ def test_tour():
         balance = sum(row[2] for row in models)
         ev("money => s.money = money", balance)
         wheelbases = set()
+        def showroom():
+            ev("() => { if (s.car) leaveCar(); [s.x, s.y] = dealerDoor; }")
+            press("e")
         for index, (kind, plate, price) in enumerate(models):
-            press("'")
+            showroom()
             if index:
                 press("ArrowRight")
             assert ev("[bmwOpen, bmwStudio.at]") == [True, index]
@@ -514,7 +522,7 @@ def test_tour():
             page.keyboard.up("s")
             assert ev("velocity < 0 && nearBMW()"), kind
         assert len(wheelbases) == 8, wheelbases
-        press("'")
+        showroom()
         press("ArrowRight")
         press("Enter")
         assert ev("s.car && s.carLook[2] === 'e36' && s.money === 0 && s.bmws.length === 8")
@@ -760,6 +768,18 @@ def test_tour():
                 s.car=false;s.foot=true;updatePeople(.01)
                 if(bubble?.shout)throw Error('Praise on foot')
             } finally {await audio.close();voiceOff=muted;newGame()}
+        }""")
+        # Switching graphics must rebuild the materials, and only high graphics
+        # keeps a wide shadow map for far houses and trees.
+        assert page.evaluate("""()=>{
+            if(!renderer)return true
+            const m=mat(0xffffff),before=m.version,was=lite
+            quality(!was)
+            const rebuilt=m.version>before
+            quality(false);farSpot=null;farShade()
+            const wide=scene.userData.wide,drawn=!!wide.shadow.map&&scene.userData.sun.shadow.autoUpdate
+            quality(was)
+            return rebuilt&&drawn
         }""")
         assert not errors, errors
         browser.close()

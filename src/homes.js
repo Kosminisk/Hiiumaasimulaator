@@ -97,7 +97,10 @@ function makeHomeShapes() {
 
 function buildHome(kind, one) {
   const { w, d } = homeKinds[kind], { x, z } = one, S = surfaces;
-  const put = (geo, tone, u, y, v, a, h, b, skin, turn = 0) => fixed(geo, tone, x + u, y, z + v, a, h, b, turn, skin);
+  const put = (geo, tone, u, y, v, a, h, b, skin, turn = 0) => {
+    const material = skin?.name && skin === surfaces[skin.name] ? kardlaFacade(x,z,skin.name) : skin;
+    return fixed(geo, tone, x + u, y, z + v, a, h, b, turn, material);
+  };
   // The same drawing on another side of the house: 1 is the right gable, 2 the back, 3 the left gable.
   const on = (side, draw) => { plan = quarterPlan(x, z, one.quarter + side, { level: one.level }); draw(side % 2 ? w / 2 : d / 2); plan = one; };
   const pane = (u, y, v, a, h, frame, bars = 1) => windowAt(x + u, y, z + v + 0.02, a, h, frame, bars);

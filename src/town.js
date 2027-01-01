@@ -18,6 +18,25 @@ const gable = (() => {
   return g;
 })();
 let glassMaterial, paneMaterial, lampMaterial;
+const kardlaPhotoMaterials = {};
+function kardlaFacade(x, z, kind) {
+  return x >= 598 && x <= 799 && z >= 21 && z <= 282 && kardlaPhotoMaterials[kind] || surfaces[kind];
+}
+function setupKardlaFacades() {
+  for (const [kind, source] of Object.entries(kardlaFacadePhotos)) {
+    const base = surfaces[kind], material = base.clone(), surfaceMap = { value: null };
+    const photo = new T.TextureLoader().load(source, (texture) => { surfaceMap.value = texture; });
+    photo.wrapS = photo.wrapT = T.RepeatWrapping;
+    photo.colorSpace = T.NoColorSpace;
+    material.onBeforeCompile = (shader) => {
+      base.onBeforeCompile(shader);
+      surfaceMap.value ??= shader.uniforms.surfaceMap.value;
+      shader.uniforms.surfaceMap = surfaceMap;
+    };
+    material.customProgramCacheKey = base.customProgramCacheKey;
+    kardlaPhotoMaterials[kind] = material;
+  }
+}
 function windowAt(x, y, z, w, h, frame = 0xf1eee4, bars = 1) {
   // A window on a wall that faces the road.
   block(frame, x, y, z, w + 0.22, h + 0.22, 0.12);
@@ -29,21 +48,28 @@ function windowAt(x, y, z, w, h, frame = 0xf1eee4, bars = 1) {
 }
 function doorAt(x, z, w, h, col) {
   block(0xeae6da, x, h / 2, z, w + 0.24, h + 0.14, 0.12);
-  fixed(cube, col, x, h / 2, z + 0.04, w, h, 0.1, 0, surfaces.planks);
+  fixed(cube, col, x, h / 2, z + 0.04, w, h, 0.1, 0, kardlaFacade(x,z,"planks"));
   block(0x3a3a3a, x + w * 0.36, h * 0.47, z + 0.12, 0.05, 0.16, 0.06);
   fixed(cube, 0xb5b2a8, x, 0.07, z + 0.55, w + 0.7, 0.14, 1.1, 0, surfaces.concrete);
 }
 function house(x, z, w, d, h, wall, look, roof, roofLook = "tiles") {
+  const cladding = kardlaFacade(x,z,look), covering = kardlaFacade(x,z,roofLook);
   fixed(cube, 0x9a968c, x, 0.2, z, w + 0.14, 0.44, d + 0.14, 0, surfaces.concrete);
-  fixed(cube, wall, x, h / 2 + 0.2, z, w, h, d, 0, surfaces[look]);
+  fixed(cube, wall, x, h / 2 + 0.2, z, w, h, d, 0, cladding);
   // The gable wall and a slightly larger roof above it.
-  fixed(gable, wall, x, h + 0.2, z, w, d * 0.42, d, 0, surfaces[look]);
-  fixed(gable, roof, x, h + 0.32, z, w + 0.9, d * 0.42 + 0.12, d + 1.1, 0, surfaces[roofLook]);
+  fixed(gable, wall, x, h + 0.2, z, w, d * 0.42, d, 0, cladding);
+  fixed(gable, roof, x, h + 0.32, z, w + 0.9, d * 0.42 + 0.12, d + 1.1, 0, covering);
   for (const side of [-1, 1]) {
     fixed(cube, 0xf1eee4, x + (side * w) / 2, h / 2 + 0.2, z + d / 2, 0.18, h, 0.18);
     block(0x5b5d5e, x + side * (w / 2 - 0.25), h / 2, z + d / 2 + 0.14, 0.09, h, 0.09);
   }
   block(0x5b5d5e, x, h + 0.22, z + d / 2 + 0.6, w + 0.9, 0.11, 0.13);
+  if (covering !== surfaces[roofLook]) {
+    const pipe = x + w / 2 - 0.25, face = z + d / 2;
+    block(0x5b5d5e, pipe, h + 0.08, face + 0.37, 0.1, 0.12, 0.47);
+    block(0x5b5d5e, pipe, h / 2, face + 0.17, 0.09, h - 0.28, 0.09);
+    for (const y of [0.85, h - 0.35]) block(0x47494b, pipe, y, face + 0.16, 0.115, 0.035, 0.15);
+  }
 }
 function shelfPicture() {
   return canvasTexture(1024, 256, (g) => {
@@ -367,6 +393,7 @@ function baleShape() {
   return baleGeo;
 }
 function town() {
+  setupKardlaFacades();
   paneMaterial = new T.MeshStandardMaterial({ color: 0x1b262b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.5 });
   glassMaterial = new T.MeshStandardMaterial({ color: 0xa9c4c6, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.2, envMapIntensity: 1.6, side: T.DoubleSide, depthWrite: false });
   lampMaterial = new T.MeshBasicMaterial({ color: new T.Color(1.9, 1.7, 1.35) });

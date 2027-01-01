@@ -1915,7 +1915,10 @@
     beginMenu();
     let last = 0;
     function frame(ms) {
-      if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
+      if (!prefs.gpuLook || !renderer || lite || document.hidden || mapOpen ||
+          openingActive || menuOpen() || optionsPanel.open || workPanel || book.open ||
+          bmwOpen || wardrobeOpen) webgpuLook.hide();
+      if (document.hidden || mapOpen || openingActive || menuOpen() || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
       // The island goes on around the player while a work window is open.
       else if (workPanel) { vehicleSounds.quiet(); ambience.tick(); }
       syncMouseLook();
@@ -1934,7 +1937,14 @@
       else for (let i = 0; i < 3; i++) update(dt / 3);
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
-      else { renderWorld(dt); vehicleSounds.tick(); ambience.tick(); }
+      else {
+        renderWorld(dt);
+        if (prefs.gpuLook && renderer && !lite && !document.hidden && !bmwOpen && !wardrobeOpen)
+          webgpuLook.draw(renderer.domElement);
+        else webgpuLook.hide();
+        vehicleSounds.tick();
+        ambience.tick();
+      }
       drawOpeningFade(ms);
       requestAnimationFrame(frame);
     }

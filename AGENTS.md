@@ -40,6 +40,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `jobs.js` | Taxi tips and fragile courier loads (impacts come from `jobImpact` and `jobLanding`), time trials (`trialRoutes`, saved in `trials`) and stunt jumps on the `ramps` (saved in `jumps`). Trials are `drive` missions of the kind `trial` |
 | `work.js`, `workbench.js`, `shoproom.js` | `handWork`: the hero walks up to the object of a `work` step and does it by hand. With `load` the hero then carries the object to the boot of the car. Only the Selver checkout, the fishing strike and roadside repairs open a window (`openBench`). Don't add new windows. Browser tests solve them with `tests/solve_bench.js` |
 | `settings.html`, `settings.js` | Pause menu, preferences, sound levels, graphics and steering. Device preferences live separately in localStorage.hiiuSettings |
+| `webgpu-look.js` | Optional WebGPU colour and sharpening pass over the WebGL gameplay canvas. The game keeps its offline WebGL and 2D paths |
 | `opening.js` | Startup film, isolated from the mission intro and the game clock; original WebAudio sound when autoplay is allowed |
 | `menu.html`, `menu.js` | Main menu after the startup film. The game clock starts when it closes. Tests turn it off with `menu:false` in `localStorage.hiiuSettings` |
 | `game.html` | Source: data, rules, quest, input, 2D map |

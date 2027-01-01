@@ -695,17 +695,21 @@ function placeList(x, y, w, H) {
   });
 }
 function placeCard(p, x, y, w, H) {
+  const here = finder.goal === p && (waypoint || drive) && directions();
+  // Keep the first turns visible when large HUD text leaves a shorter panel.
+  const photoHeight = here ? Math.min(168, Math.max(76, H - 596)) : 168;
+  const photo = placePicture(p), crop = photo.height * photoHeight / 168;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x, y, w, 168, 14);
+  ctx.roundRect(x, y, w, photoHeight, 14);
   ctx.clip();
-  ctx.drawImage(placePicture(p), x, y, w, 168);
+  ctx.drawImage(photo, 0, (photo.height - crop) / 2, photo.width, crop, x, y, w, photoHeight);
   ctx.restore();
-  txt(p.name, x, y + 204, mapLabelSize(p.name, w, 25, 800), sheetTone.ink, "left", 800);
-  txt(p.kind + "  ·  linnulennult " + km(dist(...p.at)), x, y + 228, 15, sheetTone.soft, "left", 500);
-  wrapped(p.note, x, y + 254, w, 16);
-  const here = finder.goal === p && (waypoint || drive) && directions();
-  y += 292;
+  y += photoHeight;
+  txt(p.name, x, y + 36, mapLabelSize(p.name, w, 25, 800), sheetTone.ink, "left", 800);
+  txt(p.kind + "  ·  linnulennult " + km(dist(...p.at)), x, y + 60, 15, sheetTone.soft, "left", 500);
+  wrapped(p.note, x, y + 86, w, 16);
+  y += 124;
   if (craft && finder.goal === p && waypoint) {
     mapButton(x, y, w, 42, "Eemalda sihtkoht", () => { waypoint = finder.goal = null; });
     return;
