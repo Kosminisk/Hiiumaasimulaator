@@ -1014,6 +1014,14 @@
       const look = game.carLook;
       if (look != null && (!Array.isArray(look) || typeof look[1] !== "string" || !look[1] ||
           (typeof look[0] !== "string" && !Number.isFinite(look[0])))) delete game.carLook;
+      // Retire the E92 without losing the player's purchase or stranding them.
+      const refund = e92Refund(game);
+      if (refund) {
+        game.bmws = game.bmws.filter((kind) => kind !== "e92");
+        if (Number.isFinite(game.purse)) game.purse += refund;
+        else game.money += refund;
+      }
+      if (retiredE92(look)) delete game.carLook;
       game.savings = savedSavings(game.savings);
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
@@ -1292,11 +1300,12 @@
       let v = +(keys.s || keys.arrowdown || 0) - +(keys.w || keys.arrowup || 0);
       const turn = mapOpen || s.foot || s.ride ? u : u * prefs.steering * (prefs.invert ? -1 : 1),
         gas = -v;
+      const burnout = renderer && s.car && (keys.w || keys.arrowup) && (keys.s || keys.arrowdown);
       let manualFoot = false;
       if (!mapOpen) {
-        if (turn || gas || keys[" "]) route = [];
+        if (turn || gas || burnout || keys[" "]) route = [];
         if (!route.length && s.car) {
-          driveCar(turn, gas, dt);
+          driveCar(turn, gas, dt, burnout);
           u = Math.sin(yaw) * velocity + Math.cos(yaw) * ride.side;
           v = -Math.cos(yaw) * velocity + Math.sin(yaw) * ride.side;
         } else if (!route.length && ridingScooter()) {

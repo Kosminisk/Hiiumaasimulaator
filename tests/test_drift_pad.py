@@ -35,7 +35,14 @@ with sync_playwright() as playwright:
         check(renderer && scene.getObjectByName('Driftiplats'), 'Missing 3D drift pad');
         const pin = atlas().find(one => one.name === 'Driftiplats');
         check(pin?.at.join() === '780,286', 'Drift pad search pin');
-        const [x, z] = driftPad;
+        const [x, z, width, depth] = driftPad;
+        const panels = scene.getObjectByName('Driftiplats').children.filter(one => one.name === 'Driftiplatsi väravasilt');
+        check(panels.length===2 && panels.some(p=>p.rotation.y===0) && panels.some(p=>p.rotation.y===Math.PI),
+              'The gate should show readable signs from both directions');
+        check(width*2===64 && depth*2===58, 'Expected 64 by 58 metre practice area');
+        for (const side of [-1, 1]) for (let a = -depth + 4; a < depth - 4; a += 2)
+            check(dryGround(x + side * (width - 3), z + a) && paved(x + side * (width - 3), z + a),
+                  'Incomplete paved extension at ' + a);
         const sampleStep = storyDrives.find(plan => plan.title === "Kivi taevast").steps.find(step => step.hide);
         const mark = spotOf(sampleStep.to), cover = hidingPlace(mark);
         check(cover && !blocked(...cover) && routePart(mark, cover, false)?.length,
@@ -45,8 +52,8 @@ with sync_playwright() as playwright:
         }
         check(routePart([x,264],pin.at,false)?.length, 'GPS route to the pad');
         check(!trunkHit(x,278,x,286,Math.PI,0.9,2), 'A solid object blocks the entrance');
-        check(trunkHit(x,z+14,x,z+22,Math.PI,0.9,2), 'Safety blocks do not stop a car');
-        check(trunkHit(x-12,z-10,x-12,z,Math.PI,0.9,2), 'Infield tyres have no contact');
+        check(trunkHit(x,z+depth-6,x,z+depth+2,Math.PI,0.9,2), 'Safety blocks do not stop a car');
+        check(trunkHit(x-13,z-11,x-13,z,Math.PI,0.9,2), 'Infield tyres have no contact');
         Object.assign(s,{x, y:265, car:true, foot:false, ride:false, scooter:false, carAt:[x,265,Math.PI], damage:{}, fuel:{}});
         keys={w:true}; route=[]; yaw=Math.PI; velocity=0; resetCarMotion();
         for (let i=0;i<420 && s.y<287;i++) update(1/60);

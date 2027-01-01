@@ -394,7 +394,7 @@ with serve_game() as url, sync_playwright() as p:
 
     # Reload the real 3D game for each saved vehicle, not just its JSON validator.
     modern_dealer = page.evaluate("bmwShop.map(({kind, plate, colour}) => [kind, plate, colour])")
-    assert {car[0] for car in modern_dealer} == {car[0] for car in old_dealer} | {"ponyche", "gls"}
+    assert {car[0] for car in modern_dealer} == ({car[0] for car in old_dealer} - {"e92"}) | {"ponyche", "gls"}
     modern_spawn = page.evaluate("worldAt(210, 398)")
     modern_parked = page.evaluate("worldAt(214, 397)")
     page.close()
@@ -424,6 +424,21 @@ with serve_game() as url, sync_playwright() as p:
                 localStorage.hiiuSettings = JSON.stringify({opening:false,menu:false,quality:2});
                 localStorage.hiiu1 = """ + json.dumps(raw) + ";}")
             page.goto(url + "?fixture", timeout=120000)
+            if kind == "e92":
+                page.wait_for_function("typeof myCar !== 'undefined' && myCar?.visible", timeout=30000)
+                assert page.evaluate("""raw => {
+                    const old = JSON.parse(raw);
+                    const restored = driveSave(old);
+                    const saved = readLocalState(JSON.stringify(s));
+                    const dev = readLocalState(JSON.stringify({...old, purse: 42, money: 999999}));
+                    return myCar.userData.look[1] === "036 HIU" && !s.carLook && !s.bmws.length &&
+                        !Object.hasOwn(carBodies, "e92") && s.story === 6 && s.tune === 2 &&
+                        s.money === 28077 && saved.money === 28077 &&
+                        restored.money === 28077 && restored.carLook === null && !restored.bmws.length &&
+                        dev.purse === 28042 && dev.money === 999999;
+                }""", raw)
+                page.close()
+                continue
             try:
                 page.wait_for_function("""({kind, plate, parked, modern}) =>
                     typeof myCar !== 'undefined' && myCar?.visible &&

@@ -44,6 +44,11 @@ with sync_playwright() as pw:
         assert page.evaluate("s.savings === 100 && driveSave(s).savings === 100")
         assert page.evaluate("driveSave({savings:-1}).savings === 0")
         assert page.evaluate("""() => {
+            const saved = driveSave({money:300, savings:100, bmws:["e92"]});
+            const again = driveSave(saved);
+            return saved.money === 28300 && again.money === 28300 && again.savings === 100;
+        }""")
+        assert page.evaluate("""() => {
             phone = phoneWallet = true;
             phoneKey("2");
             phoneKey("2");
