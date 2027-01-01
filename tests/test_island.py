@@ -45,18 +45,17 @@ check = """() => {
         if (!near([b[0] - a[0], b[1] - a[1]], [9, -7])) stop('Place stretched', x, z)
     }
     const dry = (name, x, z) => { if (!dryGround(x, z)) stop(name, 'is in the sea') }
-    const shop = townPins.find(([name]) => name === 'Hiiu Konsum').slice(1,3)
-    if (!(shop[1] < squareStop[1] && squareStop[0] < places[1][0] && places[1][1] < places[0][1])) stop('Kärdla layout')
+    const konsum = townPins.find(([name]) => name === 'Hiiu Konsum').slice(1,3)
+    if (!(konsum[1] < squareStop[1] && squareStop[0] < places[1][0] && places[1][1] < places[0][1])) stop('Kärdla layout')
     for (const [name,x,z] of [...townPins, ['Keskväljak',...squareStop], ['Samaaria',...clothingStop], ...islandPins.map(p=>[p.name,...p.at])]) {
         dry(name,x,z)
         if (blocked(x,z)) stop('Blocked entrance',name)
     }
     for (const b of beggars) {
-        if (!near([b.x,b.z],shop,5) || blocked(b.x,b.z)) stop('Away from Hiiu Konsum',b.name)
+        if (!near([b.x,b.z],konsum,5) || blocked(b.x,b.z)) stop('Away from Hiiu Konsum',b.name)
     }
     // Selver has a forecourt: the asphalt does not reach its front.
-    const [cx, cz, cw, cd] = pavements.find(([, , w, d]) => w === 8.5 && d === 2)
-    for (let dx = -cw; dx <= cw; dx += 1) if (offRoad(cx + dx, cz + cd) < 3.3) stop('Road runs into Selver forecourt', dx)
+    for (let u = -8.5; u <= 8.5; u += 1) if (offRoad(...shop.at(u, 8)) < 3.3) stop('Road runs into Selver forecourt', u)
     for (const [x, z, name] of places) dry(name, x, z)
     for (const [name, x, z] of villages) dry(name, x, z)
     // On a steeper plot one end of a building hangs in the air.
