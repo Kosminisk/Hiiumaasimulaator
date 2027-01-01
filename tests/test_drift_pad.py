@@ -36,6 +36,10 @@ with sync_playwright() as playwright:
         const pin = atlas().find(one => one.name === 'Driftiplats');
         check(pin?.at.join() === '780,286', 'Drift pad search pin');
         const [x, z] = driftPad;
+        const sampleStep = storyDrives.find(plan => plan.title === "Kivi taevast").steps.find(step => step.hide);
+        const mark = spotOf(sampleStep.to), cover = hidingPlace(mark);
+        check(cover && !blocked(...cover) && routePart(mark, cover, false)?.length,
+              "The Paluküla sample has no reachable hiding spot beside the pad");
         for (let v=264; v<299; v++) {
             check(dryGround(x,v) && paved(x,v) && !blocked(x,v), 'Blocked approach at '+v);
         }

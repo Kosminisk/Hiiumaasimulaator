@@ -314,6 +314,12 @@ function makeDriftPad() {
       solidStone(px, pz, 0.4);
     }
   }
+  // The track cleared the former tree cover by the Paluküla sample.
+  // Leave the equipment box outside the barrier as a nearby hiding spot.
+  const boxX = x + w + 2.15, boxZ = z - 8.15;
+  fixed(cube, 0x57534d, boxX, 0.36, boxZ, 0.84, 0.72, 0.60);
+  fixed(cube, 0x373d40, boxX, 0.74, boxZ, 0.88, 0.06, 0.64);
+  obstacles.push([boxX, boxZ, 0.42, 0.30]);
   for (const u of [-3.6, 3.6]) fixed(cube, 0x26323b, x + u, 1.85, z - 19, 0.24, 3.7, 0.24);
   const title = canvasTexture(512, 96, (g, width, height) => {
     g.fillStyle = "#25313b";
