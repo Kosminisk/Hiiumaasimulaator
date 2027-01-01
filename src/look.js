@@ -1121,6 +1121,7 @@ function makeRoads() {
   const stone = fieldStone(1);
   smoothRoads.forEach((road, r) => {
     let run = 0;
+    const previous = {};
     for (let i = 1; i < road.length; i++) {
       const [x, z] = road[i - 1],
         [a, b] = road[i],
@@ -1144,14 +1145,17 @@ function makeRoads() {
             continue;
           // The skipped stones still take their random numbers, so that nothing else moves.
           const gate = onTrack(u, v) < 3 || paved(u, v) || lots.some((one) => Math.hypot(one.x - u, one.z - v) < 24);
-          if (!gate) solidStone(u, v, 0.4);
+          previous[side] = gate ? null : wallStone(u, v, previous[side]);
           const luck = Array.from({ length: 10 }, lrnd);
           if (gate) continue;
-          // Three courses, each laid over the joints of the one below. Granite is grey or pinkish, some stones carry lichen.
+          // Seat all three courses on one footing even on a slope. Keep the
+          // stagger within the lower stone's shoulder at the end of a run.
+          const footing = ground(u, v);
           for (let k = 0; k < 3; k++) {
-            const a = luck[k], b = luck[k + 3], c = luck[k + 6], g = 0.42 + a * 0.3, along = (k % 2) * 0.31 + (b - 0.5) * 0.14, out = (c - 0.5) * 0.16;
+            const a = luck[k], b = luck[k + 3], c = luck[k + 6], g = 0.42 + a * 0.3, along = (k % 2) * 0.18 + (b - 0.5) * 0.08, out = (c - 0.5) * 0.1;
+            const px = u + dx * along - dz * out, pz = v + dz * along + dx * out;
             fixed(stone, new T.Color(g * (1 + 0.1 * c), g * (0.96 + (c < 0.25 ? 0.1 : 0)), g * (0.92 - 0.12 * b)),
-              u + dx * along - dz * out, 0.13 + k * 0.3, v + dz * along + dx * out, 0.72 + b * 0.26, 0.42 + a * 0.14, 0.62 - k * 0.07 + c * 0.16,
+              px, footing - ground(px, pz) + 0.12 + k * 0.285, pz, 0.76 + b * 0.22, 0.47 + a * 0.09, 0.62 - k * 0.07 + c * 0.16,
               -Math.atan2(dz, dx) + (a - 0.5) * 0.7 + (b < 0.5 ? pi : 0), surfaces.stone);
           }
         }

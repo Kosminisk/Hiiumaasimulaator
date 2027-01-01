@@ -89,6 +89,8 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 
 **Tab** näitab mängus kõiki klahve.
 
+Teeäärsest kiviaiast üle ronimiseks astu jalgsi aia ette, pööra nägu aia poole ja vajuta **tühikut**. Teisel pool peab olema ruumi maandumiseks.
+
 ## Rohkem infot
 
 <details>

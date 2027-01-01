@@ -1,10 +1,10 @@
 // The existing 24 m scenery bins are independent of tree mesh LOD. Stone walls and boulders share them.
 const trunkWidth = [0.0195, 0.019, 0.0145, 0.12];  // Pine, spruce, birch, juniper.
 const stoneCells = new Map();
-function solidStone(x, z, r) {
+function solidStone(x, z, r, wall = null) {
   const cell = Math.floor(x / 24) + ":" + Math.floor(z / 24);
   if (!stoneCells.has(cell)) stoneCells.set(cell, []);
-  stoneCells.get(cell).push({ x, z, r });
+  stoneCells.get(cell).push({ x, z, r, wall });
 }
 // Obstacles only stop the middle of a car, which jumps over thin boards at speed. Takes the same four numbers.
 function solidFence(x, z, w, d) {
@@ -88,22 +88,42 @@ function wallContact(x, z, heading, halfWidth, halfLength) {
   }
   return wallPush[0] || wallPush[1] ? wallPush : null;
 }
-// Walkers, cyclists and riders slide around a trunk. A jump clears the stones.
+// Short capsules join adjacent wall stones, so feet follow the wall instead
+// of slipping into each joint. Break the run at gates and wide bends.
+function wallStone(x, z, previous) {
+  const dx = previous ? previous.x - x : 0, dz = previous ? previous.z - z : 0;
+  const length2 = dx * dx + dz * dz;
+  solidStone(x, z, 0.4, { dx, dz, inverse: length2 > 0 && length2 < 1 ? 1 / length2 : 0 });
+  return { x, z };
+}
+
+// Walkers, cyclists and riders slide around a trunk. Only a high jump
+// clears a three-course wall. Space at its foot uses the climb animation.
 const passSpot = [0, 0];
-function passTrunks(x, z, radius, high) {
+function passTrunks(x, z, radius, high, wallsOnly = false) {
   passSpot[0] = x;
   passSpot[1] = z;
   for (let i = Math.floor((x - 2) / 24); i <= Math.floor((x + 2) / 24); i++)
     for (let j = Math.floor((z - 2) / 24); j <= Math.floor((z + 2) / 24); j++) {
-      const key = i + ":" + j, trees = treeCells.get(key), stones = high > 0.35 ? null : stoneCells.get(key);
+      const key = i + ":" + j, trees = wallsOnly ? null : treeCells.get(key), stones = high > 0.86 ? null : stoneCells.get(key);
       const many = trees?.length || 0, all = many + (stones?.length || 0);
       for (let k = 0; k < all; k++) {
         const t = k < many ? trees[k] : stones[k - many], room = radius + trunkRadius(t);
-        const dx = passSpot[0] - t.x, dz = passSpot[1] - t.z, d = Math.hypot(dx, dz);
-        if (d >= room || !d) continue;
-        passSpot[0] = t.x + (dx / d) * room;
-        passSpot[1] = t.z + (dz / d) * room;
+        if (!t.wall && (wallsOnly || (k >= many && high > 0.35))) continue;
+        let dx = passSpot[0] - t.x, dz = passSpot[1] - t.z;
+        if (t.wall) {
+          const wall = t.wall;
+          const along = Math.max(0, Math.min(1, (dx * wall.dx + dz * wall.dz) * wall.inverse));
+          dx -= along * wall.dx;
+          dz -= along * wall.dz;
+        }
+        const d = Math.hypot(dx, dz);
+        if (d >= room) continue;
+        if (wallsOnly) return true;
+        if (!d) continue;
+        passSpot[0] += dx * ((room - d) / d);
+        passSpot[1] += dz * ((room - d) / d);
       }
     }
-  return passSpot;
+  return wallsOnly ? false : passSpot;
 }

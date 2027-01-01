@@ -265,17 +265,19 @@ function heroFallSlide(f, x, z) {
 // controls stay locked and cars stop for the hero.
 function startClimb() {
   if (!heroCanFall() || heroControlsLocked() || drive?.carry || isCrouching()) return false;
-  let met = 0;
+  let met = 0, stone = false;
   for (let d = 0.1; d <= 2.6; d += 0.1) {
     const x = s.x + sin(yaw) * d, z = s.y - cos(yaw) * d;
     const here = obstacles.filter(([a, b, w, h]) => Math.abs(a - x) < w + 0.2 && Math.abs(b - z) < h + 0.2);
     if (here.some((box) => !box.low)) return false;
-    if (here.length) met ||= d;
+    const atStone = passTrunks(x, z, 0.25, 0, true);
+    if (atStone) stone = true;
+    if (here.length || atStone) met ||= d;
     if (!met && d > 0.9) return false;
-    if (!met || here.length || d < met + 0.6 || !heroFallClear(x, z)) continue;
+    if (!met || here.length || atStone || d < met + 0.6 || !heroFallClear(x, z)) continue;
     const [a, b] = passTrunks(x, z, 0.25, 0);
     if (a !== x || b !== z || Math.abs(heroFloor(x, z) - heroFloor(s.x, s.y)) > 0.6) continue;
-    heroFall = { owner: s, phase: "climb", t: 0, turn: yaw, x0: s.x, z0: s.y, x1: x, z1: z };
+    heroFall = { owner: s, phase: "climb", stone, t: 0, turn: yaw, x0: s.x, z0: s.y, x1: x, z1: z };
     route = [];
     velocity = 0;
     gait.active = false;
@@ -339,7 +341,7 @@ function poseHeroFall(dt) {
   if (f.phase === "climb") {
     // One hand on the top, both legs swung over.
     const up = sin(pi * Math.min(1, f.t / 0.9));
-    hero.position.y += 0.75 * up;
+    hero.position.y += (f.stone ? 0.96 : 0.75) * up;
     hero.rotation.set(-0.35 * up, 0, 0.3 * up);
     for (const { f: side, leg, shin, arm, fore } of hero.userData.limbs) {
       leg.rotation.set(1.3 * up, 0, 0);

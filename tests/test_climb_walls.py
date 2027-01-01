@@ -52,6 +52,43 @@ AUDIT = r"""() => {
 }"""
 
 
+ROAD = r"""() => {
+    Object.assign(s, {foot:true, car:false, ride:false, scooter:false});
+    // A real, straight joint beside the Kärdla road, close to the scooter shop.
+    const q = [...stoneCells.values()].flat().find(t => t.wall?.inverse &&
+        Math.hypot(t.x + t.wall.dx / 2 - 679.896, t.z + t.wall.dz / 2 - 240.751) < .1);
+    if (!q) throw Error("Missing roadside wall near Kärdla");
+    const {dx, dz} = q.wall, length = Math.hypot(dx, dz);
+    const x = q.x + dx / 2, z = q.z + dz / 2;
+    for (const side of [-1, 1]) {
+        const nx = side * dz / length, nz = -side * dx / length;
+        const across = (a, b) => (a - x) * nx + (b - z) * nz;
+        for (const lift of [0, .5]) {
+            const [a, b] = passTrunks(x + nx * .52, z + nz * .52, .25, lift);
+            if (across(a, b) < .649) throw Error("Feet entered stone joint at " + [x,z,lift]);
+        }
+        Object.assign(s, {x:x + nx * .8, y:z + nz * .8});
+        yaw = Math.atan2(-nx, nz);
+        hop = hopSpeed = 0;
+        heroFall = null;
+        // An obstructed landing must not teleport the player past the obstruction.
+        obstacles.push([x - .8 * nx, z - .8 * nz, .45, .45]);
+        try {
+            if (startClimb()) throw Error("Climbed through a blocked landing");
+        } finally {
+            obstacles.pop();
+        }
+        jump();
+        if (heroFall?.phase !== "climb" || hop) throw Error("Missed roadside climb");
+        stepHeroFall(.91);
+        const [a, b] = passTrunks(s.x, s.y, .25, 0);
+        if (heroFall || across(s.x, s.y) > -.649 || !heroFallClear(s.x, s.y) ||
+            a !== s.x || b !== s.y) throw Error("Unsafe stone landing at " + [s.x, s.y]);
+    }
+    return [x,z];
+}"""
+
+
 def main():
     html = (Path(__file__).resolve().parents[1] / "Hiiumaa.html").read_bytes()
     with sync_playwright() as pw:
@@ -67,6 +104,7 @@ def main():
         page.goto("http://localhost/Hiiumaa.html", timeout=120000)
         assert page.evaluate("!!renderer")
         result = page.evaluate(AUDIT)
+        result["stoneJoint"] = page.evaluate(ROAD)
         browser.close()
     print(json.dumps(result, indent=2))
     assert not errors, errors
