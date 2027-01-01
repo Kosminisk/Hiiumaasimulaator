@@ -344,10 +344,13 @@ def body_skin(spec):
 
     rings = []
     for z, w, floor, crease, shoulder, edge, deck in rows:
+        sharp = spec.get("sharp_shoulder", False)
         ring = [
             (0, floor, z), (0.42 * w, floor, z), (0.8 * w, floor, z),
             (0.955 * w, floor + 0.02, z), (0.985 * w, floor + 0.12, z), (w, (floor + crease) / 2 + 0.05, z),
-            (w * 0.998, crease - 0.02, z), (w * 0.982, crease + 0.035, z), (w * 0.945, shoulder, z),
+            (w * 0.998, crease - 0.02, z),
+            (w * (0.998 if sharp else 0.982), crease + 0.035, z),
+            (w * (0.978 if sharp else 0.945), shoulder, z),
             (0.8 * w, edge, z), (0.42 * w, edge + (deck - edge) * 0.75, z), (0, deck, z),
         ]
         rings.append([(x, y, bend(x, zz, w)) for x, y, zz in ring])
@@ -1001,10 +1004,32 @@ def omega_trim(car, skin, cabin, k):
     paired_bumper_trim(car, skin, outline, [(0.54, 0.714, 0.334)], "chrome")
 
 
+def passat_profile(*args, **kwargs):
+    """Straighter front corners, a rising shoulder and a short, squared deck."""
+    k = plan(*args, **kwargs)
+    half = k["W"] / 2
+    nose = k["body"][0][0]
+    tail = k["body"][-1][0]
+    profile = []
+    for z, w, floor, crease, shoulder, edge, deck in k["body"]:
+        front_weight = max(0, 1 - (z - nose) / 0.65)
+        rear_weight = max(0, 1 - (tail - z) / 0.43)
+        w += half * (0.055 * front_weight + 0.041 * rear_weight)
+        floor -= 0.012 * front_weight
+        crease += 0.028 * (z - nose) / (tail - nose)
+        profile.append((z, w, floor, crease, shoulder + 0.014, edge, deck))
+    k["body"] = profile
+    k["sharp_shoulder"] = True
+    k["crown"] = 0.039
+    return k
+
+
 def passat_trim(car, skin, cabin, k):
-    """Twin dark blades below the swept headlamps sit inside a tapered insert."""
-    outline = [(0.478, 0.26), (0.72, 0.275), (0.73, 0.379), (0.50, 0.392)]
-    paired_bumper_trim(car, skin, outline, [(0.51, 0.704, 0.311), (0.52, 0.70, 0.35)])
+    """Estate roof rails and dark corner inlets below the upper grille."""
+    rails(car, skin, cabin, k)
+    outline = [(0.473, 0.254), (0.745, 0.261), (0.764, 0.393), (0.501, 0.401)]
+    paired_bumper_trim(car, skin, outline,
+                       [(0.504, 0.736, 0.315), (0.522, 0.75, 0.363)], "trim")
 
 
 def superb_trim(car, skin, cabin, k):
@@ -1385,9 +1410,21 @@ cars = {
     "omega": plan(4.788, 1.785, 1.455, 2.73, 0.92, 0.314, [(-2.37, 0.67), (-2.22, 0.78), (-1.9, 0.875), (-1.5, 0.94), (-1.15, 0.97), (1.7, 1.04), (2.15, 1.03), (2.37, 0.95)],
                   (-1.12, -0.38), (1.7, 1.12), 0.95, (1.24, 0.95), (0.2, 0.86), [(0.36, 0.615), (0.72, 0.6), (0.9, 0.66), (0.9, 0.71), (0.36, 0.715)], tail_lamp(0.45, 0.96, 0.72, 0.92),
                   grilles=(((-0.3, 0.3, 0.62, 0.705), "across"),), extra=omega_trim, strip="trim", pipes=((-0.5, 0.27),), style="multi", plates=(0.4, 0.68)),
-    "passat": plan(4.675, 1.74, 1.46, 2.703, 0.87, 0.318, [(-2.31, 0.65), (-2.18, 0.755), (-1.9, 0.86), (-1.5, 0.92), (-1.1, 0.95), (1.65, 1.02), (2.1, 1.005), (2.31, 0.95)],
-                   (-1.08, -0.45), (1.7, 1.17), 0.94, (1.3, 1.01), (0.18, 0.93), [(0.39, 0.575), (0.7, 0.57), (0.86, 0.63), (0.84, 0.71), (0.39, 0.69)], tail_lamp(0.47, 0.94, 0.68, 0.92),
-                   grilles=(((-0.34, 0.34, 0.58, 0.68), "across"),), extra=passat_trim, strip="trim", pipes=((-0.52, 0.26), (-0.6, 0.26)), style="multi", plates=(0.4, 0.66)),
+    "passat": passat_profile(
+        4.675, 1.74, 1.46, 2.703, 0.87, 0.318,
+        [(-2.313, 0.748), (-2.16, 0.786), (-1.86, 0.842), (-1.46, 0.912),
+         (-1.045, 0.963), (1.78, 1.03), (2.09, 1.045), (2.313, 1.026)],
+        (-1.045, -0.56), (2.28, 1.97), 0.948, (2.11, 1.85), (0.145, 0.97),
+        [(0.385, 0.574), (0.69, 0.58), (0.82, 0.602), (0.85, 0.625),
+         (0.831, 0.707), (0.745, 0.739), (0.385, 0.728)],
+        tail_lamp(0.43, 0.95, 0.743, 0.978, "wide"),
+        doors=(0.145, 0.97), bow=(0.159, 0.074), bows=(0.186, 0.091),
+        lean=(0.913, 0.910, 0.853, 0.77, 0.681),
+        nose_push=(-0.007, -0.005, -0.002, 0.01), tail_push=(0.004, 0.009, 0.009, 0.004),
+        grilles=(((-0.343, 0.343, 0.568, 0.728), "across"),),
+        bulbs=((0.493, 0.65, 0.04), (0.656, 0.652, 0.045)),
+        extra=passat_trim, strip="trim", pipes=((-0.52, 0.26), (-0.6, 0.26)),
+        style="multi", plates=(0.4, 0.696), soft=0.012, wrap=1.99, sill=0.064),
     "superb": plan(4.856, 1.864, 1.477, 2.841, 0.9, 0.334, [(-2.41, 0.69), (-2.22, 0.815), (-1.9, 0.91), (-1.5, 0.97), (-1.12, 0.99), (2.1, 1.0), (2.41, 0.97)],
                    (-1.1, -0.42), (2.3, 1.76), 0.985, (1.8, 1.53), (0.17, 1.07), [(0.42, 0.665), (0.7, 0.65), (0.93, 0.725), (0.93, 0.775), (0.42, 0.735)], tail_lamp(0.55, 0.99, 0.78, 0.93, "wide"),
                    grilles=(((-0.38, 0.38, 0.575, 0.735), "up"),), extra=superb_trim, style="multi", plates=(0.41, 0.72), bows=(0.25, 0.12), sill=0.06),
