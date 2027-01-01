@@ -29,7 +29,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | N | Alusta lugu tegelase juures, kes sulle lehvitab. Tühik jätab stseeni vahele |
 | P | Ava telefon ja vali lugu või töö klahvidega 1–8. 9 avab telefonis rajad |
 | M | Ava saarekaart. Klõps kohal avab selle kaardi, klõps tühjal kohal märgib sihi. Kaldkriips / avab otsingu. Rull suumib, lohistamine liigutab kaarti. |
-| R | Näita teed järgmise sihini. Sõidad ise mööda joont. |
+| R | Näita kaardil teed järgmise sihini. 3D-vaates juhid ise. |
 | T | Alusta Selveri juures Heltermaa sprinti või katkesta võistlus |
 | Y | Vaheta 3D-vaates ilma. Iga vajutus valib järgmise ilma (automaatne → vihmane → selge → automaatne). Pärast sadu kuivab tee umbes 20 sekundit. |
 | Esc | Peata mäng ja ava seaded. Avatud kaardi, telefoni või poe sulgemiseks vajuta kõigepealt Esc. |
@@ -109,7 +109,7 @@ Astu jalgsi ligi ja vajuta **G**. Lennuk ootab Kärdla lennurajal, mootorpaadid 
 - **Maandumine.** Lähene merelt ja võta aegsasti gaas maha. Kui gaas on maas ja hoiad S-i all, aitavad tagatiivad kiirust vähendada kuni umbes 60 km/h-ni. Lennuk laskub ise. Pärast maandumist pidurda S-iga ja peatumisel vabasta klahv, et vältida tagurdamist. Metsa, merre või liiga kõvasti maandudes viiakse lennuk remonti, mis maksab 150 €. Sinuga ei juhtu midagi.
 - **Õhupost.** Kolm küla ootavad pakki. Pakk lendab hooga edasi, seega lase see lahti enne rõngast. Täpne tabamus annab 45 € ja rõnga äär 28 €. Kui kõik kolm pakki on kohal, maandu lennurajal ja vähenda kiirust alla 14,4 km/h, et saada veel 40 €.
 - **Võrgud.** Peatu kõigi nelja poi kõrval ja vii kala tagasi alguskohta. Kaldale astumiseks peatu nii lähedal, et näed vihjet **G**. Siis ulatud ka paati tagasi.
-- **Kaart ja politsei.** Lennukis ja paadis näitab suunamärk sihtkohta. Automaatne teekond töötab taas pärast väljumist. Õhuposti ja võrkude ajal saad kinnipidamisel trahvi ning töö jätkub.
+- **Kaart ja politsei.** Lennukis ja paadis näitab suunamärk sihtkohta. Pärast väljumist saad R-iga kaardil teed vaadata, kuid liigud ise. Õhuposti ja võrkude ajal saad kinnipidamisel trahvi ning töö jätkub.
 - **Politsei.** Patrull ei lenda ega uju. Paadis või lennukiga maapinnast üle 5 m kõrgusel kaob jälitus umbes 14 sekundiga. Maal kaob jälitus, kui ükski patrull sind ei näe: mine maja taha ja püsi igast patrullist vähemalt 12 m kaugusel või sõida kõigist patrullidest vähemalt 85 m kaugusele ja püsi peidus 9–15 sekundit.
 
 ## Mida saarel teha
@@ -132,7 +132,7 @@ Külglibisemisel kerkib tagarataste juurest rehvisuits, mis hajub sujuvalt ka te
 - **Läänetuule järel.** Seitsmendas loos ootab Liis Ristnas. Sõida tema universaaliga Kõppu surfilauda parandama ja too laud tagasi.
 
 - **Põhiülesanne.** Päästa Selveri külmikud: too dünamo, lae aku ja vii see tagasi.
-- **Lood.** Kõik 68 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen: **E** näitab järgmist repliiki, **Tühik** jätab kogu stseeni vahele. Lood moodustavad üheksa peatükki. Telefonis avab **N** lehe „Minu lugu“, kus on kirjas senised sündmused ja praegune eesmärk. Pärast 67. lugu mine jalgsi Keskväljakule ja anna oma hääl **1** või **2**-ga. Kui pead võtma kindla auto, sõida R-iga selle juurde ja istu G-ga rooli. Iga lugu avab järgmise.
+- **Lood.** Kõik 68 lugu algavad tegelase juures, kes ootab kollases ringis. Iga algus on lühike filmistseen: **E** näitab järgmist repliiki, **Tühik** jätab kogu stseeni vahele. Lood moodustavad üheksa peatükki. Telefonis avab **N** lehe „Minu lugu“, kus on kirjas senised sündmused ja praegune eesmärk. Pärast 67. lugu mine jalgsi Keskväljakule ja anna oma hääl **1** või **2**-ga. Kui pead võtma kindla auto, vaata R-iga teed, liigu ise auto juurde ja istu G-ga rooli. Iga lugu avab järgmise.
 - **Kadunud paat.** 28. loos roni Kõpu tuletorni rõdule ja ava E-ga binokkel. Otsi punast Meretähte ning hoia paati vaate keskel, kuni märkamine kinnitatakse. Tule alla ja teata leiust majakavahile.
 - **Lood 29–67.** Pärast „Kadunud paati“ alusta Kõpust lugu „Meretähe hommik“. Peatu eseme juures ja vajuta **E**: tegelane astub autost välja, kõnnib eseme juurde ja teeb töö kätega ära. Kui liigud eemale, jääb töö pooleli. Osa esemeid on peidus puu või maja taga: tähise juures ütleb mäng, kas oled külmas või soojas. Laterna, raadio ja aku juures vajuta **E** kolm korda siis, kui osuti on rohelisel. Möödalask võtab ühe tabamuse tagasi. Eraldi aken avaneb ainult Selveri kassas ja kala haakimisel. Vana salvestus, kus 28 lugu on tehtud, avaneb uue loo juures.
 - **68. lugu „Kivi taevast“.** Pärast hääletust ootab Mari sind Kärdla kooli juures. Otsi Palukülast koolinäituse jaoks puursüdamikuga kast. Kui oled vanas salvestuses juba hääletanud, saad kohe Mari juurde minna.
@@ -175,7 +175,7 @@ Madalal laiekraanil kohandub kalapüügi, ratsutamise, purjetamise ja linnuvaatl
 
 ## Reisipäevik
 
-Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** näitab teed järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Teekonna leiad mängu minikaardilt.
+Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku. Vajuta **R**, et alustada 2D-vaates automaatset teekonda järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Teekonna leiad mängu minikaardilt.
 
 Aita Maril korraldada Kärdla Põhikoolis Hiiumaa näitus. Kümnes peatükis ootab kokku 60 ülesannet. Igas ülesandes on neli vooru, kolmandas proovid teist tegevust. Ülesannete seas on rannalindude pildistamine, kohviku tellimused, praamikauba sortimine, takistussõit, kalapüük, purjetamine, mustri kudumine, vooluringid, märgutuled, kaardipusle ja pildipaarid. Peatüki lõpetamisel saad albumisse mälestuse ja 3D-vaatesse uue kiivrivärvi.
 
