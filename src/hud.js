@@ -37,20 +37,19 @@ function title(text, x, y, size, align = "left", color = ui.cream) {
   ctx.fillStyle = ui.peach;
   ctx.fillText(".", from + w, y);
 }
+function showHudGoal() {
+  const cruising = s.car && Math.abs(velocity) > 2;
+  return !s.jail && !phone && (!cruising || drive || race || craft || roadside.tracking() || prefs.tips === 1);
+}
 function goalCard([kicker, text, hint]) {
   const key = /^(\S)   (?=\S)/.exec(hint);
-  ctx.font = "750 20px " + uiFont;
-  const heading = ctx.measureText(text).width;
-  ctx.font = "600 14px " + uiFont;
-  const detail = Math.max(ctx.measureText(kicker).width, ctx.measureText(hint).width + (key ? 18 : 0));
-  const width = Math.max(196, Math.ceil(Math.max(heading, detail)) + 37);
-  box(25, 22, width, hint ? 84 : 62, "rgba(13,26,34,.91)", 8);
-  box(25, 34, 3, 28, "#83c7b1", 1.5);
-  txt(kicker, 42, 44, 13, "#a9e3ce", "left", 700, uiFont);
-  txt(text, 42, 68, 20, ui.cream, "left", 750, uiFont);
-  if (hint) txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 42, 92, 12) : 42, 92, 14, ui.soft, "left", 600, uiFont);
+  shade(kicker, 28, 37, 12, "#a9e3ce", "left", 650);
+  shade(text, 28, 57, 17, ui.cream, "left", 750);
+  if (hint) {
+    const x = key ? keycap(key[1], 28, 78, 11) : 28;
+    shade(key ? hint.slice(4) : hint, x, 78, 13, ui.soft, "left", 600);
+  }
 }
-const hudCurrency = new Intl.NumberFormat("et-EE");
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
@@ -88,25 +87,29 @@ function mapMarks(k, turn = 0) {
     trail(line, 4.4 / k, "#ff8a57");
   }
   const mark = (x, z, size, tone, sign, dark = ui.solid) =>
-    at(x, z, 1 / k, () => {
+    at(x, z, 0.82 / k, () => {
       dot(0, 0, size + 2.5, "#fffaf0");
       dot(0, 0, size, tone);
       ctx.rotate(turn);
       if (sign) txt(sign, 0, size * 0.38, size * 1.15, dark, "center", 800);
     });
-  places.forEach(([x, z], i) => mark(x, z, 9, pinTone[i], pinSign[i], "#fffaf0"));
-  if (!s.car) mark(s.carAt[0], s.carAt[1], 7, "#d8303a");
-  if (!classicMode) roadside.map(mark);
-  sights.forEach((one, i) => mark(one.at[0], one.at[1], 8, one.tone, one.icon, "#fffaf0"));
-  for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
+  const details = !s.car || prefs.tips === 1;
+  if (details) {
+    places.forEach(([x, z], i) => mark(x, z, 9, pinTone[i], pinSign[i], "#fffaf0"));
+    if (!s.car) mark(s.carAt[0], s.carAt[1], 7, "#d8303a");
+    if (!classicMode) roadside.map(mark);
+    sights.forEach((one) => mark(one.at[0], one.at[1], 8, one.tone, one.icon, "#fffaf0"));
+    for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
+    jobMarks(mark);
+    mark(...clothingStop, 8, "#c95287", "8");
+    mark(...dealer, 8, "#25c8af", "O");
+    mark(...jailhouse, 8, "#4b5960", "V", "#fffaf0");
+  }
   for (const end of roadEnds) if (end.closed) mark(end.x,end.z,7,"#c43428","−","#fff");
-  jobMarks(mark);
-  for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
-  mark(...clothingStop, 8, "#c95287", "8");
-  mark(...dealer, 8, "#25c8af", "O");
+  const needsFuel = s.car && carSpec() && fuelLeft() / carClass().tank <= 0.2;
+  if (details || needsFuel) for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
   craftMarks(mark);
-  mark(...jailhouse, 8, "#4b5960", "V", "#fffaf0");
-  const start = !drive && giverSpot();
+  const start = !drive && (details || !gps) && giverSpot();
   if (start) mark(start[0], start[1], 10, ui.green, "!");
   const goal = wayGoal();
   if (goal) mark(goal[0], goal[1], 10, drive ? ui.gold : ui.line, drive ? "★" : "");
@@ -130,7 +133,7 @@ function mapMarks(k, turn = 0) {
 function playerArrow(k, angle) {
   ctx.save();
   ctx.translate(s.x, s.y);
-  ctx.scale(1 / k, 1 / k);
+  ctx.scale(0.82 / k, 0.82 / k);
   ctx.rotate(angle);
   const arrow = [[0, -14], [10, 11], [0, 6], [-10, 11], [0, -14]];
   line(arrow, ui.solid, 5);
@@ -176,122 +179,37 @@ function taskLines() {
 function clockText(t) {
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 }
-// ---- Dashboard: rev counter, gear, speed, fuel and condition, bottom right. ----
-const revDial = { r: 92, from: Math.PI * 0.75, sweep: Math.PI * 1.5, art: document.createElement("canvas"), max: -1 };
-const dashFont = { gear: "900 40px " + uiFont, speed: "900 60px " + uiFont, unit: "700 15px " + uiFont, row: "700 13px " + uiFont };
-function dialFace(max, redline) {
-  // Everything that stands still is painted once per kind of engine. max 0 is a plain scale without numbers.
-  const g = revDial.art.getContext("2d"), { r, from, sweep } = revDial;
-  revDial.max = max;
-  revDial.art.width = revDial.art.height = 520;
-  g.setTransform(2.4, 0, 0, 2.4, 260, 260);
-  const arc = (a, b, radius, width, color) => {
-    g.beginPath();
-    g.arc(0, 0, radius, from + sweep * a, from + sweep * b);
-    g.lineWidth = width;
-    g.strokeStyle = color;
-    g.stroke();
-  };
-  g.beginPath();
-  g.arc(0, 0, r + 12, 0, 7);
-  g.fillStyle = ui.dark;
-  g.fill();
-  g.lineWidth = 2;
-  g.strokeStyle = "rgba(255,249,237,.55)";
-  g.stroke();
-  arc(0, 1, r - 4, 8, "rgba(255,255,255,.14)");
-  if (max) arc(redline / max, 1, r + 4, 6, ui.red);
-  const ticks = max ? max / 500 : 10;
-  g.font = dashFont.row;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  for (let i = 0; i <= ticks; i++) {
-    const a = from + (sweep * i) / ticks, big = i % 2 === 0, red = max && i * 500 >= redline;
-    g.beginPath();
-    g.moveTo(Math.cos(a) * (r - 9), Math.sin(a) * (r - 9));
-    g.lineTo(Math.cos(a) * (r - (big ? 17 : 13)), Math.sin(a) * (r - (big ? 17 : 13)));
-    g.lineWidth = big ? 2.5 : 1.5;
-    g.strokeStyle = red ? ui.red : ui.soft;
-    g.stroke();
-    g.fillStyle = red ? ui.red : ui.cream;
-    if (max && big) g.fillText(i / 2, Math.cos(a) * (r - 26), Math.sin(a) * (r - 26));
+// ---- Vehicle condition and fuel, beside the navigation display. ----
+function rideStatusBar(icon, label, share, x, y, width, accent, warn) {
+  const fraction = Math.max(0, Math.min(1, share));
+  drawIcon(icon, x + 7, y + 7, 14);
+  const fill = warn ? ui.red : accent;
+  if (warn) {
+    shade(label, x + 18, y - 5, 11, ui.soft, "left", 650);
+    shade(Math.round(fraction * 100) + "%", x + width, y - 5, 11, fill, "right", 750);
   }
+  box(x + 18, y + 5, width - 18, 4, "rgba(228,243,243,.22)", 2);
+  if (fraction) box(x + 18, y + 5, (width - 18) * fraction, 4, fill, 2);
 }
-function dashShown() {
-  return (s.car || ridingScooter()) && !craft && !s.jail && phoneSlide < 0.02;
+function drawRideStatus(mapY) {
+  if (!s.car || craft || s.jail || phoneSlide >= 0.02) return;
+  const spec = carSpec(), damage = carDamage();
+  if (!spec && !damage) return;
+  const fuel = spec ? fuelLeft() / carClass().tank : 0;
+  const width = (mini.w - 24) / 2, x = mini.x, y = mapY - (s.stage === 3 || s.stage === 4 ? 72 : 32);
+  box(x, y - 4, mini.w, 24, "rgba(10,26,39,.63)", 7);
+  rideStatusBar("condition", "Kere", 1 - damage / 100, x + 7, y, width, "#e4b7a5", damage >= 70);
+  if (spec) rideStatusBar("fuel", "Kütus", fuel, x + 17 + width, y, width, "#8ce1d2", fuel <= .12);
 }
-function dashBar(label, y, share, low) {
-  ctx.textAlign = "left";
-  ctx.fillStyle = low ? ui.red : ui.soft;
-  ctx.fillText(label, -234, y + 4);
-  box(-154, y - 3, 108, 7, "rgba(255,255,255,.16)", 3);
-  if (share > 0.01) box(-154, y - 3, 108 * share, 7, low ? ui.red : ui.cream, 3);
+const mini = { x: 26, w: 222, h: 136 };
+function phoneHudButton(H) {
+  return [mini.x + (miniShown() ? mini.w + 9 : 0), H - 55, 30];
 }
-function drawDash(W, H) {
-  if (!dashShown()) return;
-  const scooter = ridingScooter(), spec = !scooter && carSpec(), speed = route.length ? routeSpeed() : Math.abs(velocity);
-  // share: how far round the rev counter is. gear: "" for a scooter, which has no gears.
-  let max = 0, share, gear;
-  if (spec) {
-    max = Math.ceil((spec.redline + 600) / 1000) * 1000;
-    share = roadRevs(scooter, spec, speed) / max;
-    gear = telemetry.gear;
-    if (route.length) for (gear = 1; gear < spec.gears && gearSpeeds(spec)[gear - 1] <= speed * 1.4; ) gear++;
-    if (outOfFuel() || (speed < 0.5 && (route.length || !telemetry.throttle))) gear = "N";
-  } else {
-    share = roadRevs(scooter, spec, speed);
-    gear = scooter ? "" : speed < 0.5 ? "N" : Math.floor(speed / 10) + 1;
-  }
-  if (!route.length && velocity < (spec ? -0.1 : -0.08)) gear = "R";
-  if (revDial.max !== max) dialFace(max, spec ? spec.redline : 0);
-  share = Math.max(0, Math.min(1, share));
-  const { r, from, sweep } = revDial, angle = from + sweep * share, hot = spec && share * max >= spec.redline * 0.95;
-  ctx.save();
-  // A tall phone screen shrinks everything, so the dashboard is drawn larger there.
-  ctx.translate(W, H);
-  ctx.scale(H > W ? 1.7 : 1, H > W ? 1.7 : 1);
-  ctx.translate(-130, -178);
-  ctx.drawImage(revDial.art, -260 / 2.4, -260 / 2.4, 520 / 2.4, 520 / 2.4);
-  ctx.beginPath();
-  ctx.arc(0, 0, r - 4, from, angle);
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = hot ? ui.red : ui.peach;
-  ctx.stroke();
-  const c = Math.cos(angle), n = Math.sin(angle);
-  ctx.beginPath();
-  ctx.moveTo(c * (r - 18), n * (r - 18));
-  ctx.lineTo(c * (r + 8), n * (r + 8));
-  ctx.lineWidth = 4;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = ui.cream;
-  ctx.stroke();
-  ctx.textAlign = "center";
-  ctx.font = dashFont.gear;
-  ctx.fillStyle = gear === "R" ? ui.red : ui.gold;
-  ctx.fillText(gear, 0, -20);
-  ctx.font = dashFont.speed;
-  ctx.fillStyle = ui.cream;
-  ctx.fillText(Math.round(speed * 3.6), 0, 37);
-  ctx.font = dashFont.unit;
-  ctx.fillStyle = ui.soft;
-  ctx.fillText("km/h", 0, 60);
-  ctx.translate(130, 178);
-  // Fuel and condition. A shop scooter has neither, a parked two-wheeler only takes damage.
-  const damage = scooter ? 0 : carDamage();
-  if (spec || damage) {
-    box(-244, -66, 208, spec ? 52 : 28, ui.dark, 8);
-    ctx.font = dashFont.row;
-    if (spec) {
-      const fuel = fuelLeft() / carClass().tank;
-      dashBar("Kütus", -28, fuel, fuel <= 0.12);
-    }
-    dashBar(damage ? "Auto " + (100 - damage) + "%" : "Auto korras", -52, 1 - damage / 100, damage >= 70);
-    if (damage) keycap("9", -280, -48, 15);
-  }
-  if (scooter) shade(scooter.name, -130, -296, 18, ui.gold, "center");
-  ctx.restore();
+function drawPhoneShortcut(H) {
+  const [x, y, size] = phoneHudButton(H);
+  box(x, y, size, size, phone ? "#265963" : "rgba(10,26,39,.7)", 8);
+  drawIcon("mobile", x + size / 2, y + size / 2, 17);
 }
-const mini = { x: 26, w: 282, h: 176 };
 function hud() {
   const W = hudWidth, H = hudHeight;
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
@@ -308,7 +226,7 @@ function hud() {
     return prompts(W, H);
   }
   // Goal, top left.
-  const lines = s.jail ? null : taskLines();
+  const lines = showHudGoal() ? taskLines() : null;
   if (lines) {
     goalCard(lines);
   }
@@ -323,32 +241,15 @@ function hud() {
     const t = race ? (performance.now() - race.start) / 1000 : left;
     shade(race ? t.toFixed(2) : clockText(t), W / 2, 62, 40, !race && t < 15 ? ui.red : ui.cream, "center", 900);
   }
-  // Money and police stars, top right.
-  const showClock = !race && !s.jail;
-  box(W - 198, 22, 172, showClock ? 63 : 38, "rgba(13,26,34,.88)", 8);
-  txt(hudCurrency.format(s.money) + " €", W - 39, 49, 23, s.money < 0 ? ui.red : ui.cream, "right", 750, uiFont);
-  if (showClock) txt(islandTime(), W - 39, 72, 13, ui.soft, "right", 650, uiFont);
+  // The upper right is reserved for police warnings.
   if (stars) {
-    const fade = calm > 0 && Math.floor(clock * 4) % 2;
+    const fade = calm > 0 && Math.floor(clock * 4) % 2, y = 39;
     for (let i = 0; i < 3; i++)
-      shade("★", W - 34 - (2 - i) * 24, 111, 23, i < Math.ceil(stars) ? (fade ? ui.soft : ui.gold) : "rgba(255,255,255,.22)", "right");
+      shade("★", W - 30 - (2 - i) * 23, y, 21, i < Math.ceil(stars) ? (fade ? ui.soft : "#ff9d87") : "rgba(255,255,255,.32)", "right");
   }
   if (!race && !s.jail) {
-    // Every key is listed for the first minute, afterwards only the way to the list.
-    const keys = prefs.tips === 2 ? [] : !prefs.tips ? [["Tab", "klahvid"]] :
-      [["P", "telefon"], ["M", "kaart"], ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
-    const keysY = stars ? 137 : 108;
-    let right = W - 30;
-    for (const [key, name] of keys.reverse()) {
-      ctx.font = "700 15px " + uiFont;
-      const w = ctx.measureText(name).width;
-      ctx.font = "800 13px " + uiFont;
-      const cap = Math.max(20.8, ctx.measureText(key).width + 10.4) + 7.15;
-      shade(name, right, keysY, 15, ui.soft, "right", 700);
-      keycap(key, right - w - cap, keysY, 13);
-      right -= w + cap + 16;
-    }
-    if (!classicMode) roadside.hud(W,H, prefs.tips !== 2);
+    if (prefs.tips === 1 && clock < 60) shade("P  telefon   ·   M  kaart   ·   Tab  klahvid", W - 31, stars ? 63 : 37, 13, ui.soft, "right", 650);
+    if (!classicMode) roadside.hud(W,H, prefs.tips === 1);
     if (!window.chrome?.webview && clock < 15 && !isMouseLookLocked() && lookInputMode() && !(banner && clock < banner.until)) {
       const hint = mouseLookFallback || typeof canvas.requestPointerLock !== "function" ?
         "Ringivaatamine  ·  Parem hiir" : "Ringivaatamine  ·  F2";
@@ -357,21 +258,25 @@ function hud() {
   }
   // On foot, align the map with the camera-relative movement controls.
   const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
-  const shown = miniShown(), y = H - (shown ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
+  const shown = miniShown(), y = H - (shown ? mini.h : 0) - 26, k = craft ? 0.5 : s.car ? 0.76 : 1.08;
   if (prefs.compass && guiding()) drawCompass(W, miniYaw);
   if (shown) {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
-    ctx.fillStyle = "#82bcd8";
+    ctx.fillStyle = "rgba(22,41,57,.86)";
     ctx.fill();
     ctx.clip();
     ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
     ctx.scale(k, k);
     ctx.rotate(-miniYaw);
     ctx.translate(-s.x, -s.y);
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.filter = "saturate(.38) brightness(.88)";
     drawSheet(ctx, bg);
-    roadLines(ctx, k, false, 0.6);
+    roadLines(ctx, k, false, 0.55);
+    ctx.restore();
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
@@ -382,30 +287,33 @@ function hud() {
       ctx.fillStyle = "rgba(8,14,44,.38)";
       ctx.fill();
     }
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = "rgba(13,28,41,.8)";
-    ctx.stroke();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = ui.cream;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(206,237,236,.68)";
     ctx.stroke();
     // Intersect the true north ray from the rider with the inset map border.
     const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
     const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
       ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
-    shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
+    shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 13, ui.cream, "center");
+    const trip = directions();
+    if (trip) {
+      const first = gps.path[0], remaining = trip.total + dist(...first) - Math.hypot(trip.x - first[0], trip.y - first[1]);
+      shade(km(Math.max(0, remaining)), mini.x + 12, y + 25, 14, ui.cream);
+    }
   }
+  if (!race && !s.jail) drawPhoneShortcut(H);
   // Quest battery and counters above the minimap.
   if (s.stage === 3 || s.stage === 4) {
     box(mini.x, y - 20, mini.w, 11, "rgba(8,15,18,.8)", 5);
     if (s.power) box(mini.x, y - 20, (mini.w * s.power) / 100, 11, ui.gold, 5);
     shade("Aku " + Math.floor(s.power) + "%", mini.x, y - 30, 17, ui.cream);
   }
-  if (prefs.counters) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", shown ? mini.x + mini.w + 18 : mini.x, H - 32, 17, ui.cream);
+  if (prefs.counters && (!s.car || prefs.tips === 1)) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", shown ? mini.x + mini.w + 48 : mini.x + 39, H - 35, 13, ui.soft);
   if (s.car && ride.points > 60) {
     shade(String(Math.round(ride.points)), W / 2, 118, 46, ui.gold, "center", 900);
     shade("Triiv  ×" + ride.times, W / 2, 146, 19, ui.cream, "center");
   }
-  drawDash(W, H);
+  drawRideStatus(y);
   wildlife.hud(W,H);
   drawCraft(W, H);
   if (!s.jail) prompts(W, H);
@@ -416,9 +324,9 @@ function hud() {
     const words = clock < until ? message : "Kiirendus  " + Math.ceil(boost - clock) + " s";
     ctx.font = "700 25px " + uiFont;
     // Beside the dashboard the line has less room. On a tall screen it goes above it instead.
-    const dash = dashShown(), side = craft ? mini.x + mini.w + 12 : dash && H <= W ? 330 : 0;
+    const side = craft || s.car ? mini.x + mini.w + 12 : 0;
     const scale = side ? Math.min(1, Math.max(0.6, (W - 2 * side) / ctx.measureText(words).width)) : 1;
-    shade(words, W / 2, H - (craft ? 56 : dash ? (H > W ? 540 : 60) : 46), 25 * scale, ui.cream, "center", 700);
+    shade(words, W / 2, H - (craft ? 56 : 46), 25 * scale, ui.cream, "center", 700);
   }
   if (banner && clock < banner.until) {
     const t = Math.min(1, (banner.until - clock) * 1.5);

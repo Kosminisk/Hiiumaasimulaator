@@ -225,7 +225,7 @@ with sync_playwright() as pw:
             wide = page.evaluate("hudWidth")
             page.locator('[data-option="hud"] input').press("ArrowRight")
             page.locator('[data-option="map"] .next').click()
-            assert page.evaluate("prefs.hud===1.05 && prefs.map===1 && mini.w===366")
+            assert page.evaluate("prefs.hud===1.05 && prefs.map===1 && mini.w===308 && mini.h===192")
             # The police lose a lead when the car or the clothes change out of their sight.
             assert page.evaluate("""()=>{const saved=s;s={...s,car:true,outfit:0};noteSuspect();const none=brokenLeads();
                 s.car=false;const left=brokenLeads();s.outfit=1;const both=brokenLeads();s=saved;return none===0&&left===1&&both===2}""")
@@ -236,7 +236,7 @@ with sync_playwright() as pw:
             assert abs(page.evaluate("hudWidth") - wide / 1.05) < .01
             page.locator("#options .reset").click()
             page.locator("#options .reset").click()
-            assert page.evaluate("prefs.hud===1 && mini.w===282 && hudWidth") == wide
+            assert page.evaluate("prefs.hud===1 && mini.w===222 && mini.h===136 && hudWidth") == wide
         page.keyboard.press("Escape")
         assert page.evaluate("!optionsPanel.open && !keys.w")
         page.keyboard.press("Escape")
@@ -1247,8 +1247,8 @@ with sync_playwright() as pw:
                 for(let i=0;i<80;i++){updateHop(.02);high=Math.max(high,hop)}
                 if(high<.6||hop)throw Error('Jump '+high)
                 // Walk in through the shop door and buy something.
-                ;[s.x,s.y]=[shop.x,shop.z+8]
-                go(shop.x,shop.z+3)
+                ;[s.x,s.y]=shop.at(0,8)
+                go(...shop.at(0,3))
                 for(let i=0;i<600&&route.length;i++)update(.03)
                 if(!inShop()||!shopUse())throw Error('Shop door '+s.x+' '+s.y)
                 s.money=5;shopKey('3')
@@ -1929,7 +1929,8 @@ with sync_playwright() as pw:
                 if(contact<20||s.x<-736)stop('uphill sprint')
                 // Back against Selver: keep the camera outside the wall and the hero in frame.
                 start()
-                ;[s.x,s.y]=[747,246.76];yaw=camYaw=pi
+                ;[s.x,s.y]=shop.at(-7,4.76);yaw=camYaw=pi-shop.turn
+                if(blocked(s.x,s.y))stop('wall extends onto Selver pavement')
                 walk(.5,{})
                 camera.updateMatrixWorld()
                 if(blocked(camera.position.x,camera.position.z))stop('camera in wall')

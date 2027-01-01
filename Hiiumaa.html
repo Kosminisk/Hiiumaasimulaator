@@ -1430,8 +1430,10 @@ function makeKardla() {
       power: 0,
       ride: false,
       seen: [],
+      explored: [],
       distance: 0,
       money: 3,
+      savings: 0,
       garage: [], chosen: null, scooter: false,
       given: 0,
       hush: 0,
@@ -1500,12 +1502,14 @@ function makeKardla() {
         else game.money += refund;
       }
       if (retiredE92(look)) delete game.carLook;
+      game.explored = savedExploration(game.explored);
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);
       if (![0, 1, 2].includes(game.ending)) game.ending = 0;
       game.trials = savedTrials(game.trials);
       game.jumps = savedJumps(game.jumps);
+      game.savings = savedSavings(game.savings);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -2257,7 +2261,7 @@ function makeKardla() {
         if (k === "i") drawGadget();
         if (k === "z" && (fireGadget() || punch())) return;
       }
-      if (renderer && !mapOpen && !race && k === "p") phone = !phone;
+      if (renderer && !mapOpen && !race && k === "p") togglePhone();
       // A key that chose a job must not go on as a walking key, U would leave the player crouching.
       if (phoneKey(k)) { keys[k] = false; return; }
       if (renderer && k === "5" && drivingGls()) return toggleGlsRecovery();
@@ -3084,10 +3088,11 @@ function hudClick(x, y, mouse = true) {
   if (intro) return introClick(px, py);
   if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
-  if (px > hudWidth - 480 && py < 145) phone = !phone;
+  const [phoneX, phoneY, phoneSize] = phoneHudButton(hudHeight);
+  if (px >= phoneX && px <= phoneX + phoneSize && py >= phoneY && py <= phoneY + phoneSize) togglePhone();
   else if (miniShown() && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
-  else if (px < 520 && py < 125) navigate();
+  else if (px < 520 && py < 105 && showHudGoal() && taskLines()) navigate();
   else if (mouseLookRequest && !mouseLookRequest.cancelled) return;
   else if (mouse && Math.abs(px - hudWidth / 2) < hudWidth * .28 &&
            Math.abs(py - hudHeight * .48) < hudHeight * .26 && captureMouseLook()) return;
@@ -5428,6 +5433,11 @@ function makeRoads() {
   asphalt = makeAsphalt();
   const gravel = looseMaterial(false);
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
+  if (selverAccess) {
+    const { from, to, width } = selverAccess;
+    const strip = ribbon([from, to], width, 0.08, asphalt);
+    meetRoad(strip.geometry, from, to);
+  }
   drawTracks();
   for (const line of yardLanes) {
     const strip = ribbon(line.slice(0, 2), line[2], 0.1, gravel);
@@ -7746,6 +7756,18 @@ function makeShore() {
 
 // Buildings, townspeople and the men outside Hiiu Konsum who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
+let selverAccess;
+function selverRoadZ(x, near) {
+  let z = near, gap = Infinity;
+  for (const [a, b, u, v] of segments) {
+    if (Math.abs(u) <= Math.abs(v) * 1.8) continue;
+    const t = (x - a) / u;
+    if (t < 0 || t > 1) continue;
+    const candidate = b + t * v, distance = Math.abs(candidate - near);
+    if (distance < gap) { z = candidate; gap = distance; }
+  }
+  return z;
+}
 // Driveways by 40 m squares, because the terrain asks about every spot of the island.
 const drives = new Map(), driveKey = (x, z) => Math.floor(x / 40) + ":" + Math.floor(z / 40);
 function paved(x, z) {
@@ -7898,8 +7920,19 @@ function lettering(label, back, fore = "#fff") {
   };
 }
 function supermarket(x, b) {
-  const front = b + 4;
-  shopWalls(x, b);
+  const front = b + 4, road = b + 16;
+  const turn = -Math.atan2(selverRoadZ(x + 7, road) - selverRoadZ(x - 7, road), 14);
+  const c = cos(turn), t = sin(turn), level = ground(x, b);
+  plan = { x, z: b, turn, level, at: (u, v) => [x + c * u + t * v, b - t * u + c * v] };
+  shopWalls(plan);
+  const room = new T.Group();
+  scene.add(room);
+  room.position.set(x, level, b);
+  room.rotation.y = turn;
+  const shopBoard = (u, y, v, w, h, paint, glow) => {
+    const [a, d] = shop.at(u, v);
+    return board(a, y + level, d, w, h, paint, glow, turn);
+  };
   // Hollow shop: walls, roof, lit shelves and glass, so the inside has real depth.
   fixed(cube, 0xb9b6ad, x, 0.06, b, 16, 0.16, 8, 0, surfaces.concrete);
   fixed(cube, 0xd5d2c8, x, 2.6, b - 3.9, 16, 5.2, 0.24, 0, surfaces.metal);
@@ -7909,9 +7942,9 @@ function supermarket(x, b) {
   fixed(cube, 0x4d4f50, x, 5.45, b, 16.3, 0.3, 8.3, 0, surfaces.concrete);
   const goods = new T.MeshStandardMaterial({ map: shelfPicture(), roughness: 0.7, emissive: 0xfff1dd, emissiveIntensity: 0.34 });
   goods.emissiveMap = goods.map;
-  model(scene, new T.PlaneGeometry(15.4, 2.9), goods, x, 1.6, b - 3.7);
+  model(room, new T.PlaneGeometry(15.4, 2.9), goods, 0, 1.6, -3.7);
   for (const dx of [-6, -3.6, 3.4, 5.8]) {
-    const shelf = model(scene, new T.BoxGeometry(1.1, 1.75, 4.4), goods, x + dx, 1, b - 0.7);
+    const shelf = model(room, new T.BoxGeometry(1.1, 1.75, 4.4), goods, dx, 1, -0.7);
     shelf.receiveShadow = false;
   }
   for (const dx of [-1.6, 1.2]) {
@@ -7924,7 +7957,7 @@ function supermarket(x, b) {
   // Cladding, fascia and entrance canopy.
   fixed(cube, 0x8f9394, x, 4.5, front - 0.05, 16.1, 1.7, 0.35, 0, surfaces.metal);
   block(0xb91824, x, 4.45, front + 0.16, 16.3, 1.3, 0.16);
-  board(x, 4.45, front + 0.27, 16.3, 1.3, lettering("SELVER", "#c41f2b"), 0.22);
+  shopBoard(0, 4.45, 4.27, 16.3, 1.3, lettering("SELVER", "#c41f2b"), 0.22);
   fixed(cube, 0x3c3f41, x, 3.45, front + 0.95, 4.6, 0.2, 2, 0, surfaces.metal);
   fixed(cube, 0xffffff, x, 3.33, front + 0.95, 3.8, 0.04, 0.2, 0, lampMaterial);
   for (const side of [-1, 1]) {
@@ -7937,10 +7970,10 @@ function supermarket(x, b) {
   block(0x2c2f31, x, 2.85, front + 0.02, 15.8, 0.09, 0.14);
   // Fixed panes on both sides and two doors that slide open.
   for (const side of [-1, 1]) {
-    model(scene, new T.PlaneGeometry(6.4, 3.5), glassMaterial, x + side * 4.65, 1.85, front).castShadow = false;
+    model(room, new T.PlaneGeometry(6.4, 3.5), glassMaterial, side * 4.65, 1.85, 4).castShadow = false;
     const door = new T.Group();
-    scene.add(door);
-    door.position.set(x + side * 0.7, 0, front - 0.08);
+    room.add(door);
+    door.position.set(side * 0.7, 0, 3.92);
     model(door, new T.PlaneGeometry(1.4, 2.45), glassMaterial, 0, 1.25, 0).castShadow = false;
     for (const f of [-0.68, 0.68]) model(door, cube, 0x33373a, f, 1.25, 0, 0.05, 2.5, 0.06);
     model(door, cube, 0x33373a, 0, 2.47, 0, 1.4, 0.07, 0.06);
@@ -7958,14 +7991,19 @@ function supermarket(x, b) {
     g.font = `900 ${w * 0.36}px Arial`;
     g.fillText(price, w / 2, h * 0.68, w * 0.92);
   };
-  board(x - 6.4, 1.75, front + 0.1, 1.15, 1.5, offer("KOHUKE", "0,59", "#c8202c"), 0.12);
-  board(x - 3.2, 1.75, front + 0.1, 1.15, 1.5, offer("HAPUKOOR", "1,29", "#d08a1d"), 0.12);
-  board(x + 6.4, 1.75, front + 0.1, 1.15, 1.5, offer("RÄIM KG", "3,49", "#1f5b7d"), 0.12);
-  board(x + 1.75, 1.6, front + 0.12, 0.42, 0.6, offer("AVATUD", "8–22", "#2f3437"), 0.12);
+  shopBoard(-6.4, 1.75, 4.1, 1.15, 1.5, offer("KOHUKE", "0,59", "#c8202c"), 0.12);
+  shopBoard(-3.2, 1.75, 4.1, 1.15, 1.5, offer("HAPUKOOR", "1,29", "#d08a1d"), 0.12);
+  shopBoard(6.4, 1.75, 4.1, 1.15, 1.5, offer("RÄIM KG", "3,49", "#1f5b7d"), 0.12);
+  shopBoard(1.75, 1.6, 4.12, 0.42, 0.6, offer("AVATUD", "8–22", "#2f3437"), 0.12);
   // Pavement, trolleys, bins and bollards.
   fixed(cube, 0xa5a29a, x, 0.05, front + 2, 17, 0.12, 3.8, 0, surfaces.concrete);
   fixed(cube, 0x9d9a92, x, 0.1, front + 3.95, 17, 0.22, 0.2, 0, surfaces.concrete);
-  pavements.push([x, front + 2, 8.5, 2]); // No grass through the forecourt.
+  // Narrow paved strips follow the turned forecourt without covering the road.
+  const half = 8.5, segments = 17;
+  for (let i = 0; i < segments; i++) {
+    const at = shop.at(-half + i + 0.5, 6);
+    pave(...at, Math.abs(c) * 0.5 + Math.abs(t) * 2, Math.abs(t) * 0.5 + Math.abs(c) * 2);
+  }
   for (let i = 0; i < 6; i++) {
     const tx = x - 7.6 + i * 0.3,
       tz = front + 0.9;
@@ -7980,8 +8018,13 @@ function supermarket(x, b) {
     fixed(trunk, 0x3d4346, x + dx, 0.5, front + 0.7, 0.25, 0.9, 0.25);
     fixed(trunk, 0x1d2022, x + dx, 0.98, front + 0.7, 0.27, 0.08, 0.27);
   }
-  // Car park with painted bays.
-  const [px, pz, pw, pd] = lot;
+  // Car park with painted bays and a gap in the row of cars for the access.
+  plan = null;
+  const [px, pz, pw, pd] = lot, accessX = px + 1.4;
+  const from = [accessX, pz + pd - 2], to = [accessX, selverRoadZ(accessX, road) - 1.2], width = 2.8;
+  selverAccess = { from, to, width };
+  pave(accessX, (from[1] + to[1]) / 2, width, (to[1] - from[1]) / 2);
+
   fixed(cube, 0x4b4d50, px, 0.03, pz, pw * 2, 0.08, pd * 2, 0, surfaces.concrete);
   for (let i = 0; i <= 5; i++)
     block(0xe6e3d8, px - pw + 0.5 + i * 3.05, 0.08, pz - 1.3, 0.1, 0.02, 5.4);
@@ -11798,6 +11841,12 @@ function driveTraffic(dt) {
   if (!roadLengths) measureRoads();
   // Measured from the centreline, so it also holds around a bend.
   const midRoad = s.car && offRoad(s.x, s.y) < 1.3 && (route.length || Math.abs(velocity) > 4);
+  const hour = islandHour(), wet = Math.max(rainAmount.value, wetness.value);
+  const rush = (hour >= 7 && hour < 9) || (hour >= 16 && hour < 19);
+  const caution = (1 - 0.25 * wet) * (rush ? 0.82 : 1);
+  // An unoccupied car can still have a direction and speed.
+  const roll = typeof runaway !== "undefined" && runaway.at === s.carAt ? runaway.v : 0;
+  const pedestrians = walkers.concat(people).filter(({ g }) => g.visible).map(({ g }) => g.position);
   for (const t of traffic) {
     t.road ??= 0;
     t.side ??= lane;
@@ -11841,24 +11890,27 @@ function driveTraffic(dt) {
       [mx, mz, mine] = [px, pz, 0];
       reach = change ? change - t.run + 5 : 10;
     }
-    const cruise = (gravelRoads.has(t.road) ? 10.5 : 15) * (1 - Math.min(0.6, bend * 0.6)) * (t.hit > clock ? 1.3 : 1);
+    const cruise = (gravelRoads.has(t.road) ? 10.5 : 15) * (1 - Math.min(0.6, bend * 0.6)) * (t.hit > clock ? 1.3 : 1) * caution;
     let want = cruise, slow = null, free = true;
-    const room = 8 + t.speed * 1.1;
-    const meet = (a, b, speed, person, wide = 2.1) => {
+    const room = 8 + t.speed * (1.1 + wet * 0.5 + (rush ? 0.25 : 0));
+    const meet = (a, b, speed, person, wide = 2.1, rolling = false) => {
       // u ahead of this car, v to the right of the middle of the road.
       const u = (a - mx) * dx + (b - mz) * dz, v = -(a - mx) * dz + (b - mz) * dx;
       if (v < 0.2 && v > -3.4 && u > -8 && u < 130) free = false; // Something is on the other lane. Passing takes about five seconds.
-      if (u <= 0 || u > Math.min(reach, room + 7) || Math.abs(v - mine) > (person ? 1.7 : wide)) return;
-      const most = u < room ? Math.max(0, Math.min(speed, (u - (arc ? 5.4 : 7.6)) * 1.3)) : Math.max(speed, 5);
-      if (most < want) [want, slow] = [most, person ? "person" : "car"];
+      const brakingRoom = room + Math.max(0, -speed);
+      if (u <= 0 || u > Math.min(reach, brakingRoom + 7) || Math.abs(v - mine) > (person ? 1.7 : wide)) return;
+      const most = u < brakingRoom ? Math.max(0, Math.min(speed, (u - (arc ? 5.4 : 7.6)) * 1.3)) : Math.max(speed, 5);
+      if (most < want) [want, slow] = [most, person ? "person" : rolling ? "rolling" : "car"];
     };
     const ahead = velocity * (sin(yaw) * dx - cos(yaw) * dz);
     // A car across the road and a GPS ride that can't steer around it would wait for each other forever.
     const across = arc && s.car && route.length, nudge = across && t.goes > clock;
     if (!nudge) meet(s.x, s.y, Math.max(0, s.car ? ahead : 0), !s.car);
-    if (!s.car) meet(s.carAt[0], s.carAt[1], 0);
+    if (!s.car) meet(s.carAt[0], s.carAt[1], roll * (sin(s.carAt[2]) * dx - cos(s.carAt[2]) * dz), false, 2.1, !!roll);
     if (robbed.on) meet(robbed.g.position.x, robbed.g.position.z, 0, true);
     const blockedByPlayer = slow;
+    for (const p of pedestrians)
+      if (Math.abs(p.x - px) < room + 8 && Math.abs(p.z - pz) < room + 8) meet(p.x, p.z, 0, true);
     // Cars left standing on the road.
     if (!(t.waits > 12)) for (const { position: p } of parked) if (Math.abs(p.x - px) < 32 && Math.abs(p.z - pz) < 32) meet(p.x, p.z, 0, false, 1.9);
     // Two drivers who wait for each other at a junction: after a while one of them goes.
@@ -11894,7 +11946,7 @@ function driveTraffic(dt) {
         return u > -7 && u < 11 && v > 0.2 && v < 3.4;
       });
       if (!beside && clock > t.pass) t.pass = 0;
-    } else if (t.behind > 1.8 && free && !arc && !plan && bend < 0.25 && t.at > 45 && t.at < t.total - 45) t.pass = clock + 1.2;
+    } else if (!rush && wet < 0.25 && t.behind > 1.8 && free && !arc && !plan && bend < 0.25 && t.at > 45 && t.at < t.total - 45) t.pass = clock + 1.2;
     // GPS follows waypoints even with velocity zero. Leave space on the opposite
     // side and keep the choice stable unless we are still nose to nose.
     if (s.car && route.length && dist(px, pz) < 10) {
@@ -11926,7 +11978,7 @@ function driveTraffic(dt) {
     if (!nudge && t.speed > 0 && trafficHitsHero(t.car, px, pz, gear < 0 ? t.turn + pi : t.turn, t.speed * dt, t.speed)) t.speed = 0;
     if (t.speed > 0 && !(t.through > clock) && carAhead(t, px, pz, gear, !nudge)) t.speed = t.slip = 0;
     // A knot of cars that doesn't come undone: once nobody looks, this one starts again somewhere else.
-    t.still = t.speed < 0.2 && !blockedByPlayer && !(t.stall > clock) ? (t.still || 0) + dt : 0;
+    t.still = t.speed < 0.2 && !blockedByPlayer && slow !== "person" && slow !== "rolling" && !(t.stall > clock) ? (t.still || 0) + dt : 0;
     if (t.still > 8 && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
       Object.assign(t, { at: dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : t.total - 30, turn: null, pass: 0, still: 0 });
       if (t.roams) t.total = 0;
@@ -11966,7 +12018,7 @@ function carAhead(t, x, z, gear, hero) {
     const hit = vehicleContact(body, vehicleFootprint(car));
     return !!hit && hit.nx * a + hit.nz * b < 0;
   };
-  return (hero && s.car && near(myCar)) || traffic.some((o) => near(o.car)) || parked.some(near) || cops.some((cop) => cop.on && near(cop.car));
+  return ((hero || !s.car) && near(myCar)) || traffic.some((o) => near(o.car)) || parked.some(near) || cops.some((cop) => cop.on && near(cop.car));
 }
 
 // The driver of a stolen car: one figure for all of them, built at the first theft and kept out of `people`.
@@ -16248,6 +16300,9 @@ function setWaypoint(x, z) {
 }
 function phoneKey(k) {
   if (!phone) return false;
+  if (k === "r") { phoneWallet = !phoneWallet; return true; }
+  if (phoneWallet && (k === "1" || k === "2")) { transferSavings(k === "1"); return true; }
+  if (phoneWallet && /^(?:[0-9]|[nuh])$/.test(k)) return true;
   if (k === "n") { phone = false; openSaga(); return true; }
   if (k === "0") { phone=false; community.open(); return true; }
   if (jobPhone(k)) return true;
@@ -16299,12 +16354,14 @@ function driveSave(g) {
     tune: count(g.tune, 0, 4), builds: savedBuilds(g.builds), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: (Number.isInteger(g.purse ?? g.money) && Math.abs(g.purse ?? g.money) <= 1e6 ? g.purse ?? g.money : 3) + e92Refund(g),
+    savings: savedSavings(g.savings),
     given: count(g.given, 0, 1e6),
     hush: count(g.hush, 0, 1e14),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),
     jail: count(Math.floor(g.jail), 0, 99), escape: count(g.escape, 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
+    explored: savedExploration(g.explored),
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story), ending: count(g.ending, 0, 2),
     jobs: count(g.jobs, 0, 1e6),
@@ -16617,17 +16674,29 @@ const goods = [
   ["Parkimiskell", 5, "Üks politseitäht vähem", () => (stars = Math.max(0, stars - 1))],
 ];
 function inShop(x = s.x, z = s.y) {
-  return Math.abs(x - shop.x) < 7.6 && Math.abs(z - shop.z) < 4.1;
+  const turn = shop.turn || 0, dx = x - shop.x, dz = z - shop.z;
+  return Math.abs(dx * cos(turn) - dz * sin(turn)) < 7.6 && Math.abs(dx * sin(turn) + dz * cos(turn)) < 4.1;
 }
-function shopWalls(x, b) {
-  // Thin walls with an open doorway, shelves and tills instead of one solid block.
-  Object.assign(shop, { x, z: b });
-  obstacles.push(
-    [x, b - 4.3, 8.7, 0.6], [x - 8.2, b, 0.6, 4.7], [x + 8.2, b, 0.6, 4.7],
-    [x - 4.95, b + 4.2, 3.7, 0.55], [x + 4.95, b + 4.2, 3.7, 0.55],
-    ...[-6, -3.6, 3.4, 5.8].map((dx) => [x + dx, b - 0.7, 0.8, 2.45]),
-    ...[-1.6, 1.2].map((dx) => [x + dx, b + 1.6, 0.55, 1.1]),
-  );
+function shopWalls(frame) {
+  // Thin overlapping boxes follow the tilted walls and keep the doorway open.
+  Object.assign(shop, frame);
+  const bound = (u, v, w, d) => {
+    const along = w >= d, count = Math.ceil(2 * Math.max(w, d) / 0.5);
+    const cw = along ? w / count : w, cd = along ? d : d / count;
+    const c = Math.abs(cos(frame.turn)), t = Math.abs(sin(frame.turn));
+    for (let i = 0; i < count; i++) {
+      const centre = 2 * i + 1 - count;
+      obstacles.push([...frame.at(u + (along ? centre * cw : 0), v + (along ? 0 : centre * cd)),
+        c * cw + t * cd, t * cw + c * cd]);
+    }
+  };
+  bound(0, -4.3, 8.7, 0.6);
+  for (const side of [-1, 1]) {
+    bound(side * 8.2, 0, 0.6, 4.7);
+    bound(side * 4.95, 4.18, 3.7, 0.4);
+  }
+  for (const dx of [-6, -3.6, 3.4, 5.8]) bound(dx, -0.7, 0.8, 2.45);
+  for (const dx of [-1.6, 1.2]) bound(dx, 1.6, 0.55, 1.1);
 }
 function shopKey(k) {
   if (!shop.open) return false;
@@ -16659,9 +16728,10 @@ function shopUse() {
 }
 function updateShop(dt) {
   if (shop.open && !inShop()) shop.open = false;
-  const near = !s.car && dist(shop.x, shop.z + 4) < 4.5;
+  if (!shop.doors.length) return;
+  const near = !s.car && dist(...shop.at(0, 4)) < 4.5;
   shop.doors.forEach((d, i) => {
-    const goal = shop.x + (i ? 1 : -1) * (near ? 2.05 : 0.7);
+    const goal = (i ? 1 : -1) * (near ? 2.05 : 0.7);
     d.position.x += (goal - d.position.x) * Math.min(1, dt * 7);
   });
 }
@@ -17463,7 +17533,11 @@ function updateAction(dt) {
 }
 
 // The phone: a model in the player's hand and its screen in the corner.
-let phoneProp, phoneSlide = 0;
+let phoneProp, phoneSlide = 0, phoneWallet = false;
+function togglePhone() {
+  phone = !phone;
+  phoneWallet = false;
+}
 function makePhone() {
   phoneProp = new T.Group();
   model(phoneProp, rounded(0.078, 0.158, 0.011, 0.012), 0x15181c, 0, 0, 0);
@@ -17508,6 +17582,10 @@ const appIcons = {
   pen: "M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5 17.5 10",
   cross: "M5.5 5.5l13 13M18.5 5.5l-13 13",
   flag: "M5 21V4M5 4h13l-3 4 3 4H5",
+  mobile: "M7 3h10v18H7zM10 6h4M11 18h2",
+  wallet: "M4 7V5l13-2v4M3 7h18v13H3zM21 11h-7v5h7M16.5 13.5h.01",
+  condition: "M3 8h4l2-3h7l2 3h3v9h-3l-2 2H8l-2-2H3zM8 11h7",
+  fuel: "M5 19V5h9v14M3 19h13M6 11h7M14 12h2l2 2v3a1.5 1.5 0 0 0 3 0V9l-3-3",
 };
 const iconPaths = {};
 function drawIcon(name, x, y, size) {
@@ -17574,8 +17652,16 @@ function drawPhone(W, H) {
   for (let i = 0; i < 4; i++) box(x + w - 76 + i * 6, y + 24 - i * 3, 4, 4 + i * 3, "#fff", 1);
   box(x + w - 46, y + 15, 24, 12, "rgba(255,255,255,.35)", 3);
   box(x + w - 45, y + 16, 17, 10, "#fff", 2);
-  txt(time, x + w / 2, y + 98, 56, "#fff", "center", 300);
-  txt(rest.join(" · ") || "Hiiumaa", x + w / 2, y + 126, 15, "rgba(255,255,255,.85)", "center", 500);
+  if (phoneWallet) {
+    drawWallet(x, y, w, h);
+    ctx.restore();
+    return;
+  }
+  txt(rest.join(" · ") || "Hiiumaa", x + 24, y + 64, 15, "#fff", "left", 600);
+  box(x + 14, y + 82, w - 28, 48, "#173d48", 12);
+  drawIcon("wallet", x + 39, y + 106, 23);
+  txt("Rahakott", x + 58, y + 111, 18, "#fff", "left", 700);
+  keycap("R", x + w - 48, y + 110, 12);
   // One notification with what matters now.
   const next = nextStoryPlan();
   const note = drive ? [drive.title, drive.steps[drive.step].text] : next ? [next.offer.split(" • ")[0], next.title + "  ·  " + next.pay + " €"]
@@ -17610,6 +17696,39 @@ function drawPhone(W, H) {
   box(x + w / 2 - 55, y + h - 14, 110, 5, "rgba(255,255,255,.8)", 3);
   ctx.restore();
 }
+const balanceFormat = new Intl.NumberFormat("et-EE");
+function savedSavings(value) {
+  return Number.isInteger(value) && value >= 0 && value <= 1e6 ? value : 0;
+}
+function transferSavings(deposit) {
+  if (s.purse != null) return say("Säästude muutmiseks lülita arendajarežiim välja.");
+  const amount = Math.min(100, deposit ? s.money : s.savings, 1e6 - (deposit ? s.savings : s.money));
+  if (amount <= 0) return say(deposit ? "Hoiule panemiseks pole vaba raha." : "Väljavõtt pole praegu võimalik.");
+  s.money += deposit ? -amount : amount;
+  s.savings += deposit ? amount : -amount;
+  save();
+}
+function drawWallet(x, y, w, h) {
+  box(x, y + 44, w, h - 44, "#0e2531");
+  txt("‹ Tagasi", x + 23, y + 77, 15, "#a9e3ce", "left", 700);
+  txt("Rahakott", x + 23, y + 130, 31, "#f2fbf8", "left", 750);
+  box(x + 18, y + 156, w - 36, 132, "#173d48", 17);
+  drawIcon("wallet", x + w - 48, y + 190, 25);
+  txt("Kasutatav raha", x + 36, y + 196, 16, "#c8e5e3", "left", 650);
+  const balance = s.purse ?? s.money, amount = balanceFormat.format(balance) + " €";
+  const size = amount.length > 10 ? 28 : 35;
+  txt(amount, x + 36, y + 252, size, balance < 0 ? "#ffc2ab" : "#f2fbf8", "left", 800);
+  txt("Säästud", x + 25, y + 323, 17, "#c8e5e3", "left", 650);
+  txt(balanceFormat.format(s.savings) + " €", x + 25, y + 362, 27, "#f2fbf8", "left", 800);
+  txt("Trahvid sääste ei vähenda", x + 25, y + 387, 14, "#c8e5e3", "left", 600);
+  for (const [i, label] of ["1  Pane hoiule kuni 100 €", "2  Võta välja kuni 100 €"].entries()) {
+    const row = y + 410 + i * 47;
+    box(x + 18, row, w - 36, 40, s.purse == null ? "#225260" : "#25404b", 9);
+    txt(label, x + 29, row + 26, 15, "#f2fbf8", "left", 700);
+  }
+  if (s.purse != null) txt("Arendajarežiim · " + balanceFormat.format(s.money) + " €", x + 25, y + 530, 14, "#c8e5e3", "left", 650);
+  box(x + w / 2 - 48, y + h - 14, 96, 4, "#aacdce", 2);
+}
 function phoneClick(px, py) {
   const { x, y, w, h } = phoneFrame();
   if (px < x - 9 || px > x + w + 9 || py < y - 9) return false;
@@ -17617,6 +17736,15 @@ function phoneClick(px, py) {
     phone = false;
     return true;
   }
+  if (phoneWallet) {
+    if (py < y + 91 && px < x + 112) phoneWallet = false;
+    else if (px >= x + 18 && px <= x + w - 18) {
+      if (py >= y + 410 && py <= y + 450) transferSavings(true);
+      else if (py >= y + 457 && py <= y + 497) transferSavings(false);
+    }
+    return true;
+  }
+  if (py >= y + 82 && py <= y + 130) return phoneKey("r");
   if (py > y + 134 && py < y + 188) return phoneKey("n");
   const at = phoneApps().findIndex((_, i) => {
     const [u, v, size] = appSpot(i);
@@ -18908,20 +19036,19 @@ function title(text, x, y, size, align = "left", color = ui.cream) {
   ctx.fillStyle = ui.peach;
   ctx.fillText(".", from + w, y);
 }
+function showHudGoal() {
+  const cruising = s.car && Math.abs(velocity) > 2;
+  return !s.jail && !phone && (!cruising || drive || race || craft || roadside.tracking() || prefs.tips === 1);
+}
 function goalCard([kicker, text, hint]) {
   const key = /^(\S)   (?=\S)/.exec(hint);
-  ctx.font = "750 20px " + uiFont;
-  const heading = ctx.measureText(text).width;
-  ctx.font = "600 14px " + uiFont;
-  const detail = Math.max(ctx.measureText(kicker).width, ctx.measureText(hint).width + (key ? 18 : 0));
-  const width = Math.max(196, Math.ceil(Math.max(heading, detail)) + 37);
-  box(25, 22, width, hint ? 84 : 62, "rgba(13,26,34,.91)", 8);
-  box(25, 34, 3, 28, "#83c7b1", 1.5);
-  txt(kicker, 42, 44, 13, "#a9e3ce", "left", 700, uiFont);
-  txt(text, 42, 68, 20, ui.cream, "left", 750, uiFont);
-  if (hint) txt(key ? hint.slice(4) : hint, key ? keycap(key[1], 42, 92, 12) : 42, 92, 14, ui.soft, "left", 600, uiFont);
+  shade(kicker, 28, 37, 12, "#a9e3ce", "left", 650);
+  shade(text, 28, 57, 17, ui.cream, "left", 750);
+  if (hint) {
+    const x = key ? keycap(key[1], 28, 78, 11) : 28;
+    shade(key ? hint.slice(4) : hint, x, 78, 13, ui.soft, "left", 600);
+  }
 }
-const hudCurrency = new Intl.NumberFormat("et-EE");
 function trail(points, width, color) {
   if (points.length > 1) line(points, color, width);
 }
@@ -18959,25 +19086,29 @@ function mapMarks(k, turn = 0) {
     trail(line, 4.4 / k, "#ff8a57");
   }
   const mark = (x, z, size, tone, sign, dark = ui.solid) =>
-    at(x, z, 1 / k, () => {
+    at(x, z, 0.82 / k, () => {
       dot(0, 0, size + 2.5, "#fffaf0");
       dot(0, 0, size, tone);
       ctx.rotate(turn);
       if (sign) txt(sign, 0, size * 0.38, size * 1.15, dark, "center", 800);
     });
-  places.forEach(([x, z], i) => mark(x, z, 9, pinTone[i], pinSign[i], "#fffaf0"));
-  if (!s.car) mark(s.carAt[0], s.carAt[1], 7, "#d8303a");
-  if (!classicMode) roadside.map(mark);
-  sights.forEach((one, i) => mark(one.at[0], one.at[1], 8, one.tone, one.icon, "#fffaf0"));
-  for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
+  const details = !s.car || prefs.tips === 1;
+  if (details) {
+    places.forEach(([x, z], i) => mark(x, z, 9, pinTone[i], pinSign[i], "#fffaf0"));
+    if (!s.car) mark(s.carAt[0], s.carAt[1], 7, "#d8303a");
+    if (!classicMode) roadside.map(mark);
+    sights.forEach((one) => mark(one.at[0], one.at[1], 8, one.tone, one.icon, "#fffaf0"));
+    for (const [kind, one] of Object.entries(gadgets)) if (!s.arms.includes(kind)) mark(one.at[0], one.at[1], 8, "#2b2f33", "✦", ui.gold);
+    jobMarks(mark);
+    mark(...clothingStop, 8, "#c95287", "8");
+    mark(...dealer, 8, "#25c8af", "O");
+    mark(...jailhouse, 8, "#4b5960", "V", "#fffaf0");
+  }
   for (const end of roadEnds) if (end.closed) mark(end.x,end.z,7,"#c43428","−","#fff");
-  jobMarks(mark);
-  for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
-  mark(...clothingStop, 8, "#c95287", "8");
-  mark(...dealer, 8, "#25c8af", "O");
+  const needsFuel = s.car && carSpec() && fuelLeft() / carClass().tank <= 0.2;
+  if (details || needsFuel) for (const one of stations) mark(...one.at, 7, "#1f6f8b", "+", "#fffaf0");
   craftMarks(mark);
-  mark(...jailhouse, 8, "#4b5960", "V", "#fffaf0");
-  const start = !drive && giverSpot();
+  const start = !drive && (details || !gps) && giverSpot();
   if (start) mark(start[0], start[1], 10, ui.green, "!");
   const goal = wayGoal();
   if (goal) mark(goal[0], goal[1], 10, drive ? ui.gold : ui.line, drive ? "★" : "");
@@ -19001,7 +19132,7 @@ function mapMarks(k, turn = 0) {
 function playerArrow(k, angle) {
   ctx.save();
   ctx.translate(s.x, s.y);
-  ctx.scale(1 / k, 1 / k);
+  ctx.scale(0.82 / k, 0.82 / k);
   ctx.rotate(angle);
   const arrow = [[0, -14], [10, 11], [0, 6], [-10, 11], [0, -14]];
   line(arrow, ui.solid, 5);
@@ -19047,122 +19178,37 @@ function taskLines() {
 function clockText(t) {
   return Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
 }
-// ---- Dashboard: rev counter, gear, speed, fuel and condition, bottom right. ----
-const revDial = { r: 92, from: Math.PI * 0.75, sweep: Math.PI * 1.5, art: document.createElement("canvas"), max: -1 };
-const dashFont = { gear: "900 40px " + uiFont, speed: "900 60px " + uiFont, unit: "700 15px " + uiFont, row: "700 13px " + uiFont };
-function dialFace(max, redline) {
-  // Everything that stands still is painted once per kind of engine. max 0 is a plain scale without numbers.
-  const g = revDial.art.getContext("2d"), { r, from, sweep } = revDial;
-  revDial.max = max;
-  revDial.art.width = revDial.art.height = 520;
-  g.setTransform(2.4, 0, 0, 2.4, 260, 260);
-  const arc = (a, b, radius, width, color) => {
-    g.beginPath();
-    g.arc(0, 0, radius, from + sweep * a, from + sweep * b);
-    g.lineWidth = width;
-    g.strokeStyle = color;
-    g.stroke();
-  };
-  g.beginPath();
-  g.arc(0, 0, r + 12, 0, 7);
-  g.fillStyle = ui.dark;
-  g.fill();
-  g.lineWidth = 2;
-  g.strokeStyle = "rgba(255,249,237,.55)";
-  g.stroke();
-  arc(0, 1, r - 4, 8, "rgba(255,255,255,.14)");
-  if (max) arc(redline / max, 1, r + 4, 6, ui.red);
-  const ticks = max ? max / 500 : 10;
-  g.font = dashFont.row;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  for (let i = 0; i <= ticks; i++) {
-    const a = from + (sweep * i) / ticks, big = i % 2 === 0, red = max && i * 500 >= redline;
-    g.beginPath();
-    g.moveTo(Math.cos(a) * (r - 9), Math.sin(a) * (r - 9));
-    g.lineTo(Math.cos(a) * (r - (big ? 17 : 13)), Math.sin(a) * (r - (big ? 17 : 13)));
-    g.lineWidth = big ? 2.5 : 1.5;
-    g.strokeStyle = red ? ui.red : ui.soft;
-    g.stroke();
-    g.fillStyle = red ? ui.red : ui.cream;
-    if (max && big) g.fillText(i / 2, Math.cos(a) * (r - 26), Math.sin(a) * (r - 26));
+// ---- Vehicle condition and fuel, beside the navigation display. ----
+function rideStatusBar(icon, label, share, x, y, width, accent, warn) {
+  const fraction = Math.max(0, Math.min(1, share));
+  drawIcon(icon, x + 7, y + 7, 14);
+  const fill = warn ? ui.red : accent;
+  if (warn) {
+    shade(label, x + 18, y - 5, 11, ui.soft, "left", 650);
+    shade(Math.round(fraction * 100) + "%", x + width, y - 5, 11, fill, "right", 750);
   }
+  box(x + 18, y + 5, width - 18, 4, "rgba(228,243,243,.22)", 2);
+  if (fraction) box(x + 18, y + 5, (width - 18) * fraction, 4, fill, 2);
 }
-function dashShown() {
-  return (s.car || ridingScooter()) && !craft && !s.jail && phoneSlide < 0.02;
+function drawRideStatus(mapY) {
+  if (!s.car || craft || s.jail || phoneSlide >= 0.02) return;
+  const spec = carSpec(), damage = carDamage();
+  if (!spec && !damage) return;
+  const fuel = spec ? fuelLeft() / carClass().tank : 0;
+  const width = (mini.w - 24) / 2, x = mini.x, y = mapY - (s.stage === 3 || s.stage === 4 ? 72 : 32);
+  box(x, y - 4, mini.w, 24, "rgba(10,26,39,.63)", 7);
+  rideStatusBar("condition", "Kere", 1 - damage / 100, x + 7, y, width, "#e4b7a5", damage >= 70);
+  if (spec) rideStatusBar("fuel", "Kütus", fuel, x + 17 + width, y, width, "#8ce1d2", fuel <= .12);
 }
-function dashBar(label, y, share, low) {
-  ctx.textAlign = "left";
-  ctx.fillStyle = low ? ui.red : ui.soft;
-  ctx.fillText(label, -234, y + 4);
-  box(-154, y - 3, 108, 7, "rgba(255,255,255,.16)", 3);
-  if (share > 0.01) box(-154, y - 3, 108 * share, 7, low ? ui.red : ui.cream, 3);
+const mini = { x: 26, w: 222, h: 136 };
+function phoneHudButton(H) {
+  return [mini.x + (miniShown() ? mini.w + 9 : 0), H - 55, 30];
 }
-function drawDash(W, H) {
-  if (!dashShown()) return;
-  const scooter = ridingScooter(), spec = !scooter && carSpec(), speed = route.length ? routeSpeed() : Math.abs(velocity);
-  // share: how far round the rev counter is. gear: "" for a scooter, which has no gears.
-  let max = 0, share, gear;
-  if (spec) {
-    max = Math.ceil((spec.redline + 600) / 1000) * 1000;
-    share = roadRevs(scooter, spec, speed) / max;
-    gear = telemetry.gear;
-    if (route.length) for (gear = 1; gear < spec.gears && gearSpeeds(spec)[gear - 1] <= speed * 1.4; ) gear++;
-    if (outOfFuel() || (speed < 0.5 && (route.length || !telemetry.throttle))) gear = "N";
-  } else {
-    share = roadRevs(scooter, spec, speed);
-    gear = scooter ? "" : speed < 0.5 ? "N" : Math.floor(speed / 10) + 1;
-  }
-  if (!route.length && velocity < (spec ? -0.1 : -0.08)) gear = "R";
-  if (revDial.max !== max) dialFace(max, spec ? spec.redline : 0);
-  share = Math.max(0, Math.min(1, share));
-  const { r, from, sweep } = revDial, angle = from + sweep * share, hot = spec && share * max >= spec.redline * 0.95;
-  ctx.save();
-  // A tall phone screen shrinks everything, so the dashboard is drawn larger there.
-  ctx.translate(W, H);
-  ctx.scale(H > W ? 1.7 : 1, H > W ? 1.7 : 1);
-  ctx.translate(-130, -178);
-  ctx.drawImage(revDial.art, -260 / 2.4, -260 / 2.4, 520 / 2.4, 520 / 2.4);
-  ctx.beginPath();
-  ctx.arc(0, 0, r - 4, from, angle);
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = hot ? ui.red : ui.peach;
-  ctx.stroke();
-  const c = Math.cos(angle), n = Math.sin(angle);
-  ctx.beginPath();
-  ctx.moveTo(c * (r - 18), n * (r - 18));
-  ctx.lineTo(c * (r + 8), n * (r + 8));
-  ctx.lineWidth = 4;
-  ctx.lineCap = "round";
-  ctx.strokeStyle = ui.cream;
-  ctx.stroke();
-  ctx.textAlign = "center";
-  ctx.font = dashFont.gear;
-  ctx.fillStyle = gear === "R" ? ui.red : ui.gold;
-  ctx.fillText(gear, 0, -20);
-  ctx.font = dashFont.speed;
-  ctx.fillStyle = ui.cream;
-  ctx.fillText(Math.round(speed * 3.6), 0, 37);
-  ctx.font = dashFont.unit;
-  ctx.fillStyle = ui.soft;
-  ctx.fillText("km/h", 0, 60);
-  ctx.translate(130, 178);
-  // Fuel and condition. A shop scooter has neither, a parked two-wheeler only takes damage.
-  const damage = scooter ? 0 : carDamage();
-  if (spec || damage) {
-    box(-244, -66, 208, spec ? 52 : 28, ui.dark, 8);
-    ctx.font = dashFont.row;
-    if (spec) {
-      const fuel = fuelLeft() / carClass().tank;
-      dashBar("Kütus", -28, fuel, fuel <= 0.12);
-    }
-    dashBar(damage ? "Auto " + (100 - damage) + "%" : "Auto korras", -52, 1 - damage / 100, damage >= 70);
-    if (damage) keycap("9", -280, -48, 15);
-  }
-  if (scooter) shade(scooter.name, -130, -296, 18, ui.gold, "center");
-  ctx.restore();
+function drawPhoneShortcut(H) {
+  const [x, y, size] = phoneHudButton(H);
+  box(x, y, size, size, phone ? "#265963" : "rgba(10,26,39,.7)", 8);
+  drawIcon("mobile", x + size / 2, y + size / 2, 17);
 }
-const mini = { x: 26, w: 282, h: 176 };
 function hud() {
   const W = hudWidth, H = hudHeight;
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
@@ -19179,7 +19225,7 @@ function hud() {
     return prompts(W, H);
   }
   // Goal, top left.
-  const lines = s.jail ? null : taskLines();
+  const lines = showHudGoal() ? taskLines() : null;
   if (lines) {
     goalCard(lines);
   }
@@ -19194,32 +19240,15 @@ function hud() {
     const t = race ? (performance.now() - race.start) / 1000 : left;
     shade(race ? t.toFixed(2) : clockText(t), W / 2, 62, 40, !race && t < 15 ? ui.red : ui.cream, "center", 900);
   }
-  // Money and police stars, top right.
-  const showClock = !race && !s.jail;
-  box(W - 198, 22, 172, showClock ? 63 : 38, "rgba(13,26,34,.88)", 8);
-  txt(hudCurrency.format(s.money) + " €", W - 39, 49, 23, s.money < 0 ? ui.red : ui.cream, "right", 750, uiFont);
-  if (showClock) txt(islandTime(), W - 39, 72, 13, ui.soft, "right", 650, uiFont);
+  // The upper right is reserved for police warnings.
   if (stars) {
-    const fade = calm > 0 && Math.floor(clock * 4) % 2;
+    const fade = calm > 0 && Math.floor(clock * 4) % 2, y = 39;
     for (let i = 0; i < 3; i++)
-      shade("★", W - 34 - (2 - i) * 24, 111, 23, i < Math.ceil(stars) ? (fade ? ui.soft : ui.gold) : "rgba(255,255,255,.22)", "right");
+      shade("★", W - 30 - (2 - i) * 23, y, 21, i < Math.ceil(stars) ? (fade ? ui.soft : "#ff9d87") : "rgba(255,255,255,.32)", "right");
   }
   if (!race && !s.jail) {
-    // Every key is listed for the first minute, afterwards only the way to the list.
-    const keys = prefs.tips === 2 ? [] : !prefs.tips ? [["Tab", "klahvid"]] :
-      [["P", "telefon"], ["M", "kaart"], ["Tab", "klahvid"], ["Esc", isMouseLookLocked() ? "vabasta hiir" : "seaded"]];
-    const keysY = stars ? 137 : 108;
-    let right = W - 30;
-    for (const [key, name] of keys.reverse()) {
-      ctx.font = "700 15px " + uiFont;
-      const w = ctx.measureText(name).width;
-      ctx.font = "800 13px " + uiFont;
-      const cap = Math.max(20.8, ctx.measureText(key).width + 10.4) + 7.15;
-      shade(name, right, keysY, 15, ui.soft, "right", 700);
-      keycap(key, right - w - cap, keysY, 13);
-      right -= w + cap + 16;
-    }
-    if (!classicMode) roadside.hud(W,H, prefs.tips !== 2);
+    if (prefs.tips === 1 && clock < 60) shade("P  telefon   ·   M  kaart   ·   Tab  klahvid", W - 31, stars ? 63 : 37, 13, ui.soft, "right", 650);
+    if (!classicMode) roadside.hud(W,H, prefs.tips === 1);
     if (!window.chrome?.webview && clock < 15 && !isMouseLookLocked() && lookInputMode() && !(banner && clock < banner.until)) {
       const hint = mouseLookFallback || typeof canvas.requestPointerLock !== "function" ?
         "Ringivaatamine  ·  Parem hiir" : "Ringivaatamine  ·  F2";
@@ -19228,21 +19257,25 @@ function hud() {
   }
   // On foot, align the map with the camera-relative movement controls.
   const miniYaw = camYaw + (onOwnFeet() && useOrbitView() ? orbitLook.azimuth : 0);
-  const shown = miniShown(), y = H - (shown ? mini.h : 0) - 26, k = craft ? 0.62 : s.car ? 0.95 : 1.35;
+  const shown = miniShown(), y = H - (shown ? mini.h : 0) - 26, k = craft ? 0.5 : s.car ? 0.76 : 1.08;
   if (prefs.compass && guiding()) drawCompass(W, miniYaw);
   if (shown) {
     ctx.save();
     ctx.beginPath();
     ctx.roundRect(mini.x, y, mini.w, mini.h, 14);
-    ctx.fillStyle = "#82bcd8";
+    ctx.fillStyle = "rgba(22,41,57,.86)";
     ctx.fill();
     ctx.clip();
     ctx.translate(mini.x + mini.w / 2, y + mini.h * 0.66);
     ctx.scale(k, k);
     ctx.rotate(-miniYaw);
     ctx.translate(-s.x, -s.y);
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.filter = "saturate(.38) brightness(.88)";
     drawSheet(ctx, bg);
-    roadLines(ctx, k, false, 0.6);
+    roadLines(ctx, k, false, 0.55);
+    ctx.restore();
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
@@ -19253,30 +19286,33 @@ function hud() {
       ctx.fillStyle = "rgba(8,14,44,.38)";
       ctx.fill();
     }
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = "rgba(13,28,41,.8)";
-    ctx.stroke();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = ui.cream;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = "rgba(206,237,236,.68)";
     ctx.stroke();
     // Intersect the true north ray from the rider with the inset map border.
     const nx = -sin(miniYaw), ny = -cos(miniYaw), riderY = mini.h * 0.66;
     const radius = Math.min((mini.w / 2 - 15) / Math.abs(nx),
       ((ny > 0 ? mini.h - riderY : riderY) - 15) / Math.abs(ny));
-    shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 15, ui.cream, "center");
+    shade("N", mini.x + mini.w / 2 + nx * radius, y + riderY + ny * radius + 5, 13, ui.cream, "center");
+    const trip = directions();
+    if (trip) {
+      const first = gps.path[0], remaining = trip.total + dist(...first) - Math.hypot(trip.x - first[0], trip.y - first[1]);
+      shade(km(Math.max(0, remaining)), mini.x + 12, y + 25, 14, ui.cream);
+    }
   }
+  if (!race && !s.jail) drawPhoneShortcut(H);
   // Quest battery and counters above the minimap.
   if (s.stage === 3 || s.stage === 4) {
     box(mini.x, y - 20, mini.w, 11, "rgba(8,15,18,.8)", 5);
     if (s.power) box(mini.x, y - 20, (mini.w * s.power) / 100, 11, ui.gold, 5);
     shade("Aku " + Math.floor(s.power) + "%", mini.x, y - 30, 17, ui.cream);
   }
-  if (prefs.counters) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", shown ? mini.x + mini.w + 18 : mini.x, H - 32, 17, ui.cream);
+  if (prefs.counters && (!s.car || prefs.tips === 1)) shade("◆ " + (s.gems?.length || 0) + "/" + tokens.length + "    ⚑ " + s.seen.length + "/10", shown ? mini.x + mini.w + 48 : mini.x + 39, H - 35, 13, ui.soft);
   if (s.car && ride.points > 60) {
     shade(String(Math.round(ride.points)), W / 2, 118, 46, ui.gold, "center", 900);
     shade("Triiv  ×" + ride.times, W / 2, 146, 19, ui.cream, "center");
   }
-  drawDash(W, H);
+  drawRideStatus(y);
   wildlife.hud(W,H);
   drawCraft(W, H);
   if (!s.jail) prompts(W, H);
@@ -19287,9 +19323,9 @@ function hud() {
     const words = clock < until ? message : "Kiirendus  " + Math.ceil(boost - clock) + " s";
     ctx.font = "700 25px " + uiFont;
     // Beside the dashboard the line has less room. On a tall screen it goes above it instead.
-    const dash = dashShown(), side = craft ? mini.x + mini.w + 12 : dash && H <= W ? 330 : 0;
+    const side = craft || s.car ? mini.x + mini.w + 12 : 0;
     const scale = side ? Math.min(1, Math.max(0.6, (W - 2 * side) / ctx.measureText(words).width)) : 1;
-    shade(words, W / 2, H - (craft ? 56 : dash ? (H > W ? 540 : 60) : 46), 25 * scale, ui.cream, "center", 700);
+    shade(words, W / 2, H - (craft ? 56 : 46), 25 * scale, ui.cream, "center", 700);
   }
   if (banner && clock < banner.until) {
     const t = Math.min(1, (banner.until - clock) * 1.5);
@@ -19849,6 +19885,41 @@ function halo(text, x, y, size, color, align = "center", weight = 700) {
   ctx.fillStyle = satellite ? "#fff" : color;
   ctx.fillText(text, x, y);
 }
+// The local save and backups share the same world-space grid.
+function explorationGrid() {
+  const size = 64;
+  return { size, cols: Math.ceil(MAP.w / size), rows: Math.ceil(MAP.h / size) };
+}
+function savedExploration(cells) {
+  const { cols, rows } = explorationGrid();
+  return Array.isArray(cells) ?
+    [...new Set(cells.filter((i) => Number.isInteger(i) && i >= 0 && i < cols * rows))] : [];
+}
+let lastExploration, lastExploredCell = -1;
+function exploreMap() {
+  const { size, cols, rows } = explorationGrid();
+  const x = Math.floor((s.x - MAP.x) / size), y = Math.floor((s.y - MAP.z) / size);
+  if (x < 0 || x >= cols || y < 0 || y >= rows) return;
+  const cell = y * cols + x;
+  if (lastExploration === s.explored && lastExploredCell === cell) return;
+  lastExploration = s.explored;
+  lastExploredCell = cell;
+  const known = new Set(s.explored);
+  for (let j = Math.max(0, y - 1); j <= Math.min(rows - 1, y + 1); j++)
+    for (let i = Math.max(0, x - 1); i <= Math.min(cols - 1, x + 1); i++)
+      if (!known.has(j * cols + i)) s.explored.push(j * cols + i);
+}
+function drawMapFog(w, h, k, cx, cy) {
+  const { size, cols } = explorationGrid();
+  ctx.beginPath();
+  ctx.rect(view.x - cx / k, view.y - cy / k, w / k, h / k);
+  for (const cell of s.explored) {
+    const x = (cell % cols) * size, z = Math.floor(cell / cols) * size;
+    ctx.rect(MAP.x + x, MAP.z + z, Math.min(size, MAP.w - x), Math.min(size, MAP.h - z));
+  }
+  ctx.fillStyle = "rgba(12, 31, 47, .62)";
+  ctx.fill("evenodd");
+}
 function drawIsland() {
   const { W, H, k, cx, cy } = mapFrame();
   updateGps();
@@ -19881,6 +19952,7 @@ function drawIsland() {
     if (view.zoom > 4)
       for (const [x, z, w, d] of obstacles) if (w > 1.2 && d > 0.3) box(x - w, z - d, w * 2, d * 2, satellite ? "#a88f7c" : "#d9d3c7");
   }
+  if (prefs.mapFog) drawMapFog(W, H, k, cx, cy);
   const goal = wayGoal();
   if (gps && !route.length) {
     trail([[s.x, s.y], ...gps.path], 8 / k, "#0d4aa0");
@@ -29205,6 +29277,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["viewDistance", "Vaatekaugus", 620, "Määra, kui kaugele 3D-kaamera joonistab. See ei muuda kaamera kaugust tegelasest.", 160, 1000],
     ], [
       ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
+      ["mapFog", "Avastamata alade udu", false, "Hämarda saarekaardil ja satelliidivaates alad, kus sa pole veel käinud."],
       ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
       ["mapAuto", "Minikaart jalgsi peidus", true, "Minikaart ja kompass ilmuvad sõites, teekonna, töö või tagaotsimise ajal."],
       ["compass", "Kompass", true, "Näita ekraani ülaservas ilmakaari ja politsei suunda."],
@@ -29261,7 +29334,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
     resizePost(renderer.domElement.width, renderer.domElement.height);
   }
   function layout() {
-    [mini.w, mini.h] = prefs.map === 1 ? [366, 228] : [282, 176];
+    [mini.w, mini.h] = prefs.map === 1 ? [308, 192] : [222, 136];
     if (renderer) {
       resize();
       applyQualityResolution();
@@ -31178,6 +31251,7 @@ const webgpuLook = (() => {
       if (book.open) { quiet(); requestAnimationFrame(frame); return; }
       if (!renderer && s.jail) updatePrison(dt);
       else for (let i = 0; i < 3; i++) update(dt / 3);
+      if (renderer && !classicMode) exploreMap();
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
       else {

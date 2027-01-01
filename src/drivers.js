@@ -233,6 +233,12 @@ function driveTraffic(dt) {
   if (!roadLengths) measureRoads();
   // Measured from the centreline, so it also holds around a bend.
   const midRoad = s.car && offRoad(s.x, s.y) < 1.3 && (route.length || Math.abs(velocity) > 4);
+  const hour = islandHour(), wet = Math.max(rainAmount.value, wetness.value);
+  const rush = (hour >= 7 && hour < 9) || (hour >= 16 && hour < 19);
+  const caution = (1 - 0.25 * wet) * (rush ? 0.82 : 1);
+  // An unoccupied car can still have a direction and speed.
+  const roll = typeof runaway !== "undefined" && runaway.at === s.carAt ? runaway.v : 0;
+  const pedestrians = walkers.concat(people).filter(({ g }) => g.visible).map(({ g }) => g.position);
   for (const t of traffic) {
     t.road ??= 0;
     t.side ??= lane;
@@ -276,24 +282,27 @@ function driveTraffic(dt) {
       [mx, mz, mine] = [px, pz, 0];
       reach = change ? change - t.run + 5 : 10;
     }
-    const cruise = (gravelRoads.has(t.road) ? 10.5 : 15) * (1 - Math.min(0.6, bend * 0.6)) * (t.hit > clock ? 1.3 : 1);
+    const cruise = (gravelRoads.has(t.road) ? 10.5 : 15) * (1 - Math.min(0.6, bend * 0.6)) * (t.hit > clock ? 1.3 : 1) * caution;
     let want = cruise, slow = null, free = true;
-    const room = 8 + t.speed * 1.1;
-    const meet = (a, b, speed, person, wide = 2.1) => {
+    const room = 8 + t.speed * (1.1 + wet * 0.5 + (rush ? 0.25 : 0));
+    const meet = (a, b, speed, person, wide = 2.1, rolling = false) => {
       // u ahead of this car, v to the right of the middle of the road.
       const u = (a - mx) * dx + (b - mz) * dz, v = -(a - mx) * dz + (b - mz) * dx;
       if (v < 0.2 && v > -3.4 && u > -8 && u < 130) free = false; // Something is on the other lane. Passing takes about five seconds.
-      if (u <= 0 || u > Math.min(reach, room + 7) || Math.abs(v - mine) > (person ? 1.7 : wide)) return;
-      const most = u < room ? Math.max(0, Math.min(speed, (u - (arc ? 5.4 : 7.6)) * 1.3)) : Math.max(speed, 5);
-      if (most < want) [want, slow] = [most, person ? "person" : "car"];
+      const brakingRoom = room + Math.max(0, -speed);
+      if (u <= 0 || u > Math.min(reach, brakingRoom + 7) || Math.abs(v - mine) > (person ? 1.7 : wide)) return;
+      const most = u < brakingRoom ? Math.max(0, Math.min(speed, (u - (arc ? 5.4 : 7.6)) * 1.3)) : Math.max(speed, 5);
+      if (most < want) [want, slow] = [most, person ? "person" : rolling ? "rolling" : "car"];
     };
     const ahead = velocity * (sin(yaw) * dx - cos(yaw) * dz);
     // A car across the road and a GPS ride that can't steer around it would wait for each other forever.
     const across = arc && s.car && route.length, nudge = across && t.goes > clock;
     if (!nudge) meet(s.x, s.y, Math.max(0, s.car ? ahead : 0), !s.car);
-    if (!s.car) meet(s.carAt[0], s.carAt[1], 0);
+    if (!s.car) meet(s.carAt[0], s.carAt[1], roll * (sin(s.carAt[2]) * dx - cos(s.carAt[2]) * dz), false, 2.1, !!roll);
     if (robbed.on) meet(robbed.g.position.x, robbed.g.position.z, 0, true);
     const blockedByPlayer = slow;
+    for (const p of pedestrians)
+      if (Math.abs(p.x - px) < room + 8 && Math.abs(p.z - pz) < room + 8) meet(p.x, p.z, 0, true);
     // Cars left standing on the road.
     if (!(t.waits > 12)) for (const { position: p } of parked) if (Math.abs(p.x - px) < 32 && Math.abs(p.z - pz) < 32) meet(p.x, p.z, 0, false, 1.9);
     // Two drivers who wait for each other at a junction: after a while one of them goes.
@@ -329,7 +338,7 @@ function driveTraffic(dt) {
         return u > -7 && u < 11 && v > 0.2 && v < 3.4;
       });
       if (!beside && clock > t.pass) t.pass = 0;
-    } else if (t.behind > 1.8 && free && !arc && !plan && bend < 0.25 && t.at > 45 && t.at < t.total - 45) t.pass = clock + 1.2;
+    } else if (!rush && wet < 0.25 && t.behind > 1.8 && free && !arc && !plan && bend < 0.25 && t.at > 45 && t.at < t.total - 45) t.pass = clock + 1.2;
     // GPS follows waypoints even with velocity zero. Leave space on the opposite
     // side and keep the choice stable unless we are still nose to nose.
     if (s.car && route.length && dist(px, pz) < 10) {
@@ -361,7 +370,7 @@ function driveTraffic(dt) {
     if (!nudge && t.speed > 0 && trafficHitsHero(t.car, px, pz, gear < 0 ? t.turn + pi : t.turn, t.speed * dt, t.speed)) t.speed = 0;
     if (t.speed > 0 && !(t.through > clock) && carAhead(t, px, pz, gear, !nudge)) t.speed = t.slip = 0;
     // A knot of cars that doesn't come undone: once nobody looks, this one starts again somewhere else.
-    t.still = t.speed < 0.2 && !blockedByPlayer && !(t.stall > clock) ? (t.still || 0) + dt : 0;
+    t.still = t.speed < 0.2 && !blockedByPlayer && slow !== "person" && slow !== "rolling" && !(t.stall > clock) ? (t.still || 0) + dt : 0;
     if (t.still > 8 && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
       Object.assign(t, { at: dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : t.total - 30, turn: null, pass: 0, still: 0 });
       if (t.roams) t.total = 0;
@@ -401,7 +410,7 @@ function carAhead(t, x, z, gear, hero) {
     const hit = vehicleContact(body, vehicleFootprint(car));
     return !!hit && hit.nx * a + hit.nz * b < 0;
   };
-  return (hero && s.car && near(myCar)) || traffic.some((o) => near(o.car)) || parked.some(near) || cops.some((cop) => cop.on && near(cop.car));
+  return ((hero || !s.car) && near(myCar)) || traffic.some((o) => near(o.car)) || parked.some(near) || cops.some((cop) => cop.on && near(cop.car));
 }
 
 // The driver of a stolen car: one figure for all of them, built at the first theft and kept out of `people`.

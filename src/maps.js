@@ -441,6 +441,41 @@ function halo(text, x, y, size, color, align = "center", weight = 700) {
   ctx.fillStyle = satellite ? "#fff" : color;
   ctx.fillText(text, x, y);
 }
+// The local save and backups share the same world-space grid.
+function explorationGrid() {
+  const size = 64;
+  return { size, cols: Math.ceil(MAP.w / size), rows: Math.ceil(MAP.h / size) };
+}
+function savedExploration(cells) {
+  const { cols, rows } = explorationGrid();
+  return Array.isArray(cells) ?
+    [...new Set(cells.filter((i) => Number.isInteger(i) && i >= 0 && i < cols * rows))] : [];
+}
+let lastExploration, lastExploredCell = -1;
+function exploreMap() {
+  const { size, cols, rows } = explorationGrid();
+  const x = Math.floor((s.x - MAP.x) / size), y = Math.floor((s.y - MAP.z) / size);
+  if (x < 0 || x >= cols || y < 0 || y >= rows) return;
+  const cell = y * cols + x;
+  if (lastExploration === s.explored && lastExploredCell === cell) return;
+  lastExploration = s.explored;
+  lastExploredCell = cell;
+  const known = new Set(s.explored);
+  for (let j = Math.max(0, y - 1); j <= Math.min(rows - 1, y + 1); j++)
+    for (let i = Math.max(0, x - 1); i <= Math.min(cols - 1, x + 1); i++)
+      if (!known.has(j * cols + i)) s.explored.push(j * cols + i);
+}
+function drawMapFog(w, h, k, cx, cy) {
+  const { size, cols } = explorationGrid();
+  ctx.beginPath();
+  ctx.rect(view.x - cx / k, view.y - cy / k, w / k, h / k);
+  for (const cell of s.explored) {
+    const x = (cell % cols) * size, z = Math.floor(cell / cols) * size;
+    ctx.rect(MAP.x + x, MAP.z + z, Math.min(size, MAP.w - x), Math.min(size, MAP.h - z));
+  }
+  ctx.fillStyle = "rgba(12, 31, 47, .62)";
+  ctx.fill("evenodd");
+}
 function drawIsland() {
   const { W, H, k, cx, cy } = mapFrame();
   updateGps();
@@ -473,6 +508,7 @@ function drawIsland() {
     if (view.zoom > 4)
       for (const [x, z, w, d] of obstacles) if (w > 1.2 && d > 0.3) box(x - w, z - d, w * 2, d * 2, satellite ? "#a88f7c" : "#d9d3c7");
   }
+  if (prefs.mapFog) drawMapFog(W, H, k, cx, cy);
   const goal = wayGoal();
   if (gps && !route.length) {
     trail([[s.x, s.y], ...gps.path], 8 / k, "#0d4aa0");

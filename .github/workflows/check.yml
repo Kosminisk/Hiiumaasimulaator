@@ -20,14 +20,16 @@ jobs:
         # The two slow suites run alone. Add a new test to the last group.
         suites:
           - test_game.py
+          - test_savings.py
           - test_island.py
           - test_island_contacts.py
           - test_old_saves.py
           - test_endurance.py
           - >-
-            test_vehicle_sounds.cjs test_engine_revs.cjs test_vehicle_sounds.py test_tour.py
+            test_vehicle_sounds.cjs test_engine_revs.cjs test_vehicle_sounds.py test_tour.py test_map_fog.py
             test_driving.py test_economy.py test_jobs.py test_puzzles.py test_arcade.py test_campaign.py test_real_map.py test_kardla.py
             test_gls.py test_gls_recovery.py test_salon.py test_drift_pad.py
+            test_traffic_safety.py
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

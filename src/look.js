@@ -1075,6 +1075,11 @@ function makeRoads() {
   asphalt = makeAsphalt();
   const gravel = looseMaterial(false);
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
+  if (selverAccess) {
+    const { from, to, width } = selverAccess;
+    const strip = ribbon([from, to], width, 0.08, asphalt);
+    meetRoad(strip.geometry, from, to);
+  }
   drawTracks();
   for (const line of yardLanes) {
     const strip = ribbon(line.slice(0, 2), line[2], 0.1, gravel);

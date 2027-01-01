@@ -865,6 +865,9 @@ function setWaypoint(x, z) {
 }
 function phoneKey(k) {
   if (!phone) return false;
+  if (k === "r") { phoneWallet = !phoneWallet; return true; }
+  if (phoneWallet && (k === "1" || k === "2")) { transferSavings(k === "1"); return true; }
+  if (phoneWallet && /^(?:[0-9]|[nuh])$/.test(k)) return true;
   if (k === "n") { phone = false; openSaga(); return true; }
   if (k === "0") { phone=false; community.open(); return true; }
   if (jobPhone(k)) return true;
@@ -916,12 +919,14 @@ function driveSave(g) {
     tune: count(g.tune, 0, 4), builds: savedBuilds(g.builds), repairs: count(g.repairs, 0, 1e6),
     islandSeconds: count(Math.floor(g.islandSeconds), 0, 1e9),
     money: (Number.isInteger(g.purse ?? g.money) && Math.abs(g.purse ?? g.money) <= 1e6 ? g.purse ?? g.money : 3) + e92Refund(g),
+    savings: savedSavings(g.savings),
     given: count(g.given, 0, 1e6),
     hush: count(g.hush, 0, 1e14),
     drift: count(g.drift, 0, 1e7),
     ammo: count(g.ammo, 0, 1e6),
     jail: count(Math.floor(g.jail), 0, 99), escape: count(g.escape, 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
+    explored: savedExploration(g.explored),
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story), ending: count(g.ending, 0, 2),
     jobs: count(g.jobs, 0, 1e6),
