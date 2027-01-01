@@ -3,6 +3,7 @@
 const rimStyles = [["Tehase veljed", null], ["Viis kodarat", "five"], ["Topeltkodarad", "double"], ["Mitu kodarat", "multi"], ["Terasveljed", "steel"]];
 const paints = [["Tehase värv", null], ["Süsimust", 0x121417], ["Lumivalge", 0xe9edf0], ["Tulipunane", 0xb3141b], ["Merisinine", 0x0d4f9e], ["Metsaroheline", 0x14532d],
   ["Päikesekollane", 0xe9b417], ["Oranž", 0xd9560f], ["Sirel", 0x6b3fa0], ["Türkiis", 0x0b8a8f], ["Hõbe", 0xa9b0b6]];
+const RACE = { power: 4.2, launch: 2.7 };
 // Levels are bought one after another. Choices are tried on with ← → and paid once.
 const workshopRows = [
   { id: "engine", name: "Mootor", levels: 4 },
@@ -10,6 +11,8 @@ const workshopRows = [
   { id: "brakes", name: "Pidurid", levels: 3 },
   { id: "weight", name: "Kergendus", levels: 3 },
   { id: "springs", name: "Vedrustus", levels: 3 },
+  { id: "gearbox", name: "Käigukast", levels: 2 },
+  { id: "diff", name: "Drifti komplekt", choices: ["Pole", "Peal"] },
   { id: "low", name: "Madaldus", choices: ["Tehase kõrgus", "−25 mm", "−50 mm"] },
   { id: "rims", name: "Veljed", choices: rimStyles.map(([name]) => name) },
   { id: "tint", name: "Klaasid", choices: ["Heledad", "Toonitud", "Tumedad", "Limusiin"] },
@@ -19,7 +22,7 @@ const workshopRows = [
 const workshop = { open: false, row: 0, tried: null, note: "", car: null, was: null };
 function savedBuilds(data) {
   // The save is read before workshopRows exists, so the highest levels are written out here.
-  const most = { tyres: 3, brakes: 3, weight: 3, springs: 3, low: 2, rims: 4, tint: 3, wing: 1, paint: 10 };
+  const most = { tyres: 3, brakes: 3, weight: 3, springs: 3, gearbox: 2, diff: 1, low: 2, rims: 4, tint: 3, wing: 1, paint: 10 };
   const clean = (b) => Object.fromEntries(Object.keys(most).filter((id) => Number.isInteger(b[id]) && b[id] > 0 && b[id] <= most[id]).map((id) => [id, b[id]]));
   return Object.fromEntries(Object.entries(data && typeof data === "object" ? data : {})
     .filter(([plate, b]) => plate.length <= 24 && b && typeof b === "object").slice(-60).map(([plate, b]) => [plate, clean(b)]));
@@ -28,7 +31,10 @@ const buildOf = (car) => s.builds?.[car.userData.look?.[1]];
 const partLevel = (id) => (id === "engine" ? s.tune : buildOf(myCar)?.[id]) || 0;
 function fitParts(b = buildOf(myCar) || {}, engine = s.tune || 0) {
   // Read by driveFourWheels before every step.
-  tuning.power = 1 + 0.08 * engine;
+  // The fourth engine level is a race engine: about two seconds to a hundred.
+  tuning.power = engine >= 4 ? RACE.power : 1 + 0.08 * engine;
+  tuning.launch = engine >= 4 ? RACE.launch : 1;
+  tuning.shift = 0.2 - 0.07 * (b.gearbox || 0);
   tuning.grip = 1 + 0.035 * (b.tyres || 0) + 0.01 * (b.springs || 0);
   tuning.brake = 1 + 0.07 * (b.brakes || 0);
   tuning.mass = 1 - 0.035 * (b.weight || 0);
@@ -145,13 +151,13 @@ function workshopAction(k) {
 function drawWorkshop() {
   const w = workshop, { x, y, sky, white, muted, dark, button } = studioFrame("T Ö Ö K O D A", myCar.userData.kit?.name || carSpec().title || "WMB E36", myCar.userData.look[1], w.car);
   workshopRows.forEach((row, i) => {
-    const b = y + 46 + i * 47, sel = w.row === i, own = partLevel(row.id), price = workshopPrice(row);
-    box(x, b, 406, 42, sel ? white : "#1b3148", 11);
-    txt(row.name, x + 16, b + 28, 19, sel ? dark : white);
-    if (row.levels) for (let n = 0; n < row.levels; n++) box(x + 150 + n * 26, b + 16, 21, 10, n < own ? "#2fa36b" : sel ? "#c3d0dc" : "#35506b", 4);
-    else txt((sel ? "‹ " : "") + row.choices[(sel ? w.tried[row.id] : own) || 0] + (sel ? " ›" : ""), x + 150, b + 28, 17, sel ? dark : muted);
-    if (row.levels || sel) txt(price === null ? (row.levels ? "Valmis" : "Peal") : price ? price + " €" : "Tasuta", x + 392, b + 28, 17, sel ? dark : sky, "right");
-    button(x, b, 406, 42, i);
+    const b = y + 46 + i * 39, sel = w.row === i, own = partLevel(row.id), price = workshopPrice(row);
+    box(x, b, 406, 35, sel ? white : "#1b3148", 10);
+    txt(row.name, x + 16, b + 24, 17, sel ? dark : white);
+    if (row.levels) for (let n = 0; n < row.levels; n++) box(x + 150 + n * 26, b + 13, 21, 9, n < own ? "#2fa36b" : sel ? "#c3d0dc" : "#35506b", 4);
+    else txt((sel ? "‹ " : "") + row.choices[(sel ? w.tried[row.id] : own) || 0] + (sel ? " ›" : ""), x + 150, b + 24, 16, sel ? dark : muted);
+    if (row.levels || sel) txt(price === null ? (row.levels ? "Valmis" : "Peal") : price ? price + " €" : "Tasuta", x + 392, b + 24, 16, sel ? dark : sky, "right");
+    button(x, b, 406, 35, i);
   });
   // What the picked part does, before and after.
   const spec = carSpec(), row = workshopRows[w.row], own = buildOf(myCar) || {}, up = row.levels && partLevel(row.id) < row.levels ? 1 : 0;
