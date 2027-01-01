@@ -286,7 +286,9 @@ function landmarkBuilding(i, x, b, label) {
       fixed(trunk, 0x7d5b3c, x - 17 + k * 1.4, 0.6, front + 5, 0.07, 1.3, 0.07);
       if (k) for (const y of [0.55, 1]) fixed(cube, 0x8a6847, x - 17.7 + k * 1.4, y, front + 5, 1.4, 0.1, 0.06, 0, surfaces.planks);
     }
-    obstacles.push([x - 12.8, front + 5, 4.27, 0.1]);
+    const stableFence = [x - 12.8, front + 5, 4.27, 0.1];
+    stableFence.low = true;
+    obstacles.push(stableFence);
     solidFence(x - 12.8, front + 5, 4.2, 0);
   } else if (i === 6 || i === 7) {
     // Harbour terminal with a wide waiting-room window.

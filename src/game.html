@@ -1805,6 +1805,11 @@
       }
     }
     window.onkeydown = (e) => {
+      if (e.key === "F11" && window.chrome?.webview) {
+        e.preventDefault();
+        if (!e.repeat) fullscreen();
+        return;
+      }
       if (optionsPanel.open) return optionsKey(e);
       syncHeldGameKeys();
       if (mouseLookKey(e)) return;

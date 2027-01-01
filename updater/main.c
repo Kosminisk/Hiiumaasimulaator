@@ -1,14 +1,18 @@
 #define UNICODE
 #define _UNICODE
 #include <windows.h>
+#include <commctrl.h>
+#include <olectl.h>
 #include <winhttp.h>
 #include <bcrypt.h>
 #include <shlobj.h>
 #include <stdio.h>
+#include <wchar.h>
 #include "manifest.h"
 
 #define ROOT L"/maidla63/Hiiumaasimulaator/releases/"
 #define DONE (WM_APP+1)
+#define TOTAL (WM_APP+4)
 #define BYTES (WM_APP+2)
 #define LOG_READY (WM_APP+3)
 #define LOG_BUTTON 103
@@ -23,6 +27,7 @@ static const char fallback[] =
 #include "../dist/log.inc"
 ;
 
+static void headlines(const WCHAR *text);
 static void setLog(const char *utf8) {
     WCHAR decoded[32768], lines[65536];
     int n = MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,utf8,-1,decoded,32768);
@@ -32,14 +37,15 @@ static void setLog(const char *utf8) {
         if (decoded[i] == L'\n' && (!i || decoded[i-1] != L'\r')) lines[j++] = L'\r';
         lines[j++] = decoded[i];
     }
+    headlines(lines);
     SetWindowTextW(logView,lines);
 }
 static WCHAR game[MAX_PATH], bundled[MAX_PATH], temp[MAX_PATH];
 static HFONT heading, normal, bold;
-static Release offer;
+static Release offer, pending;
 static uint64_t installed;
 static BOOL busy, downloading;
-static DWORD received;
+static DWORD received, expected;
 static const WCHAR *statusText;
 
 static uint64_t fileVersion(const WCHAR *path) {
@@ -78,6 +84,14 @@ static BOOL fetch(const WCHAR *path, HANDLE file, Release *release, char *log) {
     if (!req || !WinHttpSendRequest(req,NULL,0,NULL,0,0,0) || !WinHttpReceiveResponse(req,NULL) ||
         !WinHttpQueryHeaders(req,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,NULL,&code,&size,NULL) ||
         code != 200) goto done;
+    if (file) {
+        DWORD length;
+        size = sizeof(length);
+        if (WinHttpQueryHeaders(req,WINHTTP_QUERY_CONTENT_LENGTH|WINHTTP_QUERY_FLAG_NUMBER,NULL,&length,&size,NULL)) {
+            if (length>MAX_GAME) goto done;
+            PostMessageW(window,TOTAL,length,0);
+        }
+    }
     if (file && (BCryptOpenAlgorithmProvider(&alg,BCRYPT_SHA256_ALGORITHM,NULL,0) ||
                  BCryptCreateHash(alg,&hash,NULL,0,NULL,0,0))) goto done;
     for (;;) {
@@ -126,7 +140,7 @@ static DWORD WINAPI logWorker(void *unused) {
 static DWORD WINAPI worker(void *arg) {
     BOOL ok = FALSE;
     if (!arg) {
-        ok = fetch(ROOT L"latest/download/SHA256SUMS.txt",NULL,&offer,NULL);
+        ok = fetch(ROOT L"latest/download/SHA256SUMS.txt",NULL,&pending,NULL);
     } else {
         WCHAR tag[32], path[192];
         formatVersion(tag,offer.version);
@@ -145,75 +159,31 @@ static DWORD WINAPI worker(void *arg) {
     return 0;
 }
 
+#include "home.h"
+
 static void refresh(void) {
+    BOOL install = downloading || !installed || offer.version>installed;
     EnableWindow(play,installed && !downloading);
     EnableWindow(update,!busy);
-    SetWindowTextW(update,offer.version > installed ?
-        (installed ? L"Uuenda mängu" : L"Laadi mäng alla") : L"Kontrolli uuendusi");
-    InvalidateRect(window,NULL,FALSE);
+    ShowWindow(play,installed && !downloading ? SW_SHOW : SW_HIDE);
+    MoveWindow(install ? update : play,706,492,230,54,TRUE);
+    MoveWindow(install ? play : update,504,492,184,54,TRUE);
+    SetWindowTextW(update,downloading ? L"Laadin alla…" : busy ? L"Kontrollin…" :
+        offer.version > installed ? (installed ? L"Uuenda mängu" : L"Laadi mäng alla") :
+        installed ? L"Kontrolli uuendusi" : L"Proovi uuesti");
+    RedrawWindow(window,NULL,NULL,RDW_INVALIDATE|RDW_ALLCHILDREN);
 }
 
 static void start(void) {
     if (busy) return;
     busy = TRUE;
-    received = 0;
+    received = expected = 0;
     downloading = offer.version > installed;
     statusText = downloading ? L"Laadin mängu alla…" : L"Kontrollin uuendusi…";
     refresh();
     HANDLE thread = CreateThread(NULL,0,worker,downloading ? &offer : NULL,0,NULL);
     if (thread) CloseHandle(thread);
     else PostMessageW(window,DONE,0,0);
-}
-
-#define SEA RGB(12,37,53)
-#define MINT RGB(100,233,193)
-#define WHITE RGB(240,249,250)
-#define DIM RGB(165,197,208)
-
-static void block(HDC dc,int x,int y,int w,int h,COLORREF color) {
-    RECT r = {x,y,x+w,y+h};
-    SetDCBrushColor(dc,color);
-    FillRect(dc,&r,GetStockObject(DC_BRUSH));
-}
-static void label(HDC dc,int x,int y,HFONT font,COLORREF color,const WCHAR *s) {
-    SelectObject(dc,font);
-    SetBkMode(dc,TRANSPARENT);
-    SetTextColor(dc,color);
-    TextOutW(dc,x,y,s,lstrlenW(s));
-}
-static void paint(HDC dc) {
-    WCHAR text[128], tag[32];
-    block(dc,0,0,580,404,SEA);
-    if (showingLog) {
-        label(dc,32,31,bold,WHITE,L"Arenduslogi");
-        label(dc,310,32,normal,DIM,loadingLog ? L"Kontrollin uuendusi…" :
-            onlineLog ? L"Viimane väljalase" : L"Käivitajaga kaasas");
-        return;
-    }
-    block(dc,0,0,580,139,RGB(20,66,85));
-    label(dc,32,28,bold,MINT,L"H I I U M A A    /    3 D");
-    label(dc,30,55,heading,WHITE,L"Hiiumaa simulaator");
-    // Lighthouse and the evening sea.
-    block(dc,392,106,188,2,MINT);
-    block(dc,430,116,124,2,DIM);
-    block(dc,463,126,60,2,MINT);
-    block(dc,480,48,30,58,WHITE);
-    block(dc,480,64,30,16,RGB(232,84,66));
-    block(dc,474,41,42,7,SEA);
-    block(dc,486,28,18,13,RGB(255,215,131));
-    block(dc,481,22,28,6,SEA);
-    if (installed) {
-        formatVersion(tag,installed);
-        swprintf(text,128,L"Paigaldatud    %ls",tag);
-    } else wcscpy(text,L"Mäng on paigaldamata");
-    label(dc,32,161,bold,WHITE,text);
-    if (downloading) {
-        swprintf(text,128,L"Allalaadimine    %.1f MB",received/1048576.0);
-    } else if (!busy && offer.version > installed) {
-        formatVersion(tag,offer.version);
-        swprintf(text,128,L"%ls    %ls",statusText,tag);
-    } else wcscpy(text,statusText);
-    label(dc,32,197,normal,DIM,text);
 }
 
 static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
@@ -223,10 +193,19 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         if (lp) {
             onlineLog = TRUE;
             setLog((const char *)lp);
+            for (int i=0;i<3;i++) SetWindowTextW(stories[i],news[i]);
             free((void *)lp);
         }
-        InvalidateRect(h,NULL,FALSE);
+        RedrawWindow(h,NULL,NULL,RDW_INVALIDATE|RDW_ALLCHILDREN);
         return 0;
+    case TOTAL: expected=(DWORD)wp; return 0;
+    case WM_CTLCOLORSTATIC:
+        if ((HWND)lp==logView) {
+            SetTextColor((HDC)wp,WHITE);
+            SetBkColor((HDC)wp,PANEL);
+            return (LRESULT)logBackground;
+        }
+        return DefWindowProcW(h,msg,wp,lp);
     case BYTES:
         received = (DWORD)wp;
         InvalidateRect(h,NULL,FALSE);
@@ -236,7 +215,8 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
             if (wp) installed = offer.version;
             statusText = wp ? L"Mäng on valmis." : L"Uuendus ebaõnnestus. Sule mäng ja proovi uuesti.";
         } else {
-            statusText = !wp ? L"Kontroll ebaõnnestus. Kontrolli internetiühendust." :
+            if (wp) offer = pending;
+            statusText = !wp ? (installed ? L"Võrguühenduseta saad mängida kohalikku versiooni." : L"Kontrolli internetiühendust ja proovi uuesti.") :
                 offer.version > installed ? L"Saadaval on uus versioon" : L"Kasutad uusimat versiooni.";
         }
         busy = downloading = FALSE;
@@ -245,21 +225,18 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     case WM_COMMAND:
         if (LOWORD(wp) == HISTORY)
             ShellExecuteW(h,L"open",L"https://github.com/maidla63/Hiiumaasimulaator/commits/main/",NULL,NULL,SW_SHOWNORMAL);
-        if (LOWORD(wp) == LOG_BUTTON) {
-            showingLog = !showingLog;
-            ShowWindow(play,showingLog ? SW_HIDE : SW_SHOW);
-            ShowWindow(update,showingLog ? SW_HIDE : SW_SHOW);
-            ShowWindow(logView,showingLog ? SW_SHOW : SW_HIDE);
-            SetWindowTextW(logButton,showingLog ? L"Tagasi" : L"Arenduslogi");
-            if (showingLog && !loadingLog && !onlineLog) {
-                HANDLE thread = CreateThread(NULL,0,logWorker,NULL,0,NULL);
-                if (thread) { loadingLog = TRUE; CloseHandle(thread); }
-            }
+        if (LOWORD(wp)==HOME) page(FALSE,-1);
+        if (LOWORD(wp)==GUIDE)
+            ShellExecuteW(h,L"open",L"https://github.com/maidla63/Hiiumaasimulaator/blob/main/docs/mangujuhend.md",NULL,NULL,SW_SHOWNORMAL);
+        if (LOWORD(wp)==NEXT || LOWORD(wp)==PREV) {
+            slide=(slide+(LOWORD(wp)==NEXT ? 1 : 2))%3;
             InvalidateRect(h,NULL,FALSE);
         }
+        if (LOWORD(wp)==LOG_BUTTON) page(TRUE,-1);
+        if (LOWORD(wp)>=STORY && LOWORD(wp)<STORY+3) page(TRUE,LOWORD(wp)-STORY);
         if (LOWORD(wp) == UPDATE) start();
         if (LOWORD(wp) == PLAY && installed && !downloading) {
-            const WCHAR *exe = fileVersion(game) == installed ? game : bundled;
+            const WCHAR *exe = fileVersion(bundled) == installed ? bundled : game;
             if ((INT_PTR)ShellExecuteW(h,L"open",exe,NULL,NULL,SW_SHOWNORMAL) > 32) DestroyWindow(h);
             else MessageBoxW(h,L"Mängu käivitamine ebaõnnestus.",L"Hiiumaa",MB_ICONERROR);
         }
@@ -267,27 +244,20 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     case WM_PAINT: {
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(h,&ps);
-        paint(dc);
+        HDC back=CreateCompatibleDC(dc);
+        HBITMAP buffer=CreateCompatibleBitmap(dc,WIDTH,HEIGHT);
+        HGDIOBJ old=SelectObject(back,buffer);
+        paint(back);
+        BitBlt(dc,0,0,WIDTH,HEIGHT,back,0,0,SRCCOPY);
+        SelectObject(back,old);
+        DeleteObject(buffer);
+        DeleteDC(back);
         EndPaint(h,&ps);
         return 0;
     }
-    case WM_DRAWITEM: {
-        DRAWITEMSTRUCT *d = (DRAWITEMSTRUCT *)lp;
-        BOOL off = d->itemState & ODS_DISABLED;
-        BOOL primary = d->CtlID == PLAY ? installed != 0 : d->CtlID == UPDATE && !installed;
-        HDC dc = d->hDC;
-        SetDCBrushColor(dc,off ? RGB(35,59,72) : (d->itemState & ODS_SELECTED) ?
-            RGB(109,172,176) : primary ? MINT : RGB(36,80,98));
-        FillRect(dc,&d->rcItem,GetStockObject(DC_BRUSH));
-        SetBkMode(dc,TRANSPARENT);
-        SetTextColor(dc,off ? DIM : primary ? SEA : WHITE);
-        SelectObject(dc,bold);
-        WCHAR s[64];
-        GetWindowTextW(d->hwndItem,s,64);
-        DrawTextW(dc,s,-1,&d->rcItem,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-        if (d->itemState & ODS_FOCUS) DrawFocusRect(dc,&d->rcItem);
+    case WM_DRAWITEM:
+        drawButton((DRAWITEMSTRUCT *)lp);
         return TRUE;
-    }
     case WM_DESTROY: PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h,msg,wp,lp);
@@ -331,22 +301,36 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int show) {
     cls.hCursor = LoadCursorW(NULL,IDC_ARROW);
     cls.lpfnWndProc = proc;
     if (!RegisterClassW(&cls)) return 1;
-    heading = font(37,700); normal = font(17,400); bold = font(18,600);
+    OleInitialize(NULL);
+    heading=font(43,700); normal=font(16,400); bold=font(20,700);
+    brand=font(24,800); title=font(25,700); medium=font(16,600); small=font(12,700);
+    logBackground=CreateSolidBrush(PANEL);
+    for (int i=0;i<3;i++) {
+        scenes[i]=picture(201+i,586,360,TRUE);
+        thumbs[i]=picture((int[]){202,204,205}[i],87,64,FALSE);
+    }
     DWORD style = WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;
-    RECT r = {0,0,580,404};
+    RECT r = {0,0,WIDTH,HEIGHT};
     AdjustWindowRect(&r,style,FALSE);
     window = CreateWindowW(cls.lpszClassName,L"Hiiumaa simulaator",style,CW_USEDEFAULT,CW_USEDEFAULT,
         r.right-r.left,r.bottom-r.top,NULL,NULL,instance,NULL);
     if (!window) return 1;
-    DWORD button = WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_OWNERDRAW;
-    play = CreateWindowW(L"BUTTON",L"Mängi",button,32,251,242,56,window,(HMENU)PLAY,instance,NULL);
-    update = CreateWindowW(L"BUTTON",L"Kontrolli",button,290,251,258,56,window,(HMENU)UPDATE,instance,NULL);
-    logButton = CreateWindowW(L"BUTTON",L"Arenduslogi",button,32,323,242,48,window,(HMENU)LOG_BUTTON,instance,NULL);
-    history = CreateWindowW(L"BUTTON",L"GitHub",button,290,323,258,48,window,(HMENU)HISTORY,instance,NULL);
-    logView = CreateWindowW(L"EDIT",L"",WS_CHILD|WS_TABSTOP|WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,
-        32,70,516,237,window,(HMENU)105,instance,NULL);
+    button(HOME,L"Avaleht",202,0,102,65);
+    logButton=button(LOG_BUTTON,L"Arenduslogi",310,0,123,65);
+    button(GUIDE,L"Mängujuhend",440,0,137,65);
+    history=button(HISTORY,L"GitHub",589,0,109,65);
+    arrows[0]=button(PREV,L"‹",510,393,38,38);
+    arrows[1]=button(NEXT,L"›",554,393,38,38);
+    play=button(PLAY,L"Mängi",706,492,230,54);
+    update=button(UPDATE,L"Kontrolli",504,492,184,54);
+    logView=CreateWindowW(L"EDIT",L"",WS_CHILD|WS_TABSTOP|WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,
+        26,136,908,312,window,(HMENU)105,instance,NULL);
     SendMessageW(logView,WM_SETFONT,(WPARAM)normal,FALSE);
+    SendMessageW(logView,EM_SETMARGINS,EC_LEFTMARGIN,20);
     setLog(fallback);
+    for (int i=0;i<3;i++) stories[i]=button(STORY+i,news[i],634,134+i*112,302,90);
+    HANDLE reader=CreateThread(NULL,0,logWorker,NULL,0,NULL);
+    if (reader) { loadingLog=TRUE; CloseHandle(reader); }
     start();
     ShowWindow(window,show);
     MSG m;
