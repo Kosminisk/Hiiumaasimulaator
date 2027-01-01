@@ -770,15 +770,19 @@ function makeSeaReflection(sea, uniforms) {
     // Keep the atmosphere centred on this eye. Reuse the main view's shadows.
     sky ??= scene.children.find((m) => m.material?.uniforms?.clouds);
     const previous = renderer.getRenderTarget(),
-      shadows = renderer.shadowMap.autoUpdate;
+      shadows = renderer.shadowMap.autoUpdate,
+      meadow = [grassMesh, lawnMesh, flowerMesh].filter((m) => m?.visible);
     try {
       sea.visible = false;
+      // Blades are too small to see in the water and cost a million triangles there.
+      for (const m of meadow) m.visible = false;
       sky?.position.copy(mirror.position);
       renderer.shadowMap.autoUpdate = false;
       renderer.setRenderTarget(target);
       renderer.render(scene, mirror);
       last = now;
     } finally {
+      for (const m of meadow) m.visible = true;
       renderer.setRenderTarget(previous);
       renderer.shadowMap.autoUpdate = shadows;
       sky?.position.copy(eye);

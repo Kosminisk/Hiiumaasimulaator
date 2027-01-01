@@ -273,10 +273,12 @@ function hud() {
     ctx.translate(-s.x, -s.y);
     ctx.save();
     ctx.globalAlpha = 0.72;
-    ctx.filter = "saturate(.38) brightness(.88)";
     drawSheet(ctx, bg);
     roadLines(ctx, k, false, 0.55);
     ctx.restore();
+    // A veil mutes the sheet; a canvas filter on every stroke cost most of the HUD.
+    ctx.fillStyle = "rgba(24,34,40,.2)";
+    ctx.fillRect(s.x - 4000, s.y - 4000, 8000, 8000);
     mapMarks(k, miniYaw);
     playerArrow(k, yaw);
     ctx.restore();
