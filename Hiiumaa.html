@@ -4257,15 +4257,32 @@ const SEA = -0.55,
   TREE_NEAR = 46;
 const glsl = (v) => Number(v).toFixed(5);
 
+// [0] is 1 in winter, then two rooms (x, z, half width, half depth, ceiling) that stay free of snow.
+// Every copy of a material shares this one array, so no shader has to be rebuilt.
+const snowNow = new Float32Array(11);
+// Only lit surfaces take snow: rings, GPS line, lamp patches and shadows are unlit and stay as they are.
+for (const name of ["lambert", "phong", "standard", "physical"]) T.ShaderLib[name].uniforms.snowNow = { value: snowNow };
+
 // One fog for all materials: thicker near the ground and golden towards the sun.
+// In winter it also lays snow on whatever faces up and frosts everything green, except
+// within a few metres of the eye, so the inside of a car stays as it is.
 T.ShaderChunk.fog_pars_vertex = "#ifdef USE_FOG\nvarying vec3 vFogView;\n#endif";
 T.ShaderChunk.fog_vertex =
   "#ifdef USE_FOG\nvFogView = mvPosition.xyz;\n#endif";
 T.ShaderChunk.fog_pars_fragment =
-  "#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogDensity;varying vec3 vFogView;\n#endif";
+  "#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogDensity,snowNow[11];varying vec3 vFogView;\n#endif";
 T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   vec3 fogDir=(vec4(vFogView,0.)*viewMatrix).xyz;float fogLen=length(fogDir);fogDir/=fogLen;
   float fogY=cameraPosition.y+fogDir.y*fogLen;
+  vec3 here=cameraPosition+fogDir*fogLen;
+  bool indoors=(abs(here.x-snowNow[1])<snowNow[3]&&abs(here.z-snowNow[2])<snowNow[4]&&here.y<snowNow[5])||
+    (abs(here.x-snowNow[6])<snowNow[8]&&abs(here.z-snowNow[7])<snowNow[9]&&here.y<snowNow[10]);
+  if(snowNow[0]>0.&&!indoors){
+    vec3 c=gl_FragColor.rgb,face=normalize(cross(dFdx(vFogView),dFdy(vFogView)));
+    float cover=max(smoothstep(.45,.8,dot(face,viewMatrix[1].xyz)),smoothstep(0.,.015,c.g-max(c.r,c.b))*.6);
+    float white=min(max(sqrt(dot(c,vec3(.3,.55,.15)))*1.35,dot(fogColor,vec3(.3,.55,.15))*.7),.72);
+    gl_FragColor.rgb=mix(c,white*vec3(.94,.98,1.05),cover*snowNow[0]*smoothstep(2.2,3.,fogLen));
+  }
   float fogAmount=1.-exp(-pow(fogLen*fogDensity,1.5));
   fogAmount+=(1.-fogAmount)*(1.-exp(-fogLen*.008))*(1.-smoothstep(1.,9.,fogY))*.4;
   float fogSun=pow(max(dot(fogDir,vec3(${SUN.toArray().map(glsl)})),0.),5.);
@@ -5026,6 +5043,7 @@ function makeWater() {
   };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, reflection);
+    sh.uniforms.snowNow = { value: new Float32Array(1) }; // The sea stays open.
     sh.uniforms.ripples = { value: ripples };
     sh.uniforms.depths = { value: depths };
     sh.uniforms.time = windTime;
@@ -10398,7 +10416,7 @@ function driveCar(turn, gas, dt) {
   if ((!gas || brake) && Math.abs(velocity) < 0.08) velocity = 0;
   if (kit.bike) turn *= wheelieSteering();
   steerNow += (turn - steerNow) * Math.min(1, dt * (turn ? 5 : 9));
-  const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1);
+  const wheel = (steerNow * 0.42) / (1 + speed * 0.045), hold = (rough ? 9 : 13) * (brake ? 1.7 : 1) * (snowNow[0] ? 0.65 : 1);
   let rate = (velocity / kit.base) * Math.tan(wheel);
   if (speed > 1) rate = Math.max(-hold / speed, Math.min(hold / speed, rate));
   // The bike first has to lean, and at speed it turns only as much as it leans.
@@ -10406,7 +10424,7 @@ function driveCar(turn, gas, dt) {
   ride.lean += within(aim - ride.lean, dt * 1.5);
   if (speed > 4) rate += (Math.tan(ride.lean) * 9.8 / velocity - rate) * smooth(4, 8, speed);
   // Holding a full lean at speed ends on the side, sooner on loose or wet ground.
-  if (speed > 14 && Math.abs(ride.lean) > 0.7 && turn * ride.lean * velocity > 0) ride.tip += dt * (rough || wetness.value > 0.4 ? 1.5 : 1);
+  if (speed > 14 && Math.abs(ride.lean) > 0.7 && turn * ride.lean * velocity > 0) ride.tip += dt * (rough || wetness.value > 0.4 || snowNow[0] ? 1.5 : 1);
   else ride.tip = Math.max(0, ride.tip - dt * 2);
   ride.spin += (rate - ride.spin) * Math.min(1, dt * 12);
   if (speed < 1) ride.spin = rate;
@@ -11221,12 +11239,12 @@ const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1 };
 const motor = { gear: 0, rev: 0, pedal: 0, change: 0, car: null };
 // The latest state of the driven car for sounds and dials. speed is km/h, gear -1 is reverse, slipAngle is in radians.
 const telemetry = { speed: 0, rpm: 0, maxRpm: 0, gear: 1, throttle: 0, brake: 0, handbrake: false, surface: "asphalt", slipAngle: 0 };
-// grip: share of dry asphalt grip, slow: rolling resistance in m/s², rain: grip lost when soaked.
+// grip: share of dry asphalt grip, slow: rolling resistance in m/s², rain: grip lost when soaked, snow: grip lost in winter.
 const surfaceTypes = {
-  asphalt: { grip: 1, slow: 0.13, rain: 0.28 },
-  gravel: { grip: 0.6, slow: 0.3, rain: 0.12 },
-  grass: { grip: 0.45, slow: 0.6, rain: 0.12 },
-  sand: { grip: 0.35, slow: 1.1, rain: 0.12 },
+  asphalt: { grip: 1, slow: 0.13, rain: 0.28, snow: 0.45 },
+  gravel: { grip: 0.6, slow: 0.3, rain: 0.12, snow: 0.3 },
+  grass: { grip: 0.45, slow: 0.6, rain: 0.12, snow: 0.25 },
+  sand: { grip: 0.35, slow: 1.1, rain: 0.12, snow: 0.2 },
 };
 const surfaceHere = { name: "asphalt", grip: 1, slow: 0.13, loose: 0 };
 const specOf = new Map(); // Found once per kind of car.
@@ -11263,8 +11281,8 @@ function getSurfaceAt(x, z, out = surfaceHere) {
   let most = -1;
   for (const name in surfaceTypes) {
     const share = name === "asphalt" ? 1 - gravel : name === "sand" ? sand : (gravel - sand) * (name === "grass" ? grass : 1 - grass);
-    const { grip, slow, rain } = surfaceTypes[name];
-    out.grip += share * grip * (1 - rain * wetness.value);
+    const { grip, slow, rain, snow } = surfaceTypes[name];
+    out.grip += share * grip * (1 - (snowNow[0] ? snow : rain * wetness.value));
     out.slow += share * slow;
     if (share > most) [most, out.name] = [share, name];
   }
@@ -11323,7 +11341,9 @@ function driveFourWheels(q, turn, gas, dt) {
     // Weight moves back under power and forward under braking. In a bend the inner tyres lift and the axle loses some grip.
     const shift = Math.max(-0.16, Math.min(0.16, (ride.push / 9.81) * high)), lateral = Math.min(1.2, Math.abs(velocity * ride.spin) / 9.81);
     const holdFront = mu * 9.81 * (q.front - shift) * (1 - (q.drive === "f" ? 0.13 : 0.11) * lateral),
-      holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral);
+      // On snow a driven rear axle steps out on the throttle while steering. Let go of the wheel and it grips again.
+      loose = snowNow[0] && gas > 0 && turn ? 1 - 0.32 * rear : 1,
+      holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral) * loose;
     // What each axle spends on pulling and braking is missing sideways. The brakes never lock; the handbrake locks the rear.
     const pullRear = carPush.drive * rear, pullFront = carPush.drive - pullRear, most = 0.96,
       dig = most * (carPush.drive * way > 0 || !way ? 1 + 0.5 * ground.loose : 1); // Forgiving start on soft ground.
@@ -11351,7 +11371,7 @@ function driveFourWheels(q, turn, gas, dt) {
     ride.spin += ((toFront * sideFront * c - toRear * sideRear) / (toFront * toRear * 1.1)) * h * roll;
     // A light helping hand: it calms the turn unless the driver holds the slide with the handbrake or the throttle.
     const sliding = Math.abs(drift) > 0.09, against = steerNow * ride.side > 0.05;
-    const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && gas > 0 && rear ? 0.7 : 2.2;
+    const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && gas > 0 && rear && (turn || !snowNow[0]) ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
     ride.spin *= Math.exp(-h * calm);
     if (Math.abs(drift) > 0.6) {
       // Turn the direction of travel back towards the nose, keeping most of the speed.
@@ -24606,7 +24626,7 @@ const ambience = (() => {
       if (d < near) { near = d; fieldAt[0] = at[0]; fieldAt[1] = at[1]; }
     }
     E.field = 1 - smooth(60, 150, near);
-    E.rain = rainAmount.value;
+    E.rain = snowNow[0] ? 0 : rainAmount.value; // Snow falls silently.
     E.wet = wetness.value;
     // Morning mist also covers the sky, but it comes without wind.
     const cover = scene.userData.sky?.material.uniforms.overcast.value || 0;
@@ -27331,7 +27351,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
   function cycleWeather() {
     setWeatherMode((prefs.weather + 1) % 3);
     savePrefs();
-    say(["Ilm muutub automaatselt", "Vihmane ilm", "Selge ilm"][prefs.weather]);
+    say(["Ilm muutub automaatselt", prefs.season === 1 ? "Lumine ilm" : "Vihmane ilm", "Selge ilm"][prefs.weather]);
   }
   function islandTime() {
     const min = Math.floor(hour() * 60);
@@ -27644,6 +27664,31 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     }));
     drops.frustumCulled = false;
     scene.add(drops);
+    // Winter: the same points drift down slowly as flakes.
+    const flakes = new T.Points(geo, new T.ShaderMaterial({
+      uniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `
+        uniform float time;
+        varying float alpha;
+        void main(){
+          float size=fract(position.z*1.73);
+          vec3 extent=vec3(40.,20.,40.);
+          vec3 p=mod(position+time*vec3(.6,-1.2-size,-.3)-cameraPosition+.5*extent,extent)-.5*extent;
+          p.x+=sin(time*1.3+position.z*3.)*.4;
+          float d=length(p);
+          alpha=smoothstep(.55,2.4,d)*(1.-smoothstep(10.,20.,d))*(.5+.4*size);
+          gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+p,1.);
+          gl_PointSize=clamp((18.+14.*size)/gl_Position.w,1.,6.);
+        }`,
+      fragmentShader: `
+        uniform float power,light;
+        varying float alpha;
+        void main(){gl_FragColor=vec4(vec3(.92,.95,1.)*light,alpha*power*(1.-smoothstep(.25,.5,length(gl_PointCoord-.5))));}`,
+    }));
+    flakes.frustumCulled = false;
+    scene.add(flakes);
 
     // A few beads kick up together on impact. Sample terrain once per hit,
     // keeping the splash fixed to the ground as the camera moves past it.
@@ -27678,9 +27723,10 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const previous = new T.Vector3();
     return (t, dt, daylight) => {
       const power = rainAmount.value;
-      drops.visible = power > 0.01;
+      flakes.visible = power > 0.01 && !!snowNow[0];
+      drops.visible = power > 0.01 && !snowNow[0];
       spray.visible = drops.visible && !lite;
-      if (!drops.visible) return;
+      if (!drops.visible && !flakes.visible) return;
       uniforms.time.value = t;
       uniforms.light.value = 0.19 + daylight * 0.81;
       uniforms.drift.value.subVectors(camera.position, previous)
@@ -27747,10 +27793,16 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       const rainStrength = approach(rainAmount.value, smooth(front, 0.88, 0.995));
       rainAmount.value = rainStrength;
       wetness.value = Math.max(rainStrength, wetness.value - dt * 0.05);
+      snowNow[0] = prefs.season === 1 ? 1 : 0;
+      // Selver and the cell block have floors that no snow reaches.
+      if (snowNow[0]) [[shop.x, shop.z, 7.9, 4.3], [jailhouse[0], jailhouse[1] - 11.7, 12.4, 4]].forEach(([x, z, w, d], i) =>
+        snowNow.set([x, z, w, d, ground(x, z) + 3], 1 + i * 5));
+      if (snowNow[0]) wetness.value = 0; // Snow lies, nothing is wet.
+      if (flowerMesh) flowerMesh.visible = !snowNow[0];
       const mist = weatherMode ? 0 : smooth(h, 3.6, 5.7) * (1 - smooth(h, 5.7, 8));
       weather =
         rainStrength > 0.12
-          ? "Vihm"
+          ? snowNow[0] ? "Lumesadu" : "Vihm"
           : mist > 0.35
             ? "Udu"
             : cover > 0.3
@@ -27867,6 +27919,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["quality", "Pildi kvaliteet", 0, "Automaatne režiim valib arvutile sobiva kvaliteedi. Säästlik režiim vähendab varje ja peegeldusi.", ["Automaatne","Detailne","Säästlik"]],
       ["brightness", "Heledus", 1, "Muuda mängupildi heledust. Menüüd ja tekstid jäävad sama heledaks.", .7, 1.3],
       ["weather", "Ilm", 0, "Vaheta ilma kohe või lase sellel saare kella järgi muutuda. Mängus teeb sama klahv Y.", ["Automaatne","Vihm","Selge"]],
+      ["season", "Aastaaeg", 0, "Talvel katab saart lumi.", ["Suvi","Talv"]],
       ["dev", "Arendaja režiim", false, "Mängu testimiseks: raha ei saa otsa. Välja lülitades tuleb sinu päris rahakott tagasi."],
       ["reflections", "Merepeegeldused", true, "Ranniku lähedal peegelduvad vees laevad, kivid ja puud."],
       ["fog", "Ruumiline udu", true, "Puude vahelt läbi udu paistvad päikesekiired muudavad maastiku sügavamaks."],
@@ -27949,7 +28002,7 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
   }
   function preview(id) {
     if (!renderer) return;
-    if (id === "quality" || id === "weather" || !id) {
+    if (id === "quality" || id === "weather" || id === "season" || !id) {
       setWeatherMode(prefs.weather);
       atmosphereTick(0);
     }
@@ -28999,7 +29052,7 @@ const community = (() => {
     () => pick(["Kõpu tee","Käina maantee","Tahkuna tee","Emmaste tee"])+" ääres nägin "+pick(["põtra","kaht metskitse","kitse tallega","rebast"])+". Hoidke kiirus mõistlik!",
     () => "Kohvikutepäevadel pakume "+pick(["ahvenaleiba","mustikakooki","kardulaputru","kaneelisaiu"])+" ja "+pick(["rabarberimahla","kannukohvi","piparmünditeed"])+". Kes tuleb appi tasse pesema?",
     () => pick(["Kes veel metsareivil käis?","Ma pidin kaks korda vaatama.","Kas mul on prille vaja?"])+" "+pick(["Metskits tantsis DJ kõrval!","Kitsel olid klapid peas ja minul polnud.","See sarvedega tegelane peab paremini rütmi kui mina."]),
-    () => rainAmount.value>.25 ? pick(["Õu on vee all. Kuidas teil?","Vihma kallab, viige pesu sisse!","Märg asfalt on libe. Jätke pikem pikivahe!"]) :
+    () => rainAmount.value>.25 && !snowNow[0] ? pick(["Õu on vee all. Kuidas teil?","Vihma kallab, viige pesu sisse!","Märg asfalt on libe. Jätke pikem pikivahe!"]) :
       pick(["Kes tuleb mere äärde jalutama?","Lähme rattaga sõitma!","Kes teeb ühe väikse matka?"])+" "+pick(["Start Kärdla sadamast.","Saame Kõpu majaka all kokku.","Alustame Orjaku linnutorni juurest."]),
   ];
   const complaints = [

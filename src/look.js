@@ -11,15 +11,32 @@ const SEA = -0.55,
   TREE_NEAR = 46;
 const glsl = (v) => Number(v).toFixed(5);
 
+// [0] is 1 in winter, then two rooms (x, z, half width, half depth, ceiling) that stay free of snow.
+// Every copy of a material shares this one array, so no shader has to be rebuilt.
+const snowNow = new Float32Array(11);
+// Only lit surfaces take snow: rings, GPS line, lamp patches and shadows are unlit and stay as they are.
+for (const name of ["lambert", "phong", "standard", "physical"]) T.ShaderLib[name].uniforms.snowNow = { value: snowNow };
+
 // One fog for all materials: thicker near the ground and golden towards the sun.
+// In winter it also lays snow on whatever faces up and frosts everything green, except
+// within a few metres of the eye, so the inside of a car stays as it is.
 T.ShaderChunk.fog_pars_vertex = "#ifdef USE_FOG\nvarying vec3 vFogView;\n#endif";
 T.ShaderChunk.fog_vertex =
   "#ifdef USE_FOG\nvFogView = mvPosition.xyz;\n#endif";
 T.ShaderChunk.fog_pars_fragment =
-  "#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogDensity;varying vec3 vFogView;\n#endif";
+  "#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogDensity,snowNow[11];varying vec3 vFogView;\n#endif";
 T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   vec3 fogDir=(vec4(vFogView,0.)*viewMatrix).xyz;float fogLen=length(fogDir);fogDir/=fogLen;
   float fogY=cameraPosition.y+fogDir.y*fogLen;
+  vec3 here=cameraPosition+fogDir*fogLen;
+  bool indoors=(abs(here.x-snowNow[1])<snowNow[3]&&abs(here.z-snowNow[2])<snowNow[4]&&here.y<snowNow[5])||
+    (abs(here.x-snowNow[6])<snowNow[8]&&abs(here.z-snowNow[7])<snowNow[9]&&here.y<snowNow[10]);
+  if(snowNow[0]>0.&&!indoors){
+    vec3 c=gl_FragColor.rgb,face=normalize(cross(dFdx(vFogView),dFdy(vFogView)));
+    float cover=max(smoothstep(.45,.8,dot(face,viewMatrix[1].xyz)),smoothstep(0.,.015,c.g-max(c.r,c.b))*.6);
+    float white=min(max(sqrt(dot(c,vec3(.3,.55,.15)))*1.35,dot(fogColor,vec3(.3,.55,.15))*.7),.72);
+    gl_FragColor.rgb=mix(c,white*vec3(.94,.98,1.05),cover*snowNow[0]*smoothstep(2.2,3.,fogLen));
+  }
   float fogAmount=1.-exp(-pow(fogLen*fogDensity,1.5));
   fogAmount+=(1.-fogAmount)*(1.-exp(-fogLen*.008))*(1.-smoothstep(1.,9.,fogY))*.4;
   float fogSun=pow(max(dot(fogDir,vec3(${SUN.toArray().map(glsl)})),0.),5.);
@@ -780,6 +797,7 @@ function makeWater() {
   };
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, reflection);
+    sh.uniforms.snowNow = { value: new Float32Array(1) }; // The sea stays open.
     sh.uniforms.ripples = { value: ripples };
     sh.uniforms.depths = { value: depths };
     sh.uniforms.time = windTime;
