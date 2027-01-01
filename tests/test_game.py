@@ -2030,7 +2030,7 @@ with sync_playwright() as pw:
         if "disable" not in mode:
             assert page.evaluate("s.money===-10")
             plates = page.evaluate("[myCar,...parked,...traffic.map(t=>t.car)].map(c=>c.userData.look[1])")
-            assert plates[0] == "777 EST" and len(plates) == len(set(plates)) == 23, plates
+            assert plates[0] == "777 EST" and "217 HII" in plates and len(plates) == len(set(plates)) == 24, plates
         assert page.evaluate("s.stage===5&&s.seen.length===10&&s.power===100")
         if "disable" not in mode:
             assert page.evaluate("() => {newGame();return traffic.length===3+roamers.length&&traffic[0].car.userData.look[1]==='777 EST'&&!blocked(...s.carAt)}")
