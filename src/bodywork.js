@@ -3,6 +3,7 @@ let clearGlass, cabinTone;
 // Shiny parts of a car reflect a line of forest and the ground, not only the sky. The mirror image follows from the light of the sky, so nights stay dark.
 // kind: "paint" with fine metal flakes, "glass" that keeps its reflections however clear it is, "lamp" with ribs moulded into the glass and a bulb behind it: lamps.js sets how bright it burns on the left and right.
 function carGloss(material, kind) {
+  const takesRain = ["paint", "glass", "chrome", "rubber"].includes(kind);
   const horizon = `
         vec3 mirror=inverseTransformDirection(reflect(-geometryViewDir,FACE),viewMatrix);
         float az=atan(mirror.z,mirror.x),wood=.085+.035*sin(az*3.+1.)+.018*sin(az*17.)+.012*sin(az*41.+2.);
@@ -17,20 +18,41 @@ function carGloss(material, kind) {
   material.userData.lamp = lamp;
   material.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, lamp);
+    if (takesRain) sh.uniforms.carWet = wetness;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vCar;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar=position;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vCar;" + (lamp ? "uniform vec2 lit;uniform vec3 shine,bulb;" : ""))
+      .replace("#include <common>", "#include <common>\nvarying vec3 vCar;" +
+        (takesRain ? "uniform float carWet;" : "") + (lamp ? "uniform vec2 lit;uniform vec3 shine,bulb;" : ""))
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + (kind === "paint" ? metal : ""))
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + (kind === "lamp" ? ribs : ""))
-      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n" + (kind === "paint" ? horizon.replace("FACE", "geometryClearcoatNormal").replace("RADIANCE", "clearcoatRadiance") : horizon.replace("FACE", "geometryNormal").replace("RADIANCE", "radiance")))
-      .replace("#include <opaque_fragment>", kind === "glass" ? "diffuseColor.a=min(1.,diffuseColor.a+dot(totalSpecular,vec3(.6)));\n#include <opaque_fragment>" : "#include <opaque_fragment>");
+      .replace("#include <lights_fragment_maps>", "#include <lights_fragment_maps>\n" +
+        (kind === "paint" ? horizon.replace("FACE", "geometryClearcoatNormal").replace("RADIANCE", "clearcoatRadiance") :
+          kind === "rubber" ? "" : horizon.replace("FACE", "geometryNormal").replace("RADIANCE", "radiance")))
+      .replace("#include <opaque_fragment>", kind === "glass" ?
+        "diffuseColor.a=min(.84,diffuseColor.a+dot(totalSpecular,vec3(.32)));\n#include <opaque_fragment>" : "#include <opaque_fragment>");
+    if (takesRain) {
+      const rough = kind === "rubber" ? 0.58 : kind === "paint" ? 0.17 : 0.095;
+      sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>",
+        `#include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,min(roughnessFactor,${rough}),carWet*.8);`);
+    }
+    if (kind === "paint") {
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          float roadFilm=(1.-smoothstep(.24,.57,vCar.y))*smoothstep(.29,.64,abs(vCar.x));
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.08,.063,.045),roadFilm*(.055+.16*carWet));`)
+        .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
+          #ifdef USE_CLEARCOAT
+            material.clearcoatRoughness=mix(material.clearcoatRoughness,.042,carWet*.8);
+          #endif`);
+    }
   };
   material.customProgramCacheKey = () => "carGloss" + kind;
   return material;
 }
 function detailMaterials() {
   // Tinted but see-through, so that seats and driver show behind the reflections.
-  clearGlass ??= carGloss(new T.MeshPhysicalMaterial({ color: 0x1a2629, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.42, envMapIntensity: 1.5, depthWrite: false, side: T.DoubleSide }), "glass");
+  clearGlass ??= carGloss(new T.MeshPhysicalMaterial({ color: 0x34494d, roughness: 0.05, metalness: 0.08, transparent: true, opacity: 0.31, envMapIntensity: 1.42, depthWrite: false, side: T.DoubleSide }), "glass");
   cabinTone ??= { cloth: new T.MeshStandardMaterial({ color: 0x34363b, roughness: 0.95 }), plastic: new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.75 }), bulb: new T.MeshStandardMaterial({ color: 0xdfe3e4, roughness: 0.12, metalness: 0.6 }), lens: new T.MeshPhysicalMaterial({ color: 0x6f838c, roughness: 0.02, transparent: true, opacity: 0.13, envMapIntensity: 1.6, depthWrite: false }) };
 }
 const bodyShapes = new Map(), importedMaterials = new Map();
@@ -47,7 +69,7 @@ function sourceCarMaterials(kind) {
         color: new T.Color().fromArray(data.color), roughness: data.roughness, metalness: data.metalness,
         opacity: data.opacity, transparent, depthWrite: !transparent, side: transparent ? T.DoubleSide : T.FrontSide,
       });
-      slots[name] = name === "glass" ? carGloss(material, "glass") : material;
+      slots[name] = name === "glass" ? carGloss(material, "glass") : name === "tyre" ? carGloss(material, "rubber") : material;
     }
     importedMaterials.set(kind, slots);
   }
