@@ -552,10 +552,23 @@ with sync_playwright() as pw:
                     }
                     if(dist(inlet.at(-1)[0],inlet.at(-1)[1]+edge)>4)throw Error('Inlet '+edge)
                 }
-                // The car may wade into knee-deep water off the verge, but open water still stops it.
+                // The car can wade, but must stop before reaching open water.
                 const verge=worldAt(378,357.35);[s.x,s.y]=verge;yaw=0;velocity=10
-                for(let n=0;n<100;n++)update(.02)
-                if(velocity||SEA-ground(s.x,s.y)>.66||!ride.stuck)throw Error('Drove into sea')
+                let waded=false, stopped=false
+                for(let n=0;n<180;n++){
+                    update(.02)
+                    const depth=SEA-ground(s.x,s.y)
+                    if(depth>.66)throw Error('Drove into sea at depth '+depth)
+                    if(depth>.2)waded=true
+                    if(waded&&!velocity&&ride.stuck>=.2){stopped=true;break}
+                }
+                if(!stopped)throw Error('Car did not stop in shallow water under throttle')
+                const shore=[s.x,s.y]
+                for(let n=0;n<50;n++){
+                    update(.02)
+                    if(SEA-ground(s.x,s.y)>.66||dist(...shore)>.02)throw Error('Car crept into open water')
+                }
+                if(velocity||ride.stuck<1)throw Error('Throttle did not leave the car stopped at the shore')
                 // A parked car stops either direction without overwriting dialogue.
                 for(const key of ['w','s']){
                     s.x=767.5;s.y=251;yaw=key==='w'?0:Math.PI
