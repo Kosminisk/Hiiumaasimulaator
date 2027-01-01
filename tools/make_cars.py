@@ -15,7 +15,7 @@ from pathlib import Path
 
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 root = Path(__file__).resolve().parents[1]
 
@@ -344,10 +344,13 @@ def body_skin(spec):
 
     rings = []
     for z, w, floor, crease, shoulder, edge, deck in rows:
+        sharp = spec.get("sharp_shoulder", False)
         ring = [
             (0, floor, z), (0.42 * w, floor, z), (0.8 * w, floor, z),
             (0.955 * w, floor + 0.02, z), (0.985 * w, floor + 0.12, z), (w, (floor + crease) / 2 + 0.05, z),
-            (w * 0.998, crease - 0.02, z), (w * 0.982, crease + 0.035, z), (w * 0.945, shoulder, z),
+            (w * 0.998, crease - 0.02, z),
+            (w * (0.998 if sharp else 0.982), crease + 0.035, z),
+            (w * (0.978 if sharp else 0.945), shoulder, z),
             (0.8 * w, edge, z), (0.42 * w, edge + (deck - edge) * 0.75, z), (0, deck, z),
         ]
         rings.append([(x, y, bend(x, zz, w)) for x, y, zz in ring])
@@ -595,6 +598,117 @@ def plate_spots(k, skin):
     return (k["plates"][0], -low(k["plates"][0], False) - 0.034), (k["plates"][1], low(k["plates"][1], True) + 0.006)
 
 
+
+def lower_fascia(car, skin, span, drop, depth, material):
+    """A closed, curved lower bumper with its ends tucked into the original skin."""
+    spec = car.spec
+    top = min(spec["plates"][0] - 0.075, spec["low"] + 0.14)
+    if spec["fog"]:
+        top = min(top, spec["fog"][1] - 0.043)
+    rings = []
+    for i in range(-8, 9):
+        u = i / 8
+        x = u * spec["W"] * span
+        y = top - 0.027 * u * u
+        z = on_nose(skin, x, max(y, spec["low"] + 0.028))
+        if z is None:
+            continue
+        taper = 1 - 0.72 * abs(u) ** 3
+        bottom = max(spec["low"] - 0.017, y - drop * taper)
+        rings.append([v(x, y, z + 0.022), v(x, y, z - depth * taper),
+                      v(x, bottom, z - depth * taper * 0.73), v(x, bottom + 0.009, z + 0.022)])
+    if len(rings) > 2:
+        cargo_strip(car, "lower bumper", rings, material)
+
+
+def roof_deflector(car, skin, z, width, rise, length):
+    """Build a cambered roof-edge spoiler on the fitted roof points."""
+    rings = []
+    for i in range(-8, 9):
+        u = i / 8
+        x = u * width
+        hit, p, _, _ = skin.ray_cast(v(x, 4, z), Vector((0, 0, -1)))
+        if not hit:
+            continue
+        y = p.z
+        lift = rise * (1 - 0.66 * u * u)
+        rings.append([v(x, y - 0.015, z - 0.055), v(x, y + lift, z - 0.03),
+                      v(x, y + lift + 0.014, z + length), v(x, y + lift - 0.014, z + length)])
+    if len(rings) > 2:
+        cargo_strip(car, "roof deflector", rings, "paint")
+
+
+def utility_sill(car, skin, height, thickness):
+    """A boxed protective rocker below the doors, ending before the wheel openings."""
+    spec = car.spec
+    first = spec["axles"][0] + spec["arch"] + 0.08
+    last = spec["axles"][1] - spec["arch"] - 0.08
+    top = spec["low"] + height
+    for side in (-1, 1):
+        rings = []
+        for i in range(13):
+            f = i / 12
+            z = mix(first, last, f)
+            x = on_side(skin, top, z)
+            if x is None:
+                continue
+            reach = thickness * (0.32 + 0.68 * math.sin(math.pi * f))
+            rings.append([v(side * (x - 0.025), top, z), v(side * (x + reach), top - 0.021, z),
+                          v(side * (x + reach * 0.68), spec["low"] + 0.025, z),
+                          v(side * (x - 0.048), spec["low"] + 0.04, z)])
+        if len(rings) > 2:
+            cargo_strip(car, "protective rocker", rings, "trim")
+
+
+def body_character(car, skin, cabin):
+    # Width, drop and projection keep each bumper style in its own proportions.
+    fascia = {
+        "omega": (0.46, 0.10, 0.041, "paint"),
+        "passat": (0.43, 0.09, 0.07, "trim"),
+        "superb": (0.45, 0.085, 0.055, "trim"),
+        "surf": (0.45, 0.09, 0.042, "trim"),
+        "ponyche": (0.42, 0.068, 0.082, "paint"),
+        "vito": (0.46, 0.115, 0.058, "trim"),
+        "van": (0.46, 0.15, 0.068, "trim"),
+        "pickup": (0.425, 0.12, 0.07, "chrome"),
+        "hatch": (0.43, 0.115, 0.07, "paint"),
+        "sedan": (0.43, 0.10, 0.036, "dark"),
+    }.get(car.kind)
+    if fascia:
+        lower_fascia(car, skin, *fascia)
+    if car.kind in ("surf", "vito", "van", "pickup", "sedan"):
+        height = 0.18 if car.kind in ("van", "pickup") else 0.14
+        utility_sill(car, skin, height, 0.048)
+    if car.kind == "pickup":
+        # Caps protect the exposed upper edges of both load-bed sidewalls.
+        z0, z1, inner, _ = car.spec["bed"]
+        for side in (-1, 1):
+            rings = []
+            for i in range(13):
+                t = i / 12
+                z = mix(z0 + 0.09, z1 - 0.08, t)
+                x = side * (inner + 0.064)
+                hit, p, _, _ = skin.ray_cast(v(x, 4, z), Vector((0, 0, -1)))
+                if not hit:
+                    continue
+                lift = 0.024 + 0.021 * math.sin(math.pi * t)
+                rings.append([v(x - 0.038, p.z - 0.012, z), v(x - 0.038, p.z + lift, z),
+                              v(x + 0.038, p.z + lift, z), v(x + 0.038, p.z - 0.012, z)])
+            if len(rings) > 2:
+                cargo_strip(car, "bed rail cap", rings, "trim")
+    if car.kind == "surf":
+        # Raised traction pad near the fin, visible above the rear of the roof.
+        for i in range(3):
+            car.box("dark", 0, car.spec["H"] + 0.128, 1.18 + i * 0.12,
+                    0.38 - i * 0.045, 0.011, 0.11, 0.018)
+    if car.kind == "superb":
+        roof_deflector(car, cabin, 1.83, 0.57, 0.064, 0.19)
+    if car.kind == "hatch":
+        roof_deflector(car, cabin, 1.47, 0.50, 0.088, 0.21)
+    if car.kind == "ponyche":
+        roof_deflector(car, skin, 1.91, 0.55, 0.10, 0.19)
+
+
 def details(car, skin, cabin):
     """Lamps, grille bars, mirrors, handles, wipers, pipes and badge, placed on the finished skins."""
     k = car.spec
@@ -635,6 +749,12 @@ def details(car, skin, cabin):
                 x = mix(-w, w, (j + 0.5) / 8)
                 car.box("trim", x, y, on_nose(skin, x, y) + 0.012, w / 4 + 0.004, 0.007, 0.02, 0)
     k["plate_spots"] = plate_spots(k, skin)
+    if "roof_spoiler_z" in k:
+        z = k["roof_spoiler_z"]
+        hit, point, _, _ = cabin.ray_cast(v(0, 4, z), Vector((0, 0, -1)))
+        if not hit:
+            raise ValueError(f"{car.kind}: missing roof under spoiler")
+        k["roof_spoiler_mount"] = (point.z + 0.006, z)
     for (y, z), end in zip(k["plate_spots"], (-1, 1)):
         car.box("trim", 0, y, z - end * 0.011, 0.532, 0.134, 0.018, 0.006)
     y = k["plates"][1] + 0.088
@@ -669,7 +789,12 @@ def details(car, skin, cabin):
     x = half + 0.055
     big = k["tall"]
     car.box("paint", x, y + big * 0.05, z, 0.2, 0.125 + big * 0.12, 0.1, 0.035, turn=-0.18, both=True)
-    car.box("chrome", x + 0.003, y + 0.003 + big * 0.05, z + 0.052, 0.165, 0.09 + big * 0.12, 0.006, 0.002, turn=-0.18, both=True)
+    # Rubber gasket between the painted mirror shell and the inset glass.
+    mirror_y = y + 0.003 + big * 0.05
+    car.box("dark", x + 0.003, mirror_y, z + 0.052,
+            0.181, 0.109 + big * 0.12, 0.008, 0.008, turn=-0.18, both=True)
+    car.box("chrome", x + 0.003, mirror_y, z + 0.055,
+            0.162, 0.09 + big * 0.12, 0.006, 0.004, turn=-0.18, both=True)
     car.box("trim", half - 0.05, y - 0.05, z, 0.14, 0.03, 0.07, 0.01, both=True)
     car.box("trim", x, y - 0.05 - big * 0.01, z, 0.17, 0.03, 0.085, 0.012, turn=-0.18, both=True)
     if not k["boxy"]:
@@ -683,8 +808,14 @@ def details(car, skin, cabin):
     car.box("amber", on_side(skin, y, z) + 0.002, y, z, 0.01, 0.022, 0.055, 0.003, both=True)
     for x, y in k["pipes"]:
         z = k["L"] / 2 - 0.2
-        car.disc("chrome", x, y, z, 0.031, 0.34, steps=16)
-        car.disc("dark", x, y, z + 0.171, 0.025, 0.002, steps=16)
+        # The rolled lip turns into a hollow chamber instead of ending in a flat cap.
+        profile = [(0.029, -0.170), (0.029, 0.157), (0.031, 0.163), (0.030, 0.170),
+                   (0.025, 0.170), (0.023, 0.165), (0.023, 0.109), (0.024, -0.170)]
+        tip = lathe([*profile, profile[0]], 20)
+        tip.rotation_euler.z = -math.pi / 2
+        tip.location = v(x, y, z)
+        car.add(tip, "chrome")
+        car.disc("dark", x, y, z + 0.111, 0.024, 0.004, steps=20)
     for x0, x1 in ((-0.65, 0.0), (0.02, 0.62)):
         points = []
         for t in range(6):
@@ -696,6 +827,7 @@ def details(car, skin, cabin):
             car.box("trim", *m, math.dist(a, b) + 0.01, 0.014, 0.01, 0, turn=math.atan2(-(b[2] - a[2]), b[0] - a[0]))
     if k["extra"]:
         k["extra"](car, skin, cabin, k)
+    body_character(car, skin, cabin)
 
 
 def quad(x0, x1, y0, y1):
@@ -851,6 +983,75 @@ def kidneys(x0, x1, y0, y1):
     return (((x0, x1, y0, y1), "up"),)
 
 
+def paired_bumper_trim(car, skin, outline, bars=(), accent="trim"):
+    """Build paired bumper inserts that follow the finished nose curvature."""
+    reach = -car.spec["L"] / 2 + 0.6
+    patches = [("dark", outline, 0.022)]
+    patches.extend((accent, quad(x0, x1, y - 0.004, y + 0.004), 0.028) for x0, x1, y in bars)
+    fog = car.spec["fog"]
+    if fog:
+        x, y = fog
+        # The existing 34 mm radius fog lens needs clearance through the applique.
+        clearance = [(x + 0.043 * math.cos(a * math.tau / 20),
+                      y + 0.043 * math.sin(a * math.tau / 20)) for a in range(20)]
+    for material, shape, lift in patches:
+        cutter = prism(soften(shape, 0.012), "z", -3, reach, mirror=True)
+        piece = surface(skin, cutter, lift)
+        if fog:
+            boolean(piece, prism(clearance, "z", -3.1, reach + 0.02, mirror=True))
+        keep_outer(piece, skin, lift)
+        shade_like(piece, skin)
+        car.add(piece, material)
+
+
+def omega_trim(car, skin, cabin, k):
+    """The long sedan has broad black fog pockets with a bright dividing blade."""
+    outline = [(0.51, 0.28), (0.72, 0.29), (0.76, 0.37), (0.51, 0.365)]
+    paired_bumper_trim(car, skin, outline, [(0.54, 0.714, 0.334)], "chrome")
+
+
+def passat_profile(*args, **kwargs):
+    """Straighter front corners, a rising shoulder and a short, squared deck."""
+    k = plan(*args, **kwargs)
+    half = k["W"] / 2
+    nose = k["body"][0][0]
+    tail = k["body"][-1][0]
+    profile = []
+    for z, w, floor, crease, shoulder, edge, deck in k["body"]:
+        front_weight = max(0, 1 - (z - nose) / 0.65)
+        rear_weight = max(0, 1 - (tail - z) / 0.43)
+        w += half * (0.055 * front_weight + 0.041 * rear_weight)
+        floor -= 0.012 * front_weight
+        crease += 0.028 * (z - nose) / (tail - nose)
+        profile.append((z, w, floor, crease, shoulder + 0.014, edge, deck))
+    k["body"] = profile
+    k["sharp_shoulder"] = True
+    k["crown"] = 0.039
+    return k
+
+
+def passat_trim(car, skin, cabin, k):
+    """Estate roof rails and dark corner inlets below the upper grille."""
+    rails(car, skin, cabin, k)
+    outline = [(0.473, 0.254), (0.745, 0.261), (0.764, 0.393), (0.501, 0.401)]
+    paired_bumper_trim(car, skin, outline,
+                       [(0.504, 0.736, 0.315), (0.522, 0.75, 0.363)], "trim")
+
+
+def superb_trim(car, skin, cabin, k):
+    """Keep the estate rails and add bumper air curtains and a loading protector."""
+    rails(car, skin, cabin, k)
+    outlet = [(0.56, 0.272), (0.725, 0.285), (0.759, 0.395), (0.61, 0.367)]
+    paired_bumper_trim(car, skin, outlet, [(0.605, 0.728, 0.334)], "chrome")
+    # Broad rear scuff strip sits below the registration plate and hatch opening.
+    outline = [(-0.49, 0.54), (0.49, 0.54), (0.53, 0.58), (-0.53, 0.58)]
+    lift = 0.022
+    piece = surface(skin, prism(soften(outline), "z", k["L"] / 2 - 0.5, 3), lift)
+    keep_outer(piece, skin, lift)
+    shade_like(piece, skin)
+    car.add(piece, "chrome")
+
+
 def rails(car, skin, cabin, k):
     """Roof rails of an estate."""
     x, a, b = k["W"] / 2 * k["lean"][4] * 0.98, k["F"][1] + 0.45, k["R"][1] - 0.1
@@ -875,6 +1076,13 @@ def surf_board(car, skin, cabin, k):
     for grown, y0, y1, tone in ((0, 0.02, 0.075, "white"), (0.004, 0.036, 0.052, "red")):
         car.add(prism(grow(outline, grown), "y", top + y0, top + y1), tone)
     car.add(prism([(1.42, top + 0.07), (1.62, top + 0.07), (1.68, top + 0.27), (1.6, top + 0.26)], "x", -0.008, 0.008), "trim")
+    # Webbing wraps over the board above each crossbar and closes at one edge.
+    for z in (0.1, 1.0):
+        width = 0.54 * math.sin(math.pi * (z + 0.95) / 2.7) ** 0.62
+        car.box("dark", 0, top + 0.077, z, width + 0.006, 0.007, 0.045, 0.003)
+        car.box("dark", width / 2, top + 0.044, z, 0.009, 0.065, 0.045, 0.003, both=True)
+        car.box("chrome", width * 0.35, top + 0.084, z, 0.043, 0.012, 0.055, 0.004)
+        car.box("trim", width * 0.35, top + 0.091, z, 0.026, 0.005, 0.033, 0.002)
 
 
 def lada_extras(car, skin, cabin, k):
@@ -907,8 +1115,129 @@ def bed_extras(car, skin, cabin, k):
     car.box("chrome", 0, 0.5, k["L"] / 2 + 0.02, k["W"] * 0.9, 0.12, 0.1, 0.03)
 
 
+def van_cargo_details(car, skin, cabin, k):
+    """External hinges and the split seam of the van's two rear doors."""
+    van_doors(car, skin, cabin, k)
+    for y in (k["belt"] - 0.32, k["belt"] - 0.13):
+        x = k["W"] * 0.28
+        z = on_nose(skin, x, y, True)
+        if z is not None:
+            car.box("trim", x, y, z + 0.008, 0.122, 0.041, 0.031, 0.005, both=True)
+            car.box("chrome", x, y, z + 0.026, 0.063, 0.014, 0.011, 0, both=True)
+    bottom, top = k["plates"][1] + 0.09, k["belt"] - 0.026
+    step = (top - bottom) / 5
+    for i in range(5):
+        y = bottom + (i + 0.5) * step
+        z = on_nose(skin, 0, y, True)
+        if z is not None:
+            car.box("dark", 0, y, z + 0.001, 0.009, step + 0.002, 0.008, 0)
+
+
+def cargo_strip(car, name, rings, material="trim"):
+    """Cap a four-sided strip fitted along a body panel."""
+    verts = [point for ring in rings for point in ring]
+    last = (len(rings) - 1) * 4
+    faces = [[3, 2, 1, 0], [last + j for j in range(4)]]
+    for i in range(len(rings) - 1):
+        for j in range(4):
+            nxt = (j + 1) % 4
+            faces.append([i * 4 + j, i * 4 + nxt, (i + 1) * 4 + nxt, (i + 1) * 4 + j])
+    car.add(mesh_object(name, verts, faces, False), material)
+
+
+def vito_trim(car, skin, cabin, k):
+    """Add the side rub strips and ribbed loading edge of the passenger van."""
+    van_doors(car, skin, cabin, k)
+    first, last = k["axles"][0] + k["arch"] + 0.14, k["axles"][1] - k["arch"] - 0.14
+    y = k["low"] + 0.34
+    for side in (-1, 1):
+        rings = []
+        for i in range(8):
+            z = mix(first, last, i / 7)
+            x = on_side(skin, y, z)
+            if x is None:
+                break
+            cap = i in (0, 7)
+            outer = x + (0.003 if cap else 0.015)
+            h = 0.025 if cap else 0.034
+            rings.append([v(side * (x - 0.01), y - h, z), v(side * outer, y - h, z),
+                          v(side * outer, y + h, z), v(side * (x - 0.01), y + h, z)])
+        if len(rings) == 8:
+            cargo_strip(car, "side rub strip", rings)
+    y = k["low"] + 0.29
+    for i in range(-4, 5):
+        x = i * 0.12
+        z = on_nose(skin, x, y, True)
+        if z is not None:
+            car.box("trim", x, y, z + 0.025, 0.122, 0.035, 0.06, 0)
+            car.box("trim", x, y + 0.022, z + 0.042, 0.094, 0.012, 0.018, 0)
+
+
+def pickup_bed_trim(car, skin, cabin, k):
+    """Protective upper bed edges and metal tie-down loops inside the bed."""
+    bed_extras(car, skin, cabin, k)
+    z0, z1, inner, floor = k["bed"]
+    for side in (-1, 1):
+        rings = []
+        for i in range(8):
+            z = mix(z0 + 0.17, z1 - 0.18, i / 7)
+            points = []
+            for x in (inner + 0.026, inner + 0.086):
+                hit, point, _, _ = skin.ray_cast(v(x * side, 4, z), Vector((0, 0, -1)))
+                if hit:
+                    points.append(point.z)
+            if len(points) != 2:
+                break
+            a, b = points
+            x0, x1 = side * (inner + 0.026), side * (inner + 0.086)
+            rings.append([v(x0, a - 0.005, z), v(x1, b - 0.005, z),
+                          v(x1, b + 0.018, z), v(x0, a + 0.018, z)])
+        if len(rings) == 8:
+            cargo_strip(car, "bed edge cap", rings)
+    for z in (z0 + 0.3, z1 - 0.27):
+        for off in (-0.042, 0.042):
+            car.box("chrome", inner - 0.023, floor + 0.076, z + off, 0.049, 0.017, 0.015, 0, both=True)
+        car.box("chrome", inner - 0.05, floor + 0.076, z, 0.015, 0.017, 0.088, 0, both=True)
+
+
+def hatch_tail_details(car, skin, cabin, k):
+    """A shallow roof extension and a short rear-window wiper."""
+    y = k["H"] - 0.061
+    xs = [k["W"] * i / 20 for i in range(-6, 7)]
+    edge = [(x, on_nose(cabin, x, y, True)) for x in xs]
+    if all(z is not None for _, z in edge):
+        front = [(x, z - 0.045) for x, z in edge]
+        rear = [(x, z + 0.07) for x, z in reversed(edge)]
+        car.add(prism(soften(front + rear, 0.022), "y", y, y + 0.021), "paint")
+    y = k["belt"] + 0.18
+    for x in (-0.135, -0.035, 0.065, 0.165):
+        z = on_nose(cabin, x, y, True)
+        if z is not None:
+            car.box("trim", x, y, z + 0.005, 0.105, 0.022, 0.015, 0)
+    z = on_nose(cabin, 0.2, y - 0.026, True)
+    if z is not None:
+        car.disc("trim", 0.2, y - 0.026, z + 0.008, 0.026, 0.021, steps=12)
+
+
+def classic_sedan_details(car, skin, cabin, k):
+    """Separate bumper overriders and pressed vents below the windscreen."""
+    lada_extras(car, skin, cabin, k)
+    for end in (-1, 1):
+        z = end * (k["L"] / 2 + 0.058)
+        car.box("trim", k["W"] * 0.225, 0.445, z, 0.072, 0.148, 0.066, 0.013, both=True)
+    for col in range(6):
+        x = 0.175 + col * 0.038
+        z = k["F"][0] - 0.2 - col * 0.005
+        hit, point, _, _ = skin.ray_cast(v(x, 4, z), Vector((0, 0, -1)))
+        if hit:
+            car.box("dark", x, point.z + 0.002, z, 0.021, 0.009, 0.095, 0, both=True)
+
+
 def ponyche_extras(car, skin, cabin, k):
-    """Small ducktail spoiler and the slats of the engine lid."""
+    """Ducktail spoiler, engine lid slats and paired lower cooling ducts."""
+    outline = [(0.43, 0.278), (0.685, 0.283), (0.712, 0.32), (0.695, 0.371),
+               (0.47, 0.396), (0.43, 0.368)]
+    paired_bumper_trim(car, skin, outline, [(0.455, 0.682, 0.32), (0.455, 0.687, 0.355)])
     for i in range(6):
         z = 1.62 + i * 0.05
         y = spline(k["profile"], z)[0]
@@ -927,47 +1256,200 @@ def gills(car, skin, cabin, k):
     car.disc("chrome", x + 0.004, y, z - 0.1, 0.034, 0.008, axis="x", both=True, steps=16)
 
 
+def wmb_face_line(car, skin, outline, width, material, *, back=False, lift=0.026):
+    """A narrow moulding that follows both corners of the nose or tail.
+
+    Sample the two edges on the actual skin. A strip placed from just one
+    depth would float at the ends of the bumper on its curved corners.
+    """
+    side = 1 if back else -1
+    points = []
+    for a, b in zip(outline, outline[1:]):
+        steps = max(1, math.ceil(math.dist(a, b) / 0.035))
+        points.extend((mix(a[0], b[0], i / steps), mix(a[1], b[1], i / steps)) for i in range(steps))
+    points.append(outline[-1])
+    for mirror in (1, -1):
+        verts, faces = [], []
+        for i, (x, y) in enumerate(points):
+            a, b = points[max(0, i - 1)], points[min(len(points) - 1, i + 1)]
+            n = Vector((a[1] - b[1], b[0] - a[0])).normalized() * (width / 2)
+            for across, depth in ((-1, lift), (1, lift), (1, lift - 0.024), (-1, lift - 0.024)):
+                u, w = mirror * (x + n.x * across), y + n.y * across
+                z = on_nose(skin, u, w, back)
+                if z is None:
+                    raise RuntimeError(f"{car.kind}: WMB moulding outside the skin at {u:.3f}, {w:.3f}")
+                verts.append(v(u, w, z + side * depth))
+            if i:
+                j = (i - 1) * 4
+                faces.extend((j + a, j + (a + 1) % 4, j + 4 + (a + 1) % 4, j + 4 + a) for a in range(4))
+        j = (len(points) - 1) * 4
+        faces.extend(((3, 2, 1, 0), (j, j + 1, j + 2, j + 3)))
+        car.add(mesh_object(car.kind + "-moulding", verts, faces, False), material)
+
+
+def wmb_fascia(*args, intake, ducts, rocker, hood_press, **kwargs):
+    """Fit the lower bumper as three cut pockets and a folded side sill."""
+    k = plan(*args, **kwargs)
+    # The two original lower pockets immediately precede the rear plate
+    # and tail lamp. Keep the factory fog optics at their original mounts.
+    centre, corners = k["insets"][-4:-2]
+    assert centre["depth"] == 0.05 and corners["depth"] == 0.03
+    sections, bottom, top, lower, upper = intake
+    mouth = [(-lower, bottom), (lower, bottom), (upper, top), (-upper, top)]
+    centre.update(outline=mouth, depth=0.075, layers=[("dark", None, -0.07)],
+                  frame=("trim", 0.012, 0.009), round=0.022)
+    corners.update(outline=ducts, depth=0.064, layers=[("dark", None, -0.056)],
+                   frame=("trim", 0.012, 0.008), round=0.023)
+    k["intake"] = False  # The wider opening has its own inner grille blades.
+    k["wide_intake"] = intake
+    k["hood_press"] = hood_press
+
+    front = k["axles"][0] + k["arch"] + 0.12
+    back = k["axles"][1] - k["arch"] - 0.10
+    low = k["low"]
+    rise, flare = rocker
+    sill = [(front, low + 0.035), (front + 0.08, low + 0.014), (back - 0.09, low + 0.014),
+            (back, low + 0.039), (back - 0.09, low + rise), (front + 0.09, low + rise * 0.88)]
+    k["bands"].append({"axis": "x", "outline": sill, "lift": flare, "material": "paint"})
+    k["bands"].append({"axis": "x", "outline": quad(front + 0.10, back - 0.10, low + 0.022, low + 0.055),
+                       "lift": flare + 0.005, "material": "trim"})
+    return k
+
+
+def wmb_intake_blades(car, skin, k):
+    sections, bottom, top, lower, upper = k["wide_intake"]
+    reach = -k["L"] / 2 + 0.49
+    for i in range(sections):
+        t = (i + 1) / (sections + 1)
+        y = mix(bottom, top, t)
+        w = mix(lower, upper, t) - 0.019
+        depth = -0.021 - 0.014 * t
+        blade = surface(skin, prism(quad(-w, w, y - 0.006, y + 0.006), "z", -3, reach), depth)
+        keep_outer(blade, skin, depth, 0.0045)
+        shade_like(blade, skin)
+        car.add(blade, "trim")
+
+
+def wmb_hood_press(car, skin, k):
+    """A pressed centre panel rising into the hood between its shut lines."""
+    first, last = -k["L"] / 2 + 0.29, k["F"][0] - 0.12
+    narrow, wide, rise = k["hood_press"]
+    columns = (-1, -0.86, -0.65, -0.36, 0, 0.36, 0.65, 0.86, 1)
+    verts, faces = [], []
+    for i in range(19):
+        t = i / 18
+        z = mix(first, last, t)
+        breadth = mix(narrow, wide, t)
+        for u in columns:
+            x = breadth * u
+            hit, point, _, _ = skin.ray_cast(v(x, 4, z), Vector((0, 0, -1)))
+            if not hit:
+                raise RuntimeError(f"{car.kind}: hood press leaves the bonnet")
+            height = rise * math.sin(math.pi * t) ** 1.15 * (1 - abs(u) ** 3) ** 1.35
+            verts.append(v(x, point.z + height - 0.0015, z))
+        if i:
+            row = (i - 1) * len(columns)
+            faces.extend((row + j, row + j + len(columns), row + j + len(columns) + 1, row + j + 1)
+                         for j in range(len(columns) - 1))
+    car.add(mesh_object(car.kind + "-pressed-hood", verts, faces), "paint")
+
+
+def wmb_trim(car, skin, cabin, k):
+    """Model-specific bumper and lamp trims, separate from the emissive lamp meshes."""
+    wmb_intake_blades(car, skin, k)
+    wmb_hood_press(car, skin, k)
+    for outline, width, material, back, lift in k["wmb_trim"]:
+        wmb_face_line(car, skin, outline, width, material, back=back, lift=lift)
+
+
+def wmb_roadster_trim(car, skin, cabin, k):
+    gills(car, skin, cabin, k)
+    wmb_trim(car, skin, cabin, k)
+
+
 deck_911 = [(-2.2, 0.47), (-2.08, 0.58), (-1.8, 0.71), (-1.55, 0.78), (-1.2, 0.84), (-0.86, 0.875), (1.2, 0.9), (1.7, 0.9), (1.95, 0.85), (2.1, 0.78), (2.2, 0.68)]
 cars = {
-    "e36": plan(4.433, 1.71, 1.366, 2.7, 0.735, 0.312, [(-2.2, 0.665), (-2.1, 0.735), (-1.8, 0.82), (-1.4, 0.885), (-0.93, 0.925), (1.7, 0.98), (2.05, 0.975), (2.2, 0.94)],
+    "e36": wmb_fascia(4.433, 1.71, 1.366, 2.7, 0.735, 0.312, [(-2.2, 0.665), (-2.1, 0.735), (-1.8, 0.82), (-1.4, 0.885), (-0.93, 0.925), (1.7, 0.98), (2.05, 0.975), (2.2, 0.94)],
                 (-0.9, -0.25), (1.68, 1.02), 0.93, (1.24, 0.95), (0.5,), quad(0.275, 0.715, 0.565, 0.69), tail_lamp(0.38, 0.95, 0.69, 0.865),
-                amber=quad(0.728, 0.95, 0.568, 0.682), grilles=kidneys(0.03, 0.19, 0.58, 0.68), strip="trim", pipes=((-0.4, 0.27), (-0.49, 0.27)), style="double", plates=(0.385, 0.62)),
-    "e46": plan(4.488, 1.757, 1.369, 2.725, 0.755, 0.317, [(-2.22, 0.66), (-2.1, 0.745), (-1.8, 0.84), (-1.4, 0.9), (-1.0, 0.94), (1.65, 1.01), (2.08, 1.0), (2.22, 0.95)],
+                amber=quad(0.728, 0.95, 0.568, 0.682), grilles=kidneys(0.03, 0.19, 0.58, 0.68), strip="trim", pipes=((-0.4, 0.27), (-0.49, 0.27)), style="double", plates=(0.385, 0.62),
+                intake=(3, 0.229, 0.376, 0.37, 0.421), ducts=((0.477, 0.243), (0.694, 0.242), (0.733, 0.386), (0.481, 0.382)),
+                rocker=(0.145, 0.033), hood_press=(0.25, 0.45, 0.037),
+                extra=wmb_trim,
+                # The narrow rectangle separates the two round lamps behind one flat lens.
+                wmb_trim=((((0.466, 0.584), (0.466, 0.672)), 0.007, "dark", False, -0.008),
+                          (((0.282, 0.396), (0.57, 0.396), (0.715, 0.403)), 0.016, "trim", False, 0.028),
+                          (((0.38, 0.35), (0.49, 0.343), (0.66, 0.343), (0.706, 0.357)), 0.011, "dark", False, 0.027),
+                          (((0.30, 0.52), (0.59, 0.52), (0.716, 0.529)), 0.012, "trim", True, 0.016))),
+    "e46": wmb_fascia(4.488, 1.757, 1.369, 2.725, 0.755, 0.317, [(-2.22, 0.66), (-2.1, 0.745), (-1.8, 0.84), (-1.4, 0.9), (-1.0, 0.94), (1.65, 1.01), (2.08, 1.0), (2.22, 0.95)],
                 (-0.98, -0.32), (1.62, 0.98), 0.935, (1.2, 0.92), (0.47,), [(0.35, 0.565), (0.66, 0.56), (0.745, 0.6), (0.74, 0.7), (0.35, 0.69)], tail_lamp(0.42, 0.95, 0.72, 0.905),
-                amber=[(0.76, 0.6), (0.95, 0.6), (0.95, 0.7), (0.755, 0.7)], grilles=kidneys(0.033, 0.225, 0.575, 0.69), strip="paint", pipes=((-0.44, 0.27), (-0.53, 0.27)), style="double", plates=(0.39, 0.69)),
-    "e92": plan(4.58, 1.782, 1.375, 2.76, 0.765, 0.32, [(-2.27, 0.655), (-2.12, 0.765), (-1.8, 0.86), (-1.4, 0.915), (-1.0, 0.945), (1.7, 1.02), (2.12, 1.0), (2.27, 0.94)],
+                amber=[(0.76, 0.6), (0.95, 0.6), (0.95, 0.7), (0.755, 0.7)], grilles=kidneys(0.033, 0.225, 0.575, 0.69), strip="paint", pipes=((-0.44, 0.27), (-0.53, 0.27)), style="double", plates=(0.39, 0.69),
+                intake=(4, 0.227, 0.379, 0.445, 0.482), ducts=((0.535, 0.246), (0.715, 0.259), (0.758, 0.424), (0.599, 0.391)),
+                rocker=(0.122, 0.029), hood_press=(0.22, 0.45, 0.034),
+                extra=wmb_trim,
+                wmb_trim=((((0.38, 0.412), (0.54, 0.394), (0.69, 0.399), (0.75, 0.423)), 0.014, "dark", False, 0.025),
+                          (((0.33, 0.557), (0.54, 0.558), (0.66, 0.56)), 0.009, "chrome", True, 0.017))),
+    "e92": wmb_fascia(4.58, 1.782, 1.375, 2.76, 0.765, 0.32, [(-2.27, 0.655), (-2.12, 0.765), (-1.8, 0.86), (-1.4, 0.915), (-1.0, 0.945), (1.7, 1.02), (2.12, 1.0), (2.27, 0.94)],
                 (-0.97, -0.33), (1.7, 0.95), 0.95, (1.18, 0.9), (0.47,), [(0.36, 0.605), (0.62, 0.575), (0.84, 0.655), (0.84, 0.72), (0.52, 0.705), (0.36, 0.68)], tail_lamp(0.38, 0.95, 0.74, 0.9, "wide"),
-                grilles=kidneys(0.035, 0.265, 0.585, 0.7), pipes=((-0.55, 0.28), (0.55, 0.28)), style="multi", plates=(0.4, 0.7)),
-    "e60": plan(4.841, 1.846, 1.468, 2.888, 0.835, 0.332, [(-2.4, 0.71), (-2.24, 0.83), (-1.9, 0.93), (-1.5, 0.985), (-1.1, 1.01), (1.78, 1.085), (2.22, 1.075), (2.4, 1.02)],
+                grilles=kidneys(0.035, 0.265, 0.585, 0.7), pipes=((-0.55, 0.28), (0.55, 0.28)), style="multi", plates=(0.4, 0.7),
+                intake=(3, 0.222, 0.415, 0.435, 0.516), ducts=((0.549, 0.247), (0.737, 0.261), (0.773, 0.428), (0.598, 0.395)),
+                rocker=(0.151, 0.042), hood_press=(0.23, 0.48, 0.066),
+                extra=wmb_trim,
+                wmb_trim=((((0.35, 0.322), (0.455, 0.354), (0.66, 0.352), (0.756, 0.395)), 0.017, "trim", False, 0.029),
+                          (((0.38, 0.308), (0.56, 0.315), (0.70, 0.327)), 0.012, "dark", True, 0.026))),
+    "e60": wmb_fascia(4.841, 1.846, 1.468, 2.888, 0.835, 0.332, [(-2.4, 0.71), (-2.24, 0.83), (-1.9, 0.93), (-1.5, 0.985), (-1.1, 1.01), (1.78, 1.085), (2.22, 1.075), (2.4, 1.02)],
                 (-1.08, -0.38), (1.8, 1.2), 1.01, (1.32, 1.04), (0.15, 0.97), [(0.38, 0.625), (0.62, 0.605), (0.92, 0.74), (0.92, 0.8), (0.6, 0.735), (0.38, 0.72)], tail_lamp(0.4, 0.98, 0.79, 0.975, "wide"),
-                grilles=kidneys(0.04, 0.29, 0.61, 0.75), pipes=((-0.55, 0.28), (0.55, 0.28)), plates=(0.42, 0.74)),
-    "z3": plan(4.025, 1.692, 1.288, 2.446, 0.767, 0.316, [(-1.99, 0.58), (-1.88, 0.67), (-1.6, 0.765), (-1.2, 0.835), (-0.6, 0.875), (0.8, 0.86), (1.3, 0.89), (1.7, 0.85), (1.99, 0.75)],
+                grilles=kidneys(0.04, 0.29, 0.61, 0.75), pipes=((-0.55, 0.28), (0.55, 0.28)), plates=(0.42, 0.74),
+                intake=(5, 0.236, 0.378, 0.446, 0.494), ducts=((0.539, 0.245), (0.745, 0.272), (0.778, 0.427), (0.575, 0.394)),
+                rocker=(0.127, 0.031), hood_press=(0.21, 0.47, 0.044),
+                extra=wmb_trim,
+                wmb_trim=((((0.35, 0.389), (0.53, 0.386), (0.69, 0.410), (0.763, 0.437)), 0.014, "trim", False, 0.029),
+                          (((0.356, 0.455), (0.55, 0.456), (0.705, 0.482)), 0.008, "chrome", False, 0.024),
+                          (((0.335, 0.624), (0.52, 0.629), (0.68, 0.635)), 0.013, "dark", True, 0.018))),
+    "z3": wmb_fascia(4.025, 1.692, 1.288, 2.446, 0.767, 0.316, [(-1.99, 0.58), (-1.88, 0.67), (-1.6, 0.765), (-1.2, 0.835), (-0.6, 0.875), (0.8, 0.86), (1.3, 0.89), (1.7, 0.85), (1.99, 0.75)],
                (-0.6, -0.02), (1.2, 0.8), 0.84, (0.6, 0.6), (), [(0.38, 0.5), (0.62, 0.49), (0.76, 0.56), (0.74, 0.62), (0.4, 0.61)], tail_lamp(0.42, 0.9, 0.6, 0.73),
-               open=(-0.33, 1.02, 0.66, 0.42), doors=(0.74,), grilles=kidneys(0.03, 0.215, 0.49, 0.585), hips=0.045, pipes=((-0.44, 0.25), (-0.53, 0.25)), plates=(0.37, 0.5), extra=gills, badges=((0.63, False), (0.68, True))),
+               open=(-0.33, 1.02, 0.66, 0.42), doors=(0.74,), grilles=kidneys(0.03, 0.215, 0.49, 0.585), hips=0.045, pipes=((-0.44, 0.25), (-0.53, 0.25)), plates=(0.37, 0.5), badges=((0.63, False), (0.68, True)),
+               intake=(3, 0.231, 0.352, 0.385, 0.427), ducts=((0.48, 0.236), (0.672, 0.254), (0.722, 0.376), (0.507, 0.36)),
+               rocker=(0.134, 0.036), hood_press=(0.16, 0.4, 0.041),
+               extra=wmb_roadster_trim,
+               wmb_trim=((((0.332, 0.353), (0.45, 0.351), (0.60, 0.365), (0.693, 0.414)), 0.018, "trim", False, 0.028),
+                         (((0.31, 0.395), (0.52, 0.399), (0.688, 0.419)), 0.015, "dark", True, 0.025))),
     "omega": plan(4.788, 1.785, 1.455, 2.73, 0.92, 0.314, [(-2.37, 0.67), (-2.22, 0.78), (-1.9, 0.875), (-1.5, 0.94), (-1.15, 0.97), (1.7, 1.04), (2.15, 1.03), (2.37, 0.95)],
                   (-1.12, -0.38), (1.7, 1.12), 0.95, (1.24, 0.95), (0.2, 0.86), [(0.36, 0.615), (0.72, 0.6), (0.9, 0.66), (0.9, 0.71), (0.36, 0.715)], tail_lamp(0.45, 0.96, 0.72, 0.92),
-                  grilles=(((-0.3, 0.3, 0.62, 0.705), "across"),), strip="trim", pipes=((-0.5, 0.27),), style="multi", plates=(0.4, 0.68)),
-    "passat": plan(4.675, 1.74, 1.46, 2.703, 0.87, 0.318, [(-2.31, 0.65), (-2.18, 0.755), (-1.9, 0.86), (-1.5, 0.92), (-1.1, 0.95), (1.65, 1.02), (2.1, 1.005), (2.31, 0.95)],
-                   (-1.08, -0.45), (1.7, 1.17), 0.94, (1.3, 1.01), (0.18, 0.93), [(0.39, 0.575), (0.7, 0.57), (0.86, 0.63), (0.84, 0.71), (0.39, 0.69)], tail_lamp(0.47, 0.94, 0.68, 0.92),
-                   grilles=(((-0.34, 0.34, 0.58, 0.68), "across"),), strip="trim", pipes=((-0.52, 0.26), (-0.6, 0.26)), style="multi", plates=(0.4, 0.66)),
+                  grilles=(((-0.3, 0.3, 0.62, 0.705), "across"),), extra=omega_trim, strip="trim", pipes=((-0.5, 0.27),), style="multi", plates=(0.4, 0.68)),
+    "passat": passat_profile(
+        4.675, 1.74, 1.46, 2.703, 0.87, 0.318,
+        [(-2.313, 0.748), (-2.16, 0.786), (-1.86, 0.842), (-1.46, 0.912),
+         (-1.045, 0.963), (1.78, 1.03), (2.09, 1.045), (2.313, 1.026)],
+        (-1.045, -0.56), (2.28, 1.97), 0.948, (2.11, 1.85), (0.145, 0.97),
+        [(0.385, 0.574), (0.69, 0.58), (0.82, 0.602), (0.85, 0.625),
+         (0.831, 0.707), (0.745, 0.739), (0.385, 0.728)],
+        tail_lamp(0.43, 0.95, 0.743, 0.978, "wide"),
+        doors=(0.145, 0.97), bow=(0.159, 0.074), bows=(0.186, 0.091),
+        lean=(0.913, 0.910, 0.853, 0.77, 0.681),
+        nose_push=(-0.007, -0.005, -0.002, 0.01), tail_push=(0.004, 0.009, 0.009, 0.004),
+        grilles=(((-0.343, 0.343, 0.568, 0.728), "across"),),
+        bulbs=((0.493, 0.65, 0.04), (0.656, 0.652, 0.045)),
+        extra=passat_trim, strip="trim", pipes=((-0.52, 0.26), (-0.6, 0.26)),
+        style="multi", plates=(0.4, 0.696), soft=0.012, wrap=1.99, sill=0.064,
+        roof_spoiler_z=1.73),
     "superb": plan(4.856, 1.864, 1.477, 2.841, 0.9, 0.334, [(-2.41, 0.69), (-2.22, 0.815), (-1.9, 0.91), (-1.5, 0.97), (-1.12, 0.99), (2.1, 1.0), (2.41, 0.97)],
                    (-1.1, -0.42), (2.3, 1.76), 0.985, (1.8, 1.53), (0.17, 1.07), [(0.42, 0.665), (0.7, 0.65), (0.93, 0.725), (0.93, 0.775), (0.42, 0.735)], tail_lamp(0.55, 0.99, 0.78, 0.93, "wide"),
-                   grilles=(((-0.38, 0.38, 0.575, 0.735), "up"),), extra=rails, style="multi", plates=(0.41, 0.72), bows=(0.25, 0.12), sill=0.06),
+                   grilles=(((-0.38, 0.38, 0.575, 0.735), "up"),), extra=superb_trim, style="multi", plates=(0.41, 0.72), bows=(0.25, 0.12), sill=0.06),
     "vito": plan(5.14, 1.928, 1.86, 3.2, 0.88, 0.344, [(-2.55, 0.76), (-2.42, 0.92), (-2.1, 1.05), (-1.65, 1.14), (0.0, 1.09), (2.3, 1.08), (2.55, 1.06)],
                  (-1.63, -0.85), (2.5, 2.38), 1.08, (2.26, 2.2), (-0.12, 1.05), [(0.5, 0.75), (0.8, 0.735), (0.94, 0.9), (0.94, 0.96), (0.62, 0.87)], tail_lamp(0.76, 0.99, 0.72, 1.0, "tall"),
-                 low=0.2, tall=1, lean=(0.955, 0.95, 0.925, 0.885, 0.79), bows=(0.22, 0.05), bow=(0.3, 0.07), grilles=(((-0.45, 0.45, 0.75, 0.86), "across"),), doors=(-0.12,), extra=van_doors, style="steel", plates=(0.46, 0.62), sill=0.09),
+                 low=0.2, tall=1, lean=(0.955, 0.95, 0.925, 0.885, 0.79), bows=(0.22, 0.05), bow=(0.3, 0.07), grilles=(((-0.45, 0.45, 0.75, 0.86), "across"),), doors=(-0.12,), extra=vito_trim, style="steel", plates=(0.46, 0.62), sill=0.09),
     "sedan": plan(4.13, 1.62, 1.44, 2.424, 0.64, 0.284, [(-2.05, 0.755), (-1.95, 0.785), (-1.6, 0.83), (-1.05, 0.875), (1.25, 0.895), (1.7, 0.875), (1.96, 0.835), (2.05, 0.81)],
                   (-1.0, -0.63), (1.2, 0.86), 0.885, (0.96, 0.76), (0.02, 0.5), quad(0.42, 0.7, 0.575, 0.735), tail_lamp(0.42, 0.78, 0.58, 0.74), amber=quad(0.71, 0.9, 0.58, 0.73),
-                  grilles=(((-0.4, 0.4, 0.58, 0.73), "up"),), boxy=True, bumper=False, bow=(0.05, 0.04), bows=(0.1, 0.08), lean=(0.95, 0.94, 0.88, 0.81, 0.73), handle="chrome", extra=lada_extras, bulbs=((0.56, 0.655, 0.066),), intake=False, style="steel", pipes=((-0.5, 0.23),), plates=(0.33, 0.66), badges=((0.655, False),)),
+                  grilles=(((-0.4, 0.4, 0.58, 0.73), "up"),), boxy=True, bumper=False, bow=(0.05, 0.04), bows=(0.1, 0.08), lean=(0.95, 0.94, 0.88, 0.81, 0.73), handle="chrome", extra=classic_sedan_details, bulbs=((0.56, 0.655, 0.066),), intake=False, style="steel", pipes=((-0.5, 0.23),), plates=(0.33, 0.66), badges=((0.655, False),)),
     "hatch": plan(3.975, 1.735, 1.488, 2.51, 0.77, 0.304, [(-1.97, 0.66), (-1.85, 0.75), (-1.6, 0.84), (-1.3, 0.91), (-1.02, 0.955), (1.6, 0.99), (1.96, 0.96)],
                   (-1.02, -0.28), (1.86, 1.5), 0.945, (1.28, 1.25), (0.35, 0.98), [(0.42, 0.62), (0.66, 0.61), (0.87, 0.73), (0.87, 0.79), (0.6, 0.735), (0.42, 0.69)], tail_lamp(0.62, 0.93, 0.7, 0.93, "tall"),
-                  grilles=(((-0.32, 0.32, 0.6, 0.665), "across"),), bow=(0.32, 0.14), pipes=((-0.5, 0.24),), plates=(0.39, 0.63), sill=0.07),
+                  grilles=(((-0.32, 0.32, 0.6, 0.665), "across"),), bow=(0.32, 0.14), pipes=((-0.5, 0.24),), plates=(0.39, 0.63), sill=0.07, extra=hatch_tail_details),
     "van": plan(5.02, 1.915, 1.935, 3.1, 0.86, 0.336, [(-2.49, 0.79), (-2.4, 0.91), (-2.15, 1.04), (-1.72, 1.17), (0.0, 1.12), (2.3, 1.11), (2.49, 1.09)],
                 (-1.7, -1.05), (2.45, 2.32), 1.11, (2.1, 2.1), (-0.32,), [(0.5, 0.77), (0.85, 0.76), (0.95, 0.9), (0.95, 0.96), (0.52, 0.9)], tail_lamp(0.76, 0.98, 0.74, 1.03, "tall"),
-                low=0.21, tall=1, lean=(0.96, 0.955, 0.935, 0.9, 0.81), bows=(0.2, 0.05), bow=(0.26, 0.06), blind=(1,), grilles=(((-0.46, 0.46, 0.78, 0.88), "across"),), extra=van_doors, style="steel", plates=(0.47, 0.62), sill=0.09),
+                low=0.21, tall=1, lean=(0.96, 0.955, 0.935, 0.9, 0.81), bows=(0.2, 0.05), bow=(0.26, 0.06), blind=(1,), grilles=(((-0.46, 0.46, 0.78, 0.88), "across"),), extra=van_cargo_details, style="steel", plates=(0.47, 0.62), sill=0.09),
     "pickup": plan(5.32, 1.96, 1.815, 3.125, 0.88, 0.385, [(-2.63, 0.98), (-2.5, 1.08), (-2.2, 1.18), (-1.8, 1.24), (-1.4, 1.27), (0.9, 1.25), (2.63, 1.25)],
                    (-1.38, -0.74), (0.98, 0.9), 1.23, (0.72, 0.68), (-0.06,), [(0.55, 0.92), (0.85, 0.91), (0.97, 0.95), (0.97, 1.05), (0.56, 1.03)], tail_lamp(0.8, 0.99, 0.82, 1.12, "tall"),
-                   low=0.4, boxy=True, doors=(-0.06, 0.8), bow=(0.17, 0.05), bows=(0.2, 0.03), lean=(0.92, 0.91, 0.86, 0.79, 0.69), bed=(1.1, 2.52, 0.76, 0.78), bumper=False, grilles=(((-0.52, 0.52, 0.93, 1.04), "across"),), lip="trim", extra=bed_extras, style="multi", plates=(0.62, 0.72), badges=((0.99, False),)),
+                   low=0.4, boxy=True, doors=(-0.06, 0.8), bow=(0.17, 0.05), bows=(0.2, 0.03), lean=(0.92, 0.91, 0.86, 0.79, 0.69), bed=(1.1, 2.52, 0.76, 0.78), bumper=False, grilles=(((-0.52, 0.52, 0.93, 1.04), "across"),), lip="trim", extra=pickup_bed_trim, style="multi", plates=(0.62, 0.72), badges=((0.99, False),)),
     "surf": plan(4.68, 1.795, 1.48, 2.715, 0.88, 0.32, [(-2.32, 0.66), (-2.12, 0.77), (-1.8, 0.86), (-1.4, 0.915), (-1.12, 0.94), (2.0, 0.985), (2.32, 0.96)],
                  (-1.1, -0.42), (2.18, 1.7), 0.935, (1.75, 1.5), (0.17, 1.08), [(0.42, 0.61), (0.68, 0.595), (0.9, 0.7), (0.9, 0.76), (0.6, 0.715), (0.42, 0.68)], tail_lamp(0.55, 0.96, 0.76, 0.92, "wide"),
                  grilles=(((-0.33, 0.33, 0.57, 0.68), "across"),), extra=surf_board, plates=(0.4, 0.7), bows=(0.25, 0.12), sill=0.06),
@@ -977,6 +1459,10 @@ cars = {
 }
 for name in ("e60", "omega", "passat", "superb", "sedan"):
     cars[name]["moulding"] = "chrome"
+# Model-specific stock wheels. Workshop choices still use the original four styles.
+for model, style in {"e36": "radial", "ponyche": "petal", "vito": "pressed",
+                     "van": "pressed", "sedan": "pressed"}.items():
+    cars[model]["style"] = style
 
 
 def lathe(profile, steps=48):
@@ -1033,7 +1519,8 @@ def wheel(name, spec):
                 q, turn = 0.036 + (r - 0.024 - 0.036) * t, a + (b - a) * t
                 points.append((face - 0.018 * (1 - t) ** 2 + 0.012 * t * (1 - t) - 0.012 * t**3, q * math.sin(turn), q * math.cos(turn)))
             w = spec["spoke"]
-            car.add(bar(points, (w * 1.25, w, w * 0.95, w * 1.3), 0.026), "alloy")
+            car.add(bar(points, (w * 1.25, w, w * 0.95, w * 1.3), 0.026),
+                    spec.get("spoke_material", "alloy"))
     car.add(lathe([(0.001, face + 0.006), (0.026, face + 0.006), (0.034, face - 0.012), (0.064, face - 0.02), (0.07, face - 0.045)], 20), "alloy")
     car.add(lathe([(0.0005, face + 0.0075), (0.021, face + 0.0075), (0.022, face + 0.005)], 16), "trim")
     for k in range(5):
@@ -1051,6 +1538,12 @@ wheels = {
     "five": {"tyre": 0.31, "rim": 0.214, "width": 0.215, "face": 0.88, "spokes": 5, "pair": (0,), "spoke": 0.052, "disc": 0.145},
     "multi": {"tyre": 0.31, "rim": 0.208, "width": 0.21, "face": 0.86, "spokes": 10, "pair": (0,), "spoke": 0.022, "disc": 0.14},
     "steel": {"tyre": 0.31, "rim": 0.186, "width": 0.19, "face": 0.6, "spokes": 8, "pair": (0,), "spoke": 0.085, "disc": 0.12},
+    "radial": {"tyre": 0.31, "rim": 0.219, "width": 0.215, "face": 0.83, "spokes": 20,
+               "pair": (0,), "spoke": 0.012, "disc": 0.145},
+    "petal": {"tyre": 0.31, "rim": 0.224, "width": 0.215, "face": 0.78, "spokes": 5,
+              "pair": (0,), "spoke": 0.064, "disc": 0.145, "spoke_material": "trim"},
+    "pressed": {"tyre": 0.31, "rim": 0.183, "width": 0.19, "face": 0.5, "spokes": 12,
+                "pair": (0,), "spoke": 0.059, "disc": 0.125},
 }
 
 
@@ -1092,7 +1585,11 @@ def render(car, folder):
     """Studio pictures for checking the shape."""
     tones = {"paint": (0.045, 0.1, 0.3, 0.3, 0.35), "glass": (0.01, 0.014, 0.016, 0, 0.04), "lens": None, "trim": (0.012, 0.012, 0.013, 0, 0.6), "dark": (0.004, 0.004, 0.004, 0, 0.9),
              "chrome": (0.8, 0.8, 0.8, 1, 0.12), "red": (0.4, 0.004, 0.006, 0, 0.1), "amber": (0.7, 0.2, 0.01, 0, 0.1), "white": (0.8, 0.8, 0.76, 0, 0.15), "lamp": (1, 0.96, 0.86, 0, 0.1)}
-    for obj in car.parts:
+    tones.update({"tyre": (0.008, 0.008, 0.009, 0, 0.78),
+                  "alloy": (0.49, 0.5, 0.52, 0.82, 0.23),
+                  "steel": (0.23, 0.24, 0.26, 0.72, 0.37)})
+
+    def finish(obj):
         name = obj["part"]
         mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         mat.use_nodes = True
@@ -1107,17 +1604,28 @@ def render(car, folder):
             node.inputs["Coat Weight"].default_value = 1
         obj.data.materials.clear()
         obj.data.materials.append(mat)
+    for obj in car.parts:
+        finish(obj)
     scene = bpy.context.scene
     spec = cars[car.kind]
-    extra = []
+    wheel_model = wheel(spec["style"], wheels[spec["style"]])
+    for part in wheel_model.parts:
+        finish(part)
+    bpy.context.view_layer.update()
+    poses = [(part, part.matrix_world.copy()) for part in wheel_model.parts]
+    extra = list(wheel_model.parts)
     for z in spec["axles"]:
-        for f in (1, -1):
-            bpy.ops.mesh.primitive_cylinder_add(radius=spec["wheel"], depth=0.2, vertices=48, rotation=(0, math.pi / 2, 0), location=v(f * (spec["W"] / 2 - 0.12), spec["wheel"], z))
-            extra.append(bpy.context.object)
-            extra[-1].data.materials.append(bpy.data.materials["trim"])
-            bpy.ops.mesh.primitive_cylinder_add(radius=0.2, depth=0.205, vertices=48, rotation=(0, math.pi / 2, 0), location=v(f * (spec["W"] / 2 - 0.12), spec["wheel"], z))
-            extra.append(bpy.context.object)
-            extra[-1].data.materials.append(bpy.data.materials["chrome"])
+        for side in (-1, 1):
+            center = v(side * (spec["W"] / 2 - 0.125), spec["wheel"], z)
+            turn = Matrix.Rotation(math.pi if side < 0 else 0, 4, "Z")
+            mount = Matrix.Translation(center) @ turn @ Matrix.Scale(spec["wheel"] / 0.31, 4)
+            for original, pose in poses:
+                part = original.copy()
+                bpy.context.collection.objects.link(part)
+                part.matrix_world = mount @ pose
+                extra.append(part)
+    for part in wheel_model.parts:
+        part.hide_render = True
     bpy.ops.mesh.primitive_plane_add(size=60)
     extra.append(bpy.context.object)
     for spot, size, power in (((4, 5, 5), 4, 500), ((-6, 2, 3), 3, 260), ((0, -6, 4), 4, 380)):
@@ -1153,9 +1661,12 @@ def measures(car):
     k = car.spec
     n = lambda x: round(x, 3)
     front, rear = k["F"][0] + 0.38, k["R"][0]
-    return {"L": n(k["L"] / 2), "W": n(k["W"] / 2), "roof": k["H"], "wheel": k["wheel"], "base": n(k["axles"][1] - k["axles"][0]), "axles": [n(z) for z in k["axles"]], "belt": k["belt"], "arch": n(k["arch"]),
+    out = {"L": n(k["L"] / 2), "W": n(k["W"] / 2), "roof": k["H"], "wheel": k["wheel"], "base": n(k["axles"][1] - k["axles"][0]), "axles": [n(z) for z in k["axles"]], "belt": k["belt"], "arch": n(k["arch"]),
             "low": k["low"], "rim": k["style"], "plates": [[y, n(z)] for y, z in k["plate_spots"]],
             "glass": [n(z) for z in (*k["F"], *k["R"])], "doors": len(k["handles"]), "pipe": [k["pipes"][0][0], k["pipes"][0][1], n(k["L"] / 2 + 0.04)] if k["pipes"] else None, "dash": n(front)}
+    if "roof_spoiler_mount" in k:
+        out["roofSpoiler"] = [n(v) for v in k["roof_spoiler_mount"]]
+    return out
 
 
 def make(name, folder=None):
