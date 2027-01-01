@@ -89,6 +89,8 @@ fn Handler(comptime id: []const u8, comptime invoke: *const anyopaque) type {
 }
 const EnvironmentReady = Handler("{4e8a3389-c9d8-4bd2-b6b5-124fee6cc14d}", @ptrCast(&environmentReady));
 const ControllerReady = Handler("{6c4819f3-c9b7-4260-8127-c9f5bde7f68c}", @ptrCast(&controllerReady));
+extern "ole32" fn CoTaskMemFree(?*anyopaque) callconv(api) void;
+const ViewMessage = Handler("{57213f19-00e6-49fa-8e07-898ea01ecbd2}", @ptrCast(&viewMessage));
 const FullScreen = Handler("{e45d98b1-afef-45be-8baf-6c7728867f73}", @ptrCast(&fullScreen));
 const CloseAsked = Handler("{5c19e9e0-092f-486b-affa-ca8231913039}", @ptrCast(&closeAsked));
 
@@ -132,6 +134,7 @@ fn controllerReady(_: *Object, result: i32, made: ?*Object) callconv(api) i32 {
         if (call(settings.?, 0, .{ &third, &newer }) >= 0 and newer != null) _ = call(newer.?, 24, .{off});
     }
     var token: i64 = 0;
+    _ = call(view.?, 34, .{ &ViewMessage.object, &token });
     _ = call(view.?, 52, .{ &FullScreen.object, &token });
     _ = call(view.?, 59, .{ &CloseAsked.object, &token });
     if (call(view.?, 5, .{address.ptr}) < 0) inBrowser() else _ = call(made.?, 12, .{@as(i32, 0)});
@@ -140,19 +143,42 @@ fn controllerReady(_: *Object, result: i32, made: ?*Object) callconv(api) i32 {
 fn fullScreen(_: *Object, view: *Object, _: ?*anyopaque) callconv(api) i32 {
     var on: i32 = 0;
     _ = call(view, 54, .{&on});
+    setFullScreen(on != 0);
+    return 0;
+}
+
+// A borderless startup window has no DOM fullscreen element. Both the
+// in-game shortcut and F11 therefore toggle the native window itself.
+fn viewMessage(_: *Object, _: *Object, args: *Object) callconv(api) i32 {
+    var msg: ?[*:0]u16 = null;
+    if (call(args, 5, .{&msg}) >= 0) {
+        if (msg) |text| {
+            defer CoTaskMemFree(@ptrCast(text));
+            if (std.mem.eql(u16, std.mem.span(text), wide("toggle-fullscreen")))
+                _ = PostMessageW(window, toggle_fullscreen, 0, 0);
+        }
+    }
+    return 0;
+}
+const toggle_fullscreen = 0x8002;
+fn setFullScreen(on: bool) void {
     const style = GetWindowLongPtrW(window, -16);
-    if (on != 0 and style & frame != 0) {
+    if (on and style & frame != 0) {
         var screen = Monitor{};
-        if (GetWindowPlacement(window, &before) == 0 or GetMonitorInfoW(MonitorFromWindow(window, 2), &screen) == 0) return 0;
+        if (GetWindowPlacement(window, &before) == 0 or GetMonitorInfoW(MonitorFromWindow(window, 2), &screen) == 0) return;
+        // A maximized window has OS-managed borders and a restore target.
+        // Leave that mode before stripping the frame, keeping its real placement.
+        const was_maximized = IsZoomed(window) != 0;
+        if (was_maximized) _ = ShowWindow(window, 9);
+        normal_maximized = was_maximized;
         const m = screen.monitor;
-        _ = SetWindowLongPtrW(window, -16, style & ~frame);
+        _ = SetWindowLongPtrW(window, -16, GetWindowLongPtrW(window, -16) & ~frame);
         _ = SetWindowPos(window, null, m.left, m.top, m.right - m.left, m.bottom - m.top, 0x0224);
-    } else if (on == 0 and style & frame == 0) {
+    } else if (!on and style & frame == 0) {
         _ = SetWindowLongPtrW(window, -16, style | frame);
         _ = SetWindowPlacement(window, &before);
         _ = SetWindowPos(window, null, 0, 0, 0, 0, 0x0227);
     }
-    return 0;
 }
 fn closeAsked(_: *Object, _: *Object, _: ?*anyopaque) callconv(api) i32 {
     // "Välju" in the main menu. Closing waits until WebView2 has finished this call.
@@ -284,6 +310,7 @@ fn windowEvent(hwnd: w.HWND, message: u32, wparam: usize, lparam: isize) callcon
             }
             rememberBounds(hwnd);
         },
+        0x0232 => saveWindow(hwnd), // WM_EXITSIZEMOVE
         0x0010 => { // Closing.
             saveWindow(hwnd);
             return DefWindowProcW(hwnd, message, wparam, lparam);
@@ -295,6 +322,7 @@ fn windowEvent(hwnd: w.HWND, message: u32, wparam: usize, lparam: isize) callcon
             }
             fit();
         },
+        toggle_fullscreen => setFullScreen(GetWindowLongPtrW(hwnd, -16) & frame != 0),
         activate_existing => {
             if (IsIconic(hwnd) != 0) _ = ShowWindow(hwnd, 9); // SW_RESTORE
             if (SetForegroundWindow(hwnd) == 0) _ = FlashWindowEx(&.{ .hwnd = hwnd });
@@ -357,6 +385,7 @@ fn launch() !void {
     rememberBounds(window);
     normal_maximized = if (settings) |saved| saved.maximized else true;
     _ = ShowWindow(window, if (normal_maximized) 3 else 1);
+    setFullScreen(true);
     startView(memory, dir) catch inBrowser();
     var message: Message = undefined;
     while (GetMessageW(&message, null, 0, 0) > 0) {

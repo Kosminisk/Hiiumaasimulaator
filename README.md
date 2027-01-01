@@ -2,6 +2,8 @@
 
 <h1 align="center">Hiiumaa simulaator 3D</h1>
 
+Käivitaja avalehel saab vahetada Hiiumaa vaateid ja avada uudisest vastava arenduslogi lõigu. **Mängujuhend** avab juhendi brauseris. Uus Windowsi mäng avaneb täisekraanil. **F11** vahetab täisekraani ja aknavaadet, mängus töötab ka **F**. Eraldi brauseris tuleb täisekraan ise sisse lülitada.
+
 Windowsis ava **HiiumaaLauncher.exe** ja klõpsa **Laadi mäng alla**. Edaspidi saad valida **Mängi** või uue väljalaske korral **Uuenda mängu**. Nupp **Arenduslogi** näitab muudatusi ka enne paigaldamist. Sulge mäng enne uuendamist. Käivitaja kasutab kaustas `%LOCALAPPDATA%\HiiumaaLauncher` või käivitaja kõrval olevat uuemat mängu. Pärast esimest allalaadimist saab mängida ka internetita.
 
 <p align="center"><b>Avatud maailma mäng Hiiumaast. Sõida, lenda, ratsuta ja päästa Selveri külmikud.</b></p>
@@ -85,7 +87,7 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 |---|---|---|---|
 | **W A S D** | Liigu | **M** | Saarekaart (otsing **/**, pikad nimed kuvatakse väiksemas kirjas) |
 | **Shift** | Jookse | **P** | Telefon ja tööd |
-| **Tühik** | Hüppa või roni üle madala aia, autos käsipidur | **N** | Alusta lugu |
+| **Tühik** | Hüppa või roni üle madala aia (ka Käina talli juures), autos käsipidur | **N** | Alusta lugu |
 | **G** | Sisse ja välja, redelile | **R** | Näita teed |
 | **E** | Räägi, osta, tegutse | **F1** | Esimese isiku vaade |
 | **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
@@ -123,6 +125,8 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 <summary><b>Autod, liikumine ja teed</b></summary>
 
 Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Hiire tundlikkust saad muuta menüüs **Esc → Juhtimine**. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** Kärdla autopoodi. Müügil on WMB E36, E46, E60 ja E92, Obel Omega ning Wolksvagen Passat.
+
+Kõik 15 autot said mudelile omased stanged või keredetailid. Passat on pikema katuse ja reelingutega universaal. [Autode võrdluspildid](docs/ulevaated/autode-detailid/README.md) näitavad muu hulgas WMB-de uusi õhuavasid ja küljekarpe, E36 20 kodaraga velgi ning pikapi kasti kaitsmeid.
 
 **W** on autos täisgaas ja käigud vahetuvad ise. Igal autol on oma võimsus, kaal ja vedu ning kruus, rohi, liiv ja vihm vähendavad haaret. **Tühik** rakendab käsipiduri ka gaasi andes. Kui jääd vastu seina või pargitud autot seisma, tagurda **S**-iga või hoia **W** all ja keera **A** või **D** abil kõrvale.
 

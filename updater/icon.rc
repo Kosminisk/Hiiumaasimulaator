@@ -1,1 +1,6 @@
 1 ICON "hiiumaa.ico"
+201 RCDATA "docs/pildid/kopu.jpg"
+202 RCDATA "docs/pildid/paat.jpg"
+203 RCDATA "docs/pildid/lennuk.jpg"
+204 RCDATA "docs/pildid/keskvaljak.jpg"
+205 RCDATA "docs/pildid/selver.jpg"
