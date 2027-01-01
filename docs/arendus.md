@@ -37,6 +37,12 @@ Pakitud kered on failis `src/carmodels.js`. Blenderi import sobitas väliskered 
 | [(FREE) Porsche 911 Carrera 4S](https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf) | Lionsharp Studios | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [VAZ 2101](https://sketchfab.com/3d-models/vaz-2101-95d34f63b5b14e2197fd41383776e031) | Javkal | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Mercedes Vito Utility Car](https://sketchfab.com/3d-models/mercedes-vito-utility-car-fe704a2aa87a4921990d4973a6eef36d) | solid3DDD | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Car Kit: Van ja Hatchback Sports](https://kenney.nl/assets/car-kit) | Kenney | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Pickup Truck](https://poly.pizza/m/qn4grQgHm8) | Quaternius | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+Kaubiku, väikeauto ja pikapi GLB-katsete lähtefailid on vastavalt 187 996, 210 136 ja 273 012 baiti. Blenderi import jättis alles 738, 728 ja 2592 kerekolmnurka. Rataste, salongi ja käitumise jaoks kasutatakse mängu osi. Katsemudelid on algsetest keredest märgatavalt kandilisemad. Vaata [võrdlust samast kaamerast](pildid/cc0-autokerede-katse.jpg).
+
+E92 puhul on originaalautorilt olemas CC BY [BMW E92 M3 2009](https://blendswap.com/blend/22390). Allalaadimine nõuab BlendSwapi kontot. Superb Mk2 CC BY lähtefaili allalaadimine nõuab Sketchfabi kontot ja mudeli iseseisva päritolu kohta puudub kinnitus. Nende kahe auto olemasolevad kered jäid alles.
 
 ## Inimesed
 

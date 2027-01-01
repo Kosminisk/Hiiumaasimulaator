@@ -21,9 +21,14 @@ CARS = {
     "ponyche": ("9e528d02fb594880b6f241f668d63bc0.blend", "-y", "z", None),
     "sedan": ("kopeika_rig.fbx", "x", "z", "kopeika_Base_Color*"),
     "vito": ("Sketchfab_2022_08_13_14_50_44.blend", "-y", "z", None),
+    "van": ("van.glb", "-y", "z", None),
+    "pickup": ("quaternius-pickup.glb", "-y", "z", None),
+    "hatch": ("hatchback_sports.glb", "-y", "z", None),
 }
+ATLAS_CARS = {"van", "pickup", "hatch"}
 # Materials with meaningless names, told apart from a coloured render.
-NAMED = {"passat": {"_auto_2": "paint", "_auto_8": "glass", "_auto_15": "lamp", "_auto_5": "chrome", "_auto_11": "PLATE"}}
+NAMED = {"passat": {"_auto_2": "paint", "_auto_8": "glass", "_auto_15": "lamp", "_auto_5": "chrome", "_auto_11": "PLATE"},
+         "pickup": {"headlights": "lamp", "brakelight": "red"}}
 SKIP_OBJECT = r"^moteur|^chassis|shadow|^plane|girofar"  # interiors and engines go by their material
 WHEEL_OBJECT = r"^tire_|^w_[fr][dp]$|^w[fr][lr]$|^roues$|:wheel|^wheel|^piece_[01]\.00\d$|^mesh[2-9]"  # measured, then left out
 # First match wins. None drops the face.
@@ -54,6 +59,7 @@ def load(path):
     ext, p = path.suffix.lower(), str(path)
     if ext == ".blend": bpy.ops.wm.open_mainfile(filepath=p, use_scripts=False)
     elif ext == ".obj": bpy.ops.wm.obj_import(filepath=p)
+    elif ext in (".gltf", ".glb"): bpy.ops.import_scene.gltf(filepath=p)
     else: bpy.ops.import_scene.fbx(filepath=p)
     bpy.context.view_layer.update()
 
@@ -62,9 +68,29 @@ def colours(pattern, model):
     """The base colour picture of a one-material model, as an array."""
     files = [p for f in folders for p in f.rglob(pattern) if p.suffix.lower() in (".png", ".jpg", ".jpeg")]
     assert files, f"no picture {pattern} beside {model.name}"
-    img = bpy.data.images.load(str(files[0]))
+    return image_pixels(bpy.data.images.load(str(files[0])))
+
+
+def image_pixels(img):
     w, h = img.size
     return np.array(img.pixels[:], np.float32).reshape(h, w, 4)
+
+
+def atlas_part(kind, r, g, b, y, z):
+    """Translate the two CC0 palettes to the game's paint, glass and lamp materials."""
+    if kind == "pickup":
+        if b - r > .22:
+            return "paint"
+        if .31 < r < .39:
+            return "glass" if 1.18 < y < 1.7 and -1.05 < z < .72 else "trim"
+        return "chrome" if r > .62 else "trim"
+    if r > .35 and g < r * .55 and b < r * .55:
+        return "red"
+    if max(r, g, b) > .71 and max(r, g, b) - min(r, g, b) < .14:
+        return "glass" if y > .66 and abs(z) < 1.1 else "lamp" if z < -.88 else "trim"
+    if b - r > .055 and abs(g - r) < .055 and y > .60:
+        return "glass"
+    return "paint" if max(r, g, b) - min(r, g, b) > .18 else "trim"
 
 
 def read(kind):
@@ -97,7 +123,14 @@ def read(kind):
         names = [s.material.name.split(":")[-1].lower() if s.material else "" for s in o.material_slots] or [""]
         found = [NAMED.get(kind, {}).get(m) or next((part for rx, part in MATERIALS if re.search(rx, m)), "paint" if picture else "trim") for m in names]
         mine = [found[min(i, len(found) - 1)] for i in slot]
-        if pixels is not None and me.uv_layers:
+        wheel = re.search(WHEEL_OBJECT, o.name, re.I) or kind in ATLAS_CARS and "wheel" in o.name.lower()
+        atlas = None
+        if kind in ATLAS_CARS and not wheel:
+            atlas = next((node.image for material in me.materials if material and material.node_tree
+                          for node in material.node_tree.nodes if node.type == "TEX_IMAGE" and node.image), None)
+        if atlas:
+            pixels = image_pixels(atlas)
+        if (picture or atlas) and me.uv_layers:
             uv = np.empty(len(me.loops) * 2)
             me.uv_layers.active.data.foreach_get("uv", uv)
             loops = np.empty(t * 3, np.int32)
@@ -105,13 +138,16 @@ def read(kind):
             mid = uv.reshape(-1, 2)[loops.reshape(t, 3)].mean(1) % 1
             h, w = pixels.shape[:2]
             rgb = pixels[(mid[:, 1] * (h - 1)).astype(int), (mid[:, 0] * (w - 1)).astype(int), :3]
+            centres = corners[-1].mean(1)
             for i, part in enumerate(mine):
-                if part == "paint":
+                if atlas and names[slot[i]] not in NAMED.get(kind, {}):
+                    mine[i] = atlas_part(kind, *rgb[i], *centres[i, 1:])
+                elif not atlas and part == "paint":
                     r, g, b = rgb[i]
                     mine[i] = ("red" if r > 0.35 and g < r * 0.4 and b < r * 0.4 else
                                "amber" if r > 0.5 and 0.35 * r < g < 0.75 * r and b < 0.35 * r else
                                "trim" if (r + g + b) / 3 < 0.09 else "paint")
-        parts += [None] * t if re.search(WHEEL_OBJECT, o.name, re.I) else mine
+        parts += [None] * t if wheel else mine
     return np.concatenate(corners), np.array(parts, dtype=object)
 
 
@@ -127,11 +163,20 @@ def fit(kind, tris, parts):
     scale = (at["axles"][1] - at["axles"][0]) / (rear - front)
     centre = (pts[:, 0].min() + pts[:, 0].max()) / 2
     tris = (tris - [centre, low, front]) * scale + [0, 0, at["axles"][0]]
+    if kind in ATLAS_CARS:
+        # Match the chassis dimensions without shifting either axle.
+        shell = tris[np.not_equal(parts, None)]
+        tris[:, :, 0] *= 2 * at["W"] / np.ptp(shell[:, :, 0])
+        for side, axle in zip((-1, 1), at["axles"]):
+            z = tris[:, :, 2]
+            overhang = (shell[:, :, 2] * side).max() - axle * side
+            beyond = (z - axle) * side > 0
+            z[beyond] = axle + (z[beyond] - axle) * (at["L"] - axle * side) / overhang
     # A lower roof than the game's would let the interior and the driver through: stretch what is above the wheels.
     belt = at["wheel"] * 2
     painted = tris[parts == "paint"] if (parts == "paint").any() else tris
     top = float(np.percentile(painted[:, :, 1], 99.5))
-    if belt < top < at["roof"]:
+    if belt < top and (top < at["roof"] or kind in ATLAS_CARS):
         y = tris[:, :, 1]
         tris[:, :, 1] = np.where(y > belt, belt + (y - belt) * (at["roof"] - belt) / (top - belt), y)
     mid = tris.mean(1)
@@ -225,6 +270,8 @@ def pack(kind):
         while len(verts) > 65535:
             share //= 2
             verts, idx = lighten(mine, share)
+        if not verts:
+            continue
         assert all(-32768 <= c <= 32767 for v in verts for c in v[:3]), f"{kind} {name}: further than 4 m from the middle"
         raw = b"".join(struct.pack("<3h", *v[:3]) for v in verts) + b"".join(struct.pack("<3b", *v[3:]) for v in verts)
         raw += b"\0" * (len(verts) % 2) + struct.pack(f"<{len(idx)}H", *idx)
@@ -266,6 +313,8 @@ head = """// Downloaded car bodies. Generated by tools/import_car.py. Never edit
 // (FREE) Porsche 911 Carrera 4S by Lionsharp Studios, CC BY-SA 4.0: https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf | https://creativecommons.org/licenses/by-sa/4.0/
 // VAZ 2101 by Javkal, CC BY 4.0: https://sketchfab.com/3d-models/vaz-2101-95d34f63b5b14e2197fd41383776e031 | https://creativecommons.org/licenses/by/4.0/
 // Mercedes Vito Utility Car by solid3DDD, CC BY 4.0: https://sketchfab.com/3d-models/mercedes-vito-utility-car-fe704a2aa87a4921990d4973a6eef36d | https://creativecommons.org/licenses/by/4.0/
+// Van and Hatchback Sports by Kenney, CC0 1.0: https://kenney.nl/assets/car-kit
+// Pickup Truck by Quaternius, CC0 1.0: https://poly.pizza/m/qn4grQgHm8
 """
 target.write_text(head + "".join(f"carBodies.{k} = {json.dumps(v, separators=(',', ':'))};\n" for k, v in sorted(made.items())),
                   encoding="utf-8", newline="\n")
