@@ -867,9 +867,17 @@ def paired_bumper_trim(car, skin, outline, bars=(), accent="trim"):
     reach = -car.spec["L"] / 2 + 0.6
     patches = [("dark", outline, 0.022)]
     patches.extend((accent, quad(x0, x1, y - 0.004, y + 0.004), 0.028) for x0, x1, y in bars)
+    fog = car.spec["fog"]
+    if fog:
+        x, y = fog
+        # The existing 34 mm radius fog lens needs clearance through the applique.
+        clearance = [(x + 0.043 * math.cos(a * math.tau / 20),
+                      y + 0.043 * math.sin(a * math.tau / 20)) for a in range(20)]
     for material, shape, lift in patches:
         cutter = prism(soften(shape, 0.012), "z", -3, reach, mirror=True)
         piece = surface(skin, cutter, lift)
+        if fog:
+            boolean(piece, prism(clearance, "z", -3.1, reach + 0.02, mirror=True))
         keep_outer(piece, skin, lift)
         shade_like(piece, skin)
         car.add(piece, material)
