@@ -9,6 +9,7 @@ const carSpecs = {
   pickup: { power: 105, mass: 1900, front: 0.55, drive: "a", gears: 5, first: 38, top: 165, stop: 46, hold: 9, redline: 4600, soft: 1.5, diesel: true },
   wagon: { power: 85, mass: 1500, front: 0.57, drive: "f", gears: 5, first: 46, top: 180, stop: 43, hold: 10, redline: 6000, soft: 1.3 },
   passat: { power: 75, mass: 1400, front: 0.61, drive: "f", gears: 5, first: 42, top: 190, stop: 42, hold: 10.2, redline: 4700, soft: 1.2, diesel: true },
+  superb: { power: 95, mass: 1570, front: 0.61, drive: "f", gears: 6, first: 41, top: 205, stop: 41, hold: 10.4, redline: 4700, soft: 1.25, diesel: true },
   omega: { power: 102, mass: 1500, front: 0.53, drive: "r", gears: 5, first: 50, top: 200, stop: 42, hold: 10.2, redline: 6300, soft: 1.3 },
   e36: { power: 101, mass: 1350, front: 0.51, drive: "r", gears: 5, first: 54, top: 215, stop: 40, hold: 11.2, redline: 6600, soft: 1 },
   z3: { power: 112, mass: 1270, front: 0.5, drive: "r", gears: 5, first: 54, top: 215, stop: 39, hold: 11.6, redline: 6600, soft: 0.9 },

@@ -16,12 +16,13 @@ const fleet = {
   hatch: { name: "Väikeauto", top: 33, pull: 7.2, tone: 1.1 },
   van: { name: "Kaubik", top: 30, pull: 5.6, tone: 0.65 },
   pickup: { name: "Pikap", top: 34, pull: 7.6, tone: 0.7, grip: 1.35 },
+  superb: { name: "Skooda Superb", top: 40, pull: 5.7, tone: 0.81, diesel: true },
   scooter: { name: "Roller", top: 23.6, pull: 6.5, base: 1.28, tone: 1.9, wheel: 0.22, bike: true, seat: [0.87, 0.3], feet: [0.13, 0.33, -0.12], hands: [0.3, 1.05, -0.36], lean: 0.02 },
   moto: { name: "Mootorratas", top: 34.75, pull: 5.5, base: 1.45, tone: 1.35, wheel: 0.31, bike: true, seat: [0.9, 0.24], feet: [0.17, 0.41, 0.2], hands: [0.32, 1.04, -0.42], lean: 0.3 },
 };
 // Sizes come from the bodies, so the drawing, the wheels and the collisions agree.
 for (const [kind, kit] of Object.entries({ ...fleet, ...dealerFleet })) if (!kit.bike) Object.assign(kit, carBodies[kind].at);
-// Colour, plate, kind, wanted place and heading. Free ones have the key in and bring no police.
+// Colour, plate, kind, wanted place, heading and optional clearance from the road.
 const fleetSpots = [
   [0xc9b458, "210 LAD", "sedan", 712, 262, 1.2],
   [0x2f7f8c, "455 KLK", "hatch", 787, 556, 0.4],
@@ -33,7 +34,8 @@ const fleetSpots = [
   [0x1f2937, "77 MC", "moto", 725, 268, 0.9],
   [0xa32020, "88 MC", "moto", 110, 372, 1.8],
   [0x2d5b3c, "99 MC", "moto", 560, 300, 0.2],
-].map(([colour, plate, kind, x, z, a]) => [colour, plate, kind, ...worldAt(x, z), a]);
+  [0x345f68, "217 HII", "superb", 798, 550, 0.55, 8],
+].map(([colour, plate, kind, x, z, a, gap]) => [colour, plate, kind, ...worldAt(x, z), a, gap]);
 function vehicle([colour, plate, kind]) {
   const spec = Object.hasOwn(fleet, kind) ? fleet[kind] : Object.hasOwn(dealerFleet, kind) ? dealerFleet[kind] : null;
   if (!spec) return blenderCar(colour, plate, "e36");
@@ -44,10 +46,10 @@ function vehicle([colour, plate, kind]) {
   return car;
 }
 function placeFleet(mine, byPlate) {
-  for (const [colour, plate, kind, x, z, a] of fleetSpots) {
+  for (const [colour, plate, kind, x, z, a, gap] of fleetSpots) {
     if (plate === mine) continue;
     const spec = fleet[kind];
-    parkCar(byPlate.get(plate) || vehicle([colour, plate, kind]), ...clearSpot(x, z, spec.bike ? 4.4 : 5.4, spec.bike ? 1.2 : 2.6), a);
+    parkCar(byPlate.get(plate) || vehicle([colour, plate, kind]), ...clearSpot(x, z, gap ?? (spec.bike ? 4.4 : 5.4), spec.bike ? 1.2 : 2.6), a);
   }
 }
 function plateMesh(parent, plate, y, z, turn, w = 0.5, h = 0.11) {

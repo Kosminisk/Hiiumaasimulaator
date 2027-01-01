@@ -64,6 +64,8 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 ## Mida saarel teha
 
+Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbrimärgiga 217 HII.
+
 | | |
 |---|---|
 | **68 saarelugu** | Päästepaadi kutsung, kohvikutepäevad, Lehtma ahvenad, Meretähe leidmine, Sõru fotonäitus ja Vaemla villatööd |
