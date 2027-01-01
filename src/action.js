@@ -16,7 +16,7 @@ function clearSpot(x, z, gap = 5, room = 1) {
 // ---- Jump ----
 let hop = 0, hopSpeed = 0;
 function jump() {
-  if (s.car || s.scooter || hop > 0 || mapOpen || intro || heroControlsLocked()) return;
+  if (s.car || s.scooter || hop > 0 || mapOpen || intro || heroControlsLocked() || startClimb()) return;
   hopSpeed = s.foot ? 5 : s.ride ? 5.6 : 4.4;
   hop = 0.001;
   route = [];
