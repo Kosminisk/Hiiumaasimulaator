@@ -49,7 +49,8 @@ jobs:
           assets=(Hiiumaa.exe Hiiumaa.html)
           if [[ -f updater/main.c ]]; then
             test -s HiiumaaLauncher.exe
-            assets+=(HiiumaaLauncher.exe)
+            cp docs/Arenduslogi.txt .
+            assets+=(HiiumaaLauncher.exe Arenduslogi.txt)
           fi
           # Older tags predate the bundled WebView2 loader.
           if [[ -f vendor/WebView2Loader.dll || -f vendor/WEBVIEW2-LICENSE ]]; then

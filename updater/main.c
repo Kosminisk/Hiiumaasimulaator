@@ -10,11 +10,30 @@
 #define ROOT L"/maidla63/Hiiumaasimulaator/releases/"
 #define DONE (WM_APP+1)
 #define BYTES (WM_APP+2)
+#define LOG_READY (WM_APP+3)
+#define LOG_BUTTON 103
+#define HISTORY 104
 #define PLAY 101
 #define UPDATE 102
 #define MAX_GAME (256u * 1024 * 1024)
 
-static HWND window, play, update;
+static HWND window, play, update, logButton, history, logView;
+static BOOL showingLog, loadingLog, onlineLog;
+static const char fallback[] =
+#include "../dist/log.inc"
+;
+
+static void setLog(const char *utf8) {
+    WCHAR decoded[32768], lines[65536];
+    int n = MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,utf8,-1,decoded,32768);
+    if (!n) return;
+    int j = 0;
+    for (int i = 0; i < n; ++i) {
+        if (decoded[i] == L'\n' && (!i || decoded[i-1] != L'\r')) lines[j++] = L'\r';
+        lines[j++] = decoded[i];
+    }
+    SetWindowTextW(logView,lines);
+}
 static WCHAR game[MAX_PATH], bundled[MAX_PATH], temp[MAX_PATH];
 static HFONT heading, normal, bold;
 static Release offer;
@@ -42,14 +61,14 @@ static void formatVersion(WCHAR *s, uint64_t v) {
 }
 
 // A fixed HTTPS origin. GitHub redirects release files to its asset CDN.
-static BOOL fetch(const WCHAR *path, HANDLE file, Release *release) {
+static BOOL fetch(const WCHAR *path, HANDLE file, Release *release, char *log) {
     BOOL ok = FALSE;
     HINTERNET session = WinHttpOpen(L"HiiumaaLauncher/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, NULL, NULL, 0);
     HINTERNET conn = NULL, req = NULL;
     BCRYPT_ALG_HANDLE alg = NULL;
     BCRYPT_HASH_HANDLE hash = NULL;
     DWORD code, size = sizeof(code), count, total = 0, written;
-    char data[65536], manifest[8192];
+    char data[65536], manifest[32768];
     unsigned char digest[32];
     if (!session) goto done;
     WinHttpSetTimeouts(session, 5000, 7000, 10000, 20000);
@@ -79,7 +98,10 @@ static BOOL fetch(const WCHAR *path, HANDLE file, Release *release) {
              !memcmp(digest,release->hash,sizeof(digest)) && FlushFileBuffers(file);
     } else {
         manifest[total] = 0;
-        ok = parseRelease(manifest,release);
+        if (log) {
+            ok = total > 0 && MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,manifest,-1,NULL,0) > 0;
+            if (ok) memcpy(log,manifest,total+1);
+        } else ok = parseRelease(manifest,release);
     }
 done:
     if (hash) BCryptDestroyHash(hash);
@@ -90,10 +112,21 @@ done:
     return ok;
 }
 
+static DWORD WINAPI logWorker(void *unused) {
+    (void)unused;
+    char *text = malloc(32768);
+    if (text && !fetch(ROOT L"latest/download/Arenduslogi.txt",NULL,NULL,text)) {
+        free(text);
+        text = NULL;
+    }
+    if (!PostMessageW(window,LOG_READY,0,(LPARAM)text)) free(text);
+    return 0;
+}
+
 static DWORD WINAPI worker(void *arg) {
     BOOL ok = FALSE;
     if (!arg) {
-        ok = fetch(ROOT L"latest/download/SHA256SUMS.txt",NULL,&offer);
+        ok = fetch(ROOT L"latest/download/SHA256SUMS.txt",NULL,&offer,NULL);
     } else {
         WCHAR tag[32], path[192];
         formatVersion(tag,offer.version);
@@ -101,7 +134,7 @@ static DWORD WINAPI worker(void *arg) {
         DeleteFileW(temp);
         HANDLE file = CreateFileW(temp,GENERIC_WRITE,0,NULL,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,NULL);
         if (file != INVALID_HANDLE_VALUE) {
-            ok = fetch(path,file,&offer);
+            ok = fetch(path,file,&offer,NULL);
             CloseHandle(file);
             ok = ok && fileVersion(temp) == offer.version &&
                 MoveFileExW(temp,game,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
@@ -150,7 +183,13 @@ static void label(HDC dc,int x,int y,HFONT font,COLORREF color,const WCHAR *s) {
 }
 static void paint(HDC dc) {
     WCHAR text[128], tag[32];
-    block(dc,0,0,580,340,SEA);
+    block(dc,0,0,580,404,SEA);
+    if (showingLog) {
+        label(dc,32,31,bold,WHITE,L"Arenduslogi");
+        label(dc,310,32,normal,DIM,loadingLog ? L"Kontrollin uuendusi…" :
+            onlineLog ? L"Viimane väljalase" : L"Käivitajaga kaasas");
+        return;
+    }
     block(dc,0,0,580,139,RGB(20,66,85));
     label(dc,32,28,bold,MINT,L"H I I U M A A    /    3 D");
     label(dc,30,55,heading,WHITE,L"Hiiumaa simulaator");
@@ -179,6 +218,15 @@ static void paint(HDC dc) {
 
 static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     switch (msg) {
+    case LOG_READY:
+        loadingLog = FALSE;
+        if (lp) {
+            onlineLog = TRUE;
+            setLog((const char *)lp);
+            free((void *)lp);
+        }
+        InvalidateRect(h,NULL,FALSE);
+        return 0;
     case BYTES:
         received = (DWORD)wp;
         InvalidateRect(h,NULL,FALSE);
@@ -195,6 +243,20 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
         refresh();
         return 0;
     case WM_COMMAND:
+        if (LOWORD(wp) == HISTORY)
+            ShellExecuteW(h,L"open",L"https://github.com/maidla63/Hiiumaasimulaator/commits/main/",NULL,NULL,SW_SHOWNORMAL);
+        if (LOWORD(wp) == LOG_BUTTON) {
+            showingLog = !showingLog;
+            ShowWindow(play,showingLog ? SW_HIDE : SW_SHOW);
+            ShowWindow(update,showingLog ? SW_HIDE : SW_SHOW);
+            ShowWindow(logView,showingLog ? SW_SHOW : SW_HIDE);
+            SetWindowTextW(logButton,showingLog ? L"Tagasi" : L"Arenduslogi");
+            if (showingLog && !loadingLog && !onlineLog) {
+                HANDLE thread = CreateThread(NULL,0,logWorker,NULL,0,NULL);
+                if (thread) { loadingLog = TRUE; CloseHandle(thread); }
+            }
+            InvalidateRect(h,NULL,FALSE);
+        }
         if (LOWORD(wp) == UPDATE) start();
         if (LOWORD(wp) == PLAY && installed && !downloading) {
             const WCHAR *exe = fileVersion(game) == installed ? game : bundled;
@@ -212,7 +274,7 @@ static LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM wp,LPARAM lp) {
     case WM_DRAWITEM: {
         DRAWITEMSTRUCT *d = (DRAWITEMSTRUCT *)lp;
         BOOL off = d->itemState & ODS_DISABLED;
-        BOOL primary = d->CtlID == PLAY ? installed != 0 : installed == 0;
+        BOOL primary = d->CtlID == PLAY ? installed != 0 : d->CtlID == UPDATE && !installed;
         HDC dc = d->hDC;
         SetDCBrushColor(dc,off ? RGB(35,59,72) : (d->itemState & ODS_SELECTED) ?
             RGB(109,172,176) : primary ? MINT : RGB(36,80,98));
@@ -271,7 +333,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int show) {
     if (!RegisterClassW(&cls)) return 1;
     heading = font(37,700); normal = font(17,400); bold = font(18,600);
     DWORD style = WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;
-    RECT r = {0,0,580,340};
+    RECT r = {0,0,580,404};
     AdjustWindowRect(&r,style,FALSE);
     window = CreateWindowW(cls.lpszClassName,L"Hiiumaa simulaator",style,CW_USEDEFAULT,CW_USEDEFAULT,
         r.right-r.left,r.bottom-r.top,NULL,NULL,instance,NULL);
@@ -279,6 +341,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE prev,PWSTR cmd,int show) {
     DWORD button = WS_VISIBLE|WS_CHILD|WS_TABSTOP|BS_OWNERDRAW;
     play = CreateWindowW(L"BUTTON",L"Mängi",button,32,251,242,56,window,(HMENU)PLAY,instance,NULL);
     update = CreateWindowW(L"BUTTON",L"Kontrolli",button,290,251,258,56,window,(HMENU)UPDATE,instance,NULL);
+    logButton = CreateWindowW(L"BUTTON",L"Arenduslogi",button,32,323,242,48,window,(HMENU)LOG_BUTTON,instance,NULL);
+    history = CreateWindowW(L"BUTTON",L"GitHub",button,290,323,258,48,window,(HMENU)HISTORY,instance,NULL);
+    logView = CreateWindowW(L"EDIT",L"",WS_CHILD|WS_TABSTOP|WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL,
+        32,70,516,237,window,(HMENU)105,instance,NULL);
+    SendMessageW(logView,WM_SETFONT,(WPARAM)normal,FALSE);
+    setLog(fallback);
     start();
     ShowWindow(window,show);
     MSG m;

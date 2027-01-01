@@ -32,6 +32,15 @@ try {
     $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
     if (!(Select-String -Path SHA256SUMS.txt -Pattern "^$hash  Hiiumaa\.exe$" -Quiet)) { throw 'Wrong game hash' }
     Write-Host "Download verified: $hash"
+    $logButton = Wait-Button $process 103
+    if (![UpdateUI]::PostMessage($logButton, 245, [IntPtr]::Zero, [IntPtr]::Zero)) { throw 'Cannot open devlog' }
+    Add-Type -AssemblyName UIAutomationClient
+    $log = [UpdateUI]::GetDlgItem($process.MainWindowHandle, 105)
+    Start-Sleep -Seconds 2
+    $field = [Windows.Automation.AutomationElement]::FromHandle($log)
+    if ($field.Current.IsOffscreen) { throw 'Log is hidden' }
+    $value = $field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value
+    if (!$value.Contains($env:GITHUB_REF_NAME)) { throw 'Missing release section' }
 } finally {
     if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
 }

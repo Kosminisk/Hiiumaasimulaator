@@ -235,7 +235,7 @@ The owner enabled automatic publishing in `.github/workflows/check.yml` for `mai
 
 ## Windows updater
 
-`updater/main.c` builds the separate HiiumaaLauncher.exe via `ZIG="python -m ziglang" sh tools/build-updater.sh`. Keep the versioned ZIP line in the external SHA256SUMS.txt. The updater reads its version and verifies the game with the Hiiumaa.exe line. The ZIP also contains the updater. Test the parser with `cc tests/test_updater.c -o /tmp/test_updater && /tmp/test_updater`.
+`updater/main.c` builds the separate HiiumaaLauncher.exe via `ZIG="python -m ziglang" sh tools/build-updater.sh`. Keep the versioned ZIP line in the external SHA256SUMS.txt. The updater reads its version and verifies the game with the Hiiumaa.exe line. Update docs/Arenduslogi.txt before tagging. The ZIP also contains the updater and the log. Test the parser with `cc tests/test_updater.c -o /tmp/test_updater && /tmp/test_updater`.
 
 ## Windows EXE
 
