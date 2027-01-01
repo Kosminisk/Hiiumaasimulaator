@@ -1162,13 +1162,13 @@ with sync_playwright() as pw:
                 islandKey('j')
                 if(workshop.open||bmwOpen)throw Error('Workshop opened outside the door')
                 // The car drives in through the doorway and back out without a scratch.
-                const drive=(key,done)=>{for(let i=0;i<900&&!done();i++){keys={[key]:Math.abs(velocity)<3};update(1/60)}
+                const driveIn=(key,done)=>{for(let i=0;i<900&&!done();i++){keys={[key]:Math.abs(velocity)<3};update(1/60)}
                     keys={};velocity=ride.side=0;route=[]}
-                const damage=carDamage();yaw=camYaw=0
-                drive('w',()=>s.y<garageRoom.z+.5)
-                if(!inGarage()||carDamage()!==damage)throw Error('Could not drive into the garage')
-                drive('s',()=>s.y>garageRoom.z+9)
-                if(inGarage()||carDamage()!==damage)throw Error('Could not reverse out of the garage')
+                const dented=carDamage();yaw=camYaw=0
+                driveIn('w',()=>s.y<garageRoom.z+.5)
+                if(!inGarage()||carDamage()!==dented)throw Error('Could not drive into the garage')
+                driveIn('s',()=>s.y>garageRoom.z+9)
+                if(inGarage()||carDamage()!==dented)throw Error('Could not reverse out of the garage')
                 // The whole room counts as inside, and a car at full speed does not get through its walls.
                 if(!inGarage(garageRoom.x+7,garageRoom.z))throw Error('Right half of the garage')
                 for(const hz of [30,60])for(const speed of [28,70])for(const [dx,dz,heading] of [[3,-14,Math.PI],[-16,0,Math.PI/2],[3,14,0]]){
