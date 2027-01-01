@@ -1,5 +1,17 @@
 // Buildings, townspeople and the men outside Hiiu Konsum who ask for change.
 const lot = [770.5, 249, 8.2, 4.6]; // Selver car park: centre and half size.
+let selverAccess;
+function selverRoadZ(x, near) {
+  let z = near, gap = Infinity;
+  for (const [a, b, u, v] of segments) {
+    if (Math.abs(u) <= Math.abs(v) * 1.8) continue;
+    const t = (x - a) / u;
+    if (t < 0 || t > 1) continue;
+    const candidate = b + t * v, distance = Math.abs(candidate - near);
+    if (distance < gap) { z = candidate; gap = distance; }
+  }
+  return z;
+}
 // Driveways by 40 m squares, because the terrain asks about every spot of the island.
 const drives = new Map(), driveKey = (x, z) => Math.floor(x / 40) + ":" + Math.floor(z / 40);
 function paved(x, z) {
@@ -152,8 +164,19 @@ function lettering(label, back, fore = "#fff") {
   };
 }
 function supermarket(x, b) {
-  const front = b + 4;
-  shopWalls(x, b);
+  const front = b + 4, road = b + 16;
+  const turn = -Math.atan2(selverRoadZ(x + 7, road) - selverRoadZ(x - 7, road), 14);
+  const c = cos(turn), t = sin(turn), level = ground(x, b);
+  plan = { x, z: b, turn, level, at: (u, v) => [x + c * u + t * v, b - t * u + c * v] };
+  shopWalls(plan);
+  const room = new T.Group();
+  scene.add(room);
+  room.position.set(x, level, b);
+  room.rotation.y = turn;
+  const shopBoard = (u, y, v, w, h, paint, glow) => {
+    const [a, d] = shop.at(u, v);
+    return board(a, y + level, d, w, h, paint, glow, turn);
+  };
   // Hollow shop: walls, roof, lit shelves and glass, so the inside has real depth.
   fixed(cube, 0xb9b6ad, x, 0.06, b, 16, 0.16, 8, 0, surfaces.concrete);
   fixed(cube, 0xd5d2c8, x, 2.6, b - 3.9, 16, 5.2, 0.24, 0, surfaces.metal);
@@ -163,9 +186,9 @@ function supermarket(x, b) {
   fixed(cube, 0x4d4f50, x, 5.45, b, 16.3, 0.3, 8.3, 0, surfaces.concrete);
   const goods = new T.MeshStandardMaterial({ map: shelfPicture(), roughness: 0.7, emissive: 0xfff1dd, emissiveIntensity: 0.34 });
   goods.emissiveMap = goods.map;
-  model(scene, new T.PlaneGeometry(15.4, 2.9), goods, x, 1.6, b - 3.7);
+  model(room, new T.PlaneGeometry(15.4, 2.9), goods, 0, 1.6, -3.7);
   for (const dx of [-6, -3.6, 3.4, 5.8]) {
-    const shelf = model(scene, new T.BoxGeometry(1.1, 1.75, 4.4), goods, x + dx, 1, b - 0.7);
+    const shelf = model(room, new T.BoxGeometry(1.1, 1.75, 4.4), goods, dx, 1, -0.7);
     shelf.receiveShadow = false;
   }
   for (const dx of [-1.6, 1.2]) {
@@ -178,7 +201,7 @@ function supermarket(x, b) {
   // Cladding, fascia and entrance canopy.
   fixed(cube, 0x8f9394, x, 4.5, front - 0.05, 16.1, 1.7, 0.35, 0, surfaces.metal);
   block(0xb91824, x, 4.45, front + 0.16, 16.3, 1.3, 0.16);
-  board(x, 4.45, front + 0.27, 16.3, 1.3, lettering("SELVER", "#c41f2b"), 0.22);
+  shopBoard(0, 4.45, 4.27, 16.3, 1.3, lettering("SELVER", "#c41f2b"), 0.22);
   fixed(cube, 0x3c3f41, x, 3.45, front + 0.95, 4.6, 0.2, 2, 0, surfaces.metal);
   fixed(cube, 0xffffff, x, 3.33, front + 0.95, 3.8, 0.04, 0.2, 0, lampMaterial);
   for (const side of [-1, 1]) {
@@ -191,10 +214,10 @@ function supermarket(x, b) {
   block(0x2c2f31, x, 2.85, front + 0.02, 15.8, 0.09, 0.14);
   // Fixed panes on both sides and two doors that slide open.
   for (const side of [-1, 1]) {
-    model(scene, new T.PlaneGeometry(6.4, 3.5), glassMaterial, x + side * 4.65, 1.85, front).castShadow = false;
+    model(room, new T.PlaneGeometry(6.4, 3.5), glassMaterial, side * 4.65, 1.85, 4).castShadow = false;
     const door = new T.Group();
-    scene.add(door);
-    door.position.set(x + side * 0.7, 0, front - 0.08);
+    room.add(door);
+    door.position.set(side * 0.7, 0, 3.92);
     model(door, new T.PlaneGeometry(1.4, 2.45), glassMaterial, 0, 1.25, 0).castShadow = false;
     for (const f of [-0.68, 0.68]) model(door, cube, 0x33373a, f, 1.25, 0, 0.05, 2.5, 0.06);
     model(door, cube, 0x33373a, 0, 2.47, 0, 1.4, 0.07, 0.06);
@@ -212,14 +235,19 @@ function supermarket(x, b) {
     g.font = `900 ${w * 0.36}px Arial`;
     g.fillText(price, w / 2, h * 0.68, w * 0.92);
   };
-  board(x - 6.4, 1.75, front + 0.1, 1.15, 1.5, offer("KOHUKE", "0,59", "#c8202c"), 0.12);
-  board(x - 3.2, 1.75, front + 0.1, 1.15, 1.5, offer("HAPUKOOR", "1,29", "#d08a1d"), 0.12);
-  board(x + 6.4, 1.75, front + 0.1, 1.15, 1.5, offer("RÄIM KG", "3,49", "#1f5b7d"), 0.12);
-  board(x + 1.75, 1.6, front + 0.12, 0.42, 0.6, offer("AVATUD", "8–22", "#2f3437"), 0.12);
+  shopBoard(-6.4, 1.75, 4.1, 1.15, 1.5, offer("KOHUKE", "0,59", "#c8202c"), 0.12);
+  shopBoard(-3.2, 1.75, 4.1, 1.15, 1.5, offer("HAPUKOOR", "1,29", "#d08a1d"), 0.12);
+  shopBoard(6.4, 1.75, 4.1, 1.15, 1.5, offer("RÄIM KG", "3,49", "#1f5b7d"), 0.12);
+  shopBoard(1.75, 1.6, 4.12, 0.42, 0.6, offer("AVATUD", "8–22", "#2f3437"), 0.12);
   // Pavement, trolleys, bins and bollards.
   fixed(cube, 0xa5a29a, x, 0.05, front + 2, 17, 0.12, 3.8, 0, surfaces.concrete);
   fixed(cube, 0x9d9a92, x, 0.1, front + 3.95, 17, 0.22, 0.2, 0, surfaces.concrete);
-  pavements.push([x, front + 2, 8.5, 2]); // No grass through the forecourt.
+  // Narrow paved strips follow the turned forecourt without covering the road.
+  const half = 8.5, segments = 17;
+  for (let i = 0; i < segments; i++) {
+    const at = shop.at(-half + i + 0.5, 6);
+    pave(...at, Math.abs(c) * 0.5 + Math.abs(t) * 2, Math.abs(t) * 0.5 + Math.abs(c) * 2);
+  }
   for (let i = 0; i < 6; i++) {
     const tx = x - 7.6 + i * 0.3,
       tz = front + 0.9;
@@ -234,8 +262,13 @@ function supermarket(x, b) {
     fixed(trunk, 0x3d4346, x + dx, 0.5, front + 0.7, 0.25, 0.9, 0.25);
     fixed(trunk, 0x1d2022, x + dx, 0.98, front + 0.7, 0.27, 0.08, 0.27);
   }
-  // Car park with painted bays.
-  const [px, pz, pw, pd] = lot;
+  // Car park with painted bays and a gap in the row of cars for the access.
+  plan = null;
+  const [px, pz, pw, pd] = lot, accessX = px + 1.4;
+  const from = [accessX, pz + pd - 2], to = [accessX, selverRoadZ(accessX, road) - 1.2], width = 2.8;
+  selverAccess = { from, to, width };
+  pave(accessX, (from[1] + to[1]) / 2, width, (to[1] - from[1]) / 2);
+
   fixed(cube, 0x4b4d50, px, 0.03, pz, pw * 2, 0.08, pd * 2, 0, surfaces.concrete);
   for (let i = 0; i <= 5; i++)
     block(0xe6e3d8, px - pw + 0.5 + i * 3.05, 0.08, pz - 1.3, 0.1, 0.02, 5.4);

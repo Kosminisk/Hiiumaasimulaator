@@ -1247,8 +1247,8 @@ with sync_playwright() as pw:
                 for(let i=0;i<80;i++){updateHop(.02);high=Math.max(high,hop)}
                 if(high<.6||hop)throw Error('Jump '+high)
                 // Walk in through the shop door and buy something.
-                ;[s.x,s.y]=[shop.x,shop.z+8]
-                go(shop.x,shop.z+3)
+                ;[s.x,s.y]=shop.at(0,8)
+                go(...shop.at(0,3))
                 for(let i=0;i<600&&route.length;i++)update(.03)
                 if(!inShop()||!shopUse())throw Error('Shop door '+s.x+' '+s.y)
                 s.money=5;shopKey('3')
@@ -1929,7 +1929,8 @@ with sync_playwright() as pw:
                 if(contact<20||s.x<-736)stop('uphill sprint')
                 // Back against Selver: keep the camera outside the wall and the hero in frame.
                 start()
-                ;[s.x,s.y]=[747,246.76];yaw=camYaw=pi
+                ;[s.x,s.y]=shop.at(-7,4.76);yaw=camYaw=pi-shop.turn
+                if(blocked(s.x,s.y))stop('wall extends onto Selver pavement')
                 walk(.5,{})
                 camera.updateMatrixWorld()
                 if(blocked(camera.position.x,camera.position.z))stop('camera in wall')

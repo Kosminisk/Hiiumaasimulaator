@@ -67,6 +67,18 @@ audit = r"""() => {
                 }
             }
         }
+        const {from, to, width} = selverAccess;
+        for (let z = from[1]; z <= to[1]; z += .25) for (const edge of [-width + .3, 0, width - .3]) {
+            const x = from[0] + edge;
+            probe("Selveri parklatee", x, z, false);
+            if (!dryGround(x, z) || !paved(x, z) && offRoad(x, z) > 3.3)
+                failures.push(["Selveri parklatee", x, z, "asfalt katkes"]);
+        }
+        // Check the turn and the open doorway using the building's own coordinates.
+        for (const u of [-4, 4]) probe("Selveri esisein", ...shop.at(u, 4.2));
+        s.car = false;
+        if (blocked(...shop.at(0, 4.2)) || !inShop(...shop.at(0, 3.7)))
+            failures.push(["Selveri uks", shop.x, shop.z, "uks on kinni või vales kohas"]);
         // Material and mesh distinguish the loose Sääretirp stones from junipers.
         for (const obj of scene.children)
             if (obj.geometry === round && obj.material?.color?.getHex() === 0x8c8a83)
