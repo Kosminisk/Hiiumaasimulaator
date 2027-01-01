@@ -1,0 +1,137 @@
+{
+  "system": {
+    "gpu": "ANGLE (Intel, Intel(R) Arc(TM) B580 Graphics (0x0000E20B) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "stockSize": [
+      1680,
+      945
+    ],
+    "buffer": [
+      1920,
+      1080
+    ],
+    "three": "160",
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+  },
+  "tiers": {
+    "Enne: Detailne": {
+      "size": [
+        1680,
+        945
+      ],
+      "post": [
+        1680,
+        945
+      ],
+      "shadows": true,
+      "grass": 17000,
+      "low": false,
+      "fps": 137.66715316950018,
+      "low_1pct": 28.79473467708693,
+      "calls": 1071.8309455587394,
+      "triangles": 2556023.7965616044,
+      "median_ms": 5.600000001490116,
+      "samples": 698,
+      "distance": 0,
+      "end": [
+        766,
+        263
+      ]
+    },
+    "Madal": {
+      "size": [
+        900,
+        506
+      ],
+      "post": [
+        900,
+        506
+      ],
+      "shadows": false,
+      "grass": 4250,
+      "low": true,
+      "fps": 140.98007108910102,
+      "low_1pct": 49.65859714462775,
+      "calls": 511.75354107648724,
+      "triangles": 632545.0283286119,
+      "median_ms": 3.100000001490116,
+      "samples": 706,
+      "distance": 0,
+      "end": [
+        766,
+        263
+      ]
+    },
+    "Keskmine": {
+      "size": [
+        1280,
+        720
+      ],
+      "post": [
+        1280,
+        720
+      ],
+      "shadows": true,
+      "grass": 17000,
+      "low": false,
+      "fps": 140.98007108910102,
+      "low_1pct": 63.999999999994415,
+      "calls": 1135.8909348441925,
+      "triangles": 2622533.769121813,
+      "median_ms": 4.300000000745058,
+      "samples": 706,
+      "distance": 0,
+      "end": [
+        766,
+        263
+      ]
+    },
+    "Kõrge": {
+      "size": [
+        1680,
+        945
+      ],
+      "post": [
+        1680,
+        945
+      ],
+      "shadows": true,
+      "grass": 17000,
+      "low": false,
+      "fps": 123.60470456678445,
+      "low_1pct": 23.96439575487799,
+      "calls": 1190.8449111470113,
+      "triangles": 2710141.421647819,
+      "median_ms": 5,
+      "samples": 619,
+      "distance": 0,
+      "end": [
+        766,
+        263
+      ]
+    },
+    "Ultra": {
+      "size": [
+        1920,
+        1080
+      ],
+      "post": [
+        1920,
+        1080
+      ],
+      "shadows": true,
+      "grass": 17000,
+      "low": false,
+      "fps": 134.53973249409913,
+      "low_1pct": 19.76284584980294,
+      "calls": 1143.2587719298247,
+      "triangles": 2636890.216374269,
+      "median_ms": 5.600000001490116,
+      "samples": 684,
+      "distance": 0,
+      "end": [
+        766,
+        263
+      ]
+    }
+  }
+}
