@@ -9,7 +9,7 @@ function makePhone() {
   phoneProp.rotation.set(-1.2, 0, 0);
   phoneProp.visible = false;
 }
-function poseHands(dt) {
+function posePhoneHands(dt) {
   // Runs after animateHero: lift the phone or aim the gadget.
   phoneSlide += ((phone ? 1 : 0) - phoneSlide) * Math.min(1, dt * 9);
   phoneProp.visible = s.foot && !s.car && phoneSlide > 0.1;
