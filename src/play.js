@@ -924,6 +924,7 @@ function driveSave(g) {
     ammo: count(g.ammo, 0, 1e6),
     jail: count(Math.floor(g.jail), 0, 99), escape: count(g.escape, 0, 99),
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
+    explored: savedExploration(g.explored),
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story), ending: count(g.ending, 0, 2),
     jobs: count(g.jobs, 0, 1e6),

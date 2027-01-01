@@ -951,6 +951,7 @@
       power: 0,
       ride: false,
       seen: [],
+      explored: [],
       distance: 0,
       money: 3,
       garage: [], chosen: null, scooter: false,
@@ -1021,6 +1022,7 @@
         else game.money += refund;
       }
       if (retiredE92(look)) delete game.carLook;
+      game.explored = savedExploration(game.explored);
       game.damage = savedDamage(game.damage);
       game.fuel = savedFuel(game.fuel);
       game.builds = savedBuilds(game.builds);
@@ -1947,6 +1949,7 @@
       if (book.open) { quiet(); requestAnimationFrame(frame); return; }
       if (!renderer && s.jail) updatePrison(dt);
       else for (let i = 0; i < 3; i++) update(dt / 3);
+      if (renderer && !classicMode) exploreMap();
       if (mapOpen && renderer) drawIsland();
       else if (mapOpen) { draw(); drawJail(1440, 940); }
       else {
