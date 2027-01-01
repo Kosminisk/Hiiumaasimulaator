@@ -16,13 +16,13 @@ from playwright.sync_api import sync_playwright
 # Camera and target pairs are fixed in map units, except Kärdla's local metres.
 SITES = (
     ("palade", "Palade küla", (879, 335), (872, 330), False),
-    ("kardla", "Kärdla linn", (659, 141), (631, 140), True),
-    ("tahkuna", "Tahkuna mets", (549, 272), (546, 280), False),
+    ("kardla", "Kärdla linn", (654, 139), (631, 140), True),
+    ("tubala", "Tubala mets", (680, 385), (669, 400), False),
     ("maantee", "Maantee Kõpu poole", (300, 372), (287, 376), False),
-    ("sarve", "Sarve kruusatee", (1029, 530), (1040, 533), False),
+    ("sarve", "Sarve kruusatee", (1014, 507), (1022, 512), False),
     ("saaretirp", "Sääretirbi rand", (808, 685), (811, 699), False),
-    ("orjaku", "Orjaku sadam", (792, 650), (796, 655), False),
-    ("nurste", "Nurste põld", (516, 666), (527, 643), False),
+    ("lehtma", "Lehtma paadisild", (681, 123), (683, 122), False),
+    ("nurste", "Nurste põld", (538, 646), (530, 640), False),
 )
 TIMES = ((12, "Päev"), (23, "Öö"))
 FRAME = """({eye, target, local, hour}) => {
@@ -35,13 +35,13 @@ FRAME = """({eye, target, local, hour}) => {
         const area=mesh.boundingSphere;
         mesh.visible=Math.hypot(x-area.center.x,z-area.center.z)<260+area.radius;
     }
-    atmosphereTick(0);
     camera.position.set(x,ground(x,z)+3.6,z);
     camera.lookAt(a,ground(a,b)+1.2,b);
     const sun = scene.userData.sun;
     const sx = Math.round(x / 4) * 4, sz = Math.round(z / 4) * 4;
     sun.target.position.set(sx, Math.round(ground(sx,sz)), sz);
     sun.position.copy(SUN).multiplyScalar(95).add(sun.target.position);
+    atmosphereTick(0);
     updateLook();
     reflectSea();
     presentView();
