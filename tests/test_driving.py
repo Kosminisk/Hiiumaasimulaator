@@ -71,13 +71,18 @@ measure = """() => {
         let most = 0; for (let i = 0; i < 240; i++) { keys = shift && i < 90 ? {shift: true} : {}; driveFourWheels(carSpec(), i < 90 ? 1 : 0, 1, 1 / 60); if (i < 90) most = Math.max(most, Math.abs(Math.atan2(ride.side, velocity))) }
         keys = {}; s.builds = {}; return [most, Math.abs(Math.atan2(ride.side, velocity))] }
     const drifts = {grip: slide(false, false), shift: slide(true, false), kit: slide(false, true)}
+    // Steering on the throttle may cost some speed, never most of it: stock, drift kit and race engine.
+    const held = (name, turn, kmh, diff = 0, tune = 0) => { start(dealerFleet[name], road, kmh); s.tune = tune; s.builds = diff ? {TEST: {diff: 1}} : {}
+        for (let i = 0; i < 240; i++) driveCar(turn, 1, 1 / 60)
+        const v = Math.hypot(velocity, ride.side) * 3.6; s.builds = {}; s.tune = 0; return v }
+    const cornering = {away: held('e36', 1, 0) / held('e36', 0, 0), drift: held('e36', 1, 60, 1), race: held('e46', 1, 0, 0, 4)}
     const kept = savedBuilds({AAA: {gearbox: 2, diff: 1}, BBB: {gearbox: 9, diff: 2}})
     start(); s.tune = 4; const tuned = drive(0, 1, 30, 60, () => velocity * 3.6 >= 100)
     start(undefined, road, 100); wetness.value = 1; let wet = 0
     drive(0, -1, 20, 60, () => { wet += Math.max(0, velocity) / 60; return velocity <= .1 }); wetness.value = 0
     start(undefined, road, 60); drive(0, 0, .1); const live = {...telemetry}
     myCar = real
-    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, kept}
+    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, kept, cornering}
 }"""
 
 tree_contacts = """() => {
@@ -419,7 +424,7 @@ targets = {
     "sedan": (17, 145, 48), "hatch": (14, 160, 44), "van": (15.6, 150, 47), "pickup": (11, 165, 46),
     "passat": (11.5, 190, 42), "omega": (10, 200, 42), "e36": (9.5, 215, 40), "e46": (7, 235, 38),
     "superb": (10.4, 205, 41),
-    "e60": (6.5, 245, 37), "e92": (5.5, 250, 36), "ponyche": (4.8, 280, 35), "gls": (5.2, 250, 42),
+    "e60": (6.5, 245, 37), "e92": (5.5, 250, 36), "ponyche": (4.8, 280, 35), "gls": (4.9, 250, 42),
 }
 assert not errors, errors
 assert set(result["rows"]) == set(targets), "Give every new car a row in carSpecs and in targets"
@@ -446,6 +451,8 @@ assert result["road"] == "asphalt" and result["field"] == "grass"
 assert {"asphalt", "gravel", "grass"} <= set(result["names"]) and result["jump"] < 0.12, (result["names"], result["jump"])
 assert result["shifted"] == result["plain"], "Shift must not change a car"
 assert result["tuned"] < 3, result["tuned"]
+c = result["cornering"]
+assert c["away"] > .7 and c["drift"] > 45 and c["race"] > 90, ("steering eats the speed", c)
 d = result["drifts"]
 assert d["shift"][0] > d["grip"][0] + .25 and d["kit"][0] > d["grip"][0] + .25, d
 assert max(d["shift"][1], d["kit"][1]) < .12, d
