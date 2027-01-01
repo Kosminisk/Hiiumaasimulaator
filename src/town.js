@@ -52,10 +52,12 @@ function doorAt(x, z, w, h, col) {
   block(0x3a3a3a, x + w * 0.36, h * 0.47, z + 0.12, 0.05, 0.16, 0.06);
   fixed(cube, 0xb5b2a8, x, 0.07, z + 0.55, w + 0.7, 0.14, 1.1, 0, surfaces.concrete);
 }
-function house(x, z, w, d, h, wall, look, roof, roofLook = "tiles") {
+function house(x, z, w, d, h, wall, look, roof, roofLook = "tiles", hollow = false) {
   const cladding = kardlaFacade(x,z,look), covering = kardlaFacade(x,z,roofLook);
-  fixed(cube, 0x9a968c, x, 0.2, z, w + 0.14, 0.44, d + 0.14, 0, surfaces.concrete);
-  fixed(cube, wall, x, h / 2 + 0.2, z, w, h, d, 0, cladding);
+  if (!hollow) {
+    fixed(cube, 0x9a968c, x, 0.2, z, w + 0.14, 0.44, d + 0.14, 0, surfaces.concrete);
+    fixed(cube, wall, x, h / 2 + 0.2, z, w, h, d, 0, cladding);
+  }
   // The gable wall and a slightly larger roof above it.
   fixed(gable, wall, x, h + 0.2, z, w, d * 0.42, d, 0, cladding);
   fixed(gable, roof, x, h + 0.32, z, w + 0.9, d * 0.42 + 0.12, d + 1.1, 0, covering);
@@ -70,6 +72,34 @@ function house(x, z, w, d, h, wall, look, roof, roofLook = "tiles") {
     block(0x5b5d5e, pipe, h / 2, face + 0.17, 0.09, h - 0.28, 0.09);
     for (const y of [0.85, h - 0.35]) block(0x47494b, pipe, y, face + 0.16, 0.115, 0.035, 0.15);
   }
+}
+// A hollow house: wall panels, a lit lining and one wide rolling door the car fits through.
+function garageShell(x, z, front) {
+  Object.assign(garageRoom, { x, z });
+  const brick = kardlaFacade(x, z, "brick"),
+    lining = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, emissive: 0x4a463f }),
+    glow = new T.MeshBasicMaterial({ color: new T.Color(1.6, 1.55, 1.4) });
+  // [middle x, middle y, middle z, width, height, depth]
+  for (const [u, y, v, w, h, d] of [[0, 2.15, -3.9, 16, 3.9, 0.2], [-7.9, 2.15, 0, 0.2, 3.9, 7.6], [7.9, 2.15, 0, 0.2, 3.9, 7.6],
+    [-7.25, 2.15, 3.9, 1.5, 3.9, 0.2], [4.15, 2.15, 3.9, 7.7, 3.9, 0.2], [-3.1, 3.55, 3.9, 6.8, 1.1, 0.2]])
+    fixed(cube, 0xb5644a, x + u, y, z + v, w, h, d, 0, brick);
+  fixed(cube, 0xcfcabd, x, 2.05, z - 3.78, 15.6, 3.7, 0.04, 0, lining);
+  for (const f of [-1, 1]) fixed(cube, 0xcfcabd, x + f * 7.78, 2.05, z, 0.04, 3.7, 7.5, 0, lining);
+  for (const [u, y, w, h] of [[-7.25, 2.05, 1.4, 3.7], [4.15, 2.05, 7.6, 3.7], [-3.1, 3.55, 6.8, 0.9]]) fixed(cube, 0xcfcabd, x + u, y, z + 3.78, w, h, 0.04, 0, lining);
+  const floor = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x1c1c1e });
+  fixed(cube, 0x6f7072, x, 0.02, z, 15.6, 0.08, 7.8, 0, floor);
+  garageRoom.lit = [lining, floor];
+  fixed(cube, 0xb9b5aa, x, 4.08, z, 15.8, 0.06, 7.8, 0, lining);
+  for (const u of [-5, -1.2, 4]) fixed(cube, 0xffffff, x + u, 4.02, z, 0.24, 0.04, 4, 0, glow);
+  block(0x2f3335, x - 3.1, 3.06, front + 0.12, 7.1, 0.14, 0.16);
+  pavements.push([x, z, 8, 4]); // No grass inside.
+  const door = new T.Group();
+  door.position.set(x - 3.1, ground(x - 3.1, front) + 3, front + 0.05);
+  model(door, cube, 0x6c777c, 0, -1.5, 0, 6.8, 3, 0.08);
+  for (let y = -0.25; y > -3; y -= 0.5) model(door, cube, 0x545c60, 0, y, 0.05, 6.8, 0.05, 0.03);
+  compact(door);
+  scene.add(door);
+  garageRoom.door = door;
 }
 function shelfPicture() {
   return canvasTexture(1024, 256, (g) => {
@@ -267,6 +297,7 @@ function landmarkBuilding(i, x, b, label) {
   if (i === 0) return supermarket(x, b);
   // Half a metre on either side keeps the outer edge of the asphalt clear.
   obstacles.push([x, b, 8.5, 4.7]);
+  if (i === 2) garageRoom.box = obstacles.at(-1);
   if (i === 1) {
     // School: two plastered storeys with rows of tall windows.
     house(x, b, 16, 8, 6.4, 0xe3c784, "plaster", 0x6e3a2d);
@@ -286,11 +317,8 @@ function landmarkBuilding(i, x, b, label) {
     fixed(cube, 0x686966, gx, 0.01, gz, 7.6, 0.04, 5.4, 0, surfaces.concrete);
     for (const dx of [-3.75, 0, 3.75]) block(0xffcb45, gx + dx, 0.038, gz, 0.1, 0.016, 5.4);
     block(0xffcb45, gx, 0.038, gz - 2.65, 7.6, 0.016, 0.1);
-    house(x, b, 16, 8, 3.9, 0xb5644a, "brick", 0x54595c, "metal");
-    for (const dx of [-5, -1.2]) {
-      fixed(cube, 0x6c777c, x + dx, 1.5, front + 0.05, 3, 3, 0.12, pi / 2 - pi / 2, surfaces.metal);
-      block(0x2f3335, x + dx, 3.06, front + 0.1, 3.2, 0.14, 0.16);
-    }
+    house(x, b, 16, 8, 3.9, 0xb5644a, "brick", 0x54595c, "metal", true);
+    garageShell(x, b, front);
     doorAt(x + 2.6, front, 1.05, 2.2, 0x2f5a4e);
     windowAt(x + 5.6, 1.9, front, 2.6, 1.5, 0x2f5a4e, 3);
     board(x, 3.65, front + 0.16, 7, 0.75, lettering("POMPSUDE GARAAŽ", "#2f5a4e", "#f3e7c4"), 0.12);

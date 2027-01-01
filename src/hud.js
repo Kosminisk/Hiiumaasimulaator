@@ -409,7 +409,7 @@ function prompts(W, H) {
     rows.push(ride.stuck > 0 ? [drivingLabel("reverse"), "Tagurda või pööra kõrvale"] : [drivingLabel("accelerate"), "Sõida edasi või pööra kõrvale"]);
   if (glsRecovery.left || canGlsRecover()) rows.push(["5", glsRecovery.left ? "Lülita taastumisrežiim välja" : "Taastumisrežiim"]);
   if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay())
-    rows.push(["J", "Töökoda • osad, veljed ja värv"]);
+    rows.push(["J", inGarage() ? "Töökoda • osad, veljed ja värv" : "Sõida garaaži sisse, et tuunida"]);
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
