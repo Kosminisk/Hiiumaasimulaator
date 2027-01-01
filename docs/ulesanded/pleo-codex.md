@@ -4,7 +4,7 @@ Tööta selle nimekirja järgi ise edasi, kuni kõik on tehtud. Küsi ainult sii
 
 ## Claude'i jagatud töö (tee enne kõike muud)
 
-Claude'i mustandid, mida **ära muuda**: #225 (`car.js`, `economy.js`), #230 (`town.js`, `island.js`), #232 (`hud.js`, `settings.js`), #233 (`.claude/skills/`). Kui ülesanne vajab neid faile, alusta pärast nende ühendamist.
+Claude'i mustandid, mida **ära muuda**: #225 (`car.js`, `economy.js`), #230 (`town.js`, `island.js`), #232 (`hud.js`, `settings.js`), #231 (`.claude/skills/`). Kui ülesanne vajab neid faile, alusta pärast nende ühendamist.
 
 1. **Kontrolli mustandid.** Proovi #225, #230 ja #232 päriselt mängides (pärisgraafikaga, öösel ja talvel). Kirjuta leiud PR-i kommentaari, koodi ära muuda.
 2. **Kaardi udu.** Käimata alad on kaardil uduga, kuni mängija sealt läbi käib (jalgsi, sõites või lennates). Seades sisse/välja, vaikimisi väljas. Salvestuse uus väli vaikeväärtusega, ka `driveSave`-i. Failid: `maps.js`, `play.js`.
