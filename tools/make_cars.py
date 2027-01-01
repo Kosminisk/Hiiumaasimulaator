@@ -595,6 +595,117 @@ def plate_spots(k, skin):
     return (k["plates"][0], -low(k["plates"][0], False) - 0.034), (k["plates"][1], low(k["plates"][1], True) + 0.006)
 
 
+
+def lower_fascia(car, skin, span, drop, depth, material):
+    """A closed, curved lower bumper with its ends tucked into the original skin."""
+    spec = car.spec
+    top = min(spec["plates"][0] - 0.075, spec["low"] + 0.14)
+    if spec["fog"]:
+        top = min(top, spec["fog"][1] - 0.043)
+    rings = []
+    for i in range(-8, 9):
+        u = i / 8
+        x = u * spec["W"] * span
+        y = top - 0.027 * u * u
+        z = on_nose(skin, x, max(y, spec["low"] + 0.028))
+        if z is None:
+            continue
+        taper = 1 - 0.72 * abs(u) ** 3
+        bottom = max(spec["low"] - 0.017, y - drop * taper)
+        rings.append([v(x, y, z + 0.022), v(x, y, z - depth * taper),
+                      v(x, bottom, z - depth * taper * 0.73), v(x, bottom + 0.009, z + 0.022)])
+    if len(rings) > 2:
+        cargo_strip(car, "lower bumper", rings, material)
+
+
+def roof_deflector(car, skin, z, width, rise, length):
+    """Build a cambered roof-edge spoiler on the fitted roof points."""
+    rings = []
+    for i in range(-8, 9):
+        u = i / 8
+        x = u * width
+        hit, p, _, _ = skin.ray_cast(v(x, 4, z), Vector((0, 0, -1)))
+        if not hit:
+            continue
+        y = p.z
+        lift = rise * (1 - 0.66 * u * u)
+        rings.append([v(x, y - 0.015, z - 0.055), v(x, y + lift, z - 0.03),
+                      v(x, y + lift + 0.014, z + length), v(x, y + lift - 0.014, z + length)])
+    if len(rings) > 2:
+        cargo_strip(car, "roof deflector", rings, "paint")
+
+
+def utility_sill(car, skin, height, thickness):
+    """A boxed protective rocker below the doors, ending before the wheel openings."""
+    spec = car.spec
+    first = spec["axles"][0] + spec["arch"] + 0.08
+    last = spec["axles"][1] - spec["arch"] - 0.08
+    top = spec["low"] + height
+    for side in (-1, 1):
+        rings = []
+        for i in range(13):
+            f = i / 12
+            z = mix(first, last, f)
+            x = on_side(skin, top, z)
+            if x is None:
+                continue
+            reach = thickness * (0.32 + 0.68 * math.sin(math.pi * f))
+            rings.append([v(side * (x - 0.025), top, z), v(side * (x + reach), top - 0.021, z),
+                          v(side * (x + reach * 0.68), spec["low"] + 0.025, z),
+                          v(side * (x - 0.048), spec["low"] + 0.04, z)])
+        if len(rings) > 2:
+            cargo_strip(car, "protective rocker", rings, "trim")
+
+
+def body_character(car, skin, cabin):
+    # Width, drop and projection keep each bumper style in its own proportions.
+    fascia = {
+        "omega": (0.46, 0.10, 0.041, "paint"),
+        "passat": (0.43, 0.09, 0.07, "trim"),
+        "superb": (0.45, 0.085, 0.055, "trim"),
+        "surf": (0.45, 0.09, 0.042, "trim"),
+        "ponyche": (0.42, 0.068, 0.082, "paint"),
+        "vito": (0.46, 0.115, 0.058, "trim"),
+        "van": (0.46, 0.15, 0.068, "trim"),
+        "pickup": (0.425, 0.12, 0.07, "chrome"),
+        "hatch": (0.43, 0.115, 0.07, "paint"),
+        "sedan": (0.43, 0.10, 0.036, "dark"),
+    }.get(car.kind)
+    if fascia:
+        lower_fascia(car, skin, *fascia)
+    if car.kind in ("surf", "vito", "van", "pickup", "sedan"):
+        height = 0.18 if car.kind in ("van", "pickup") else 0.14
+        utility_sill(car, skin, height, 0.048)
+    if car.kind == "pickup":
+        # Caps protect the exposed upper edges of both load-bed sidewalls.
+        z0, z1, inner, _ = car.spec["bed"]
+        for side in (-1, 1):
+            rings = []
+            for i in range(13):
+                t = i / 12
+                z = mix(z0 + 0.09, z1 - 0.08, t)
+                x = side * (inner + 0.064)
+                hit, p, _, _ = skin.ray_cast(v(x, 4, z), Vector((0, 0, -1)))
+                if not hit:
+                    continue
+                lift = 0.024 + 0.021 * math.sin(math.pi * t)
+                rings.append([v(x - 0.038, p.z - 0.012, z), v(x - 0.038, p.z + lift, z),
+                              v(x + 0.038, p.z + lift, z), v(x + 0.038, p.z - 0.012, z)])
+            if len(rings) > 2:
+                cargo_strip(car, "bed rail cap", rings, "trim")
+    if car.kind == "surf":
+        # Raised traction pad near the fin, visible above the rear of the roof.
+        for i in range(3):
+            car.box("dark", 0, car.spec["H"] + 0.128, 1.18 + i * 0.12,
+                    0.38 - i * 0.045, 0.011, 0.11, 0.018)
+    if car.kind == "superb":
+        roof_deflector(car, cabin, 1.83, 0.57, 0.064, 0.19)
+    if car.kind == "hatch":
+        roof_deflector(car, cabin, 1.47, 0.50, 0.088, 0.21)
+    if car.kind == "ponyche":
+        roof_deflector(car, skin, 1.91, 0.55, 0.10, 0.19)
+
+
 def details(car, skin, cabin):
     """Lamps, grille bars, mirrors, handles, wipers, pipes and badge, placed on the finished skins."""
     k = car.spec
@@ -707,6 +818,7 @@ def details(car, skin, cabin):
             car.box("trim", *m, math.dist(a, b) + 0.01, 0.014, 0.01, 0, turn=math.atan2(-(b[2] - a[2]), b[0] - a[0]))
     if k["extra"]:
         k["extra"](car, skin, cabin, k)
+    body_character(car, skin, cabin)
 
 
 def quad(x0, x1, y0, y1):
@@ -990,7 +1102,7 @@ def van_cargo_details(car, skin, cabin, k):
             car.box("dark", 0, y, z + 0.001, 0.009, step + 0.002, 0.008, 0)
 
 
-def cargo_strip(car, name, rings):
+def cargo_strip(car, name, rings, material="trim"):
     """Cap a four-sided strip fitted along a body panel."""
     verts = [point for ring in rings for point in ring]
     last = (len(rings) - 1) * 4
@@ -999,7 +1111,7 @@ def cargo_strip(car, name, rings):
         for j in range(4):
             nxt = (j + 1) % 4
             faces.append([i * 4 + j, i * 4 + nxt, (i + 1) * 4 + nxt, (i + 1) * 4 + j])
-    car.add(mesh_object(name, verts, faces, False), "trim")
+    car.add(mesh_object(name, verts, faces, False), material)
 
 
 def vito_trim(car, skin, cabin, k):
