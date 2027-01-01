@@ -225,11 +225,11 @@ with sync_playwright() as pw:
             wide = page.evaluate("hudWidth")
             page.locator('[data-option="hud"] input').press("ArrowRight")
             page.locator('[data-option="map"] .next').click()
-            assert page.evaluate("prefs.hud===1.05 && prefs.map===1 && mini.w===366")
+            assert page.evaluate("prefs.hud===1.05 && prefs.map===1 && mini.w===308 && mini.h===192")
             assert abs(page.evaluate("hudWidth") - wide / 1.05) < .01
             page.locator("#options .reset").click()
             page.locator("#options .reset").click()
-            assert page.evaluate("prefs.hud===1 && mini.w===282 && hudWidth") == wide
+            assert page.evaluate("prefs.hud===1 && mini.w===222 && mini.h===136 && hudWidth") == wide
         page.keyboard.press("Escape")
         assert page.evaluate("!optionsPanel.open && !keys.w")
         page.keyboard.press("Escape")
