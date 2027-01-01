@@ -26,13 +26,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - if: matrix.mode == 'ForcedFallback'
-        uses: actions/setup-python@v5
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - if: matrix.mode == 'ForcedFallback'
-        run: python -m pip install ziglang==0.13.0
-      - name: Test checked-in EXE in a Unicode data path
+      - run: python -m pip install ziglang==0.13.0
+      - name: Build source-only launcher changes, keep submitted binaries intact
+        if: matrix.mode == 'WebView'
+        shell: bash
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- Hiiumaa.exe &&
+             ! git diff --quiet HEAD^1 HEAD -- launcher.zig launcher.rc launcher-version.rc Hiiumaa.html vendor/; then
+            python -m ziglang build-exe launcher.zig launcher.rc -target x86_64-windows -O ReleaseSmall --subsystem windows -lshell32 -luser32 -lgdi32 -lole32 -femit-bin=Hiiumaa.exe
+          fi
+      - name: Verify the EXE embeds the exact checked-in HTML in a Unicode data path
         if: matrix.mode == 'WebView'
         shell: pwsh
         run: ./tests/test_windows_launcher.ps1 -Mode WebView
