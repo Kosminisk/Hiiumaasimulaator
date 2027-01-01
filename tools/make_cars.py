@@ -15,7 +15,7 @@ from pathlib import Path
 
 import bpy
 import bmesh
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 root = Path(__file__).resolve().parents[1]
 
@@ -1224,6 +1224,10 @@ cars = {
 }
 for name in ("e60", "omega", "passat", "superb", "sedan"):
     cars[name]["moulding"] = "chrome"
+# Model-specific stock wheels. Workshop choices still use the original four styles.
+for model, style in {"e36": "radial", "ponyche": "petal", "vito": "pressed",
+                     "van": "pressed", "sedan": "pressed"}.items():
+    cars[model]["style"] = style
 
 
 def lathe(profile, steps=48):
@@ -1280,7 +1284,8 @@ def wheel(name, spec):
                 q, turn = 0.036 + (r - 0.024 - 0.036) * t, a + (b - a) * t
                 points.append((face - 0.018 * (1 - t) ** 2 + 0.012 * t * (1 - t) - 0.012 * t**3, q * math.sin(turn), q * math.cos(turn)))
             w = spec["spoke"]
-            car.add(bar(points, (w * 1.25, w, w * 0.95, w * 1.3), 0.026), "alloy")
+            car.add(bar(points, (w * 1.25, w, w * 0.95, w * 1.3), 0.026),
+                    spec.get("spoke_material", "alloy"))
     car.add(lathe([(0.001, face + 0.006), (0.026, face + 0.006), (0.034, face - 0.012), (0.064, face - 0.02), (0.07, face - 0.045)], 20), "alloy")
     car.add(lathe([(0.0005, face + 0.0075), (0.021, face + 0.0075), (0.022, face + 0.005)], 16), "trim")
     for k in range(5):
@@ -1298,6 +1303,12 @@ wheels = {
     "five": {"tyre": 0.31, "rim": 0.214, "width": 0.215, "face": 0.88, "spokes": 5, "pair": (0,), "spoke": 0.052, "disc": 0.145},
     "multi": {"tyre": 0.31, "rim": 0.208, "width": 0.21, "face": 0.86, "spokes": 10, "pair": (0,), "spoke": 0.022, "disc": 0.14},
     "steel": {"tyre": 0.31, "rim": 0.186, "width": 0.19, "face": 0.6, "spokes": 8, "pair": (0,), "spoke": 0.085, "disc": 0.12},
+    "radial": {"tyre": 0.31, "rim": 0.219, "width": 0.215, "face": 0.83, "spokes": 20,
+               "pair": (0,), "spoke": 0.012, "disc": 0.145},
+    "petal": {"tyre": 0.31, "rim": 0.224, "width": 0.215, "face": 0.78, "spokes": 5,
+              "pair": (0,), "spoke": 0.064, "disc": 0.145, "spoke_material": "trim"},
+    "pressed": {"tyre": 0.31, "rim": 0.183, "width": 0.19, "face": 0.5, "spokes": 12,
+                "pair": (0,), "spoke": 0.059, "disc": 0.125},
 }
 
 
@@ -1339,7 +1350,11 @@ def render(car, folder):
     """Studio pictures for checking the shape."""
     tones = {"paint": (0.045, 0.1, 0.3, 0.3, 0.35), "glass": (0.01, 0.014, 0.016, 0, 0.04), "lens": None, "trim": (0.012, 0.012, 0.013, 0, 0.6), "dark": (0.004, 0.004, 0.004, 0, 0.9),
              "chrome": (0.8, 0.8, 0.8, 1, 0.12), "red": (0.4, 0.004, 0.006, 0, 0.1), "amber": (0.7, 0.2, 0.01, 0, 0.1), "white": (0.8, 0.8, 0.76, 0, 0.15), "lamp": (1, 0.96, 0.86, 0, 0.1)}
-    for obj in car.parts:
+    tones.update({"tyre": (0.008, 0.008, 0.009, 0, 0.78),
+                  "alloy": (0.49, 0.5, 0.52, 0.82, 0.23),
+                  "steel": (0.23, 0.24, 0.26, 0.72, 0.37)})
+
+    def finish(obj):
         name = obj["part"]
         mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
         mat.use_nodes = True
@@ -1354,17 +1369,28 @@ def render(car, folder):
             node.inputs["Coat Weight"].default_value = 1
         obj.data.materials.clear()
         obj.data.materials.append(mat)
+    for obj in car.parts:
+        finish(obj)
     scene = bpy.context.scene
     spec = cars[car.kind]
-    extra = []
+    wheel_model = wheel(spec["style"], wheels[spec["style"]])
+    for part in wheel_model.parts:
+        finish(part)
+    bpy.context.view_layer.update()
+    poses = [(part, part.matrix_world.copy()) for part in wheel_model.parts]
+    extra = list(wheel_model.parts)
     for z in spec["axles"]:
-        for f in (1, -1):
-            bpy.ops.mesh.primitive_cylinder_add(radius=spec["wheel"], depth=0.2, vertices=48, rotation=(0, math.pi / 2, 0), location=v(f * (spec["W"] / 2 - 0.12), spec["wheel"], z))
-            extra.append(bpy.context.object)
-            extra[-1].data.materials.append(bpy.data.materials["trim"])
-            bpy.ops.mesh.primitive_cylinder_add(radius=0.2, depth=0.205, vertices=48, rotation=(0, math.pi / 2, 0), location=v(f * (spec["W"] / 2 - 0.12), spec["wheel"], z))
-            extra.append(bpy.context.object)
-            extra[-1].data.materials.append(bpy.data.materials["chrome"])
+        for side in (-1, 1):
+            center = v(side * (spec["W"] / 2 - 0.125), spec["wheel"], z)
+            turn = Matrix.Rotation(math.pi if side < 0 else 0, 4, "Z")
+            mount = Matrix.Translation(center) @ turn @ Matrix.Scale(spec["wheel"] / 0.31, 4)
+            for original, pose in poses:
+                part = original.copy()
+                bpy.context.collection.objects.link(part)
+                part.matrix_world = mount @ pose
+                extra.append(part)
+    for part in wheel_model.parts:
+        part.hide_render = True
     bpy.ops.mesh.primitive_plane_add(size=60)
     extra.append(bpy.context.object)
     for spot, size, power in (((4, 5, 5), 4, 500), ((-6, 2, 3), 3, 260), ((0, -6, 4), 4, 380)):
