@@ -634,7 +634,7 @@ with sync_playwright() as pw:
                 keys.w=true
                 for(let i=0;i<60;i++)update(.02)
                 if(offRoad(s.x,s.y)>8&&!paved(s.x,s.y))throw Error('Car faces the wrong way')
-                if(velocity<5||s.power)throw Error('drive '+velocity)
+                if(velocity<4||velocity>4.9||s.power)throw Error('stock drive '+velocity)
                 keys={s:true}
                 for(let i=0;i<100;i++)update(.02)
                 const atZ=s.y
