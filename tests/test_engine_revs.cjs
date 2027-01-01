@@ -33,6 +33,7 @@ const c = vm.createContext({ audioCtx: nodes, audioGroups: { engine: {} }, ctx: 
   motor: { rev: 0.9 }, ride: { free: 0 }, telemetry: { rpm: 3450, maxRpm: 6600, gear: 2, throttle: 1 },
   startAudio: () => !c.noAudio, outOfFuel: () => c.noFuel, carDamage: () => c.damage || 0,
   dashShown: () => true, dieselThrottle: () => true, ridingScooter: () => c.scooter,
+  partLevel: name => name === "exhaust" ? c.exhaust || 0 : 0,
   carSpec: () => c.spec, routeSpeed: () => c.fakeSpeed, gearSpeeds: q => q.speeds,
 });
 c.motor.car = c.myCar;
@@ -52,6 +53,13 @@ assert.equal(capture.oscillators, 0);
 c.noAudio = false;
 note(52 + 120 * 3450 / 6600);
 assert.equal(capture.oscillators, 3);
+const stockGain = capture.gains.at(-1);
+for (const part of [1, 2]) {
+  c.exhaust = part;
+  note(52 + 120 * 3450 / 6600);
+  approx(capture.gains.at(-1), stockGain * 1.65);
+}
+c.exhaust = 0;
 
 c.myCar = { userData: { kit: {} } }; // predecessor still owns motor and matching-redline telemetry
 needle(820 / 8000);
@@ -65,6 +73,11 @@ needle(4400 / 8000);
 note(52 + 120 * 4400 / 6600);
 c.myCar.userData.kit.diesel = true;
 note(4400 / 30);
+const stockDieselGain = capture.gains.at(-1);
+c.exhaust = 1;
+note(4400 / 30);
+approx(capture.gains.at(-1), stockDieselGain * 1.65);
+c.exhaust = 0;
 c.noFuel = true;
 cutoff();
 c.noFuel = false;

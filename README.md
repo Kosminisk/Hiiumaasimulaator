@@ -140,7 +140,7 @@ Teised juhid pööravad ristmikel, annavad teed ja keeravad tee lõpus kolme võ
 
 Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. Kerge müks paneb ainult taaruma. Oota, kuni tegelane ise püsti tõuseb.
 
-**Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Seal on mootor, rehvid, pidurid, kergendus, vedrustus, madaldus, veljed, toonklaasid, tagatiib ja värv. Mootori tasemed maksavad 300, 900, 2400 ja 6000 € ning kehtivad kõigile autodele. Muud osad jäävad autole, millele need ostsid.
+**Pompsude garaaž.** Autot saab tuunida ainult siin. Otsi kaardilt „Pompsude garaaž“, peatu garaažiuste ees kollaste joonte vahel ja vajuta **J** või vali telefonist **Töökoda**. Seal on mootor, rehvid, pidurid, kergendus, vedrustus, madaldus, veljed, toonklaasid, tagatiib ja värv. Mootori tasemed maksavad 300, 900, 2400 ja 6000 € ning kehtivad kõigile autodele. Muud osad jäävad autole, millele need ostsid. Väljalaske real saad valida tehasesummuti, valjema „Straight pipe“ või variandi „Straight pipe + leegid“. Leegikomplekt teeb kõrgetelt pööretelt gaasi lahti lastes summutist lühikese leegi. Kui sõidad asulas pikalt valju väljalaskega, võivad saareelanikud mängusiseses Facebookis müra üle kurta.
 
 **Hiiu Konsumi ees Keskväljakul.** Kui mootor on neljandal tasemel, sõida poe eest läbi. Vellol, Kaljul ja Uudol on igaühel oma arvamus su pillist.
 

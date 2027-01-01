@@ -26,6 +26,12 @@ const community = (() => {
     "Kelle roller see praegu oli? Kell on ammu öö, aga tunne on nagu stardisirgel!",
     "No tõesti! Kas peab just öösel rollerit katsetama? Aknaklaasid värisevad!",
   ];
+  const carComplaints = [
+    "Kelle auto nii kõvasti müriseb? Võta majade vahel gaas maha.",
+    "Mõni meist tahaks magada. See vali väljalase kostab tuppa ära.",
+    "Kes siin valju summutiga sõidab? Koer ärkas üles ja haugub jälle.",
+    "See auto kostis juba teiselt poolt küla. Palun sõida majade juures vaiksemalt.",
+  ];
   const panel=document.createElement("dialog");
   panel.id="hiiu-feed";
   panel.setAttribute("aria-label","Facebook · Hiiumaa heaks");
@@ -50,11 +56,26 @@ const community = (() => {
     <button class="alert" hidden>Uued postitused ↑</button><main tabindex="0"></main>`;
   document.body.append(panel);
   const list=panel.querySelector("main"), alert=panel.querySelector(".alert");
-  let next=0, noise=0, lastGame=null, previous=-1, lastComplaint=-1;
+  let next=0, noise=0, noiseKind="", lastGame=null, previous=-1, lastComplaint=-1;
   function location(){
     let best=0;
     for(let i=1;i<places.length;i++) if(dist(...places[i])<dist(...places[best]))best=i;
     return areas[best];
+  }
+  function loudCarArea(hour){
+    if (!s.car || route.length || motor.car !== myCar || !partLevel("exhaust") || Math.abs(velocity) <= 3 ||
+        telemetry.throttle < .35 || !telemetry.maxRpm ||
+        telemetry.rpm < telemetry.maxRpm * (hour >= 22 || hour < 6 ? .42 : .55)) return;
+    let range = 85, name;
+    places.forEach(([x, z], i) => {
+      const gap = dist(x, z);
+      if (gap < range) { range = gap; name = areas[i]; }
+    });
+    for (const [village, x, z] of villages) {
+      const gap = dist(x, z);
+      if (gap < Math.min(range, 55)) { range = gap; name = village; }
+    }
+    return name;
   }
   function card(post){
     const row=document.createElement("article");
@@ -109,21 +130,27 @@ const community = (() => {
       }
       s.unread=0;
     }
-    next=12;noise=0;
+    next=12;noise=0;noiseKind="";
   }
   function tick(dt){
     init();
     next-=dt;
     const hour=islandHour(), now=s.islandSeconds||0;
-    const loud=ridingScooter() && (hour>=22 || hour<6) && (route.length?routeSpeed():Math.abs(velocity))>3;
-    noise=loud?noise+dt:0;
+    const carArea = loudCarArea(hour);
+    const loudScooter = ridingScooter() && (hour>=22 || hour<6) && (route.length?routeSpeed():Math.abs(velocity))>3;
+    const source = carArea ? "car" : loudScooter ? "scooter" : "";
+    if (source !== noiseKind) noise = 0;
+    noiseKind = source;
+    if (source) noise += dt;
     if(noise>=2 && now>=(s.quietUntil||0)){
-      const message=pick(complaints.filter(t=>t!==lastComplaint));
+      const messages = carArea ? carComplaints : complaints;
+      const message = pick(messages.filter(text => text !== lastComplaint));
       lastComplaint=message;
-      publish(location()+" · "+message,pick([0,2,4,5,8,10]));
+      publish((carArea || location())+" · "+message,pick([0,2,4,5,8,10]));
       s.quietUntil=now+100;
       noise=0;next=18;
-      if(!panel.open)say("Facebook • Hiiumaa heaks   ·   Kaebus rollerimüra kohta   P → 0");
+      if (carArea) save();
+      if(!panel.open)say("Facebook • Hiiumaa heaks   ·   Kaebus "+(carArea ? "automüra" : "rollerimüra")+" kohta   P → 0");
     }else if(next<=0){
       ordinary();
       next=16+Math.random()*18;
