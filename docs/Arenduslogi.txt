@@ -1,0 +1,25 @@
+v1.2.0    •    Saar, meri ja uus käivitaja
+
+KAART    /    M → 1
+Kaardile jõudsid põhimängu pilved ja taevas. Lähedalt näed
+3D-puid, kaugemal nende pilte. Vaata Sõrus ja Heltermaal,
+kuidas vesi kai ääres vahutab.
+
+KÄRDLA    /    Otsing
+Selveri ja kooli juurde hüpates jääb lähima seinani vähemalt
+12 meetrit. Nii näed kohale jõudes ka hoonet.
+
+MÄNG    /    Parandused
+• P avab telefoni ka pärast kaardilt naasmist.
+• Kiviaedadest saab üle ronida, kui maandumiseks on ruumi.
+• Esituled ei paista enam läbi maja.
+• Talvel on teed libedamad. Aastaaega saad valida seadetes.
+
+WINDOWS    /    Uuendused
+Käivitajas saab lugeda arenduslogi, laadida alla mängu ja
+paigaldada uusi versioone. Allalaaditud mängu saad avada
+ka internetita.
+
+v1.0.0    •    Esimene avalik väljalase
+
+Windowsi mäng ja brauseriversioon said ühise allalaadimislehe.
