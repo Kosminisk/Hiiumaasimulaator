@@ -306,6 +306,68 @@ traverse_island = """() => {
 }"""
 
 
+drift_effects = """() => {
+    const original = vehicle([0x476c90, '012 TST', 'e36']);
+    const season = prefs.season, dt = 1 / 60, [x, z] = roads[0][1];
+    let checked = 0;
+    const check = (pass, label) => { if (!pass) throw Error('Drift effects: ' + label); };
+    const summer = () => { prefs.season = 0; atmosphereTick(0); wetness.value = 0; };
+    for (const kind of Object.keys(carBodies).filter(name => carBodies[name].at?.axles)) {
+        const look = [0x476c90, '650 TST', kind];
+        myCar = kind === 'z3' ? makeZ3() : kind === 'surf' ? islandVehicles.car :
+            (fleet[kind] || dealerFleet[kind]) ? vehicle(look) : blenderCar(...look);
+        for (const winter of [false, true]) {
+            for (const puff of [...puffs, ...soot.pool]) puff.m.visible = false;
+            summer();
+            if (winter) { prefs.season = 1; atmosphereTick(0); }
+            Object.assign(s, {x, y:z, car:true, foot:false, ride:false, scooter:false, damage:{}, fuel:{}, tune:0});
+            resetCarMotion(); route = []; yaw = 0; velocity = 60 / 3.6;
+            placeCar(myCar, x, z, yaw);
+            keys = {w:true};
+            driveCar(0, 1, dt); tyreSmoke(dt); exhaustSmoke(dt);
+            const exhaust = soot.pool.find(puff => puff.m.visible);
+            check(exhaust?.m.position.toArray().every(Number.isFinite), kind + ' tailpipe');
+            const tail = exhaust.m.position.clone();
+            myCar.position.x += 6; keys = {}; exhaustSmoke(dt);
+            check(exhaust.m.position.distanceTo(tail) < 0.1, kind + ' exhaust followed vehicle');
+            let emitted = false, peak = 0;
+            const style = winter ? tyreWeather.snow : tyreWeather.smoke;
+            for (let frame = 0; frame < 60; frame++) {
+                keys = frame < 38 ? {w:true, ' ':true} : {w:true};
+                driveCar(1, 1, dt); tyreSmoke(dt);
+                peak = Math.max(peak, Math.abs(ride.side));
+                emitted ||= puffs.some(puff => puff.m.visible && puff.style === style);
+            }
+            check(emitted, kind + (winter ? ' snow' : ' smoke') + ', peak lateral speed ' + peak.toFixed(2));
+            checked++;
+        }
+        if (myCar !== islandVehicles.car) myCar.removeFromParent();
+    }
+    myCar = original;
+    summer(); resetCarMotion();
+    s.x = x; s.y = z; keys = {}; yaw = 0; route = []; velocity = 12; ride.side = 4;
+    placeCar(myCar, x, z, yaw);
+    const start = tyreMarks.count;
+    for (let i = 0; i < 6; i++) {
+        lastSpot = [x, z + (i - 1) * 0.46];
+        s.y = z + i * 0.46;
+        tyreSmoke(dt);
+    }
+    check(tyreMarks.count > start && tyreMarks.mesh.visible, 'no mark on dry asphalt');
+    const { geometry } = tyreMarks.mesh, data = geometry.attributes.position.array;
+    const offset = (tyreMarks.next + tyreMarkLimit - 1) % tyreMarkLimit * 12;
+    const prior = data.slice(offset, offset + 12);
+    const wheel = myCar.userData.wheels.at(-1).wheel.parent.position;
+    check(Math.abs((prior[0] + prior[3]) / 2 - x - wheel.x) < 0.01, 'mark is not under rear tyre');
+    s.x += 10; ride.side = 0; tyreSmoke(dt);
+    check(prior.every((position, index) => position === data[offset + index]), 'mark followed vehicle');
+    prefs.season = 1; atmosphereTick(0); tyreSmoke(dt);
+    check(!tyreMarks.mesh.visible, 'dry rubber marks are visible through snow');
+    prefs.season = season; atmosphereTick(0);
+    return checked;
+}"""
+
+
 started = perf_counter()
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get("CHROMIUM"), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
@@ -324,6 +386,7 @@ with sync_playwright() as p:
     page.evaluate(tree_contacts)
     page.evaluate(rider_rules)
     result = page.evaluate(measure)
+    print(f"drift effects checks: {page.evaluate(drift_effects)} car/season combinations", flush=True)
     print(f"driving physics checks: {perf_counter() - started:.1f} s", flush=True)
 
     # The physics page disables both update() and renderWorld(). Use a clean page.
