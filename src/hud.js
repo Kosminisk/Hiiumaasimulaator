@@ -415,8 +415,9 @@ function prompts(W, H) {
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
   if (activityPrompt()) rows.push(["E", activityPrompt()]);
   if (jobPrompt()) rows.push(["E", jobPrompt()]);
-  if (nearDealerDoor()) rows.push(["E", "Sisene autopoodi"]);
-  else if (nearBMW()) rows.push(["O", "Kärdla rolleripood"]);
+  if (nearDealerDoor()) rows.push(["E", salon.wanted ? "Sulge uks" : "Ava autopoe uks"]);
+  else if (nearDesk()) rows.push(["E", "Autode müügilett"]);
+  else if (!shopping && !race && !s.jail && !s.car && dist(...dealer) <= 5) rows.push(["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
   const ship = nearCraft();
