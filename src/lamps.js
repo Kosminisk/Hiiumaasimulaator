@@ -13,10 +13,11 @@ const { lampTick, setLamps } = (() => {
       ["head", cabinTone.bulb, [1, 0.93, 0.78]],
       ["lens", cabinTone.lens, [1, 0.93, 0.78]],
     ]) {
-      const glass = carGloss(base.clone(), "lamp"), { lamp } = glass.userData, sum = [0, 0, 0];
+      const original = car.userData.shell.children.find((m) => m.userData.originalLamp === name);
+      const glass = carGloss((original?.material || base).clone(), "lamp"), { lamp } = glass.userData, sum = [0, 0, 0];
       lamp.shine.value.setRGB(...shine);
       for (const m of car.userData.shell.children) {
-        if (m.material !== base) continue;
+        if (m.material !== base && m.userData.originalLamp !== name) continue;
         m.material = glass;
         const at = m.geometry.attributes.position;
         for (let i = 0; i < at.count; i++) {

@@ -215,6 +215,7 @@ function leaveCar(fall = 0) {
   if (!s.car) return;
   settleBody(myCar);
   clearWheelie();
+  glsRecovery.left = glsRecovery.blend = 0;
   s.car = false;
   s.foot = true;
   s.carAt = [s.x, s.y, yaw];
@@ -244,6 +245,7 @@ function dropBike(speed) {
 // Sideways speed of the car, its height above the ground and what the tyres are doing.
 const ride = { tip: 0, down: 0, free: 0, stuck: 0, side: 0, y: null, vy: 0, air: 0, pitch: 0, impact: 0, rebound: 0, push: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0, practice: false };
 function resetCarMotion() {
+  glsRecovery.left = glsRecovery.blend = 0;
   clearWheelie();
   steerNow = ride.stuck = 0;
   lastSpot = null;
@@ -254,7 +256,14 @@ function driveCar(turn, gas, dt) {
   const spec = carSpec();
   if (ride.air > 0.12) return spinFree(spec, gas, dt); // No grip in the air.
   ride.free *= Math.exp(-dt * 8);
-  if (spec) return driveFourWheels(spec, turn, gas, dt);
+  if (spec) {
+    const braking = velocity * gas < 0;
+    const recovering = gas && !braking && glsPulling();
+    const pedal = recovering ? gas * Math.min(1, Math.max(0, (glsCrawlSpeed - Math.abs(velocity)) / 0.9)) : gas;
+    driveFourWheels(spec, turn, pedal, dt);
+    if (recovering) assistGlsRecovery(pedal, dt);
+    return;
+  }
   const kit = myCar.userData.kit,
     rough = offRoad(s.x, s.y) > 4.5 && onTrack(s.x, s.y) > 2.4 && !paved(s.x, s.y),
     brake = keys[" "],
@@ -721,6 +730,50 @@ function settleBody(car) {
   shell.rotation.x = shell.rotation.z = 0;
   if (!car.userData.kit?.bike) shell.position.y = -(car.userData.drop || 0);
 }
+const glsRecovery = { left: 0, blend: 0, phase: 0 };
+const glsCrawlSpeed = 3.65, glsRecoveryLimit = 5.2;
+function drivingGls() {
+  return s.car && myCar?.userData.look?.[2] === "gls";
+}
+function canGlsRecover(maxSpeed = 3.2) {
+  return drivingGls() && !route.length && !mapOpen && !phone && !race &&
+    ride.air < 0.06 && !(ride.ramp > 0) && ground(s.x, s.y) >= SEA &&
+    Math.hypot(velocity, ride.side) < maxSpeed && !roadEngineCutoff();
+}
+function toggleGlsRecovery() {
+  if (glsRecovery.left) {
+    glsRecovery.left = 0;
+    return;
+  }
+  if (!canGlsRecover()) return say("Taastumisrežiim töötab maapinnal aeglasel sõidul.");
+  glsRecovery.left = 8;
+  glsRecovery.phase = 0;
+}
+function tickGlsRecovery(dt) {
+  if (!drivingGls()) {
+    glsRecovery.left = glsRecovery.blend = 0;
+    return;
+  }
+  glsRecovery.left = glsRecovery.left && canGlsRecover(glsRecoveryLimit) ? Math.max(0, glsRecovery.left - dt) : 0;
+  glsRecovery.blend += (Number(glsRecovery.left > 0) - glsRecovery.blend) * Math.min(1, dt * 7);
+  if (!glsRecovery.left && glsRecovery.blend < 0.001) glsRecovery.blend = 0;
+  if (glsRecovery.blend) glsRecovery.phase = (glsRecovery.phase + dt * 2.7 * Math.PI) % (2 * Math.PI);
+}
+function glsPulling() {
+  if (!glsRecovery.left || !canGlsRecover(glsRecoveryLimit)) return false;
+  const { name } = getSurfaceAt(s.x, s.y);
+  return name === "grass" || name === "sand";
+}
+function assistGlsRecovery(gas, dt) {
+  if (!telemetry.throttle) return;
+  // Add a small amount of pull during the loading phase on soft ground.
+  // Position changes and collisions still go through the normal driving path.
+  const room = glsCrawlSpeed - Math.abs(velocity);
+  if (room <= 0) return;
+  const pull = Math.min(room, dt * Math.abs(gas) * (0.72 + 0.34 * cos(glsRecovery.phase)));
+  velocity += Math.sign(gas) * pull;
+  telemetry.speed = Math.hypot(velocity, ride.side) * 3.6;
+}
 function suspendBody(shell, dt) {
   // Signed lateral acceleration also rolls the body correctly in reverse.
   // Route following supplies no tyre forces. Let the body settle on autopilot.
@@ -728,11 +781,14 @@ function suspendBody(shell, dt) {
   const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
   const soft = (carSpec()?.soft || 1) * tuning.soft, pitch = loaded ? ride.push * 0.0042 * soft : 0;
   shell.rotation.z += (lateral * 0.006 * soft - shell.rotation.z) * (1 - Math.exp(-dt * 7));
-  shell.rotation.x += (pitch - shell.rotation.x) * (1 - Math.exp(-dt * 9));
+  const lift = glsRecovery.blend * (1 - cos(glsRecovery.phase));
+  // The front and rear rise in succession while the wheels keep their contact points.
+  shell.rotation.x += (pitch + lift * 0.036 * sin(glsRecovery.phase + 0.5) - shell.rotation.x) * (1 - Math.exp(-dt * 9));
   // Damped impulse on the sprung mass only. Wheel contact and the ramp
   // trajectory stay independent of frame rate and suspension travel.
   const t = ride.rebound;
-  shell.position.y = (t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0) - (myCar.userData.drop || 0);
+  shell.position.y = (t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0) - (myCar.userData.drop || 0) +
+    lift * 0.125;
 }
 let lastSpot = null;
 function updateCars(dt) {
@@ -740,6 +796,7 @@ function updateCars(dt) {
   showDrivers();
   fuelTick(dt);
   engineSound();
+  tickGlsRecovery(dt);
   if (s.car) {
     const moved = lastSpot ? (s.x - lastSpot[0]) * sin(yaw) - (s.y - lastSpot[1]) * cos(yaw) : 0;
     placeCar(myCar, s.x, s.y, yaw, dt);

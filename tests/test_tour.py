@@ -482,8 +482,8 @@ def test_tour():
         assert ev("bmwOpen && !s.car && !s.bmws.length && s.money === 1")
         press("Escape")
         models = ev("bmwShop.map(({kind, plate, price}) => [kind, plate, price])")
-        assert sorted(row[0] for row in models) == ["e36", "e46", "e60", "e92", "omega", "passat", "ponyche"]
-        assert len({row[1] for row in models}) == 7
+        assert sorted(row[0] for row in models) == ["e36", "e46", "e60", "e92", "gls", "omega", "passat", "ponyche"]
+        assert len({row[1] for row in models}) == 8
         balance = sum(row[2] for row in models)
         ev("money => s.money = money", balance)
         wheelbases = set()
@@ -513,11 +513,11 @@ def test_tour():
             ev("advanceTour(32)")
             page.keyboard.up("s")
             assert ev("velocity < 0 && nearBMW()"), kind
-        assert len(wheelbases) == 7, wheelbases
+        assert len(wheelbases) == 8, wheelbases
         press("'")
         press("ArrowRight")
         press("Enter")
-        assert ev("s.car && s.carLook[2] === 'e36' && s.money === 0 && s.bmws.length === 7")
+        assert ev("s.car && s.carLook[2] === 'e36' && s.money === 0 && s.bmws.length === 8")
         assert ev("bmwSave(JSON.parse(localStorage.hiiu1)).bmws") == [row[0] for row in models]
         assert ev("JSON.parse(localStorage.hiiu1).outfit === 1")
         assert ev("scene.children.filter(m => bmwShop.some(a => a.plate === m.userData.look?.[1])).length") == 1

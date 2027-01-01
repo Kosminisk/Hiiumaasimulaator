@@ -57,8 +57,9 @@ function dressCar(car, build = {}) {
     glass.opacity = [0, 0.7, 0.86, 0.96][build.tint];
     glass.color.setHex(0x07090a);
   }
-  u.panes ??= u.shell.children.filter((m) => m.material === clearGlass);
-  for (const pane of u.panes) pane.material = darkGlass[build.tint] || clearGlass;
+  u.panes ??= u.shell.children.filter((m) => m.material === clearGlass || m.userData.originalGlass);
+  u.factoryGlass ??= u.panes[0]?.material || clearGlass;
+  for (const pane of u.panes) pane.material = darkGlass[build.tint] || u.factoryGlass;
   const rim = rimStyles[build.rims || 0][1] || at.rim;
   if ((u.rims || at.rim) !== rim) for (const { wheel } of u.wheels) {
     wheel.clear();
