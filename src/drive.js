@@ -16,7 +16,7 @@ const carSpecs = {
   e60: { power: 172, mass: 1620, front: 0.51, drive: "r", gears: 6, first: 56, top: 245, stop: 37, hold: 11.8, redline: 6800, soft: 1 },
   e92: { power: 207, mass: 1560, front: 0.51, drive: "r", gears: 6, first: 60, top: 250, stop: 36, hold: 12.4, redline: 7000, soft: 0.8 },
   ponyche: { power: 239, mass: 1500, front: 0.47, drive: "r", gears: 6, first: 66, top: 280, stop: 35, hold: 12.6, redline: 7300, soft: 0.75 },
-  gls: { power: 410, mass: 2785, front: 0.54, drive: "a", gears: 9, first: 48, top: 250, stop: 42, hold: 10.1, redline: 6200, soft: 1.15 },
+  gls: { power: 430, mass: 2785, front: 0.54, drive: "a", gears: 9, first: 48, top: 250, stop: 42, hold: 10.1, redline: 6200, soft: 1.15 },
 };
 // Multipliers for parts from the workshop. 1 is the factory car.
 const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1, launch: 1, shift: 0.2 };
@@ -132,8 +132,8 @@ function driveFourWheels(q, turn, gas, dt) {
     // What each axle spends on pulling and braking is missing sideways. The brakes never lock; the handbrake locks the rear.
     const pullRear = carPush.drive * rear, pullFront = carPush.drive - pullRear, most = 0.96,
       dig = most * (carPush.drive * way > 0 || !way ? 1 + 0.5 * ground.loose : 1), // Forgiving start on soft ground.
-      // The race engine also digs in harder, but only straight ahead: in a bend it would spin the car.
-      bite = turn ? dig : dig * tuning.launch;
+      // The race engine also digs in harder, fading as the bend gets harder so it cannot spin the car.
+      bite = dig * (1 + (tuning.launch - 1) * Math.max(0, 1 - lateral));
     const roll = Math.min(1, speed * 2);
     let alongFront = Math.max(-dig * holdFront, Math.min(bite * holdFront, pullFront - carPush.brakes * (q.front - shift))),
       alongRear = Math.max(-dig * holdRear, Math.min(bite * holdRear, pullRear - carPush.brakes * (1 - q.front + shift)));
@@ -143,7 +143,8 @@ function driveFourWheels(q, turn, gas, dt) {
     // At speed the wheels only turn as far as the tyres can use. In a slide they follow the direction of travel.
     steerNow += (turn - steerNow) * Math.min(1, h * (turn ? 5 : 9));
     const drift = speed > 3 ? Math.atan2(ride.side, speed) * way : 0,
-      full = Math.min(0.6, 0.11 + (base * mu * 9.81) / Math.max(1, speed * speed)),
+      // Full lock is for parking. Pulling away on the throttle with it would scrub off most of the power.
+      full = Math.min(0.6 - 0.25 * Math.abs(gas) * smooth(1.5, 5, speed), 0.11 + (base * mu * 9.81) / Math.max(1, speed * speed)),
       wheel = Math.max(-0.75, Math.min(0.75, steerNow * full + (Math.abs(drift) > 0.09 ? 0.75 * (drift - Math.sign(drift) * 0.09) : 0)));
     const c = cos(wheel), n = sin(wheel), across = ride.side + toFront * ride.spin;
     const slipFront = Math.atan2(across * c - velocity * n, Math.max(1, Math.abs(velocity * c + across * n))),
@@ -160,6 +161,8 @@ function driveFourWheels(q, turn, gas, dt) {
     const sliding = Math.abs(drift) > 0.09, against = steerNow * ride.side > 0.05;
     const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && drifting ? 0.35 : sliding && gas > 0 && rear && (turn || !snowNow[0]) ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
     ride.spin *= Math.exp(-h * calm);
+    // A powered slide turns at a pace that keeps its speed, instead of winding into a standing donut.
+    if (sliding && gas > 0 && !handbrake) ride.spin = Math.max(-0.7, Math.min(0.7, ride.spin));
     // With the wheel let go the car straightens itself, even with the throttle open.
     const straighten = !turn && !handbrake && sliding;
     if (Math.abs(drift) > 0.6 || straighten) {

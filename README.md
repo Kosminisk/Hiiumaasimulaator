@@ -79,7 +79,7 @@ Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning k
 
 Päikese varje heidavad ka kaugemad majad ja puud (umbes 150 meetrini). Madala graafikaga varje ei ole.
 
-Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida.
+Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida: drift hoiab hoo sees.
 
 Mängu testimiseks on seadetes **Arendaja režiim**: raha ei saa otsa ja päris rahakott jääb alles.
 
