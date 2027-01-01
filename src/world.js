@@ -412,14 +412,14 @@ function hudClick(x, y, mouse = true) {
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
   if (s.jail) {
-    if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+    if (miniShown() && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
     return;
   }
   if (intro) return introClick(px, py);
   if (shopClick(px, py) || aidClick(px, py)) return;
   if (phone && phoneClick(px, py)) return;
   if (px > hudWidth - 480 && py < 145) phone = !phone;
-  else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  else if (miniShown() && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
   else if (px < 520 && py < 125) navigate();
   else if (mouseLookRequest && !mouseLookRequest.cancelled) return;

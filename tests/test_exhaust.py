@@ -20,7 +20,7 @@ with sync_playwright() as playwright:
     page.goto(game.as_uri(), timeout=200000)
     assert page.evaluate("!!renderer")
     page.evaluate("""() => {
-        const {at} = atlas().find(pin => pin.name === "Pompsude garaaž");
+        const at = [garageRoom.x - 3.1, garageRoom.z];
         Object.assign(s, {x:at[0], y:at[1], car:true, foot:false, ride:false,
             scooter:false, carAt:[at[0],at[1],0], money:1200});
         resetCarMotion();

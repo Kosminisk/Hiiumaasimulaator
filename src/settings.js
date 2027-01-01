@@ -102,6 +102,8 @@ const { prefs, savePrefs, openOptions, setupOptions, optionsKey, setQualityChoic
       ["hud", "Ekraanitekstide suurus", 1, "Tee eesmärk, vihjed, telefon ja minikaart suuremaks või väiksemaks.", .8, 1.25],
       ["mapFog", "Avastamata alade udu", false, "Hämarda saarekaardil ja satelliidivaates alad, kus sa pole veel käinud."],
       ["map", "Minikaart", 0, "Vali minikaardi suurus või peida see. Saarekaardi avab ikka klahv M.", ["Tavaline","Suur","Peidus"]],
+      ["mapAuto", "Minikaart jalgsi peidus", true, "Minikaart ja kompass ilmuvad sõites, teekonna, töö või tagaotsimise ajal."],
+      ["compass", "Kompass", true, "Näita ekraani ülaservas ilmakaari ja politsei suunda."],
       ["tips", "Klahvide meeldetuletus", 0, "Vali lühike või täielik klahvirida ekraani ülaservas.", ["Lühike","Täielik","Peidus"]],
       ["counters", "Kogumise loendur", true, "Näita minikaardi kõrval leitud kristalle ja külastatud paiku."],
     ],
