@@ -60,7 +60,119 @@ $start.Environment['LOCALAPPDATA'] = $local
 $start.Environment.Remove('WEBVIEW2_USER_DATA_FOLDER') | Out-Null
 $start.Environment.Remove('WEBVIEW2_BROWSER_EXECUTABLE_FOLDER') | Out-Null
 
+$checkout = git -C $root rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0 -or $checkout -notmatch '^[0-9a-f]{40}
+    mode = $Mode
+    case = 'Unicode and space in EXE and local data paths; not an account-name test'
+    browser = $null
+    defaultHtmlHandler = $null
+    mainWindow = $null
+    exitedBeforeClose = $false
+    webview = $false
+    launcherDpi = $null
+    expectedVersion = $null
+    fileVersion = $null
+    productVersion = $null
+    executableSha256 = $null
+    expectedHtmlSha256 = $null
+    observedHtmlSha256 = $null
+    extractedHtmlMatches = $false
+    fixtureLoaderObserved = $false
+    exitCode = $null
+    passed = $false
+    outcome = 'not completed'
+}
+
+$choice = Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.html\UserChoice' -ErrorAction SilentlyContinue
+if ($choice.ProgId) { $result.defaultHtmlHandler = $choice.ProgId }
+else {
+    $assoc = Get-Item -LiteralPath 'Registry::HKEY_CLASSES_ROOT\.html' -ErrorAction SilentlyContinue
+    if ($assoc) { $result.defaultHtmlHandler = $assoc.GetValue('') }
+}
+$proc = [System.Diagnostics.Process]::Start($start)
+try {
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    do {
+        $proc.Refresh()
+        $candidates = Get-CimInstance Win32_Process -Filter $filter
+        foreach ($candidate in $candidates) {
+            if ($candidate.Name -eq 'msedgewebview2.exe' -and (Contains-Path $candidate.CommandLine $profile)) {
+                $result.webview = $true
+            } elseif ($candidate.Name -ne 'msedgewebview2.exe' -and (Contains-Path $candidate.CommandLine $game)) {
+                $result.browser = $candidate.Name
+            }
+        }
+        if ($Mode -eq 'WebView' -and $result.webview -and $proc.MainWindowTitle -eq 'Hiiumaa simulaator') { break }
+        if ($Mode -eq 'ForcedFallback' -and $proc.HasExited -and $result.browser) { break }
+        Start-Sleep -Milliseconds 250
+    } while ($timer.Elapsed.TotalSeconds -lt 55)
+
+    $result.exitedBeforeClose = $proc.HasExited
+    $result.mainWindow = $proc.MainWindowTitle
+    if ($proc.HasExited) { $result.exitCode = $proc.ExitCode }
+    $result.expectedHtmlSha256 = (Get-FileHash -LiteralPath (Join-Path $root 'Hiiumaa.html') -Algorithm SHA256).Hash
+    $extracted = Test-Path -LiteralPath $game
+    if ($extracted) {
+        $result.observedHtmlSha256 = (Get-FileHash -LiteralPath $game -Algorithm SHA256).Hash
+    }
+    $result.extractedHtmlMatches = $extracted -and ($result.observedHtmlSha256 -eq $result.expectedHtmlSha256)
+    if (-not $result.extractedHtmlMatches) { throw 'Launcher did not write the exact game to the private Unicode path.' }
+
+    if ($Mode -eq 'WebView') {
+        if ($proc.HasExited -or -not $result.webview -or $proc.MainWindowTitle -ne 'Hiiumaa simulaator') {
+            throw 'Did not observe the native game window and a WebView2 process using the private profile.'
+        }
+        $resource = Get-Content -Raw -LiteralPath (Join-Path $root 'launcher-version.rc')
+        $expected = [regex]::Match($resource, '(?m)^#define[ \t]+HIU_VERSION_TEXT[ \t]+"(\d+\.\d+\.\d+)"')
+        if (-not $expected.Success) { throw 'Launcher source does not declare HIU_VERSION_TEXT.' }
+        $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+        $result.expectedVersion = $expected.Groups[1].Value
+        $result.fileVersion = $version.FileVersion
+        $result.productVersion = $version.ProductVersion
+        $result.executableSha256 = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
+        if ($result.fileVersion -cne $result.expectedVersion -or $result.productVersion -cne $result.expectedVersion) {
+            throw "Launcher file/product version did not match $($result.expectedVersion): $($result.fileVersion) / $($result.productVersion)."
+        }
+        $result.launcherDpi = [HiiumaaQaWin32]::GetDpiForWindow($proc.MainWindowHandle)
+        if (-not $result.launcherDpi) { throw 'Could not read the actual DPI of the launcher window.' }
+        Save-Screen
+        if (-not $proc.CloseMainWindow() -or -not $proc.WaitForExit(15000)) { throw 'Game window did not close cleanly.' }
+    } else {
+        Save-Screen
+        $loader = Join-Path $local 'HiiumaaSimulator/WebView2Loader.dll'
+        $result.fixtureLoaderObserved = (Test-Path -LiteralPath $loader) -and (
+            [IO.File]::ReadAllText($loader) -ceq 'Hiiumaa QA: deliberately unloadable WebView2 loader'
+        )
+        if (-not $result.fixtureLoaderObserved) { throw 'Launcher did not extract the deliberately unloadable loader.' }
+        if ($result.webview) {
+            $result.outcome = 'untested: forced loader-failure precondition was not met'
+            throw 'WebView2 still started. This run cannot evaluate the browser fallback.'
+        }
+        if (-not $proc.HasExited -or -not $result.browser) {
+            $result.outcome = 'browser handoff unconfirmed after forced loader failure'
+            throw 'Need clean launcher exit and a browser command containing the exact game path.'
+        }
+    }
+
+    $result.exitCode = $proc.ExitCode
+    if ($result.exitCode) { throw "Nonzero launcher exit code: $($result.exitCode)" }
+    $result.passed = $true
+    $result.outcome = 'passed'
+} catch {
+    Write-Output "::error title=Launcher smoke observation::Mode=$Mode; outcome=$($result.outcome); exited=$($result.exitedBeforeClose); exit=$($result.exitCode); WebView=$($result.webview); matching browser=$($result.browser); default HTML handler=$($result.defaultHtmlHandler); window=$($result.mainWindow); checkout=$($result.checkoutSha); expected HTML SHA-256=$($result.expectedHtmlSha256); observed HTML SHA-256=$($result.observedHtmlSha256); exact HTML=$($result.extractedHtmlMatches); fixture loader=$($result.fixtureLoaderObserved)"
+    throw
+} finally {
+    $result | ConvertTo-Json | Tee-Object -FilePath (Join-Path $report 'launcher.json')
+    if ($env:GITHUB_STEP_SUMMARY) {
+        Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value "Launcher ${Mode}: outcome=$($result.outcome), checkout=$($result.checkoutSha), expected HTML SHA-256=$($result.expectedHtmlSha256), observed HTML SHA-256=$($result.observedHtmlSha256), window DPI=$($result.launcherDpi), matching browser=$($result.browser), WebView=$($result.webview)."
+    }
+    if (-not $proc.HasExited) { $proc.Kill() }
+    $proc.Dispose()
+}
+) { throw 'Could not verify the actual Git checkout SHA.' }
+
 $result = [ordered]@{
+    checkoutSha = $checkout
     mode = $Mode
     case = 'Unicode and space in EXE and local data paths; not an account-name test'
     browser = $null
@@ -107,9 +219,12 @@ try {
     $result.exitedBeforeClose = $proc.HasExited
     $result.mainWindow = $proc.MainWindowTitle
     if ($proc.HasExited) { $result.exitCode = $proc.ExitCode }
-    $result.extractedHtmlMatches = (Test-Path -LiteralPath $game) -and (
-        (Get-FileHash -LiteralPath $game).Hash -eq (Get-FileHash -LiteralPath (Join-Path $root 'Hiiumaa.html')).Hash
-    )
+    $result.expectedHtmlSha256 = (Get-FileHash -LiteralPath (Join-Path $root 'Hiiumaa.html') -Algorithm SHA256).Hash
+    $extracted = Test-Path -LiteralPath $game
+    if ($extracted) {
+        $result.observedHtmlSha256 = (Get-FileHash -LiteralPath $game -Algorithm SHA256).Hash
+    }
+    $result.extractedHtmlMatches = $extracted -and ($result.observedHtmlSha256 -eq $result.expectedHtmlSha256)
     if (-not $result.extractedHtmlMatches) { throw 'Launcher did not write the exact game to the private Unicode path.' }
 
     if ($Mode -eq 'WebView') {
