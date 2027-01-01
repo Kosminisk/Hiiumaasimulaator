@@ -2320,7 +2320,7 @@ function makePost() {
         float forward=pow(max(0.,dot(ray,vec3(${SUN.toArray().map(glsl)}))),6.);
         float weight=reach*density*.125;
         return mix(c,mist,clamp(mass*weight*.27,0.,.26))
-          +lightTint*(lit*weight*(.11+.56*forward));
+          +lightTint*(lit*weight*(.07+.36*forward));
       }
       uniform sampler2D src,glow;uniform vec3 sunSpot;uniform float extra;uniform bool bloom;void main(){
         vec3 c=texture2D(src,vUv).rgb;

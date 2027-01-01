@@ -62,7 +62,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `scooter.js`, `scooter-model.js` | Kärdla shop (`buildDealer`, placed and turned by `shopPlan`), garage, handling, display camera and five scooter builds |
 | `island.js` | Open world controls, roadside events, engine upgrades and `classicMode` (journal and minigames, only on the 2D map; tests set it by hand) |
 | `traffic.js` | Pedestrians, their greetings (`hellos`), how the player's vehicle knocks them over (`walkerFalls`, unhurt every time), how they step aside or run from it (`avoid`) and ferries |
-| `atmosphere.js` | Island clock, weather, night lighting and the season: winter is the setting `season` = 1 and `snowNow[0]` (snow in the fog shader in `look.js`, grip in `surfaceTypes`). `carGlows` lays a patch of light before every other car (no real lamps) and a red glare on a wet road |
+| `atmosphere.js` | Island clock, weather, night lighting and the season: winter is the setting `season` = 1 and `snowNow[0]` (snow in the fog shader in `look.js`, grip in `surfaceTypes`). `carGlows` lays a patch of light before every other car (no real lamps) and a double one before the player's car, whose real lamp barely lights the asphalt, and a red glare on a wet road |
 | `vehicle.js` | Surf wagon and Liis's driving mission, loaded after missions.js |
 | `world.js` | Source: horse and rider, camera, race, graphics quality, 3D setup |
 | `sky.js`, `shore.js` | Embedded CC0 sky panorama (small for light, sharp `skyPhoto` for the eye) and scanned coastal rocks with two levels of detail |

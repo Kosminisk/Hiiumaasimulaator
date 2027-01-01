@@ -142,11 +142,12 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const beams = kind(0xffe2b0, 7, 16), glare = kind(0xff2a18, 2.4, 9);
     beams.name = "carBeams";
     glare.name = "carGlare";
-    const lay = (mesh, car, from, to) => {
+    const lay = (mesh, car, from, to, wide = 1, long = 1) => {
       const { x, z } = car.position, h = car.rotation.y, dx = -sin(h), dz = -cos(h), mid = (from + to) / 2;
       const near = ground(x + dx * from, z + dz * from), far = ground(x + dx * to, z + dz * to);
       dummy.position.set(x + dx * mid, (near + far) / 2 + 0.16, z + dz * mid);
       dummy.rotation.set(Math.atan2(far - near, to - from), h, 0);
+      dummy.scale.set(wide, 1, long);
       dummy.updateMatrix();
       mesh.setMatrixAt(mesh.count++, dummy.matrix);
     };
@@ -155,12 +156,16 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       lay(beams, car, 1.5, 17.5);
       if (glare.visible) lay(glare, car, -11, -2);
     };
-    return (night) => {
+    return (night, reach) => {
       beams.count = glare.count = 0;
       beams.material.opacity = night * 0.42;
       glare.material.opacity = night * wetness.value * 0.5;
       glare.visible = glare.material.opacity > 0.01;
       if (night < 0.05) return;
+      // The own lamp grazes the asphalt and hardly lights it, so the player's car gets the patch too.
+      // Laid twice: the chase camera hides the near half behind the car, and one layer is too faint further out.
+      const end = Math.min(34, reach - 3), own = { position: { x: s.x, z: s.y }, rotation: { y: -yaw } };
+      if (end > 5) for (let i = 0; i < 2; i++) lay(beams, own, 2, end, 1.5, (end - 2) / 16);
       for (const t of traffic) add(t.car);
       for (const cop of cops) if (cop.on) add(cop.car);
       beams.instanceMatrix.needsUpdate = glare.instanceMatrix.needsUpdate = true;
@@ -264,7 +269,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       lastNight = -1;
     return (time, night, cover) => {
       nightNow = night;
-      glows(night);
+      glows(night, s.car && !s.foot && !s.ride && headlamp.intensity > 0.1 ? headlamp.distance : 0);
       const light = (1 - night * 0.8) * (1 - cover * 0.28);
       if (Math.abs(light - lastLight) > 0.002) {
         for (const [mat, intensity] of reflections)
@@ -454,7 +459,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       rain = shower();
     const nightHorizon = new T.Color(0.021, 0.048, 0.105),
       dayHorizon = scene.fog.color.clone();
-    const sunset = new T.Color(0.91, 0.235, 0.102),
+    const sunset = new T.Color(0.74, 0.33, 0.17),
       overcast = new T.Color(0.32, 0.4, 0.5);
     const moonlight = new T.Color(0xa6c3ef), nightDirection = new T.Vector3(),
       sunlight = sun.color.clone(),
@@ -498,7 +503,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
               : "Selge";
       scene.fog.color
         .lerpColors(nightHorizon, dayHorizon, daylight)
-        .lerp(sunset, dusk)
+        .lerp(sunset, dusk * 0.7) // Short of the full colour, or the island turns red.
         .lerp(
           overcast,
           Math.max(cover * (0.09 + 0.91 * daylight), mist * 0.68),
