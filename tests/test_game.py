@@ -1053,6 +1053,15 @@ with sync_playwright() as pw:
                     if(trip&&Math.abs(trip.steps.reduce((sum,[length])=>sum+length,0)-trip.total)>.0001)throw Error('Missing turn distance '+p.name)
                     if(!(directions()?.total>0)&&dist(...p.at)>8)throw Error('Directions '+p.name)
                 }
+                // In the shortest HUD panel, the first route instruction must still be visible.
+                {
+                    const ristna=atlas().find(p=>p.name==='Ristna')
+                    pickPlace(ristna,false); routeTo(ristna)
+                    const first=directions().steps[0][1], labels=[], fill=ctx.fillText
+                    ctx.fillText=function(text,...args){labels.push(text);return fill.call(this,text,...args)}
+                    try{placeCard(ristna,22,134,328,680)}finally{ctx.fillText=fill}
+                    if(!labels.includes(first))throw Error('Directions clipped with 125% HUD: '+labels.join(', '))
+                }
                 finder.text='';waypoint=gps=finder.goal=finder.pick=null
                 for(const [i,road] of smoothRoads.entries())if(i>4)for(const [x,z] of road)
                     if(!open(x,z))throw Error('New road '+i+' '+x+','+z)
