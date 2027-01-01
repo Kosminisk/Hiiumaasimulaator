@@ -1169,6 +1169,17 @@ with sync_playwright() as pw:
                 if(!inGarage()||carDamage()!==damage)throw Error('Could not drive into the garage')
                 drive('s',()=>s.y>garageRoom.z+9)
                 if(inGarage()||carDamage()!==damage)throw Error('Could not reverse out of the garage')
+                // The whole room counts as inside, and a car at full speed does not get through its walls.
+                if(!inGarage(garageRoom.x+7,garageRoom.z))throw Error('Right half of the garage')
+                for(const hz of [30,60])for(const speed of [28,70])for(const [dx,dz,heading] of [[3,-14,Math.PI],[-16,0,Math.PI/2],[3,14,0]]){
+                    ;[s.x,s.y]=[garageRoom.x+dx,garageRoom.z+dz];yaw=camYaw=heading;s.damage={}
+                    velocity=speed;keys={w:true};for(let i=0;i<hz&&velocity>0;i++)update(1/hz)
+                    keys={};velocity=ride.side=0
+                    const u=Math.abs(s.x-garageRoom.x),v=Math.abs(s.y-garageRoom.z),where=' '+[hz,speed,dx,dz,u,v]
+                    if(u<8&&v<4)throw Error('Drove through the garage wall'+where)
+                    if(u>13||v>9)throw Error('Never reached the garage wall'+where)
+                }
+                s.damage={}
                 ;[s.x,s.y]=[garageRoom.x-3.1,garageRoom.z];velocity=3
                 islandKey('j');velocity=0
                 if(s.tune||s.money!==helped)throw Error('Tuned while moving')

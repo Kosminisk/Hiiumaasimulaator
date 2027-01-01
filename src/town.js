@@ -85,7 +85,10 @@ function garageShell(x, z, front) {
     fixed(cube, 0xb5644a, x + u, y, z + v, w, h, d, 0, brick);
   fixed(cube, 0xcfcabd, x, 2.05, z - 3.78, 15.6, 3.7, 0.04, 0, lining);
   for (const f of [-1, 1]) fixed(cube, 0xcfcabd, x + f * 7.78, 2.05, z, 0.04, 3.7, 7.5, 0, lining);
-  fixed(cube, 0x6f7072, x, 0.02, z, 15.6, 0.08, 7.8, 0, surfaces.concrete);
+  for (const [u, y, w, h] of [[-7.25, 2.05, 1.4, 3.7], [4.15, 2.05, 7.6, 3.7], [-3.1, 3.55, 6.8, 0.9]]) fixed(cube, 0xcfcabd, x + u, y, z + 3.78, w, h, 0.04, 0, lining);
+  const floor = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x1c1c1e });
+  fixed(cube, 0x6f7072, x, 0.02, z, 15.6, 0.08, 7.8, 0, floor);
+  garageRoom.lit = [lining, floor];
   fixed(cube, 0xb9b5aa, x, 4.08, z, 15.8, 0.06, 7.8, 0, lining);
   for (const u of [-5, -1.2, 4]) fixed(cube, 0xffffff, x + u, 4.02, z, 0.24, 0.04, 4, 0, glow);
   block(0x2f3335, x - 3.1, 3.06, front + 0.12, 7.1, 0.14, 0.16);
