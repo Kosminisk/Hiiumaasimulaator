@@ -1256,8 +1256,77 @@ def wmb_face_line(car, skin, outline, width, material, *, back=False, lift=0.026
         car.add(mesh_object(car.kind + "-moulding", verts, faces, False), material)
 
 
+def wmb_fascia(*args, intake, ducts, rocker, hood_press, **kwargs):
+    """Fit the lower bumper as three cut pockets and a folded side sill."""
+    k = plan(*args, **kwargs)
+    # The two original lower pockets immediately precede the rear plate
+    # and tail lamp. Keep the factory fog optics at their original mounts.
+    centre, corners = k["insets"][-4:-2]
+    assert centre["depth"] == 0.05 and corners["depth"] == 0.03
+    sections, bottom, top, lower, upper = intake
+    mouth = [(-lower, bottom), (lower, bottom), (upper, top), (-upper, top)]
+    centre.update(outline=mouth, depth=0.075, layers=[("dark", None, -0.07)],
+                  frame=("trim", 0.012, 0.009), round=0.022)
+    corners.update(outline=ducts, depth=0.064, layers=[("dark", None, -0.056)],
+                   frame=("trim", 0.012, 0.008), round=0.023)
+    k["intake"] = False  # The wider opening has its own inner grille blades.
+    k["wide_intake"] = intake
+    k["hood_press"] = hood_press
+
+    front = k["axles"][0] + k["arch"] + 0.12
+    back = k["axles"][1] - k["arch"] - 0.10
+    low = k["low"]
+    rise, flare = rocker
+    sill = [(front, low + 0.035), (front + 0.08, low + 0.014), (back - 0.09, low + 0.014),
+            (back, low + 0.039), (back - 0.09, low + rise), (front + 0.09, low + rise * 0.88)]
+    k["bands"].append({"axis": "x", "outline": sill, "lift": flare, "material": "paint"})
+    k["bands"].append({"axis": "x", "outline": quad(front + 0.10, back - 0.10, low + 0.022, low + 0.055),
+                       "lift": flare + 0.005, "material": "trim"})
+    return k
+
+
+def wmb_intake_blades(car, skin, k):
+    sections, bottom, top, lower, upper = k["wide_intake"]
+    reach = -k["L"] / 2 + 0.49
+    for i in range(sections):
+        t = (i + 1) / (sections + 1)
+        y = mix(bottom, top, t)
+        w = mix(lower, upper, t) - 0.019
+        depth = -0.021 - 0.014 * t
+        blade = surface(skin, prism(quad(-w, w, y - 0.006, y + 0.006), "z", -3, reach), depth)
+        keep_outer(blade, skin, depth, 0.0045)
+        shade_like(blade, skin)
+        car.add(blade, "trim")
+
+
+def wmb_hood_press(car, skin, k):
+    """A pressed centre panel rising into the hood between its shut lines."""
+    first, last = -k["L"] / 2 + 0.29, k["F"][0] - 0.12
+    narrow, wide, rise = k["hood_press"]
+    columns = (-1, -0.86, -0.65, -0.36, 0, 0.36, 0.65, 0.86, 1)
+    verts, faces = [], []
+    for i in range(19):
+        t = i / 18
+        z = mix(first, last, t)
+        breadth = mix(narrow, wide, t)
+        for u in columns:
+            x = breadth * u
+            hit, point, _, _ = skin.ray_cast(v(x, 4, z), Vector((0, 0, -1)))
+            if not hit:
+                raise RuntimeError(f"{car.kind}: hood press leaves the bonnet")
+            height = rise * math.sin(math.pi * t) ** 1.15 * (1 - abs(u) ** 3) ** 1.35
+            verts.append(v(x, point.z + height - 0.0015, z))
+        if i:
+            row = (i - 1) * len(columns)
+            faces.extend((row + j, row + j + len(columns), row + j + len(columns) + 1, row + j + 1)
+                         for j in range(len(columns) - 1))
+    car.add(mesh_object(car.kind + "-pressed-hood", verts, faces), "paint")
+
+
 def wmb_trim(car, skin, cabin, k):
     """Model-specific bumper and lamp trims, separate from the emissive lamp meshes."""
+    wmb_intake_blades(car, skin, k)
+    wmb_hood_press(car, skin, k)
     for outline, width, material, back, lift in k["wmb_trim"]:
         wmb_face_line(car, skin, outline, width, material, back=back, lift=lift)
 
@@ -1269,37 +1338,47 @@ def wmb_roadster_trim(car, skin, cabin, k):
 
 deck_911 = [(-2.2, 0.47), (-2.08, 0.58), (-1.8, 0.71), (-1.55, 0.78), (-1.2, 0.84), (-0.86, 0.875), (1.2, 0.9), (1.7, 0.9), (1.95, 0.85), (2.1, 0.78), (2.2, 0.68)]
 cars = {
-    "e36": plan(4.433, 1.71, 1.366, 2.7, 0.735, 0.312, [(-2.2, 0.665), (-2.1, 0.735), (-1.8, 0.82), (-1.4, 0.885), (-0.93, 0.925), (1.7, 0.98), (2.05, 0.975), (2.2, 0.94)],
+    "e36": wmb_fascia(4.433, 1.71, 1.366, 2.7, 0.735, 0.312, [(-2.2, 0.665), (-2.1, 0.735), (-1.8, 0.82), (-1.4, 0.885), (-0.93, 0.925), (1.7, 0.98), (2.05, 0.975), (2.2, 0.94)],
                 (-0.9, -0.25), (1.68, 1.02), 0.93, (1.24, 0.95), (0.5,), quad(0.275, 0.715, 0.565, 0.69), tail_lamp(0.38, 0.95, 0.69, 0.865),
                 amber=quad(0.728, 0.95, 0.568, 0.682), grilles=kidneys(0.03, 0.19, 0.58, 0.68), strip="trim", pipes=((-0.4, 0.27), (-0.49, 0.27)), style="double", plates=(0.385, 0.62),
+                intake=(3, 0.229, 0.376, 0.37, 0.421), ducts=((0.477, 0.243), (0.694, 0.242), (0.733, 0.386), (0.481, 0.382)),
+                rocker=(0.145, 0.033), hood_press=(0.25, 0.45, 0.037),
                 extra=wmb_trim,
                 # The narrow rectangle separates the two round lamps behind one flat lens.
                 wmb_trim=((((0.466, 0.584), (0.466, 0.672)), 0.007, "dark", False, -0.008),
                           (((0.282, 0.396), (0.57, 0.396), (0.715, 0.403)), 0.016, "trim", False, 0.028),
                           (((0.38, 0.35), (0.49, 0.343), (0.66, 0.343), (0.706, 0.357)), 0.011, "dark", False, 0.027),
                           (((0.30, 0.52), (0.59, 0.52), (0.716, 0.529)), 0.012, "trim", True, 0.016))),
-    "e46": plan(4.488, 1.757, 1.369, 2.725, 0.755, 0.317, [(-2.22, 0.66), (-2.1, 0.745), (-1.8, 0.84), (-1.4, 0.9), (-1.0, 0.94), (1.65, 1.01), (2.08, 1.0), (2.22, 0.95)],
+    "e46": wmb_fascia(4.488, 1.757, 1.369, 2.725, 0.755, 0.317, [(-2.22, 0.66), (-2.1, 0.745), (-1.8, 0.84), (-1.4, 0.9), (-1.0, 0.94), (1.65, 1.01), (2.08, 1.0), (2.22, 0.95)],
                 (-0.98, -0.32), (1.62, 0.98), 0.935, (1.2, 0.92), (0.47,), [(0.35, 0.565), (0.66, 0.56), (0.745, 0.6), (0.74, 0.7), (0.35, 0.69)], tail_lamp(0.42, 0.95, 0.72, 0.905),
                 amber=[(0.76, 0.6), (0.95, 0.6), (0.95, 0.7), (0.755, 0.7)], grilles=kidneys(0.033, 0.225, 0.575, 0.69), strip="paint", pipes=((-0.44, 0.27), (-0.53, 0.27)), style="double", plates=(0.39, 0.69),
+                intake=(4, 0.227, 0.379, 0.445, 0.482), ducts=((0.535, 0.246), (0.715, 0.259), (0.758, 0.424), (0.599, 0.391)),
+                rocker=(0.122, 0.029), hood_press=(0.22, 0.45, 0.034),
                 extra=wmb_trim,
                 wmb_trim=((((0.38, 0.412), (0.54, 0.394), (0.69, 0.399), (0.75, 0.423)), 0.014, "dark", False, 0.025),
                           (((0.33, 0.557), (0.54, 0.558), (0.66, 0.56)), 0.009, "chrome", True, 0.017))),
-    "e92": plan(4.58, 1.782, 1.375, 2.76, 0.765, 0.32, [(-2.27, 0.655), (-2.12, 0.765), (-1.8, 0.86), (-1.4, 0.915), (-1.0, 0.945), (1.7, 1.02), (2.12, 1.0), (2.27, 0.94)],
+    "e92": wmb_fascia(4.58, 1.782, 1.375, 2.76, 0.765, 0.32, [(-2.27, 0.655), (-2.12, 0.765), (-1.8, 0.86), (-1.4, 0.915), (-1.0, 0.945), (1.7, 1.02), (2.12, 1.0), (2.27, 0.94)],
                 (-0.97, -0.33), (1.7, 0.95), 0.95, (1.18, 0.9), (0.47,), [(0.36, 0.605), (0.62, 0.575), (0.84, 0.655), (0.84, 0.72), (0.52, 0.705), (0.36, 0.68)], tail_lamp(0.38, 0.95, 0.74, 0.9, "wide"),
                 grilles=kidneys(0.035, 0.265, 0.585, 0.7), pipes=((-0.55, 0.28), (0.55, 0.28)), style="multi", plates=(0.4, 0.7),
+                intake=(3, 0.222, 0.415, 0.435, 0.516), ducts=((0.549, 0.247), (0.737, 0.261), (0.773, 0.428), (0.598, 0.395)),
+                rocker=(0.151, 0.042), hood_press=(0.23, 0.48, 0.066),
                 extra=wmb_trim,
                 wmb_trim=((((0.35, 0.322), (0.455, 0.354), (0.66, 0.352), (0.756, 0.395)), 0.017, "trim", False, 0.029),
                           (((0.38, 0.308), (0.56, 0.315), (0.70, 0.327)), 0.012, "dark", True, 0.026))),
-    "e60": plan(4.841, 1.846, 1.468, 2.888, 0.835, 0.332, [(-2.4, 0.71), (-2.24, 0.83), (-1.9, 0.93), (-1.5, 0.985), (-1.1, 1.01), (1.78, 1.085), (2.22, 1.075), (2.4, 1.02)],
+    "e60": wmb_fascia(4.841, 1.846, 1.468, 2.888, 0.835, 0.332, [(-2.4, 0.71), (-2.24, 0.83), (-1.9, 0.93), (-1.5, 0.985), (-1.1, 1.01), (1.78, 1.085), (2.22, 1.075), (2.4, 1.02)],
                 (-1.08, -0.38), (1.8, 1.2), 1.01, (1.32, 1.04), (0.15, 0.97), [(0.38, 0.625), (0.62, 0.605), (0.92, 0.74), (0.92, 0.8), (0.6, 0.735), (0.38, 0.72)], tail_lamp(0.4, 0.98, 0.79, 0.975, "wide"),
                 grilles=kidneys(0.04, 0.29, 0.61, 0.75), pipes=((-0.55, 0.28), (0.55, 0.28)), plates=(0.42, 0.74),
+                intake=(5, 0.236, 0.378, 0.446, 0.494), ducts=((0.539, 0.245), (0.745, 0.272), (0.778, 0.427), (0.575, 0.394)),
+                rocker=(0.127, 0.031), hood_press=(0.21, 0.47, 0.044),
                 extra=wmb_trim,
                 wmb_trim=((((0.35, 0.389), (0.53, 0.386), (0.69, 0.410), (0.763, 0.437)), 0.014, "trim", False, 0.029),
                           (((0.356, 0.455), (0.55, 0.456), (0.705, 0.482)), 0.008, "chrome", False, 0.024),
                           (((0.335, 0.624), (0.52, 0.629), (0.68, 0.635)), 0.013, "dark", True, 0.018))),
-    "z3": plan(4.025, 1.692, 1.288, 2.446, 0.767, 0.316, [(-1.99, 0.58), (-1.88, 0.67), (-1.6, 0.765), (-1.2, 0.835), (-0.6, 0.875), (0.8, 0.86), (1.3, 0.89), (1.7, 0.85), (1.99, 0.75)],
+    "z3": wmb_fascia(4.025, 1.692, 1.288, 2.446, 0.767, 0.316, [(-1.99, 0.58), (-1.88, 0.67), (-1.6, 0.765), (-1.2, 0.835), (-0.6, 0.875), (0.8, 0.86), (1.3, 0.89), (1.7, 0.85), (1.99, 0.75)],
                (-0.6, -0.02), (1.2, 0.8), 0.84, (0.6, 0.6), (), [(0.38, 0.5), (0.62, 0.49), (0.76, 0.56), (0.74, 0.62), (0.4, 0.61)], tail_lamp(0.42, 0.9, 0.6, 0.73),
                open=(-0.33, 1.02, 0.66, 0.42), doors=(0.74,), grilles=kidneys(0.03, 0.215, 0.49, 0.585), hips=0.045, pipes=((-0.44, 0.25), (-0.53, 0.25)), plates=(0.37, 0.5), badges=((0.63, False), (0.68, True)),
+               intake=(3, 0.231, 0.352, 0.385, 0.427), ducts=((0.48, 0.236), (0.672, 0.254), (0.722, 0.376), (0.507, 0.36)),
+               rocker=(0.134, 0.036), hood_press=(0.16, 0.4, 0.041),
                extra=wmb_roadster_trim,
                wmb_trim=((((0.332, 0.353), (0.45, 0.351), (0.60, 0.365), (0.693, 0.414)), 0.018, "trim", False, 0.028),
                          (((0.31, 0.395), (0.52, 0.399), (0.688, 0.419)), 0.015, "dark", True, 0.025))),
