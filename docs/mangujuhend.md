@@ -175,7 +175,7 @@ Madalal laiekraanil kohandub kalapüügi, ratsutamise, purjetamise ja linnuvaatl
 
 ## Reisipäevik
 
-Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku, **R** näitab teed järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Teekonna leiad mängu minikaardilt.
+Pärast külmikute päästmist vajuta Selveri juures **E**. Kui oled vana versiooni põhiülesande juba lõpetanud, saad samast salvestusest kohe jätkata. **J** avab reisipäeviku. Vajuta **R**, et alustada 2D-vaates automaatset teekonda järgmise ülesande juurde. Päeviku peatükkide kaardid näitavad peatuste järjekorda. Teekonna leiad mängu minikaardilt.
 
 Aita Maril korraldada Kärdla Põhikoolis Hiiumaa näitus. Kümnes peatükis ootab kokku 60 ülesannet. Igas ülesandes on neli vooru, kolmandas proovid teist tegevust. Ülesannete seas on rannalindude pildistamine, kohviku tellimused, praamikauba sortimine, takistussõit, kalapüük, purjetamine, mustri kudumine, vooluringid, märgutuled, kaardipusle ja pildipaarid. Peatüki lõpetamisel saad albumisse mälestuse ja 3D-vaatesse uue kiivrivärvi.
 
