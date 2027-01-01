@@ -23,6 +23,11 @@
 #options .brand svg {width:3.3em;height:3.3em}
 #options .resume {background:var(--gold);color:var(--ink);font-weight:800;padding:.76em 1.45em;border-radius:4px;box-shadow:0 6px 26px #01101c29}
 #options .resume:hover {background:#d0f7e8}
+#options .discord {margin-left:auto;margin-right:2em;display:grid;grid-template-columns:auto auto;column-gap:.6em;align-items:center;font-weight:700;cursor:pointer}
+#options .discord input {grid-row:span 2;accent-color:var(--gold);width:1.3em;height:1.3em;cursor:pointer}
+#options .discord span {color:var(--dim);font-size:.84em}
+#options .discord:has(:checked) span {color:var(--gold)}
+@media(max-width:620px){#options header:has(.discord) .brand{display:none}#options .discord{margin:0}}
 #options .resume b {margin-left:1em;font-size:1.15em}
 #options main {display:flex;flex-direction:column;justify-content:center;min-height:0;width:min(47vw,780px);min-width:min(495px,90vw)}
 #options h1 {font:750 clamp(36px,min(5.6vw,7.8vh),82px)/1.08 "Segoe UI",sans-serif;letter-spacing:-.04em;margin:0 0 .28em}
