@@ -169,6 +169,10 @@ def lights(kind, tris, parts):
             here = (np.isin(parts, ("paint", "trim", "chrome")) & (face[:, 2] * end > 0.45) & (mid[:, 2] * end > at["L"] - 0.5)
                     & (np.abs(mid[:, 0]) > width * 0.48) & (np.abs(mid[:, 0]) < width * 0.88) & (np.abs(mid[:, 1] - y) < 0.09))
             parts[here] = name
+        if end > 0 and kind in ("e46", "passat"):
+            # Cut stripes into the existing lamp surface instead of colouring whole
+            # triangles by their midpoint. Keep the original housing and silhouette.
+            return split_tail_lights(tris, parts, here, kind)
         if not here.any():
             print("NOLAMP", kind, name)
             continue
@@ -181,7 +185,40 @@ def lights(kind, tris, parts):
             mine[(x > 0.6) & (y > 0.5)] = "amber"
             mine[(x < 0.45) & (y < 0.5)] = "white"
         parts[here] = mine
-    return parts
+    return tris, parts
+
+
+def split_tail_lights(tris, parts, housing, kind):
+    bottom, middle, upper = (0.766, 0.804, 0.84) if kind == "e46" else (0.77, 0.81, 0.85)
+    sections = [(-np.inf, bottom, "red"), (bottom, middle, "white"),
+                (middle, upper, "amber"), (upper, np.inf, "red")]
+    return slice_materials(tris, parts, housing, sections)
+
+
+def slice_materials(tris, parts, selected, sections):
+    """Split faces at colour boundaries instead of exposing triangle outlines."""
+    def clip(poly, height, above):
+        result = []
+        for a, b in zip(poly, poly[1:] + poly[:1]):
+            a_in, b_in = (a[1] >= height, b[1] >= height) if above else (a[1] <= height, b[1] <= height)
+            if a_in:
+                result.append(a)
+            if a_in != b_in:
+                result.append(a + (b - a) * ((height - a[1]) / (b[1] - a[1])))
+        return result
+
+    layers, names = [], []
+    for tri in tris[selected]:
+        for low, high, name in sections:
+            poly = clip(clip(list(tri), low, True), high, False)
+            for i in range(1, len(poly) - 1):
+                face = [poly[0], poly[i], poly[i+1]]
+                if np.linalg.norm(np.cross(face[1] - face[0], face[2] - face[0])) > 1e-8:
+                    layers.append(face)
+                    names.append(name)
+    if not layers:
+        return tris, parts
+    return np.concatenate([tris[~selected], layers]), np.concatenate([parts[~selected], names])
 
 
 def lighten(tris, budget, weld=0.002):
@@ -218,16 +255,22 @@ def pack(kind):
     tris, parts = fit(kind, tris, parts)
     plate = tris[parts == "PLATE"].reshape(-1, 3)
     tris, parts = tris[parts != "PLATE"], parts[parts != "PLATE"]
-    parts = lights(kind, tris, parts)
+    tris, parts = lights(kind, tris, parts)
+    if kind == "e46":
+        # The baked texture's shadows do not define trim. Give this bumper
+        # and its lower side panels one clean edge at a fixed height.
+        mid = tris.mean(1)
+        bumper = (mid[:, 2] > 0.25) & (mid[:, 1] < 0.69) & np.isin(parts, ("paint", "trim"))
+        tris, parts = slice_materials(tris, parts, bumper, [(-np.inf, 0.29, "trim"), (0.29, np.inf, "paint")])
     total = len(parts)
-    budget = {"ponyche": 45000, "e60": 45000}.get(kind, BUDGET)  # these shells crumple if thinned further
+    budget = {"ponyche": 45000, "e60": 45000, "passat": 26000}.get(kind, BUDGET)  # these shells crumple if thinned further
     bpy.ops.wm.read_factory_settings(use_empty=True)
     out, every = {}, []
     for name in sorted(set(parts)):
         mine = tris[parts == name]
         # Small parts such as lamps keep their shape; the big skins give up the triangles.
         share = len(mine) if total <= budget or len(mine) < 600 else max(600, int(budget * len(mine) / total))
-        verts, idx = lighten(mine, share)
+        verts, idx = lighten(mine, share, weld=0.0001 if kind in ("e46", "passat") and name in ("red", "white", "amber") else 0.002)
         for weld in () if name == "paint" else (0.008, 0.016):  # loose slivers stop the decimator, but welding dents paint
             if len(idx) // 3 > share * 1.3:
                 verts, idx = lighten(mine, share, weld)

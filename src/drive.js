@@ -3,24 +3,23 @@
 // top km/h, first: km/h at the end of first gear, stop: metres from 100 km/h to rest, hold: sideways grip in m/s², soft: how much the body leans.
 // Set power and mass for acceleration. Drag follows from the top speed.
 const carSpecs = {
-  sedan: { power: 43, mass: 1010, front: 0.54, drive: "r", gears: 4, first: 42, top: 145, stop: 48, hold: 9.2, redline: 5600, soft: 1.5 },
-  hatch: { power: 49, mass: 960, front: 0.61, drive: "f", gears: 5, first: 44, top: 160, stop: 44, hold: 10, redline: 6200, soft: 1.25 },
-  van: { power: 74, mass: 1850, front: 0.56, drive: "f", gears: 5, first: 36, top: 150, stop: 47, hold: 8.8, redline: 4600, soft: 1.5, diesel: true },
-  pickup: { power: 105, mass: 1900, front: 0.55, drive: "a", gears: 5, first: 38, top: 165, stop: 46, hold: 9, redline: 4600, soft: 1.5, diesel: true },
-  wagon: { power: 85, mass: 1500, front: 0.57, drive: "f", gears: 5, first: 46, top: 180, stop: 43, hold: 10, redline: 6000, soft: 1.3 },
-  passat: { power: 75, mass: 1400, front: 0.61, drive: "f", gears: 5, first: 42, top: 190, stop: 42, hold: 10.2, redline: 4700, soft: 1.2, diesel: true },
-  superb: { power: 95, mass: 1570, front: 0.61, drive: "f", gears: 6, first: 41, top: 205, stop: 41, hold: 10.4, redline: 4700, soft: 1.25, diesel: true },
-  omega: { power: 102, mass: 1500, front: 0.53, drive: "r", gears: 5, first: 50, top: 200, stop: 42, hold: 10.2, redline: 6300, soft: 1.3 },
-  e36: { power: 101, mass: 1350, front: 0.51, drive: "r", gears: 5, first: 54, top: 215, stop: 40, hold: 11.2, redline: 6600, soft: 1 },
-  z3: { power: 112, mass: 1270, front: 0.5, drive: "r", gears: 5, first: 54, top: 215, stop: 39, hold: 11.6, redline: 6600, soft: 0.9 },
-  e46: { power: 150, mass: 1450, front: 0.5, drive: "r", gears: 5, first: 60, top: 235, stop: 38, hold: 11.8, redline: 6700, soft: 0.95 },
-  e60: { power: 172, mass: 1620, front: 0.51, drive: "r", gears: 6, first: 56, top: 245, stop: 37, hold: 11.8, redline: 6800, soft: 1 },
-  e92: { power: 207, mass: 1560, front: 0.51, drive: "r", gears: 6, first: 60, top: 250, stop: 36, hold: 12.4, redline: 7000, soft: 0.8 },
-  ponyche: { power: 239, mass: 1500, front: 0.47, drive: "r", gears: 6, first: 66, top: 280, stop: 35, hold: 12.6, redline: 7300, soft: 0.75 },
-  gls: { power: 430, mass: 2785, front: 0.54, drive: "a", gears: 9, first: 48, top: 250, stop: 42, hold: 10.1, redline: 6200, soft: 1.15 },
+  sedan: { power: 43, mass: 1010, front: 0.54, drive: "r", gears: 4, first: 42, top: 130, stop: 48, hold: 9.2, redline: 5600, soft: 1.5 },
+  hatch: { power: 49, mass: 960, front: 0.61, drive: "f", gears: 5, first: 44, top: 144, stop: 44, hold: 10, redline: 6200, soft: 1.25 },
+  van: { power: 74, mass: 1850, front: 0.56, drive: "f", gears: 5, first: 36, top: 135, stop: 47, hold: 8.8, redline: 4600, soft: 1.5, diesel: true },
+  pickup: { power: 105, mass: 1900, front: 0.55, drive: "a", gears: 5, first: 38, top: 148, stop: 46, hold: 9, redline: 4600, soft: 1.5, diesel: true },
+  wagon: { power: 85, mass: 1500, front: 0.57, drive: "f", gears: 5, first: 46, top: 162, stop: 43, hold: 10, redline: 6000, soft: 1.3 },
+  passat: { power: 75, mass: 1400, front: 0.61, drive: "f", gears: 5, first: 42, top: 171, stop: 42, hold: 10.2, redline: 4700, soft: 1.2, diesel: true },
+  superb: { power: 95, mass: 1570, front: 0.61, drive: "f", gears: 6, first: 41, top: 184, stop: 41, hold: 10.4, redline: 4700, soft: 1.25, diesel: true },
+  omega: { power: 102, mass: 1500, front: 0.53, drive: "r", gears: 5, first: 50, top: 180, stop: 42, hold: 10.2, redline: 6300, soft: 1.3 },
+  e36: { power: 101, mass: 1350, front: 0.51, drive: "r", gears: 5, first: 54, top: 194, stop: 40, hold: 11.2, redline: 6600, soft: 1 },
+  z3: { power: 112, mass: 1270, front: 0.5, drive: "r", gears: 5, first: 54, top: 194, stop: 39, hold: 11.6, redline: 6600, soft: 0.9 },
+  e46: { power: 150, mass: 1450, front: 0.5, drive: "r", gears: 5, first: 60, top: 212, stop: 38, hold: 11.8, redline: 6700, soft: 0.95 },
+  e60: { power: 172, mass: 1620, front: 0.51, drive: "r", gears: 6, first: 56, top: 220, stop: 37, hold: 11.8, redline: 6800, soft: 1 },
+  ponyche: { power: 239, mass: 1500, front: 0.47, drive: "r", gears: 6, first: 66, top: 252, stop: 35, hold: 12.6, redline: 7300, soft: 0.75 },
+  gls: { power: 430, mass: 2785, front: 0.54, drive: "a", gears: 9, first: 48, top: 225, stop: 42, hold: 10.1, redline: 6200, soft: 1.15 },
 };
 // Multipliers for parts from the workshop. 1 is the factory car.
-const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1, launch: 1, shift: 0.2 };
+const tuning = { power: 1, mass: 1, grip: 1, brake: 1, soft: 1, shift: 0.2 };
 const motor = { gear: 0, rev: 0, pedal: 0, change: 0, car: null };
 // The latest state of the driven car for sounds and dials. speed is km/h, gear -1 is reverse, slipAngle is in radians.
 const telemetry = { speed: 0, rpm: 0, maxRpm: 0, gear: 1, throttle: 0, brake: 0, handbrake: false, surface: "asphalt", slipAngle: 0 };
@@ -88,7 +87,7 @@ function changeGear(q, speed, gas, dt) {
   const free = motor.gear ? 0 : 0.3 * motor.pedal; // The clutch slips when pulling away.
   motor.rev += (Math.min(1, Math.max(0.14, free, wheel)) - motor.rev) * (1 - Math.exp(-dt * 16));
 }
-const driveline = 870; // Watts per kW that reach the road.
+const driveline = 740; // Watts per kW that reach the road.
 const carPush = { drive: 0, brakes: 0, drag: 0 };
 function pedalForces(q, gas, handbrake, changing, ground, dt) {
   // Accelerations along the car in m/s²: from the engine, from the brakes, and from everything that only slows down.
@@ -99,11 +98,14 @@ function pedalForces(q, gas, handbrake, changing, ground, dt) {
   carPush.brakes = changing ? way * (27.78 ** 2 / 2 / q.stop) * tuning.brake * ground.grip : 0;
   if (changing || handbrake) return;
   if (gas > 0) {
-    const end = q.speeds[motor.gear], rev = Math.max(0.22, Math.min(1, speed / end));
+    const end = q.speeds[motor.gear], ratio = speed / end;
+    const rev = Math.max(0.22, Math.min(1, ratio));
     const health = 1 - carDamage() * 0.007;
     // Softer limiter: the pull fades over the last three per cent of the revs.
-    const limit = 1 - smooth(1, 1.03, speed / end);
-    if (!motor.change) carPush.drive = (motor.pedal * limit * q.power * tuning.power * driveline * health * engineCurve(rev, q.diesel)) / end / q.mass / tuning.mass;
+    const limit = 1 - smooth(1, 1.03, ratio);
+    // The governor tapers upgraded torque before the car's speed limit.
+    const power = 1 + (tuning.power - 1) * (1 - smooth(0.87, 1, speed * 3.6 / q.top));
+    if (!motor.change) carPush.drive = (motor.pedal * limit * q.power * power * driveline * health * engineCurve(rev, q.diesel)) / end / q.mass / tuning.mass;
   } else if (gas < 0) carPush.drive = -5 * Math.max(0, 1 - speed / 8);
   else carPush.drag += way * (0.3 + 1.1 * motor.rev * (1 - 0.13 * motor.gear)); // Engine braking, strongest in low gears.
 }
@@ -132,12 +134,10 @@ function driveFourWheels(q, turn, gas, dt) {
       holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral) * loose;
     // What each axle spends on pulling and braking is missing sideways. The brakes never lock; the handbrake locks the rear.
     const pullRear = carPush.drive * rear, pullFront = carPush.drive - pullRear, most = 0.96,
-      dig = most * (carPush.drive * way > 0 || !way ? 1 + 0.5 * ground.loose : 1), // Forgiving start on soft ground.
-      // The race engine also digs in harder, fading as the bend gets harder so it cannot spin the car.
-      bite = dig * (1 + (tuning.launch - 1) * Math.max(0, 1 - lateral));
+      dig = most * (carPush.drive * way > 0 || !way ? 1 + 0.5 * ground.loose : 1); // Forgiving start on soft ground.
     const roll = Math.min(1, speed * 2);
-    let alongFront = Math.max(-dig * holdFront, Math.min(bite * holdFront, pullFront - carPush.brakes * (q.front - shift))),
-      alongRear = Math.max(-dig * holdRear, Math.min(bite * holdRear, pullRear - carPush.brakes * (1 - q.front + shift)));
+    let alongFront = Math.max(-dig * holdFront, Math.min(dig * holdFront, pullFront - carPush.brakes * (q.front - shift))),
+      alongRear = Math.max(-dig * holdRear, Math.min(dig * holdRear, pullRear - carPush.brakes * (1 - q.front + shift)));
     if (handbrake) alongRear = -way * holdRear * 0.85;
     const leftFront = Math.sqrt(1 - Math.min(0.75, (alongFront / holdFront) ** 2)),
       leftRear = handbrake ? 0.38 : Math.sqrt(1 - Math.min(rear ? 0.72 : 0.6, (alongRear / holdRear) ** 2));

@@ -512,16 +512,16 @@ with sync_playwright() as pw:
                 keys={};s.y=s.carAt[1];velocity=.04
                 update(1/180)
                 if(velocity)throw Error('Coasting to a stop')
-                // On level pavement a stock BMW needs time to build speed; the race engine of level four does not.
+                // On level pavement a stock BMW needs time to build speed; the four regular upgrades shorten that time.
                 for(const tune of [0,4]){
                     s.tune=tune;keys={shift:true};velocity=0
                     let hundred=0,topTime=0
-                    for(let n=1;n<=45*180;n++){
+                    for(let n=1;n<=80*180;n++){
                         driveCar(0,1,1/180)
                         if(!hundred&&velocity*3.6>=100)hundred=n/180
                         if(velocity*3.6>=180){topTime=n/180;break}
                     }
-                    const [quick,slow,early,late]=tune?[1.5,3.5,4,20]:[6,10,16,40]
+                    const [quick,slow,early,late]=tune?[7,8,21,55]:[10,12,35,75]
                     if(hundred<quick||hundred>slow||topTime<early||topTime>late)throw Error('BMW acceleration '+tune+' '+hundred+' '+topTime)
                 }
                 s.tune=0;velocity=0;keys={}
@@ -641,7 +641,7 @@ with sync_playwright() as pw:
                 keys.w=true
                 for(let i=0;i<60;i++)update(.02)
                 if(offRoad(s.x,s.y)>8&&!paved(s.x,s.y))throw Error('Car faces the wrong way')
-                if(velocity<5||s.power)throw Error('drive '+velocity)
+                if(velocity<4||velocity>4.9||s.power)throw Error('stock drive '+velocity)
                 keys={s:true}
                 for(let i=0;i<100;i++)update(.02)
                 const atZ=s.y
