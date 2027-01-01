@@ -366,7 +366,8 @@ function rampAt(x, z) {
 }
 function rampHeight(x, z) {
   const r = rampAt(x, z);
-  return r ? (4 + (x - r.x) * r.fx + (z - r.z) * r.fz) * 1.7 / 8 : 0;
+  // Door steps are a deck for people only, never for wheels.
+  return r ? (4 + (x - r.x) * r.fx + (z - r.z) * r.fz) * 1.7 / 8 : s.car || s.ride ? 0 : stairLift(x, z);
 }
 function rampPitch(x, z, heading) {
   const r = rampAt(x, z);
