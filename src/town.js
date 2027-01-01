@@ -283,11 +283,10 @@ function supermarket(x, b) {
   // Car park with painted bays and a gap in the row of cars for the access.
   plan = null;
   const [px, pz, pw, pd] = lot, accessX = px + 1.4;
-  const from = [accessX, pz + pd - 2], to = [accessX, selverRoadZ(accessX, road) - 1.2], width = 2.8;
+  const from = [accessX, pz + pd], to = [accessX, selverRoadZ(accessX, road) - 1.2], width = 2.8;
   selverAccess = { from, to, width };
   pave(accessX, (from[1] + to[1]) / 2, width, (to[1] - from[1]) / 2);
 
-  fixed(cube, 0x4b4d50, px, 0.03, pz, pw * 2, 0.08, pd * 2, 0, surfaces.concrete);
   for (let i = 0; i <= 5; i++)
     block(0xe6e3d8, px - pw + 0.5 + i * 3.05, 0.08, pz - 1.3, 0.1, 0.02, 5.4);
   fixed(cube, 0x9d9a92, px, 0.1, pz - pd, pw * 2, 0.22, 0.24, 0, surfaces.concrete);

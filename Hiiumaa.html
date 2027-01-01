@@ -2267,7 +2267,7 @@ function makeKardla() {
       if (renderer && !mapOpen && !race && k === "p") togglePhone();
       // A key that chose a job must not go on as a walking key, U would leave the player crouching.
       if (phoneKey(k)) { keys[k] = false; return; }
-      if (renderer && k === "5" && drivingGls()) return toggleGlsRecovery();
+      if (renderer && k === "5" && (drivingGls() || nearParkedGls())) return toggleGlsRecovery();
       if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
@@ -5438,8 +5438,32 @@ function makeRoads() {
   smoothRoads.forEach((road, i) => ribbon(road, 3.3, 0.07, gravelRoads.has(i) ? gravel : asphalt, i));
   if (selverAccess) {
     const { from, to, width } = selverAccess;
-    const strip = ribbon([from, to], width, 0.08, asphalt);
+    const [x, z, halfWidth, halfDepth] = lot;
+    const lotAsphalt = asphalt.clone();
+    lotAsphalt.vertexColors = true;
+    lotAsphalt.onBeforeCompile = asphalt.onBeforeCompile;
+    const parking = ribbon([[x, z - halfDepth], [x, z + halfDepth]], halfWidth, 0.075, lotAsphalt);
+    parking.name = "Selveri parkla";
+    const strip = ribbon([from, to], width, 0.075, lotAsphalt);
+    strip.name = "Selveri sissesõit";
     meetRoad(strip.geometry, from, to);
+    // Keep the entire joint flush, including where the driveway lands between parking vertices.
+    const edge = parking.geometry.attributes.position, join = strip.geometry.attributes.position, start = edge.count - 5;
+    for (let i = 0; i < 5; i++) {
+      const along = Math.max(0, Math.min(4, 2 * (edge.getX(start) - join.getX(i)) / halfWidth));
+      const left = Math.min(3, Math.floor(along));
+      join.setY(i, T.MathUtils.lerp(edge.getY(start + left), edge.getY(start + left + 1), along - left));
+    }
+    strip.geometry.computeVertexNormals();
+    // Fade the darker lot asphalt into the street without a hard patch across the junction.
+    for (const mesh of [parking, strip]) {
+      const pos = mesh.geometry.attributes.position, color = [];
+      for (let i = 0; i < pos.count; i++) {
+        const shade = mesh === parking ? 0.28 : 0.28 + 0.72 * smooth(from[1] + 1, to[1] - 1.7, pos.getZ(i));
+        color.push(shade, shade, shade);
+      }
+      mesh.geometry.setAttribute("color", new T.Float32BufferAttribute(color, 3));
+    }
   }
   drawTracks();
   for (const line of yardLanes) {
@@ -5506,7 +5530,9 @@ function makeRoads() {
             dash.push(u, ground(u, v) + 0.07 + r * 0.004, v);
             if (t && off > f) {
               const k = dash.length / 3 - 4;
-              index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+              const [x, z] = selverAccess?.to ?? [Infinity, Infinity];
+              const atDriveway = Math.abs(u - x) < (selverAccess?.width ?? 0) + 0.5 && v < z && v > z - 4;
+              if (!atDriveway) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
             }
           }
     }
@@ -8042,11 +8068,10 @@ function supermarket(x, b) {
   // Car park with painted bays and a gap in the row of cars for the access.
   plan = null;
   const [px, pz, pw, pd] = lot, accessX = px + 1.4;
-  const from = [accessX, pz + pd - 2], to = [accessX, selverRoadZ(accessX, road) - 1.2], width = 2.8;
+  const from = [accessX, pz + pd], to = [accessX, selverRoadZ(accessX, road) - 1.2], width = 2.8;
   selverAccess = { from, to, width };
   pave(accessX, (from[1] + to[1]) / 2, width, (to[1] - from[1]) / 2);
 
-  fixed(cube, 0x4b4d50, px, 0.03, pz, pw * 2, 0.08, pd * 2, 0, surfaces.concrete);
   for (let i = 0; i <= 5; i++)
     block(0xe6e3d8, px - pw + 0.5 + i * 3.05, 0.08, pz - 1.3, 0.1, 0.02, 5.4);
   fixed(cube, 0x9d9a92, px, 0.1, pz - pd, pw * 2, 0.22, 0.24, 0, surfaces.concrete);
@@ -11517,25 +11542,36 @@ function settleBody(car) {
 }
 const glsRecovery = { left: 0, blend: 0, phase: 0 };
 const glsCrawlSpeed = 3.65, glsRecoveryLimit = 5.2;
+function hasGls() {
+  return myCar?.userData.look?.[2] === "gls";
+}
 function drivingGls() {
-  return s.car && myCar?.userData.look?.[2] === "gls";
+  return s.car && hasGls();
+}
+function nearParkedGls() {
+  return hasGls() && s.foot && !s.car && !s.scooter && !craft && !s.jail &&
+    dist(s.carAt[0], s.carAt[1]) <= 6;
 }
 function canGlsRecover(maxSpeed = 3.2) {
-  return drivingGls() && !route.length && !mapOpen && !phone && !race &&
-    ride.air < 0.06 && !(ride.ramp > 0) && ground(s.x, s.y) >= SEA &&
-    Math.hypot(velocity, ride.side) < maxSpeed && !roadEngineCutoff();
+  if (!hasGls() || craft || mapOpen || phone || race || outOfFuel() || carDamage() >= 100) return false;
+  if (!s.car) {
+    const [x, z] = s.carAt;
+    return !(runaway.at === s.carAt && runaway.v) && !rampHeight(x, z) && ground(x, z) >= SEA;
+  }
+  return !route.length && ride.air < 0.06 && !(ride.ramp > 0) && ground(s.x, s.y) >= SEA &&
+    Math.hypot(velocity, ride.side) < maxSpeed;
 }
 function toggleGlsRecovery() {
   if (glsRecovery.left) {
     glsRecovery.left = 0;
     return;
   }
-  if (!canGlsRecover()) return say("Taastumisrežiim töötab maapinnal aeglasel sõidul.");
+  if (!canGlsRecover()) return say("Taastumisrežiim töötab maapinnal paigal või aeglasel sõidul.");
   glsRecovery.left = 8;
   glsRecovery.phase = 0;
 }
 function tickGlsRecovery(dt) {
-  if (!drivingGls()) {
+  if (!hasGls()) {
     glsRecovery.left = glsRecovery.blend = 0;
     return;
   }
@@ -11545,7 +11581,7 @@ function tickGlsRecovery(dt) {
   if (glsRecovery.blend) glsRecovery.phase = (glsRecovery.phase + dt * 2.7 * Math.PI) % (2 * Math.PI);
 }
 function glsPulling() {
-  if (!glsRecovery.left || !canGlsRecover(glsRecoveryLimit)) return false;
+  if (!drivingGls() || !glsRecovery.left || !canGlsRecover(glsRecoveryLimit)) return false;
   const { name } = getSurfaceAt(s.x, s.y);
   return name === "grass" || name === "sand";
 }
@@ -11562,7 +11598,7 @@ function assistGlsRecovery(gas, dt) {
 function suspendBody(shell, dt) {
   // Signed lateral acceleration also rolls the body correctly in reverse.
   // Route following supplies no tyre forces. Let the body settle on autopilot.
-  const loaded = !route.length && ride.air < 0.1;
+  const loaded = s.car && !route.length && ride.air < 0.1;
   const lateral = loaded ? Math.max(-13, Math.min(13, velocity * ride.spin)) : 0;
   const soft = (carSpec()?.soft || 1) * tuning.soft, pitch = loaded ? ride.push * 0.0042 * soft : 0;
   shell.rotation.z += (lateral * 0.006 * soft - shell.rotation.z) * (1 - Math.exp(-dt * 7));
@@ -11571,7 +11607,7 @@ function suspendBody(shell, dt) {
   shell.rotation.x += (pitch + lift * 0.036 * sin(glsRecovery.phase + 0.5) - shell.rotation.x) * (1 - Math.exp(-dt * 9));
   // Damped impulse on the sprung mass only. Wheel contact and the ramp
   // trajectory stay independent of frame rate and suspension travel.
-  const t = ride.rebound;
+  const t = s.car ? ride.rebound : 1;
   shell.position.y = (t < 1 ? -ride.impact * Math.exp(-8 * t) * sin(16 * t) : 0) - (myCar.userData.drop || 0) +
     lift * 0.125;
 }
@@ -11611,6 +11647,7 @@ function updateCars(dt) {
     }
     myCar.rotation.z = myCar.userData.kit?.bike ? (ride.down ? -ride.down * 1.35 : 0.15) : 0;
     if (ride.down) myCar.position.y += 0.2;
+    if (hasGls()) suspendBody(myCar.userData.shell, dt);
     ride.y = null;
     ride.air = ride.vy = 0;
     ride.side = 0;
@@ -12246,9 +12283,12 @@ function driveFourWheels(q, turn, gas, dt) {
     // Weight moves back under power and forward under braking. In a bend the inner tyres lift and the axle loses some grip.
     const shift = Math.max(-0.16, Math.min(0.16, (ride.push / 9.81) * high)), lateral = Math.min(1.2, Math.abs(velocity * ride.spin) / 9.81);
     const holdFront = mu * 9.81 * (q.front - shift) * (1 - (q.drive === "f" ? 0.13 : 0.11) * lateral),
-      // Shift lets the tail of any car step out; on snow a driven rear axle does it by itself. Let go of the wheel and it grips again.
-      drifting = gas > 0 && turn && (keys.shift || buildOf(myCar)?.diff),
-      loose = drifting ? (rear ? 0.62 : 0.42) : snowNow[0] && gas > 0 && turn ? 1 - 0.32 * rear : 1,
+      // A hard turn under power lets a driven rear axle break grip on snow. Feed it in above parking speed.
+      driftMode = gas > 0 && turn && (keys.shift || buildOf(myCar)?.diff),
+      snowTurn = snowNow[0] && gas > 0 && turn ? rear : 0,
+      powerSlide = snowTurn * smooth(2.5, 6, speed) * smooth(0.35, 0.8, Math.abs(steerNow)),
+      drifting = driftMode || powerSlide > 0.15,
+      loose = driftMode ? (rear ? 0.62 : 0.42) : 1 - 0.12 * snowTurn - 0.25 * powerSlide,
       holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral) * loose;
     // What each axle spends on pulling and braking is missing sideways. The brakes never lock; the handbrake locks the rear.
     const pullRear = carPush.drive * rear, pullFront = carPush.drive - pullRear, most = 0.96,
@@ -12264,7 +12304,9 @@ function driveFourWheels(q, turn, gas, dt) {
     const drift = speed > 3 ? Math.atan2(ride.side, speed) * way : 0,
       // Full lock is for parking. Pulling away on the throttle with it would scrub off most of the power.
       full = Math.min(0.6 - 0.25 * Math.abs(gas) * smooth(1.5, 5, speed), 0.11 + (base * mu * 9.81) / Math.max(1, speed * speed)),
-      wheel = Math.max(-0.75, Math.min(0.75, steerNow * full + (Math.abs(drift) > 0.09 ? 0.75 * (drift - Math.sign(drift) * 0.09) : 0)));
+      // Ease full lock while building speed, before the rear starts sliding.
+      snowLock = 1 - 0.5 * snowTurn * smooth(1, 3, speed) * (1 - smooth(5, 8, speed)),
+      wheel = Math.max(-0.75, Math.min(0.75, steerNow * full * snowLock + (Math.abs(drift) > 0.09 ? 0.75 * (drift - Math.sign(drift) * 0.09) : 0)));
     const c = cos(wheel), n = sin(wheel), across = ride.side + toFront * ride.spin;
     const slipFront = Math.atan2(across * c - velocity * n, Math.max(1, Math.abs(velocity * c + across * n))),
       slipRear = Math.atan2(ride.side - toRear * ride.spin, Math.max(1, speed));
@@ -12279,6 +12321,11 @@ function driveFourWheels(q, turn, gas, dt) {
     // A light helping hand: it calms the turn unless the driver holds the slide with the handbrake or the throttle.
     const sliding = Math.abs(drift) > 0.09, against = steerNow * ride.side > 0.05;
     const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && drifting ? 0.35 : sliding && gas > 0 && rear && (turn || !snowNow[0]) ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
+    // Give the driven rear axle a moment of rotation to start the slide, then fade out.
+    if (powerSlide && !handbrake && (!against || Math.abs(drift) < 0.3)) {
+      const sideways = -Math.sign(steerNow) * drift;
+      ride.spin += steerNow * 2 * h * powerSlide * (1 - smooth(0.24, 0.55, sideways));
+    }
     ride.spin *= Math.exp(-h * calm);
     // A Shift or drift-kit slide turns at a pace that keeps its speed, instead of winding into a standing donut.
     if (sliding && drifting && !handbrake) ride.spin = Math.max(-0.7, Math.min(0.7, ride.spin));
@@ -19373,7 +19420,8 @@ function prompts(W, H) {
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? [drivingLabel("reverse"), "Tagurda või pööra kõrvale"] : [drivingLabel("accelerate"), "Sõida edasi või pööra kõrvale"]);
-  if (glsRecovery.left || canGlsRecover()) rows.push(["5", glsRecovery.left ? "Lülita taastumisrežiim välja" : "Taastumisrežiim"]);
+  if ((drivingGls() || nearParkedGls()) && (glsRecovery.left || canGlsRecover()))
+    rows.push(["5", glsRecovery.left ? "Lülita taastumisrežiim välja" : "Taastumisrežiim"]);
   if (!classicMode && s.car && !myCar.userData.kit?.bike && inGarageBay())
     rows.push(["J", inGarage() ? "Töökoda • osad, veljed ja värv" : "Sõida garaaži sisse, et tuunida"]);
   if (s.car && carSpec() && atPump() && fuelLeft() < carClass().tank - 1) rows.push(["9", "Tangi"]);
