@@ -460,7 +460,12 @@ function warmUp() {
 }
 function quality(low) {
   lite = low;
-  renderer.shadowMap.enabled = !lite;
+  // Three.js does not notice this switch by itself: without a rebuild the ground
+  // keeps the shaders it had, with no shadows or with frozen ones.
+  if (renderer.shadowMap.enabled === lite) {
+    renderer.shadowMap.enabled = !lite;
+    scene.traverse((o) => o.material && [].concat(o.material).forEach((m) => (m.needsUpdate = true)));
+  }
   scene.fog.density = lite ? 0.0062 : 0.0042;
   for (const m of [grassMesh, lawnMesh, flowerMesh])
     m.geometry.instanceCount = m.userData.count * (lite ? 0.25 : 1);
@@ -524,6 +529,7 @@ function renderWorld(dt) {
   community.tick(dt);
   // The air is clearer above the trees.
   if (craft && craft.kind !== "boat") scene.fog.density /= 1 + Math.min(lite ? 1 : 1.9, craft.alt / 32);
+  farShade();
   reflectSea();
   presentView();
   hud();
@@ -614,6 +620,42 @@ function raceUpdate() {
   }
   gates.forEach((g, i) => (g.visible = race?.next === i));
 }
+const FAR_SHADE = 150;
+let farSpot = null, farPixel = null;
+// Draws the wide shadow map again after the player has moved. Only things that
+// never move may cast into it, or their shadows would stay behind on the road.
+function farShade() {
+  const wide = scene.userData.wide;
+  if (!renderer.shadowMap.enabled) return (farSpot = null);
+  if (farSpot && Math.hypot(s.x - farSpot[0], s.y - farSpot[1]) < 12) return;
+  farSpot = [s.x, s.y];
+  wide.target.position.set(s.x, ground(s.x, s.y), s.y);
+  wide.position.copy(SUN).multiplyScalar(300).add(wide.target.position);
+  for (const m of clusters) m.userData.still = true;
+  const moving = [];
+  scene.traverse((m) => {
+    if (m.castShadow && m.isMesh && !m.userData.still) {
+      m.castShadow = false;
+      moving.push(m);
+    }
+  });
+  farPixel ||= new T.WebGLRenderTarget(1, 1);
+  wide.shadow.needsUpdate = true;
+  // Only the shadow map is wanted: a camera that sees nothing skips the picture
+  // itself, and the sharp map is left for the real frame.
+  const sun = scene.userData.sun, far = camera.far;
+  sun.shadow.autoUpdate = false;
+  camera.far = camera.near * 2;
+  camera.updateProjectionMatrix();
+  renderer.setRenderTarget(farPixel);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(null);
+  camera.far = far;
+  camera.updateProjectionMatrix();
+  sun.shadow.autoUpdate = true;
+  for (const m of moving) m.castShadow = true;
+}
+
 function lighting() {
   const sun = scene.userData.sun;
   sun.castShadow = true;
@@ -629,6 +671,17 @@ function lighting() {
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.045;
   sun.shadow.bias = -0.0004;
+  // Added after the sun, so it is the second light the shaders see.
+  const wide = new T.DirectionalLight(0x000000, 0);
+  wide.castShadow = true;
+  wide.shadow.autoUpdate = false;
+  wide.shadow.mapSize.set(2048, 2048);
+  Object.assign(wide.shadow.camera, { left: -FAR_SHADE, right: FAR_SHADE, bottom: -FAR_SHADE, top: FAR_SHADE, near: 1, far: 600 });
+  wide.shadow.camera.updateProjectionMatrix();
+  wide.shadow.normalBias = 0.35;
+  wide.shadow.bias = -0.0006;
+  scene.add(wide, wide.target);
+  scene.userData.wide = wide;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   for (const m of clusters) m.castShadow = m.receiveShadow = true;

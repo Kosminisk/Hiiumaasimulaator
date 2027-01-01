@@ -761,6 +761,18 @@ def test_tour():
                 if(bubble?.shout)throw Error('Praise on foot')
             } finally {await audio.close();voiceOff=muted;newGame()}
         }""")
+        # Switching graphics must rebuild the materials, and only high graphics
+        # keeps a wide shadow map for far houses and trees.
+        assert page.evaluate("""()=>{
+            if(!renderer)return true
+            const m=mat(0xffffff),before=m.version,was=lite
+            quality(!was)
+            const rebuilt=m.version>before
+            quality(false);farSpot=null;farShade()
+            const wide=scene.userData.wide,drawn=!!wide.shadow.map&&scene.userData.sun.shadow.autoUpdate
+            quality(was)
+            return rebuilt&&drawn
+        }""")
         assert not errors, errors
         browser.close()
         print("OK: Ristna–Kõpu–Ristna, immediate G+R, 3P orbit, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")
