@@ -476,8 +476,11 @@ def test_tour():
         assert ev("wardrobeSave(JSON.parse(localStorage.hiiu1))") == {"outfits": [0, 1], "outfit": 1}
 
         ev("([s.x, s.y] = dealer)")
-        # Quote is the physical Ä key on an Estonian layout.
+        # Quote (the physical Ä key) only sets the route; cars are sold at the desk inside the salon.
         press("'")
+        assert ev("!bmwOpen")
+        ev("([s.x, s.y] = dealerDesk)")
+        press("e")
         press("Enter")
         assert ev("bmwOpen && !s.car && !s.bmws.length && s.money === 1")
         press("Escape")
@@ -487,13 +490,23 @@ def test_tour():
         balance = sum(row[2] for row in models)
         ev("money => s.money = money", balance)
         wheelbases = set()
+        def desk():
+            ev("() => { if (s.car) leaveCar(); [s.x, s.y] = dealerDesk; }")
+            press("e")
+
+        def get_in():
+            ev("([s.x, s.y] = s.carAt)")
+            press("g")
+
         for index, (kind, plate, price) in enumerate(models):
-            press("'")
+            desk()
             if index:
                 press("ArrowRight")
             assert ev("[bmwOpen, bmwStudio.at]") == [True, index]
             press("Enter")
             balance -= price
+            assert ev("!s.car && inSalon()")
+            get_in()
             assert ev("[s.car, s.money, s.carLook[1], s.carLook[2]]") == [True, balance, plate, kind]
             assert ev("""!bmwOpen && !stars && ownedAuto(myCar) && myCar.parent === scene &&
                        myCar.userData.wheels.length === 4 && myCar.userData.kit === dealerFleet[s.carLook[2]]""")
@@ -512,11 +525,12 @@ def test_tour():
             page.keyboard.down("s")
             ev("advanceTour(32)")
             page.keyboard.up("s")
-            assert ev("velocity < 0 && nearBMW()"), kind
+            assert ev("velocity < 0 && dist(...dealer) <= 5"), kind
         assert len(wheelbases) == 8, wheelbases
-        press("'")
+        desk()
         press("ArrowRight")
         press("Enter")
+        get_in()
         assert ev("s.car && s.carLook[2] === 'e36' && s.money === 0 && s.bmws.length === 8")
         assert ev("bmwSave(JSON.parse(localStorage.hiiu1)).bmws") == [row[0] for row in models]
         assert ev("JSON.parse(localStorage.hiiu1).outfit === 1")

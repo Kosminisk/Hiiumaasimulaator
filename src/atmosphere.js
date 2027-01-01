@@ -400,8 +400,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const previous = new T.Vector3();
     return (t, dt, daylight) => {
       const power = rainAmount.value;
-      flakes.visible = power > 0.01 && !!snowNow[0];
-      drops.visible = power > 0.01 && !snowNow[0];
+      flakes.visible = power > 0.01 && !!snowNow[0] && !inSalon();
+      drops.visible = power > 0.01 && !snowNow[0] && !inSalon();
       spray.visible = drops.visible && !lite;
       if (!drops.visible && !flakes.visible) return;
       uniforms.time.value = t;
@@ -471,8 +471,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       rainAmount.value = rainStrength;
       wetness.value = Math.max(rainStrength, wetness.value - dt * 0.05);
       snowNow[0] = prefs.season === 1 ? 1 : 0;
-      // Selver and the cell block have floors that no snow reaches.
-      if (snowNow[0]) [[shop.x, shop.z, 7.9, 4.3], [jailhouse[0], jailhouse[1] - 11.7, 12.4, 4]].forEach(([x, z, w, d], i) =>
+      // Selver, the cell block and the car salon have floors that no snow reaches.
+      if (snowNow[0]) [[shop.x, shop.z, 7.9, 4.3], [jailhouse[0], jailhouse[1] - 11.7, 12.4, 4], [shopPlan.x, shopPlan.z, 5.9, 3.25]].forEach(([x, z, w, d], i) =>
         snowNow.set([x, z, w, d, ground(x, z) + 3], 1 + i * 5));
       if (snowNow[0]) wetness.value = 0; // Snow lies, nothing is wet.
       if (flowerMesh) flowerMesh.visible = !snowNow[0];

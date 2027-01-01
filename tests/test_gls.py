@@ -24,22 +24,24 @@ with sync_playwright() as playwright:
     page.goto(url, timeout=200000)
     assert page.evaluate("""() => {
         if (!renderer) return false;
-        Object.assign(s, {x:dealer[0],y:dealer[1],foot:true,car:false,
+        Object.assign(s, {x:dealerDesk[0],y:dealerDesk[1],foot:true,car:false,
             ride:false,scooter:false,money:100000});
         route=[]; velocity=0;
-        return bmwKey({code:'Quote',key:'ä',preventDefault(){}});
+        return nearDesk();
     }""")
+    page.keyboard.press("e")
     page.keyboard.press("ArrowLeft")
     assert page.evaluate("bmwOpen && bmwShop[bmwStudio.at].kind === 'gls'")
     page.keyboard.press("Enter")
     assert page.evaluate("""() => {
         const {look, wheels, shell, size} = myCar.userData;
-        return s.car && !bmwOpen && s.money===12000 && s.bmws.includes('gls') &&
+        return !s.car && !bmwOpen && s.money===12000 && s.bmws.includes('gls') &&
             look[2]==='gls' && wheels.length===4 && carSpec().drive==='a' &&
             fuelLeft()===90 && size.originalCabin && shell.children.some(mesh => mesh.userData.whole);
     }""")
     saved = page.evaluate("() => { const {carLook, bmws, money} = JSON.parse(localStorage.hiiu1); return [carLook[2], bmws, money]; }")
     assert saved == ["gls", ["gls"], 12000], saved
+    page.wait_for_timeout(1000)  # Chromium can hand a file:// page stale storage right after a write.
     page.reload(timeout=200000)
     restored = page.evaluate("[myCar.userData.look[2], s.bmws, s.money]")
     assert restored == saved, restored

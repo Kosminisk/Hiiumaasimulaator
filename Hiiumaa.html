@@ -2863,7 +2863,8 @@ function trackFootCamera(dt, walking) {
 // is closer to it than the first regular camera sample.
 function clippedCameraDistance(distance, heading) {
   const dx = -sin(heading), dz = cos(heading);
-  for (const [x, z, w, h] of obstacles) {
+  for (const { 0: x, 1: z, 2: w, 3: h, under } of obstacles) {
+    if (under) continue;
     const a = x - s.x, b = z - s.y;
     if (Math.abs(a) > w + distance || Math.abs(b) > h + distance) continue;
     const nearX = dx ? (a - Math.sign(dx) * w) / dx : -Infinity;
@@ -2898,8 +2899,8 @@ function animatePlayer(dt) {
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
-  const eye = useEyeView(), walking = onOwnFeet();
-  const follow = trackFootCamera(dt, walking && !inShop() && !s.jail && !intro);
+  const eye = useEyeView(), walking = onOwnFeet(), room = inSalon(), indoors = room || inShop();
+  const follow = trackFootCamera(dt, walking && !indoors && !s.jail && !intro);
   const sprint = follow?.sprint ?? 0;
   const lens = (eye ? 76 : 57) + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 4 * sprint);
   if (Math.abs(lens - camera.fov) > 0.1) {
@@ -2916,7 +2917,7 @@ function animatePlayer(dt) {
   const heading = camYaw + orbitYaw;
   const dx = sin(heading), dz = cos(heading);
   const orbiting = orbitYaw !== 0 || tilt !== 0;
-  let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
+  let distance = (wide ? 12 : indoors ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
   distance = (distance + 0.7 * sprint) * prefs.distance * cos(tilt);
   const normalDistance = distance;
   if (walking || orbiting) distance = clippedCameraDistance(distance, heading);
@@ -2936,7 +2937,7 @@ function animatePlayer(dt) {
   const close = walking || orbiting ? 1 - T.MathUtils.smoothstep(distance, 0, Math.min(4.1, normalDistance)) : 0;
   const focus = Math.max(close, Math.min(1, Math.abs(sin(orbitYaw / 2)) + Math.abs(tilt) * 2));
   const cx = s.x - dx * distance, cz = s.y + dz * distance,
-    rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
+    rise = (wide ? 8 : s.car ? 2.05 : indoors ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
   // Follow the deck on the way up so leaving the ramp does not jerk the camera.
   const lift = s.car ? ride.air + (ride.ramp || 0) : deck + hop;
@@ -2945,7 +2946,8 @@ function animatePlayer(dt) {
   const eased = cameraHeight === null || Math.abs(height - cameraHeight) > 12
     ? height
     : cameraHeight + (height - cameraHeight) * (follow ? 1 - Math.exp(-dt * 9 * prefs.follow) : Math.min(1, dt * 9 * prefs.follow));
-  camera.position.set(cx, follow || orbiting ? Math.max(eased, clearance) : eased, cz);
+  const ceiling = room ? shopPlan.level + 2.7 : Infinity;
+  camera.position.set(cx, Math.min(ceiling, follow || orbiting ? Math.max(eased, clearance) : eased), cz);
   cameraHeight = camera.position.y;
   const ahead = 0.3 + 4.7 * (1 - focus) ** 4,
     ax = s.x + dx * ahead,
@@ -4270,7 +4272,7 @@ const glsl = (v) => Number(v).toFixed(5);
 
 // [0] is 1 in winter, then two rooms (x, z, half width, half depth, ceiling) that stay free of snow.
 // Every copy of a material shares this one array, so no shader has to be rebuilt.
-const snowNow = new Float32Array(11);
+const snowNow = new Float32Array(16);
 // Only lit surfaces take snow: rings, GPS line, lamp patches and shadows are unlit and stay as they are.
 for (const name of ["lambert", "phong", "standard", "physical"]) T.ShaderLib[name].uniforms.snowNow = { value: snowNow };
 
@@ -4281,13 +4283,14 @@ T.ShaderChunk.fog_pars_vertex = "#ifdef USE_FOG\nvarying vec3 vFogView;\n#endif"
 T.ShaderChunk.fog_vertex =
   "#ifdef USE_FOG\nvFogView = mvPosition.xyz;\n#endif";
 T.ShaderChunk.fog_pars_fragment =
-  "#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogDensity,snowNow[11];varying vec3 vFogView;\n#endif";
+  "#ifdef USE_FOG\nuniform vec3 fogColor;uniform float fogDensity,snowNow[16];varying vec3 vFogView;\n#endif";
 T.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   vec3 fogDir=(vec4(vFogView,0.)*viewMatrix).xyz;float fogLen=length(fogDir);fogDir/=fogLen;
   float fogY=cameraPosition.y+fogDir.y*fogLen;
   vec3 here=cameraPosition+fogDir*fogLen;
   bool indoors=(abs(here.x-snowNow[1])<snowNow[3]&&abs(here.z-snowNow[2])<snowNow[4]&&here.y<snowNow[5])||
-    (abs(here.x-snowNow[6])<snowNow[8]&&abs(here.z-snowNow[7])<snowNow[9]&&here.y<snowNow[10]);
+    (abs(here.x-snowNow[6])<snowNow[8]&&abs(here.z-snowNow[7])<snowNow[9]&&here.y<snowNow[10])||
+    (abs(here.x-snowNow[11])<snowNow[13]&&abs(here.z-snowNow[12])<snowNow[14]&&here.y<snowNow[15]);
   if(snowNow[0]>0.&&!indoors){
     vec3 c=gl_FragColor.rgb,face=normalize(cross(dFdx(vFogView),dFdy(vFogView)));
     float cover=max(smoothstep(.45,.8,dot(face,viewMatrix[1].xyz)),smoothstep(0.,.015,c.g-max(c.r,c.b))*.6);
@@ -17617,13 +17620,15 @@ function buildDealer() {
   const put=(geo,tone,u,y,v,a,h,b,skin)=>fixed(geo,tone,x+u,y,z+v,a,h,b,0,skin);
   const on=(side,draw)=>{ plan=quarterPlan(x,z,one.quarter+side,{level:one.level}); draw(side%2 ? w/2 : d/2, side%2 ? d : w); plan=one; };
   plan=one;
-  put(cube,0x9a968c,0,-.1,.65,w+.4,.5,d+1.7,S.concrete);
-  put(cube,green,0,1.6,0,w,3,d,S.planks);
-  for(const side of [0,1,2,3]) on(side,(v,a)=>{ for(let u=-a/2+.2;u<a/2;u+=.4) put(cube,0x274f3d,u,1.6,v,.05,3,.05); });
+  put(cube,0x9a968c,0,-.23,.65,w+.4,.5,d+1.7,S.concrete);
+  salonShell(put,picture,green,wood);
+  for(const side of [0,1,2,3]) on(side,(v,a)=>{ for(let u=-a/2+.2;u<a/2;u+=.4) if(side || (Math.abs(u)>1.25 && (Math.abs(u)<2.2 || Math.abs(u)>5.5))) put(cube,0x274f3d,u,1.6,v,.05,3,.05); }); // None across the front openings.
   for(const a of [-1,1]) for(const b of [-1,1]) put(cube,wood,a*w/2,1.6,b*d/2,.2,3,.2);
   // One sloping roof, 3.9 m behind the sign wall and 3.1 m at the back.
   const slope=slab([[[-.5,0,.5],[.5,0,.5],[.5,1,-.5],[-.5,1,-.5]]],1);
-  fixed(slope,green,x,3.1,z,w,.8,d,pi,S.planks);
+  // A thin roof leaves room for the salon inside; the thick strips close the gables.
+  fixed(homeShapes.lean,green,x,3.1,z,w,.8,d,pi,S.planks);
+  for(const f of [-1,1]) fixed(slope,green,x+f*(w/2-.075),3.1,z,.15,.8,d,pi,S.planks);
   fixed(homeShapes.lean,metal,x,3.1,z-.15,w+.5,.86,d+.3,pi,S.metal);
   for(let u=-5.8;u<6;u+=.58) fixed(homeShapes.lean,0x2a2f33,x+u,3.16,z-.15,.04,.86,d+.3,pi);
   for(const [u,v,h] of [[-3,-1.2,.7],[2.6,-.6,1]]) put(pipe,metal,u,3.6+h/2,v,.24,h,.24);
@@ -17641,40 +17646,12 @@ function buildDealer() {
   // Porch.
   fixed(homeShapes.lean,metal,x,2.9,z+d/2+.62,w+.6,.42,1.7,0,S.metal);
   put(cube,wood,0,2.8,d/2+1.2,w+.1,.2,.16,S.planks);
-  for(const u of [-5.8,-1.95,1.95,5.8]) put(cube,wood,u,1.45,d/2+1.2,.18,2.7,.18,S.planks);
+  for(const u of [-5.8,-1.95,1.95,5.8]) put(cube,wood,u,1.41,d/2+1.2,.18,2.78,.18,S.planks);
   put(cube,0xffffff,0,2.72,d/2+.7,.5,.06,.16,lampMaterial);
-  // Shop windows with shelves and helmets behind the glass.
-  const goodsPicture=(g,W,H)=>{
-    const warm=g.createLinearGradient(0,0,0,H);warm.addColorStop(0,"#f3dcae");warm.addColorStop(1,"#7a6248");
-    g.fillStyle=warm;g.fillRect(0,0,W,H);
-    for(let row=0;row<4;row++){
-      const y=H*(.24+row*.2);
-      for(let i=0;i<9;i++){
-        const u=W*(.08+i*.105);
-        g.fillStyle=["#1d2227","#b5302b","#ece7da","#2c5fa8","#d99a26"][(i*3+row)%5];
-        if(row<2){ g.beginPath();g.arc(u,y-H*.055,H*.058,0,7);g.fill();g.fillStyle="#0b0f13";g.fillRect(u-H*.03,y-H*.075,H*.075,H*.032); }
-        else g.fillRect(u-W*.035,y-H*(.07+.05*((i*7+row)%3)/2),W*.07,H*.13);
-      }
-      g.fillStyle="#5d4128";g.fillRect(0,y,W,H*.022);
-    }
-    g.fillStyle="rgba(190,215,225,.2)";g.beginPath();g.moveTo(W*.1,0);g.lineTo(W*.42,0);g.lineTo(W*.2,H);g.lineTo(-W*.12,H);g.fill();
-  };
-  for(const f of [-1,1]){
-    put(cube,wood,f*3.85,1.55,d/2+.03,3.4,2.3,.12,S.planks);
-    picture(f*3.85,1.55,d/2+.1,3.16,2.06,goodsPicture,.35);
-    put(cube,0x2b2f31,f*3.85,1.55,d/2+.1,.05,2.06,.05);
-  }
-  put(cube,wood,0,1.4,d/2+.03,2.3,2.55,.12,S.planks);
-  for(const f of [-1,1]){
-    put(cube,0x24292c,f*.52,1.33,d/2+.07,1,2.35,.1);
-    put(cube,0xffffff,f*.52,1.4,d/2+.1,.8,1.95,.07,paneMaterial);
-    put(cube,0xb9bec0,f*.12,1.3,d/2+.17,.04,.7,.04);
-  }
   on(1,v=>{ windowAt(x-1.2,1.55,z+v+.02,1.3,1.9,wood,0); windowAt(x+1.6,2.35,z+v+.02,1.4,.55,wood,1); });
   on(3,v=>windowAt(x,2.35,z+v+.02,1.4,.55,wood,1));
   on(2,v=>{ put(cube,wood,.6,1.2,v+.03,1.25,2.3,.12,S.planks);put(cube,0x50565a,.6,1.17,v+.07,1,2.1,.1);put(cube,0x9a968c,.6,.05,v+.6,1.8,.2,1.1,S.concrete);
     windowAt(x-1.6,2.1,z+v+.02,.8,.6,wood,0);windowAt(x-4,2.1,z+v+.02,1.6,.6,wood,1); });
-  obstacles.push(planBox(one,0,0,w/2+.25,d/2+.3));
   for(const f of [-1,1]) obstacles.push(planBox(one,f*3.9,d/2+.9,2.1,.7));
   plan=null;
   // Yard: a way in from the road, room to park, low stone walls and trees.
@@ -17690,11 +17667,11 @@ function buildDealer() {
 function setupScooters() {
   Object.assign(s,scooterSave(s));
   if (!ridingScooter()) s.scooter=false;
-  const [x,z]=shopPlan.at(0,6.55), y=ground(x,z);
+  const [x,z]=shopPlan.at(7.8,7), y=ground(x,z); // Beside the salon door.
   for (const [i,u,turn] of [[0,-4.4,1.2],[1,3.2,.5],[4,4.5,.5]]) {
     const m=makeScooter(scooters[i]);
     const [p,q]=shopPlan.at(u,4.15);
-    m.position.set(p,shopPlan.level+.16,q);
+    m.position.set(p,shopPlan.level+.04,q);
     m.rotation.y=turn+shopPlan.turn;
     scene.add(m);
     porchScooters.push(m);
@@ -17712,6 +17689,7 @@ function setupScooters() {
     avatar.add(ride);
     mounts.push(ride);
   }
+  salonWalls();
 }
 function scooterKey(k) {
   if (shopping) {
@@ -17819,6 +17797,7 @@ function poseWheelie(kit, dt) {
   avatar.rotateX(angle);
 }
 function animateScooters(dt) {
+  animateSalon(dt);
   const spec=ridingScooter();
   for(const p of pedalParts) p.visible=!spec;
   for(const m of porchScooters) m.visible=dist(...dealer)<90;
@@ -17832,7 +17811,7 @@ function animateScooters(dt) {
   if(shopping){
     avatar.visible=false;
     const {x,y,z}=displays[selection].position;
-    const [p,q]=shopPlan.at(0,10);
+    const [p,q]=shopPlan.at(7.8,10.45);
     camera.position.set(p,y+1.42,q);
     camera.lookAt(x,y+.55,z);
   }
@@ -17864,19 +17843,6 @@ let bmwOpen = false;
 const bmwStudio = { at: 0, turn: 0.86, note: "", hit: [], cars: new Map(), room: null };
 function bmwSave(g) {
   return { bmws: bmwShop.map((a) => a.kind).filter((id) => Array.isArray(g.bmws) && g.bmws.includes(id)) };
-}
-function nearBMW() {
-  return !!(
-    renderer &&
-    !mapOpen &&
-    !intro &&
-    !race &&
-    !s.jail &&
-    !shopping &&
-    !wardrobeOpen &&
-    !shop.open &&
-    dist(...dealer) <= 5
-  );
 }
 function resetBMW() {
   for (const { plate } of bmwShop) {
@@ -17985,9 +17951,9 @@ function bmwCollect() {
   placeCar(car, ...at);
   turnWheels(car, 0, 0);
   bmwOpen = false;
-  takeCar({ kind: "own", car });
+  save();
   bell();
-  say(spec.name + "   •   " + plate + "   •   G välju");
+  say(spec.name + "   •   " + plate + "   •   Ootab väljas, istu rooli G-ga");
 }
 function bmwAction(k) {
   if (workshop.open) workshopAction(k);
@@ -18010,7 +17976,7 @@ function bmwKey(e) {
     return true;
   }
   if (
-    k !== "ä" ||
+    (k !== "ä" && (k !== "e" || !(nearDealerDoor() || nearDesk()))) ||
     !renderer ||
     mapOpen ||
     book.open ||
@@ -18025,10 +17991,11 @@ function bmwKey(e) {
     return false;
   e.preventDefault();
   if (e.repeat) return true;
-  if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
-  else if (!nearBMW()) {
+  if (k === "e" && nearDealerDoor()) salonDoor();
+  else if (drive || stars) say("Lõpeta esmalt töö või pääse politsei eest.");
+  else if (k === "ä") {
     setWaypoint(...dealer);
-    if (waypoint) say("Kärdla autopood  •  Kohal vajuta Ä");
+    if (waypoint) say("Kärdla autopood  •  Mine jalgsi uksest sisse");
   } else {
     Object.assign(s, bmwSave(s));
     keysOpen = false;
@@ -18147,6 +18114,125 @@ canvas.addEventListener(
   },
   true,
 );
+
+// The walk-in car salon inside the Kärdla shop: shell, sliding door, sales desk and two show cars.
+// Places are in the shop's own directions (u along the front, v towards the road).
+const dealerDoor = shopPlan.at(0, 4.35), dealerDesk = shopPlan.at(0, -1.4);
+const salon = { wanted: false, swing: 0, leaves: [], lit: [], cars: null, box: null, door: null };
+function inSalon(x = s.x, z = s.y) {
+  return Math.abs(x - shopPlan.x) < 5.9 && Math.abs(z - shopPlan.z) < 3.25;
+}
+function onSalonFoot() {
+  return s.foot && !s.car && !s.scooter && !s.ride && !craft && !heroControlsLocked();
+}
+function nearDealerDoor() {
+  return onSalonFoot() && !inSalon() && dist(...dealerDoor) < 1.65;
+}
+function nearDesk() {
+  return onSalonFoot() && inSalon() && dist(...dealerDesk) < 1.2;
+}
+function salonDoor() {
+  if (!salon.wanted && stars) return say("Politseiga sabas autopoodi ei lasta.");
+  salon.wanted = !salon.wanted;
+}
+// Built with the shop while `plan` is set. `put` and `picture` are the shop's own helpers.
+function salonShell(put, picture, green, wood) {
+  const inside = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, emissive: 0x332d25 }),
+    glow = new T.MeshBasicMaterial({ color: new T.Color(1.6, 1.55, 1.4) }),
+    above = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 1, emissive: 0x8a8578 }),
+    screen = new T.MeshBasicMaterial({ color: 0x58c8e8 });
+  salon.lit = [inside, above];
+  // [u, v, width, depth, middle height, height, inward u, inward v]
+  const walls = [[0, -3.175, 11.8, 0.15, 1.6, 3, 0, 1], [-5.825, 0, 0.15, 6.5, 1.6, 3, 1, 0], [5.825, 0, 0.15, 6.5, 1.6, 3, -1, 0], [0, 3.175, 2.3, 0.15, 2.9, 0.4, 0, -1]];
+  for (const f of [-1, 1])
+    walls.push([f * 1.71, 3.175, 1.12, 0.15, 1.6, 3, 0, -1], [f * 5.665, 3.175, 0.47, 0.15, 1.6, 3, 0, -1],
+      [f * 3.85, 3.175, 3.16, 0.15, 0.31, 0.42, 0, -1], [f * 3.85, 3.175, 3.16, 0.15, 2.84, 0.52, 0, -1]);
+  for (const [u, v, a, b, y, h, iu, iv] of walls) {
+    put(cube, green, u, y, v, a, h, b, surfaces.planks);
+    put(cube, 0xe6e1d4, u + iu * 0.09, y, v + iv * 0.09, iu ? 0.03 : a - 0.06, h, iv ? 0.03 : b - 0.3, inside);
+  }
+  put(cube, 0xaeb4b6, 0, 0, 0, 11.6, 0.1, 6.3, inside);
+  put(cube, 0xd9d6cc, 0, 2.9, 0, 11.7, 0.06, 6.4, above);
+  for (const u of [-3.8, 0, 3.8]) put(cube, 0xffffff, u, 2.86, 0, 0.24, 0.04, 4.2, glow);
+  for (const u of [-3.8, 3.8]) put(cube, 0x2b3740, u, 0.055, -0.1, 2.3, 0.012, 5.3, inside);
+  // The sales desk with its screen.
+  put(cube, 0x7a4f2c, 0, 0.56, -2.45, 2.4, 1.02, 0.6, inside);
+  put(cube, 0xe8e2d2, 0, 1.1, -2.45, 2.56, 0.07, 0.76, inside);
+  put(cube, 0x1b2024, 0.6, 1.4, -2.55, 0.62, 0.42, 0.06);
+  put(cube, 0xffffff, 0.6, 1.4, -2.515, 0.54, 0.34, 0.01, screen);
+  picture(0, 2.2, -3.06, 2.6, 0.55, lettering("MÜÜGILETT  •  E", "#174d9d"), 0.4);
+  // See-through shop windows and the door frame.
+  for (const f of [-1, 1]) {
+    for (const y of [0.52, 2.58]) put(cube, wood, f * 3.85, y, 3.25, 3.28, 0.12, 0.14, surfaces.planks);
+    for (const u of [-1.58, 0, 1.58]) put(cube, wood, f * 3.85 + u, 1.55, 3.25, u ? 0.12 : 0.06, 2.06, 0.14, surfaces.planks);
+    const [p, q] = shopPlan.at(f * 3.85, 3.24);
+    model(scene, new T.PlaneGeometry(3.16, 2.06), glassMaterial, p, shopPlan.level + 1.55, q).rotation.y = shopPlan.turn;
+    put(cube, wood, f * 1.21, 1.36, 3.26, 0.12, 2.72, 0.14, surfaces.planks);
+  }
+  put(cube, wood, 0, 2.74, 3.26, 2.54, 0.12, 0.14, surfaces.planks);
+  // Two sliding leaves that move apart behind the wall.
+  const root = new T.Group();
+  root.position.set(shopPlan.x, shopPlan.level, shopPlan.z);
+  root.rotation.y = shopPlan.turn;
+  scene.add(root);
+  for (const f of [-1, 1]) {
+    const leaf = new T.Group();
+    leaf.position.set(f * 0.575, 0, 3.03);
+    root.add(leaf);
+    for (const u of [-0.54, 0.54]) model(leaf, cube, 0x24292c, u, 1.36, 0, 0.07, 2.66, 0.06);
+    for (const y of [0.09, 0.95, 2.66]) model(leaf, cube, 0x24292c, 0, y, 0, 1.15, 0.08, 0.06);
+    model(leaf, cube, 0xb9bec0, -f * 0.42, 1.3, 0.06, 0.04, 0.6, 0.04);
+    compact(leaf);
+    model(leaf, new T.PlaneGeometry(1.08, 2.55), glassMaterial, 0, 1.36, 0);
+    salon.leaves.push(leaf);
+  }
+  salon.box = planBox(shopPlan, 0, 0, 6.15, 3.55);
+  obstacles.push(salon.box);
+}
+// Runs after all scenery is placed, so nothing is ever put inside and the GPS keeps going around the house.
+function salonWalls() {
+  obstacles.splice(obstacles.indexOf(salon.box), 1);
+  const wall = (u, v, w, d, under) => {
+    const box = planBox(shopPlan, u, v, w, d);
+    box.under = under; // The camera looks over it.
+    obstacles.push(box);
+  };
+  wall(0, -3.2, 6.15, 0.35);
+  for (const f of [-1, 1]) {
+    wall(f * 5.825, 0, 0.325, 3.55);
+    wall(f * 3.55, 3.2, 2.6, 0.35);
+    wall(f * 3.8, -0.1, 1.2, 2.5, true);
+  }
+  wall(0, -2.45, 1.4, 0.6, true);
+  salon.door = planBox(shopPlan, 0, 3.2, 1, 0.35);
+  obstacles.push(salon.door);
+}
+function showSalonCars() {
+  salon.cars = [["e36", 0x1769aa, -3.8], ["ponyche", 0xe8b21a, 3.8]].map(([kind, colour, u]) => {
+    const car = blenderCar(colour, "NÄIDIS", kind), [x, z] = shopPlan.at(u, -0.1), [a, b] = shopPlan.at(u, 0.9);
+    car.userData.driver.visible = false;
+    car.position.set(x, shopPlan.level + 0.06, z);
+    car.rotation.y = Math.atan2(x - a, z - b); // Nose to the front windows.
+    return car;
+  });
+}
+function animateSalon(dt) {
+  const seen = dist(...dealer) < 90;
+  if (seen && !salon.cars) showSalonCars();
+  if (salon.cars) for (const car of salon.cars) car.visible = seen;
+  // The room stays lit after dark; the window panes already carry how dark it is.
+  for (const material of salon.lit) material.emissiveIntensity = 1 + 3 * paneMaterial.emissiveIntensity;
+  const inside = inSalon();
+  if (!inside && (!s.foot || s.car || dist(...dealerDoor) > 4)) salon.wanted = false;
+  const open = inside || salon.wanted;
+  salon.swing = Math.max(0, Math.min(1, salon.swing + (open ? dt : -dt) * 2.5));
+  salon.leaves.forEach((leaf, i) => (leaf.position.x = (i ? 1 : -1) * (0.575 + 1.1 * salon.swing)));
+  // A closing door never becomes solid around somebody standing in it.
+  const [x, z, w, d] = salon.door, solid = !open && !(Math.abs(s.x - x) < w && Math.abs(s.y - z) < d);
+  const at = obstacles.indexOf(salon.door);
+  if (solid && at < 0) obstacles.push(salon.door);
+  else if (!solid && at >= 0) obstacles.splice(at, 1);
+}
 
 // Pompsu garage: performance parts and looks for each car, kept by number plate in s.builds.
 // The engine level stays in s.tune, as in older saves, and helps every car.
@@ -18756,7 +18842,9 @@ function prompts(W, H) {
   else if (s.car && carSpec() && (outOfFuel() || carDamage() === 100)) rows.push(["9", "Teeabi"]);
   else if (s.car && inGarageBay() && carDamage()) rows.push(["9", "Remont • " + repairPrice() + " €"]);
   if (jobPrompt()) rows.push(["E", jobPrompt()]);
-  if (nearBMW()) rows.push(["Ä", "Kärdla autopood"], ["O", "Kärdla rolleripood"]);
+  if (nearDealerDoor()) rows.push(["E", salon.wanted ? "Sulge uks" : "Ava autopoe uks"]);
+  if (nearDesk()) rows.push(["E", "Autode müügilett"]);
+  else if (dist(...dealer) <= 5 && !s.car) rows.push(["O", "Kärdla rolleripood"]);
   if (s.foot && s.chosen!=null) rows.push(["L", scooters[s.chosen].name]);
   if (spot && dist(...spot) < storyRange()) rows.push(["N", storyDrives[s.story].title]);
   const ship = nearCraft();
@@ -18941,7 +19029,7 @@ function atlas() {
     for (const {name,at,note} of islandPins) add(name,at,"Vaatamist",note,"#476f56","i",{near:true});
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
-    add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "WMB, Obel, Wolksvagen ja Ponyche • Ä", "#264bb0", "Ä");
+    add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "WMB, Obel, Wolksvagen ja Ponyche • uksest sisse, E", "#264bb0", "Ä");
     add("Pompsude garaaž", garageStop, "Teenus", "Peatu autojuhina kollaste joonte vahel • J töökoda, 9 parandab", "#2f5a4e", "J");
     for (const one of stations) add(one.name, one.at, "Teenus", "Sõida tankuri kõrvale ja vajuta 9 • " + economy.fuel.toFixed(2).replace(".", ",") + " €/l", "#1f6f8b", "+");
     add("Rolleripood", dealer, "Poed", "Viis rolleri mudelit ja oma garaaž", "#25a58f", "O");
@@ -25278,7 +25366,7 @@ const ambience = (() => {
     E.night = 1 - bump(h, 3, 4.4, 21.8, 23.2);
     E.song = E.day * (0.32 + 0.9 * bump(h, 3.6, 4.8, 7, 10) + 0.3 * bump(h, 17, 18.5, 20, 21.5)) * (1 - E.rain * 0.88);
     E.evening = (h > 12 ? smooth(18, 20.5, h) : 1 - smooth(0.5, 2.8, h)) * (1 - E.wet) * (1 - E.storm * 0.5);
-    E.inside = inShop() || shop.open || bmwOpen || wardrobeOpen ? 1 : s.car && !craft && !myCar?.userData.kit?.bike ? 1 : craft?.kind === "plane" ? 1 : 0;
+    E.inside = inShop() || inSalon() || shop.open || bmwOpen || wardrobeOpen ? 1 : s.car && !craft && !myCar?.userData.kit?.bike ? 1 : craft?.kind === "plane" ? 1 : 0;
   }
   const panTo = (x, z, d = Math.hypot(x - E.x, z - E.z)) => (d < 0.5 ? 0 : clamp((((x - E.x) * right[0] + (z - E.z) * right[1]) / d) * Math.min(1, d / 7) * 0.8, -0.8, 0.8));
   function sing(g, t) {
@@ -25433,7 +25521,7 @@ const ambience = (() => {
   // ---- Footsteps: resonance, loudness, grains, their spread in seconds, thud ----
   const soles = { asphalt: [1350, 0.1, 2, 0.055, 0.035], gravel: [2000, 0.13, 6, 0.12, 0.018], sand: [1050, 0.07, 4, 0.12, 0.014], grass: [2500, 0.055, 4, 0.13, 0.014], litter: [3100, 0.07, 6, 0.15, 0.014], water: [820, 0.2, 5, 0.26, 0.02] };
   function step(g, strength, t) {
-    const v = g.steps[(stepSide = 1 - stepSide)], deep = SEA + 0.02 - ground(s.x, s.y), indoors = inShop();
+    const v = g.steps[(stepSide = 1 - stepSide)], deep = SEA + 0.02 - ground(s.x, s.y), indoors = inShop() || inSalon();
     let name = indoors || rampHeight(s.x, s.y) > 0.05 ? "asphalt" : deep > 0 ? "water" : getSurfaceAt(s.x, s.y, surface).name;
     if (name === "grass" && E.wood > 0.35) name = "litter";
     const [hz, loud, count, spread, thud] = soles[name], wet = indoors || name === "water" ? 0 : E.wet, grains = count + (wet > 0.3 ? 2 : 0);
@@ -28378,8 +28466,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     const previous = new T.Vector3();
     return (t, dt, daylight) => {
       const power = rainAmount.value;
-      flakes.visible = power > 0.01 && !!snowNow[0];
-      drops.visible = power > 0.01 && !snowNow[0];
+      flakes.visible = power > 0.01 && !!snowNow[0] && !inSalon();
+      drops.visible = power > 0.01 && !snowNow[0] && !inSalon();
       spray.visible = drops.visible && !lite;
       if (!drops.visible && !flakes.visible) return;
       uniforms.time.value = t;
@@ -28449,8 +28537,8 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       rainAmount.value = rainStrength;
       wetness.value = Math.max(rainStrength, wetness.value - dt * 0.05);
       snowNow[0] = prefs.season === 1 ? 1 : 0;
-      // Selver and the cell block have floors that no snow reaches.
-      if (snowNow[0]) [[shop.x, shop.z, 7.9, 4.3], [jailhouse[0], jailhouse[1] - 11.7, 12.4, 4]].forEach(([x, z, w, d], i) =>
+      // Selver, the cell block and the car salon have floors that no snow reaches.
+      if (snowNow[0]) [[shop.x, shop.z, 7.9, 4.3], [jailhouse[0], jailhouse[1] - 11.7, 12.4, 4], [shopPlan.x, shopPlan.z, 5.9, 3.25]].forEach(([x, z, w, d], i) =>
         snowNow.set([x, z, w, d, ground(x, z) + 3], 1 + i * 5));
       if (snowNow[0]) wetness.value = 0; // Snow lies, nothing is wet.
       if (flowerMesh) flowerMesh.visible = !snowNow[0];

@@ -348,7 +348,7 @@ const ambience = (() => {
     E.night = 1 - bump(h, 3, 4.4, 21.8, 23.2);
     E.song = E.day * (0.32 + 0.9 * bump(h, 3.6, 4.8, 7, 10) + 0.3 * bump(h, 17, 18.5, 20, 21.5)) * (1 - E.rain * 0.88);
     E.evening = (h > 12 ? smooth(18, 20.5, h) : 1 - smooth(0.5, 2.8, h)) * (1 - E.wet) * (1 - E.storm * 0.5);
-    E.inside = inShop() || shop.open || bmwOpen || wardrobeOpen ? 1 : s.car && !craft && !myCar?.userData.kit?.bike ? 1 : craft?.kind === "plane" ? 1 : 0;
+    E.inside = inShop() || inSalon() || shop.open || bmwOpen || wardrobeOpen ? 1 : s.car && !craft && !myCar?.userData.kit?.bike ? 1 : craft?.kind === "plane" ? 1 : 0;
   }
   const panTo = (x, z, d = Math.hypot(x - E.x, z - E.z)) => (d < 0.5 ? 0 : clamp((((x - E.x) * right[0] + (z - E.z) * right[1]) / d) * Math.min(1, d / 7) * 0.8, -0.8, 0.8));
   function sing(g, t) {
@@ -503,7 +503,7 @@ const ambience = (() => {
   // ---- Footsteps: resonance, loudness, grains, their spread in seconds, thud ----
   const soles = { asphalt: [1350, 0.1, 2, 0.055, 0.035], gravel: [2000, 0.13, 6, 0.12, 0.018], sand: [1050, 0.07, 4, 0.12, 0.014], grass: [2500, 0.055, 4, 0.13, 0.014], litter: [3100, 0.07, 6, 0.15, 0.014], water: [820, 0.2, 5, 0.26, 0.02] };
   function step(g, strength, t) {
-    const v = g.steps[(stepSide = 1 - stepSide)], deep = SEA + 0.02 - ground(s.x, s.y), indoors = inShop();
+    const v = g.steps[(stepSide = 1 - stepSide)], deep = SEA + 0.02 - ground(s.x, s.y), indoors = inShop() || inSalon();
     let name = indoors || rampHeight(s.x, s.y) > 0.05 ? "asphalt" : deep > 0 ? "water" : getSurfaceAt(s.x, s.y, surface).name;
     if (name === "grass" && E.wood > 0.35) name = "litter";
     const [hz, loud, count, spread, thud] = soles[name], wet = indoors || name === "water" ? 0 : E.wet, grains = count + (wet > 0.3 ? 2 : 0);

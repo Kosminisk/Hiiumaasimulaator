@@ -230,7 +230,8 @@ function trackFootCamera(dt, walking) {
 // is closer to it than the first regular camera sample.
 function clippedCameraDistance(distance, heading) {
   const dx = -sin(heading), dz = cos(heading);
-  for (const [x, z, w, h] of obstacles) {
+  for (const { 0: x, 1: z, 2: w, 3: h, under } of obstacles) {
+    if (under) continue;
     const a = x - s.x, b = z - s.y;
     if (Math.abs(a) > w + distance || Math.abs(b) > h + distance) continue;
     const nearX = dx ? (a - Math.sign(dx) * w) / dx : -Infinity;
@@ -265,8 +266,8 @@ function animatePlayer(dt) {
   for (let wheel of wheels) wheel.rotation.x = -spin * 1.52;
   for (let [joint, f] of legs) joint.rotation.x = f * sin(spin) * 0.48;
   for (const [f, crank] of pedals) crank.position.set(0.12 * f, 0.44 + cos(spin) * f * 0.19, sin(spin) * f * 0.19);
-  const eye = useEyeView(), walking = onOwnFeet();
-  const follow = trackFootCamera(dt, walking && !inShop() && !s.jail && !intro);
+  const eye = useEyeView(), walking = onOwnFeet(), room = inSalon(), indoors = room || inShop();
+  const follow = trackFootCamera(dt, walking && !indoors && !s.jail && !intro);
   const sprint = follow?.sprint ?? 0;
   const lens = (eye ? 76 : 57) + (s.car ? Math.min(14, Math.abs(velocity) * 0.32) : 4 * sprint);
   if (Math.abs(lens - camera.fov) > 0.1) {
@@ -283,7 +284,7 @@ function animatePlayer(dt) {
   const heading = camYaw + orbitYaw;
   const dx = sin(heading), dz = cos(heading);
   const orbiting = orbitYaw !== 0 || tilt !== 0;
-  let distance = (wide ? 12 : inShop() ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
+  let distance = (wide ? 12 : indoors ? 2.7 : s.foot ? 4.1 : 5.7) + (s.car ? 0.9 + Math.abs(velocity) * 0.035 : 0);
   distance = (distance + 0.7 * sprint) * prefs.distance * cos(tilt);
   const normalDistance = distance;
   if (walking || orbiting) distance = clippedCameraDistance(distance, heading);
@@ -303,7 +304,7 @@ function animatePlayer(dt) {
   const close = walking || orbiting ? 1 - T.MathUtils.smoothstep(distance, 0, Math.min(4.1, normalDistance)) : 0;
   const focus = Math.max(close, Math.min(1, Math.abs(sin(orbitYaw / 2)) + Math.abs(tilt) * 2));
   const cx = s.x - dx * distance, cz = s.y + dz * distance,
-    rise = (wide ? 8 : s.car ? 2.05 : inShop() ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
+    rise = (wide ? 8 : s.car ? 2.05 : indoors ? 2.05 : 2.5) + (s.ride ? 0.75 : 0);
   // Stay above the ground behind the player when riding downhill.
   // Follow the deck on the way up so leaving the ramp does not jerk the camera.
   const lift = s.car ? ride.air + (ride.ramp || 0) : deck + hop;
@@ -312,7 +313,8 @@ function animatePlayer(dt) {
   const eased = cameraHeight === null || Math.abs(height - cameraHeight) > 12
     ? height
     : cameraHeight + (height - cameraHeight) * (follow ? 1 - Math.exp(-dt * 9 * prefs.follow) : Math.min(1, dt * 9 * prefs.follow));
-  camera.position.set(cx, follow || orbiting ? Math.max(eased, clearance) : eased, cz);
+  const ceiling = room ? shopPlan.level + 2.7 : Infinity;
+  camera.position.set(cx, Math.min(ceiling, follow || orbiting ? Math.max(eased, clearance) : eased), cz);
   cameraHeight = camera.position.y;
   const ahead = 0.3 + 4.7 * (1 - focus) ** 4,
     ax = s.x + dx * ahead,

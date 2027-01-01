@@ -41,7 +41,7 @@ Alusta Selveri töötaja Joonas Telleri juurest. Too koolist dünamo ning lase P
 | Hiire parem nupp + lohistamine | Vaba hiirevaate varuvariant, kui brauser ei luba hiirt lukustada. |
 | U | Hoia jalgsi all, et kükitada ja aeglaselt liikuda |
 | 8 | Kui telefon on kinni, sõida Samaaria riidepoodi. Ukse ees vajuta jalgsi E |
-| Ä | Sõida Kärdla autopoodi. Kohal vajuta uuesti Ä. USA klaviatuuril kasuta ülakoma |
+| Ä | Tee Kärdla autopoodi (USA klaviatuuril ülakoma). Kohal mine jalgsi ukse juurde, ava E-ga ja osta auto sees müügileti juures E-ga |
 | Tab | Näita klahve |
 
 Jalgsi kolmanda isiku vaade annab sprindil veidi rohkem ruumi ette näha. Sein tõmbab kaamera kohe lähemale, aga vabale alale jõudes liigub kaamera rahulikult tagasi.
