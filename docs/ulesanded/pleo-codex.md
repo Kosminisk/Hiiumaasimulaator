@@ -42,8 +42,12 @@ E. **Talve võrdluspildid.** Tee skript `tests/` alla, mis pildistab samad 8 koh
 
 ## Uus ring (1.01, tee enne vana ringi)
 
-Claude muudab praegu faile `src/drive.js`, `src/tuning.js`, `src/economy.js`, `src/atlas.js` ja teeb drifti-ala: neid ära muuda.
+Claude muudab praegu faile `src/drive.js`, `src/tuning.js`, `src/economy.js` ja `src/settings.js`: neid ära muuda.
 
+0. **Drifti-ala (Pleo soov, tee esimesena).** Lennujaama kõrval punktis (780, 300) on vaba ja peaaegu tasane 56 × 40 m maa (maailma meetrites), teest 36 m.
+   - Asfaltplats: `pavements` ja `flatSpots` failis `src/atlas.js`, juurdesõit teelt, koonused või rehvivirnad, silt „DRIFTIPLATS“, koht kaardil (`landmarks` lõppu, pärast `widen` rida).
+   - Punktid: platsil autoga küljele sõites kogunevad punktid (libisemisnurk × kiirus), parim tulemus salvestub (`s.drift`, vaikimisi 0; lisa ka `driveSave`-i).
+   - Ära lisa `rnd()` kutseid. Tee test ja pilt suvel ning talvel.
 1. **Mustandid lõpuni:** #184, #186, #187 ja #188. Too sisse värske `origin/main`, käivita testid ja märgi valmis. #186 viga on parandatud (PR #193), jäta sealt ainult raport.
 2. **Talve sõidutest:** seadega `season = 1` iga autotüüp paigalt, pöördes ja pidurdusel maanteel, kruusal ja murul. Kirjuta, mis jääb kinni või ei tule libisemisest välja.
 3. **Talvised tööd:** kas kõik ajasõidud ja taksotööd on talvise haardega tehtavad.
