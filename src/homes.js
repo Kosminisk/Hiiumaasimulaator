@@ -20,6 +20,7 @@ const homesteads = [], yardLanes = [], yardTrees = [];
 // Obstacles with grass growing beside them, unlike the walls of buildings.
 const yardWalls = new Set();
 function yardWall(box) {
+  box.low = true; // Low enough to climb over, see startClimb.
   yardWalls.add(box);
   obstacles.push(box);
 }
