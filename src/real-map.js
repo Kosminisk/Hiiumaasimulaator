@@ -8,7 +8,7 @@ const realIsland = (() => {
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
   const views={"Kärdla Keskväljak":[x,z,angle,zoom],
     "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
-    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0],"Coop Hiiu Konsum":[11.1,-100,0,20],"Selver":[970.2,888.55,.337,14]};
+    "Keskväljak · läänepeatus":[-36,27.3,-2.451,0]};
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
@@ -97,7 +97,7 @@ const realIsland = (() => {
     if(!row)return;
     const [a,b]=row.point;
     beaconView=false;
-    const entrance=views[row.name];
+    const entrance=views[row.name] || houses.searchView(row.name,a,b,canStand);
     if(entrance && canStand(entrance[0],entrance[1],1.2)){
       [x,z,angle,zoom]=entrance;
       speed=0;focus=row.name;driving=search=false;notice="";
@@ -108,6 +108,8 @@ const realIsland = (() => {
     for(let d=beacon?32:0;d<=90;d+=2)for(let t=0;t<6.28;t+=.42){
       const u=a+d*Math.sin(t),v=b+d*Math.cos(t);
       if(!canStand(u,v,1.2))continue;
+      if((row.name==="Selver" || row.name==="Kärdla Kool" || row.name==="Kärdla Põhikool") &&
+        houses.wallDistance(u,v)<12)continue;
       x=u;z=v;angle=d?Math.atan2(a-u,v-b):Math.PI;
       speed=0;beaconView=beacon;zoom=beacon?52:Math.max(22,d+9);
       focus=row.name;
