@@ -1907,6 +1907,7 @@
     if (renderer) warmUp();
     beginOpening();
     beginMenu();
+    setupDiscord();
     let last = 0;
     function frame(ms) {
       if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || book.open) { vehicleSounds.quiet(); ambience.quiet(); }

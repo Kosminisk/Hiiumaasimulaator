@@ -44,6 +44,9 @@ Kui sul on paigaldusfail `Hiiumaa-Setup.exe`, saad mängu paigaldada oma Windows
 
 Windowsi EXE avab mängu oma WebView2 aknas. Kui WebView2 puudub, avaneb mäng vaikimisi brauseris. Brauseris salvestatud mänguseisu saab oma aknasse üle tuua varukoopiaga.
 
+**Discord Rich Presence Windowsis.** Ava Discordi töölauarakendus ja luba Discordi seadetes oma tegevuse jagamine. Ava mängus **Esc → Discordi olek**. Lüliti on algul väljas ja valik jääb arvutisse meelde. Lubamisel näevad teised üldist tegevust (näiteks „Sõidab rolleriga“) ja seansi kestust. Nime, koordinaate ega salvestust mäng ei jaga. Tegevus võib muutuda kuni 15-sekundilise viitega. „Ootan Discordi“ tähendab, et mäng proovib kohalikku ühendust uuesti. Lüliti väljalülitamine või mängu sulgemine eemaldab oleku. Tavalises brauseris seda valikut pole.
+
+
 Kui väljalaske juures on ZIP-pakk, leiad sealt Windowsi ja brauseri failid koos kontrollsummadega.
 
 ### Kui fail ei avane

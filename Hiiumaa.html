@@ -97,6 +97,11 @@
 #options .brand svg {width:3.3em;height:3.3em}
 #options .resume {background:var(--gold);color:var(--ink);font-weight:800;padding:.76em 1.45em;border-radius:4px;box-shadow:0 6px 26px #01101c29}
 #options .resume:hover {background:#fff1b7}
+#options .discord {margin-left:auto;margin-right:2em;display:grid;grid-template-columns:auto auto;column-gap:.6em;align-items:center;font-weight:700;cursor:pointer}
+#options .discord input {grid-row:span 2;accent-color:var(--gold);width:1.3em;height:1.3em;cursor:pointer}
+#options .discord span {color:var(--dim);font-size:.84em}
+#options .discord:has(:checked) span {color:var(--gold)}
+@media(max-width:620px){#options header:has(.discord) .brand{display:none}#options .discord{margin:0}}
 #options .resume b {margin-left:1em;font-size:1.15em}
 #options main {display:flex;flex-direction:column;justify-content:center;min-height:0;width:min(47vw,780px);min-width:min(495px,90vw)}
 #options h1 {font:italic 1000 clamp(42px,min(7.7vw,10vh),122px)/1 "Arial Black","Segoe UI",sans-serif;letter-spacing:-.052em;margin:0 0 .24em -.035em;text-transform:uppercase}
@@ -29891,6 +29896,58 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
   return { beginMenu, menuFrame, menuOpen: () => waiting || startPanel.open };
 })();
 
+// The native host alone talks to Discord. Send fixed codes, never save data.
+function setupDiscord(host = location.protocol === "file:" && window.chrome?.webview) {
+  if (!host || window.top !== window) return;
+  const control = document.createElement("label");
+  control.className = "discord";
+  control.title = "Näita Discordis mänguaega ja tegevust. Valik jääb selles arvutis meelde.";
+  const box = document.createElement("input"), status = document.createElement("span");
+  box.type = "checkbox";
+  box.setAttribute("aria-label", "Jaga Discordis tegevust ja mänguaega");
+  status.setAttribute("role", "status");
+  control.append(box, "Discordi olek", status);
+  optionsPanel.querySelector(".resume").before(control);
+
+  let timer, last = "";
+  function activity() {
+    if (openingActive || menuOpen()) return "menu";
+    if (mapOpen) return "map";
+    if (race) return "race";
+    if (workPanel) return "work";
+    if (craft) return craft.kind === "plane" ? "plane" : craft.kind === "boat" ? "boat" : "chute";
+    if (s.foot) return "walk";
+    if (s.ride) return "ride";
+    if (s.scooter) return "scooter";
+    return s.car ? "car" : "cycle";
+  }
+  function tick() {
+    const code = box.checked ? activity() : "off";
+    if (code !== last) {
+      host.postMessage("hiiumaa.discord." + code);
+      last = code;
+    }
+    if (box.checked && optionsPanel.open) host.postMessage("hiiumaa.discord.status");
+  }
+  function apply() {
+    clearInterval(timer);
+    status.textContent = box.checked ? "Ootan Discordi" : "Väljas";
+    tick();
+    if (box.checked) timer = setInterval(tick, 2000);
+  }
+  host.addEventListener("message", ({data}) => {
+    if (!box.checked) return;
+    if (data === "discord.ready") status.textContent = "Ühendatud";
+    if (data === "discord.waiting") status.textContent = "Ootan Discordi";
+  });
+  box.onchange = () => {
+    try { localStorage.setItem("hiiumaaDiscord", box.checked ? "on" : "off"); } catch {}
+    apply();
+  };
+  try { box.checked = localStorage.getItem("hiiumaaDiscord") === "on"; } catch {}
+  apply();
+}
+
     // The journal limits and helmet palette are available only after the scripts.
     const savedJournal = s.journal;
     if (savedJournal != null && (
@@ -29920,6 +29977,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     if (renderer) warmUp();
     beginOpening();
     beginMenu();
+    setupDiscord();
     let last = 0;
     function frame(ms) {
       if (document.hidden || mapOpen || openingActive || menuOpen() || optionsPanel.open || book.open) { vehicleSounds.quiet(); ambience.quiet(); }

@@ -233,6 +233,10 @@ The publishing jobs use the stable GitHub repository ID so transfers do not disa
 
 The owner enabled automatic publishing in `.github/workflows/check.yml` for `maidla63/Hiiumaasimulaator`. Keep work in draft until ready. After the read-only game tests, the separate publish job can push the tested merge and an EXE-only commit to main for same-repository, non-draft game PRs by Kosminisk, nfinity2 and maidla63. It also checks the EXE on main pushes. Workflow, launcher and other out-of-scope changes need manual review. If the branch or base moves, rerun checks on an up-to-date PR. Do not force-push.
 
+## Discord Rich Presence
+
+`src/discord.js` sends only fixed activity codes to the local Windows WebView host. `launcher.zig` validates the source and `discord.zig` handles local IPC. Keep the opt-in disabled by default. Windows runs `zig test discord.zig` with isolated test pipes and `tests/test_discord_windows.ps1` with a disposable WebView profile. Run `tests/test_discord.py` against the packed game.
+
 ## Windows updater
 
 The home view in `updater/home.h` uses JPEG resources from `updater/icon.rc` and the first three topic headings of the log, formatted as `TOPIC    /    Headline`.
