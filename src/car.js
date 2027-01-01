@@ -459,7 +459,7 @@ function carHeight(dt) {
 }
 // Two combustion pulses per revolution. The first oscillator supplies the
 // exhaust thump, the second the sharp injector clatter, the third the crank.
-function dieselSound(rpm) {
+function dieselSound(rpm, exhaust) {
   const now = audioCtx.currentTime;
   if (!engine.diesel) {
     const real = new Float32Array(33), imag = new Float32Array(33);
@@ -477,8 +477,8 @@ function dieselSound(rpm) {
   const firing = rpm / 30;
   for (const [i, ratio] of [1, 2, 0.5].entries())
     engine.notes[i][0].frequency.setTargetAtTime(firing * ratio, now, 0.075);
-  engine.filter.frequency.setTargetAtTime(810 + load * 900 + rpm * 0.13, now, 0.07);
-  engine.gain.gain.setTargetAtTime(0.031 + load * 0.022, now, 0.07);
+  engine.filter.frequency.setTargetAtTime((810 + load * 900 + rpm * 0.13) * (exhaust ? 1.24 : 1), now, 0.07);
+  engine.gain.gain.setTargetAtTime((0.031 + load * 0.022) * (exhaust ? 1.65 : 1), now, 0.07);
 }
 function twoWheelRev(scooter, speed = Math.abs(velocity)) {
   // 0 to 1. Motorcycles climb and drop through simple gears, scooters just wind up.
@@ -495,6 +495,59 @@ function roadRevs(scooter, spec, speed = route.length ? routeSpeed() : Math.abs(
   if (motor.car !== myCar) return 820;
   if (telemetry.maxRpm === spec.redline && Number.isFinite(telemetry.rpm) && telemetry.rpm > 0) return telemetry.rpm;
   return motorRevs();
+}
+const pipeFlash = { car: null, load: 0, left: 0, cooldown: 0, mesh: null };
+function tickExhaustFlash(dt) {
+  const mesh = pipeFlash.mesh;
+  const spec = s.car && !craft && !route.length && motor.car === myCar && partLevel("exhaust") === 2 &&
+    !roadEngineCutoff() ? carSpec() : null;
+  if (!spec || pipeFlash.car !== myCar) {
+    pipeFlash.car = spec ? myCar : null;
+    pipeFlash.load = pipeFlash.left = pipeFlash.cooldown = 0;
+    if (mesh) mesh.visible = false;
+    if (!spec) return;
+  }
+  pipeFlash.left = Math.max(0, pipeFlash.left - dt);
+  pipeFlash.cooldown = Math.max(0, pipeFlash.cooldown - dt);
+  const pedal = keys.w || keys.arrowup || keys.s || keys.arrowdown || keys[" "];
+  const rpm = roadRevs(null, spec);
+  if (!pedal && !telemetry.throttle && pipeFlash.load >= 0.12 && rpm >= spec.redline * 0.53 && !pipeFlash.cooldown) {
+    const { shell, outlet, look } = myCar.userData;
+    const pipe = outlet || carBodies[look[2]]?.at?.pipe;
+    if (pipe) {
+      const flame = pipeFlash.mesh ??= makeExhaustFlash();
+      if (flame.parent !== shell) shell.add(flame);
+      if (outlet) flame.position.copy(outlet);
+      else flame.position.fromArray(pipe);
+      flame.position.z += 0.015;
+      pipeFlash.left = 0.14;
+      pipeFlash.cooldown = 0.55;
+    }
+  }
+  const pulling = pedal && telemetry.throttle > 0.7 && rpm >= spec.redline * 0.56 && !motor.change;
+  pipeFlash.load = pulling ? Math.min(0.25, pipeFlash.load + dt) : 0;
+  if (pipeFlash.mesh) {
+    const flame = pipeFlash.mesh;
+    flame.visible = pipeFlash.left > 0;
+    if (!flame.visible) return;
+    const strength = pipeFlash.left / 0.14;
+    flame.scale.set(0.55 + strength * 0.45, 0.55 + strength * 0.45, 0.4 + strength * 0.6);
+    flame.children[0].material.opacity = strength * 0.82;
+    flame.children[1].material.opacity = strength;
+  }
+}
+function makeExhaustFlash() {
+  const flame = new T.Group();
+  for (const [radius, length, color] of [[0.14, 0.68, 0xff5d13], [0.07, 0.37, 0xffe6a4]]) {
+    const geometry = new T.ConeGeometry(radius, length, 8, 1, true);
+    geometry.rotateX(Math.PI / 2).translate(0, 0, length / 2);
+    const material = new T.MeshBasicMaterial({
+      color, side: T.DoubleSide, transparent: true, depthWrite: false, toneMapped: false,
+      blending: T.AdditiveBlending,
+    });
+    flame.add(new T.Mesh(geometry, material));
+  }
+  return flame;
 }
 function engineSound() {
   const scooter = ridingScooter();
@@ -521,7 +574,8 @@ function engineSound() {
     }
     const spec = !craft && !scooter && carSpec();
     const rpm = craft ? 0 : roadRevs(scooter, spec);
-    if (spec && myCar.userData.kit?.diesel) return dieselSound(rpm);
+    const exhaust = spec ? partLevel("exhaust") : 0;
+    if (spec && myCar.userData.kit?.diesel) return dieselSound(rpm, exhaust);
     if (engine.diesel) {
       for (const [o] of engine.notes) o.type = "sawtooth";
       engine.filter.frequency.cancelScheduledValues(audioCtx.currentTime);
@@ -531,8 +585,8 @@ function engineSound() {
     const rev = craft ? 0.15 + craft.throttle * 0.85 : spec ? rpm / 6600 : rpm;
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
-    engine.filter.frequency.value = 260 + rev * 900;
-    engine.gain.gain.setTargetAtTime(s.car && outOfFuel() ? 0 : 0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
+    engine.filter.frequency.value = (260 + rev * 900) * (exhaust ? 1.24 : 1);
+    engine.gain.gain.setTargetAtTime(s.car && outOfFuel() ? 0 : (0.018 + rev * 0.022) * (exhaust ? 1.65 : 1), audioCtx.currentTime, 0.1);
   } catch {}
 }
 function settleBody(car) {
@@ -593,6 +647,7 @@ function updateCars(dt) {
   tyreSmoke(dt);
   dieselSmoke(dt);
   lastSpot = [s.x, s.y];
+  tickExhaustFlash(dt);
   // The dealer's automatic stop is directly in front of the preview camera.
   const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;
   myCar.visible = s.car || (dist(s.carAt[0], s.carAt[1]) < 260 && !inShopView(myCar));

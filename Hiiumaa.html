@@ -2359,7 +2359,7 @@ const economy = {
   sight: 25, drift: { points: 600, most: 40 },
   fines: [80, 250, 600], schoolFine: 80, bail: 250, planeRepair: 150,
   tune: [300, 900, 2400, 6000],
-  parts: { tyres: [250, 700, 1800], brakes: [200, 600, 1500], weight: [400, 1200, 3000], springs: [300, 800, 2000], low: 250, rims: 400, tint: 150, wing: 350, paint: 200 },
+  parts: { tyres: [250, 700, 1800], brakes: [200, 600, 1500], weight: [400, 1200, 3000], springs: [300, 800, 2000], low: 250, rims: 400, tint: 150, wing: 350, paint: 200, exhaust: 300 },
   fuel: 1.8, canister: { litres: 10, price: 40 }, tow: 150,
   burn: 8, // Fuel goes this many times faster than in a real car, because the island is small.
   // price: at the dealer, tank: litres, value: cost of repairing a complete wreck.
@@ -10648,7 +10648,7 @@ function carHeight(dt) {
 }
 // Two combustion pulses per revolution. The first oscillator supplies the
 // exhaust thump, the second the sharp injector clatter, the third the crank.
-function dieselSound(rpm) {
+function dieselSound(rpm, exhaust) {
   const now = audioCtx.currentTime;
   if (!engine.diesel) {
     const real = new Float32Array(33), imag = new Float32Array(33);
@@ -10666,8 +10666,8 @@ function dieselSound(rpm) {
   const firing = rpm / 30;
   for (const [i, ratio] of [1, 2, 0.5].entries())
     engine.notes[i][0].frequency.setTargetAtTime(firing * ratio, now, 0.075);
-  engine.filter.frequency.setTargetAtTime(810 + load * 900 + rpm * 0.13, now, 0.07);
-  engine.gain.gain.setTargetAtTime(0.031 + load * 0.022, now, 0.07);
+  engine.filter.frequency.setTargetAtTime((810 + load * 900 + rpm * 0.13) * (exhaust ? 1.24 : 1), now, 0.07);
+  engine.gain.gain.setTargetAtTime((0.031 + load * 0.022) * (exhaust ? 1.65 : 1), now, 0.07);
 }
 function twoWheelRev(scooter, speed = Math.abs(velocity)) {
   // 0 to 1. Motorcycles climb and drop through simple gears, scooters just wind up.
@@ -10684,6 +10684,59 @@ function roadRevs(scooter, spec, speed = route.length ? routeSpeed() : Math.abs(
   if (motor.car !== myCar) return 820;
   if (telemetry.maxRpm === spec.redline && Number.isFinite(telemetry.rpm) && telemetry.rpm > 0) return telemetry.rpm;
   return motorRevs();
+}
+const pipeFlash = { car: null, load: 0, left: 0, cooldown: 0, mesh: null };
+function tickExhaustFlash(dt) {
+  const mesh = pipeFlash.mesh;
+  const spec = s.car && !craft && !route.length && motor.car === myCar && partLevel("exhaust") === 2 &&
+    !roadEngineCutoff() ? carSpec() : null;
+  if (!spec || pipeFlash.car !== myCar) {
+    pipeFlash.car = spec ? myCar : null;
+    pipeFlash.load = pipeFlash.left = pipeFlash.cooldown = 0;
+    if (mesh) mesh.visible = false;
+    if (!spec) return;
+  }
+  pipeFlash.left = Math.max(0, pipeFlash.left - dt);
+  pipeFlash.cooldown = Math.max(0, pipeFlash.cooldown - dt);
+  const pedal = keys.w || keys.arrowup || keys.s || keys.arrowdown || keys[" "];
+  const rpm = roadRevs(null, spec);
+  if (!pedal && !telemetry.throttle && pipeFlash.load >= 0.12 && rpm >= spec.redline * 0.53 && !pipeFlash.cooldown) {
+    const { shell, outlet, look } = myCar.userData;
+    const pipe = outlet || carBodies[look[2]]?.at?.pipe;
+    if (pipe) {
+      const flame = pipeFlash.mesh ??= makeExhaustFlash();
+      if (flame.parent !== shell) shell.add(flame);
+      if (outlet) flame.position.copy(outlet);
+      else flame.position.fromArray(pipe);
+      flame.position.z += 0.015;
+      pipeFlash.left = 0.14;
+      pipeFlash.cooldown = 0.55;
+    }
+  }
+  const pulling = pedal && telemetry.throttle > 0.7 && rpm >= spec.redline * 0.56 && !motor.change;
+  pipeFlash.load = pulling ? Math.min(0.25, pipeFlash.load + dt) : 0;
+  if (pipeFlash.mesh) {
+    const flame = pipeFlash.mesh;
+    flame.visible = pipeFlash.left > 0;
+    if (!flame.visible) return;
+    const strength = pipeFlash.left / 0.14;
+    flame.scale.set(0.55 + strength * 0.45, 0.55 + strength * 0.45, 0.4 + strength * 0.6);
+    flame.children[0].material.opacity = strength * 0.82;
+    flame.children[1].material.opacity = strength;
+  }
+}
+function makeExhaustFlash() {
+  const flame = new T.Group();
+  for (const [radius, length, color] of [[0.14, 0.68, 0xff5d13], [0.07, 0.37, 0xffe6a4]]) {
+    const geometry = new T.ConeGeometry(radius, length, 8, 1, true);
+    geometry.rotateX(Math.PI / 2).translate(0, 0, length / 2);
+    const material = new T.MeshBasicMaterial({
+      color, side: T.DoubleSide, transparent: true, depthWrite: false, toneMapped: false,
+      blending: T.AdditiveBlending,
+    });
+    flame.add(new T.Mesh(geometry, material));
+  }
+  return flame;
 }
 function engineSound() {
   const scooter = ridingScooter();
@@ -10710,7 +10763,8 @@ function engineSound() {
     }
     const spec = !craft && !scooter && carSpec();
     const rpm = craft ? 0 : roadRevs(scooter, spec);
-    if (spec && myCar.userData.kit?.diesel) return dieselSound(rpm);
+    const exhaust = spec ? partLevel("exhaust") : 0;
+    if (spec && myCar.userData.kit?.diesel) return dieselSound(rpm, exhaust);
     if (engine.diesel) {
       for (const [o] of engine.notes) o.type = "sawtooth";
       engine.filter.frequency.cancelScheduledValues(audioCtx.currentTime);
@@ -10720,8 +10774,8 @@ function engineSound() {
     const rev = craft ? 0.15 + craft.throttle * 0.85 : spec ? rpm / 6600 : rpm;
     for (const [o, k] of engine.notes)
       o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (craft?.tone || myCar.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
-    engine.filter.frequency.value = 260 + rev * 900;
-    engine.gain.gain.setTargetAtTime(s.car && outOfFuel() ? 0 : 0.018 + rev * 0.022, audioCtx.currentTime, 0.1);
+    engine.filter.frequency.value = (260 + rev * 900) * (exhaust ? 1.24 : 1);
+    engine.gain.gain.setTargetAtTime(s.car && outOfFuel() ? 0 : (0.018 + rev * 0.022) * (exhaust ? 1.65 : 1), audioCtx.currentTime, 0.1);
   } catch {}
 }
 function settleBody(car) {
@@ -10782,6 +10836,7 @@ function updateCars(dt) {
   tyreSmoke(dt);
   dieselSmoke(dt);
   lastSpot = [s.x, s.y];
+  tickExhaustFlash(dt);
   // The dealer's automatic stop is directly in front of the preview camera.
   const inShopView = (car) => shopping && Math.hypot(car.position.x - dealer[0], car.position.z - dealer[1]) < 6;
   myCar.visible = s.car || (dist(s.carAt[0], s.carAt[1]) < 260 && !inShopView(myCar));
@@ -17718,11 +17773,12 @@ const workshopRows = [
   { id: "tint", name: "Klaasid", choices: ["Heledad", "Toonitud", "Tumedad", "Limusiin"] },
   { id: "wing", name: "Tagatiib", choices: ["Ilma tiivata", "Tiib"] },
   { id: "paint", name: "Värv", choices: paints.map(([name]) => name) },
+  { id: "exhaust", name: "Väljalase", choices: ["Tehase summuti", "Straight pipe", "Straight pipe + leegid"] },
 ];
 const workshop = { open: false, row: 0, tried: null, note: "", car: null, was: null };
 function savedBuilds(data) {
   // The save is read before workshopRows exists, so the highest levels are written out here.
-  const most = { tyres: 3, brakes: 3, weight: 3, springs: 3, low: 2, rims: 4, tint: 3, wing: 1, paint: 10 };
+  const most = { tyres: 3, brakes: 3, weight: 3, springs: 3, low: 2, rims: 4, tint: 3, wing: 1, paint: 10, exhaust: 2 };
   const clean = (b) => Object.fromEntries(Object.keys(most).filter((id) => Number.isInteger(b[id]) && b[id] > 0 && b[id] <= most[id]).map((id) => [id, b[id]]));
   return Object.fromEntries(Object.entries(data && typeof data === "object" ? data : {})
     .filter(([plate, b]) => plate.length <= 24 && b && typeof b === "object").slice(-60).map(([plate, b]) => [plate, clean(b)]));
@@ -17846,14 +17902,15 @@ function workshopAction(k) {
 }
 function drawWorkshop() {
   const w = workshop, { x, y, sky, white, muted, dark, button } = studioFrame("T Ö Ö K O D A", myCar.userData.kit?.name || carSpec().title || "WMB E36", myCar.userData.look[1], w.car);
+  const top = y + 46, step = 44, height = 40;
   workshopRows.forEach((row, i) => {
-    const b = y + 46 + i * 47, sel = w.row === i, own = partLevel(row.id), price = workshopPrice(row);
-    box(x, b, 406, 42, sel ? white : "#1b3148", 11);
+    const b = top + i * step, sel = w.row === i, own = partLevel(row.id), price = workshopPrice(row);
+    box(x, b, 406, height, sel ? white : "#1b3148", 11);
     txt(row.name, x + 16, b + 28, 19, sel ? dark : white);
     if (row.levels) for (let n = 0; n < row.levels; n++) box(x + 150 + n * 26, b + 16, 21, 10, n < own ? "#2fa36b" : sel ? "#c3d0dc" : "#35506b", 4);
     else txt((sel ? "‹ " : "") + row.choices[(sel ? w.tried[row.id] : own) || 0] + (sel ? " ›" : ""), x + 150, b + 28, 17, sel ? dark : muted);
     if (row.levels || sel) txt(price === null ? (row.levels ? "Valmis" : "Peal") : price ? price + " €" : "Tasuta", x + 392, b + 28, 17, sel ? dark : sky, "right");
-    button(x, b, 406, 42, i);
+    button(x, b, 406, height, i);
   });
   // What the picked part does, before and after.
   const spec = carSpec(), row = workshopRows[w.row], own = buildOf(myCar) || {}, up = row.levels && partLevel(row.id) < row.levels ? 1 : 0;
@@ -17876,8 +17933,8 @@ function drawWorkshop() {
   txt("Esc    Valmis", x + 406, y + 709, 19, white, "right");
   button(x + 246, y + 666, 160, 63, "escape");
   if (row.choices) {
-    button(x + 120, y + 46 + w.row * 47, 90, 42, "arrowleft");
-    button(x + 210, y + 46 + w.row * 47, 110, 42, "arrowright");
+    button(x + 120, top + w.row * step, 90, height, "arrowleft");
+    button(x + 210, top + w.row * step, 110, height, "arrowright");
   }
 }
 
@@ -29260,6 +29317,12 @@ const community = (() => {
     "Kelle roller see praegu oli? Kell on ammu öö, aga tunne on nagu stardisirgel!",
     "No tõesti! Kas peab just öösel rollerit katsetama? Aknaklaasid värisevad!",
   ];
+  const carComplaints = [
+    "Kelle auto nii kõvasti müriseb? Võta majade vahel gaas maha.",
+    "Mõni meist tahaks magada. See vali väljalase kostab tuppa ära.",
+    "Kes siin valju summutiga sõidab? Koer ärkas üles ja haugub jälle.",
+    "See auto kostis juba teiselt poolt küla. Palun sõida majade juures vaiksemalt.",
+  ];
   const panel=document.createElement("dialog");
   panel.id="hiiu-feed";
   panel.setAttribute("aria-label","Facebook · Hiiumaa heaks");
@@ -29284,11 +29347,26 @@ const community = (() => {
     <button class="alert" hidden>Uued postitused ↑</button><main tabindex="0"></main>`;
   document.body.append(panel);
   const list=panel.querySelector("main"), alert=panel.querySelector(".alert");
-  let next=0, noise=0, lastGame=null, previous=-1, lastComplaint=-1;
+  let next=0, noise=0, noiseKind="", lastGame=null, previous=-1, lastComplaint=-1;
   function location(){
     let best=0;
     for(let i=1;i<places.length;i++) if(dist(...places[i])<dist(...places[best]))best=i;
     return areas[best];
+  }
+  function loudCarArea(hour){
+    if (!s.car || route.length || motor.car !== myCar || !partLevel("exhaust") || Math.abs(velocity) <= 3 ||
+        telemetry.throttle < .35 || !telemetry.maxRpm ||
+        telemetry.rpm < telemetry.maxRpm * (hour >= 22 || hour < 6 ? .42 : .55)) return;
+    let range = 85, name;
+    places.forEach(([x, z], i) => {
+      const gap = dist(x, z);
+      if (gap < range) { range = gap; name = areas[i]; }
+    });
+    for (const [village, x, z] of villages) {
+      const gap = dist(x, z);
+      if (gap < Math.min(range, 55)) { range = gap; name = village; }
+    }
+    return name;
   }
   function card(post){
     const row=document.createElement("article");
@@ -29343,21 +29421,27 @@ const community = (() => {
       }
       s.unread=0;
     }
-    next=12;noise=0;
+    next=12;noise=0;noiseKind="";
   }
   function tick(dt){
     init();
     next-=dt;
     const hour=islandHour(), now=s.islandSeconds||0;
-    const loud=ridingScooter() && (hour>=22 || hour<6) && (route.length?routeSpeed():Math.abs(velocity))>3;
-    noise=loud?noise+dt:0;
+    const carArea = loudCarArea(hour);
+    const loudScooter = ridingScooter() && (hour>=22 || hour<6) && (route.length?routeSpeed():Math.abs(velocity))>3;
+    const source = carArea ? "car" : loudScooter ? "scooter" : "";
+    if (source !== noiseKind) noise = 0;
+    noiseKind = source;
+    if (source) noise += dt;
     if(noise>=2 && now>=(s.quietUntil||0)){
-      const message=pick(complaints.filter(t=>t!==lastComplaint));
+      const messages = carArea ? carComplaints : complaints;
+      const message = pick(messages.filter(text => text !== lastComplaint));
       lastComplaint=message;
-      publish(location()+" · "+message,pick([0,2,4,5,8,10]));
+      publish((carArea || location())+" · "+message,pick([0,2,4,5,8,10]));
       s.quietUntil=now+100;
       noise=0;next=18;
-      if(!panel.open)say("Facebook • Hiiumaa heaks   ·   Kaebus rollerimüra kohta   P → 0");
+      if (carArea) save();
+      if(!panel.open)say("Facebook • Hiiumaa heaks   ·   Kaebus "+(carArea ? "automüra" : "rollerimüra")+" kohta   P → 0");
     }else if(next<=0){
       ordinary();
       next=16+Math.random()*18;
