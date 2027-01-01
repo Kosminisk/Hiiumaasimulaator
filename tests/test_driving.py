@@ -71,6 +71,17 @@ measure = """() => {
         let most = 0; for (let i = 0; i < 240; i++) { keys = shift && i < 90 ? {shift: true} : {}; driveFourWheels(carSpec(), i < 90 ? 1 : 0, 1, 1 / 60); if (i < 90) most = Math.max(most, Math.abs(Math.atan2(ride.side, velocity))) }
         keys = {}; s.builds = {}; return [most, Math.abs(Math.atan2(ride.side, velocity))] }
     const drifts = {grip: slide(false, false), shift: slide(true, false), kit: slide(false, true)}
+    const winterDrifts = [-1, 1].flatMap(turn => [0, 45].map(initial => {
+        start(undefined, road, initial);
+        snowNow[0] = 1;
+        keys = {w: true, [turn < 0 ? 'a' : 'd']: true};
+        drive(turn, 1, 6);
+        const speed = telemetry.speed, angle = Math.abs(telemetry.slipAngle);
+        keys = {w: true};
+        drive(0, 1, 2);
+        snowNow[0] = 0;
+        return {initial, speed, angle, exit: Math.abs(telemetry.slipAngle)};
+    }));
     // Steering on the throttle may cost some speed, never most of it: stock, drift kit and upgraded engine.
     const held = (name, turn, kmh, diff = 0, tune = 0) => { start(dealerFleet[name], road, kmh); s.tune = tune; s.builds = diff ? {TEST: {diff: 1}} : {}
         for (let i = 0; i < 240; i++) driveCar(turn, 1, 1 / 60)
@@ -89,7 +100,7 @@ measure = """() => {
     drive(0, -1, 20, 60, () => { wet += Math.max(0, velocity) / 60; return velocity <= .1 }); wetness.value = 0
     start(undefined, road, 60); drive(0, 0, .1); const live = {...telemetry}
     myCar = real
-    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, kept, cornering, glsLevels}
+    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, winterDrifts, kept, cornering, glsLevels}
 }"""
 
 coasting = """() => {
@@ -512,6 +523,9 @@ for level, row in enumerate(levels):
 assert 25 < levels[0]["to200"] < 30 and 14 < levels[-1]["to200"] < 18, levels
 c = result["cornering"]
 assert c["away"] > .7 and c["drift"] > 45 and c["upgraded"] > 65, ("steering eats the speed", c)
+for winter in result["winterDrifts"]:
+    assert winter["speed"] > (30 if winter["initial"] else 23), ("winter drift lost speed", winter)
+    assert 0.31 < winter["angle"] < 0.7 and winter["exit"] < 0.15, ("winter drift angle and exit", winter)
 d = result["drifts"]
 assert d["shift"][0] > d["grip"][0] + .25 and d["kit"][0] > d["grip"][0] + .25, d
 assert max(d["shift"][1], d["kit"][1]) < .12, d

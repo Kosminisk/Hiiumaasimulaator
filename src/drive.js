@@ -128,9 +128,12 @@ function driveFourWheels(q, turn, gas, dt) {
     // Weight moves back under power and forward under braking. In a bend the inner tyres lift and the axle loses some grip.
     const shift = Math.max(-0.16, Math.min(0.16, (ride.push / 9.81) * high)), lateral = Math.min(1.2, Math.abs(velocity * ride.spin) / 9.81);
     const holdFront = mu * 9.81 * (q.front - shift) * (1 - (q.drive === "f" ? 0.13 : 0.11) * lateral),
-      // Shift lets the tail of any car step out; on snow a driven rear axle does it by itself. Let go of the wheel and it grips again.
-      drifting = gas > 0 && turn && (keys.shift || buildOf(myCar)?.diff),
-      loose = drifting ? (rear ? 0.62 : 0.42) : snowNow[0] && gas > 0 && turn ? 1 - 0.32 * rear : 1,
+      // A hard turn under power lets a driven rear axle break grip on snow. Feed it in above parking speed.
+      driftMode = gas > 0 && turn && (keys.shift || buildOf(myCar)?.diff),
+      snowTurn = snowNow[0] && gas > 0 && turn ? rear : 0,
+      powerSlide = snowTurn * smooth(2.5, 6, speed) * smooth(0.35, 0.8, Math.abs(steerNow)),
+      drifting = driftMode || powerSlide > 0.15,
+      loose = driftMode ? (rear ? 0.62 : 0.42) : 1 - 0.12 * snowTurn - 0.25 * powerSlide,
       holdRear = mu * 9.81 * (1 - q.front + shift) * (1 - (q.drive === "f" ? 0.03 : 0.05) * lateral) * loose;
     // What each axle spends on pulling and braking is missing sideways. The brakes never lock; the handbrake locks the rear.
     const pullRear = carPush.drive * rear, pullFront = carPush.drive - pullRear, most = 0.96,
@@ -146,7 +149,9 @@ function driveFourWheels(q, turn, gas, dt) {
     const drift = speed > 3 ? Math.atan2(ride.side, speed) * way : 0,
       // Full lock is for parking. Pulling away on the throttle with it would scrub off most of the power.
       full = Math.min(0.6 - 0.25 * Math.abs(gas) * smooth(1.5, 5, speed), 0.11 + (base * mu * 9.81) / Math.max(1, speed * speed)),
-      wheel = Math.max(-0.75, Math.min(0.75, steerNow * full + (Math.abs(drift) > 0.09 ? 0.75 * (drift - Math.sign(drift) * 0.09) : 0)));
+      // Ease full lock while building speed, before the rear starts sliding.
+      snowLock = 1 - 0.5 * snowTurn * smooth(1, 3, speed) * (1 - smooth(5, 8, speed)),
+      wheel = Math.max(-0.75, Math.min(0.75, steerNow * full * snowLock + (Math.abs(drift) > 0.09 ? 0.75 * (drift - Math.sign(drift) * 0.09) : 0)));
     const c = cos(wheel), n = sin(wheel), across = ride.side + toFront * ride.spin;
     const slipFront = Math.atan2(across * c - velocity * n, Math.max(1, Math.abs(velocity * c + across * n))),
       slipRear = Math.atan2(ride.side - toRear * ride.spin, Math.max(1, speed));
@@ -161,6 +166,11 @@ function driveFourWheels(q, turn, gas, dt) {
     // A light helping hand: it calms the turn unless the driver holds the slide with the handbrake or the throttle.
     const sliding = Math.abs(drift) > 0.09, against = steerNow * ride.side > 0.05;
     const calm = handbrake ? 0.2 : sliding && against ? 3.2 : sliding && drifting ? 0.35 : sliding && gas > 0 && rear && (turn || !snowNow[0]) ? (snowNow[0] ? 0.35 : 0.7) : 2.2;
+    // Give the driven rear axle a moment of rotation to start the slide, then fade out.
+    if (powerSlide && !handbrake && (!against || Math.abs(drift) < 0.3)) {
+      const sideways = -Math.sign(steerNow) * drift;
+      ride.spin += steerNow * 2 * h * powerSlide * (1 - smooth(0.24, 0.55, sideways));
+    }
     ride.spin *= Math.exp(-h * calm);
     // A Shift or drift-kit slide turns at a pace that keeps its speed, instead of winding into a standing donut.
     if (sliding && drifting && !handbrake) ride.spin = Math.max(-0.7, Math.min(0.7, ride.spin));

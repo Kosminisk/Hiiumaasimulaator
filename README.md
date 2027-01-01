@@ -89,7 +89,7 @@ Kärdla autopoodi kõnnid jalgsi sisse: **E** avab ukse, autod vaatad ja ostad m
 **Külaelu.** Emmaste, Palade, Kassari ja Reigi külapoed ostavad metsamarju ja kukeseeni, mida korjad küla ümbert (**E**, korvi mahub 12). Tühja korviga saad sealt kohvi ja piruka. Kalana ja Sarve saunas saad 12 € eest magada hommikuni.
 Päikese varje heidavad ka kaugemad majad ja puud (umbes 150 meetrini). Madala graafikaga varje ei ole.
 
-Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida: drift hoiab hoo sees.
+Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saad lumel driftida, kui hoiad gaasi ja keerad rooli tugevalt. Paigalt kiirendades hakkab auto külge võtma, kui hoog on üleval. Rooli vabastades sõidab auto taas otseks.
 
 Liiklus pidurdab sõidurajal oleva jalakäija ja ees veereva auto pärast. Vihmas ja tipptunnil hoiavad juhid pikemat vahet.
 
