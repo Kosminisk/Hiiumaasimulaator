@@ -21,14 +21,21 @@ const landmarks = [
   { name: "Sääretirp", at: [808, 687], kind: "Vaatamisväärsus", icon: "≈", note: "Kitsas kruusane neem Kassari lõunatipus" },
 ];
 landmarks.forEach(({ at }) => widen(at));
+// This plot is measured in world metres and already beside the airport.
+const driftPad = [780, 300, 28, 20], driftAccess = [780, 271.5, 3.8, 8.5];
+landmarks.push({
+  name: "Driftiplats", at: [780, 286], kind: "Vaatamisväärsus", icon: "D",
+  note: "Harjuta külglibisemist lennujaama kõrval. Otsi teelt silti „DRIFTIPLATS“.",
+});
 const shields = [["80", 270, 376], ["80", 640, 267], ["80", 905, 324], ["81", 733, 379], ["83", 832, 531], ["83", 640, 716], ["84", 507, 510]].map(([n, x, z]) => [n, ...worldAt(x, z)]);
 const runway = [901, 246, 100, 4.5]; // Middle and half size.
 const takeOff = [829, 1059]; // Open ground without forest along the runway.
 const piers = []; // Middle, direction and half length, so that boats keep clear.
 const jailhouse = worldAt(812, 384); // Middle of the prison yard, see prison.js.
 // Level ground without forest: x, z and extra radius.
-const flatSpots = [[660,110,66], [660,40,45], [615,182,32],...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16]];
-const pavements = [[...runway], [...jailhouse, 21.5, 16.5]];
+const flatSpots = [[660,110,66], [660,40,45], [615,182,32],...villages.map(([, x, z]) => [x, z, 0]), ...landmarks.filter((one) => one.name !== "Ristimägi").map(({ at }) => [...at, 0]), [815, 246, 0], [845, 246, 0], [...jailhouse, 16], [driftPad[0], driftPad[1], 10]];
+const pavements = [[...runway], [...jailhouse, 21.5, 16.5], driftPad, driftAccess];
+const onDriftPad = (x, z) => Math.abs(x - driftPad[0]) < driftPad[2] && Math.abs(z - driftPad[1]) < driftPad[3];
 
 function roomFor(x, z, w, d, gap = 3) {
   // Is there dry land, no road and no other building under this footprint?
@@ -205,9 +212,126 @@ function makeVillages() {
     }
   }
   makePrison();
+  makeDriftPad();
   villages.forEach(([name, x, z]) => {
     villageSign(name, x, z);
   });
   makeLots();
   makeYards();
+}
+
+function makeDriftPad() {
+  const [x, z, w, d] = driftPad, group = new T.Group();
+  group.name = "Driftiplats";
+  scene.add(group);
+
+  // The wide outside loop and the short inside line share two infields.
+  const islands = [[-11.8, -0.7, 7.7, 5, -0.24], [11.4, 2.5, 7.4, 7, 0.1]];
+  const paint = canvasTexture(896, 640, (g, width, height) => {
+    g.fillStyle = "#53555a";
+    g.fillRect(0, 0, width, height);
+    // Fine, deterministic flecks keep the apron from looking like grey plastic.
+    for (let i = 0; i < 9000; i++) {
+      const px = (i * 743) % width, py = (i * 487 + Math.floor(i / 13) * 157) % height;
+      g.fillStyle = i % 4 ? "#23273124" : "#d9d5c921";
+      g.fillRect(px, py, i % 3 + 1, 1);
+    }
+    g.translate(width / 2, height / 2);
+    g.scale(width / (2 * w), height / (2 * d));
+    for (const [a, b, rx, rz, turn] of islands) {
+      g.beginPath();
+      g.ellipse(a, b, rx, rz, turn, 0, Math.PI * 2);
+      g.fillStyle = "#647b44";
+      g.fill();
+      g.lineWidth = 0.66;
+      g.strokeStyle = "#eae1ca";
+      g.stroke();
+      g.setLineDash([1.1, 1.1]);
+      g.strokeStyle = "#a7483d";
+      g.stroke();
+      g.setLineDash([]);
+    }
+    g.beginPath();
+    g.roundRect(-26.6, -18.3, 53.2, 36.6, 8);
+    g.lineWidth = 0.14;
+    g.strokeStyle = "#ddd9ca";
+    g.stroke();
+    // Only the worn lines through the corners get rubber marks.
+    g.strokeStyle = "#24262c4a";
+    for (let i = 0; i < 7; i++) {
+      g.lineWidth = 0.15 + (i % 3) * 0.065;
+      g.beginPath();
+      g.moveTo(-20 + i * 0.39, 13.8 - i * 0.29);
+      g.bezierCurveTo(-29 + i * 0.55, 7, -25 + i * 0.49, -10.6, -17.9, -14.9 + i * 0.36);
+      g.moveTo(15.7, -13.1 + i * 0.43);
+      g.bezierCurveTo(25.1 - i * 0.45, -11.2, 27.1 - i * 0.46, 8.4, 18.7, 14 - i * 0.29);
+      g.moveTo(-7.3 + i * 0.39, 10.3);
+      g.quadraticCurveTo(0.8 + i * 0.31, 4.2, -3 + i * 0.3, -6.9);
+      g.stroke();
+    }
+    // Entry line and arrows point away from the access lane.
+    g.fillStyle = "#e8d8a6";
+    for (const u of [-2, 2]) {
+      g.beginPath();
+      g.moveTo(u, -14.4); g.lineTo(u - 0.62, -16.2); g.lineTo(u + 0.62, -16.2);
+      g.fill();
+    }
+  });
+  const deck = (a, b, halfWidth, halfDepth, material, lift) => {
+    const geo = new T.PlaneGeometry(2 * halfWidth, 2 * halfDepth, Math.ceil(halfWidth), Math.ceil(halfDepth));
+    geo.rotateX(-pi / 2);
+    const points = geo.attributes.position;
+    for (let i = 0; i < points.count; i++) points.setY(i, ground(a + points.getX(i), b + points.getZ(i)) + lift);
+    geo.computeVertexNormals();
+    model(group, geo, material, a, 0, b).receiveShadow = true;
+  };
+  deck(...driftPad, new T.MeshStandardMaterial({ map: paint, roughness: 0.93 }), 0.055);
+  deck(...driftAccess, mat(0x515359), 0.03);
+
+  // Low safety blocks follow the outside edge, with the northern entrance left open.
+  const rail = (a, b, c, e) => {
+    const count = Math.ceil(Math.hypot(c - a, e - b) / 1.35), turn = Math.atan2(a - c, b - e) + pi / 2;
+    const length = Math.hypot(c - a, e - b) / count;
+    if (a === c || b === e) obstacles.push([x + (a + c) / 2, z + (b + e) / 2, Math.abs(a - c) / 2 + 0.25, Math.abs(b - e) / 2 + 0.25]);
+    for (let i = 0; i < count; i++) {
+      const t = (i + 0.5) / count, u = x + a + t * (c - a), v = z + b + t * (e - b);
+      fixed(cube, i % 2 ? 0xb74936 : 0xe9e1d3, u, 0.31, v, length - 0.05, 0.54, 0.48, turn);
+      solidStone(u, v, 0.24);
+    }
+  };
+  for (const [a, b, c, e] of [
+    [-4.6,-19.2,-22,-19.2], [4.6,-19.2,22,-19.2], [-22,-19.2,-27.1,-14], [22,-19.2,27.1,-14],
+    [-27.1,-14,-27.1,14], [27.1,-14,27.1,14], [-27.1,14,-22,19.2], [27.1,14,22,19.2], [-22,19.2,22,19.2],
+  ]) rail(a, b, c, e);
+
+  const tyre = new T.TorusGeometry(0.31, 0.12, 8, 13).rotateX(-pi / 2);
+  for (const [a, b, rx, rz, turn] of islands) {
+    for (let i = 0; i < 12; i++) {
+      const t = i * pi / 6, u = cos(t) * (rx - 0.8), v = sin(t) * (rz - 0.8);
+      const px = x + a + u * cos(turn) - v * sin(turn), pz = z + b + u * sin(turn) + v * cos(turn);
+      const color = i % 4 ? 0x323236 : 0xad4f35;
+      for (const y of [0.16, 0.36]) fixed(tyre, color, px, y, pz, 1, 1, 1);
+      solidStone(px, pz, 0.4);
+    }
+  }
+  // The track cleared the former tree cover by the Paluküla sample.
+  // Leave the equipment box outside the barrier as a nearby hiding spot.
+  const boxX = x + w + 2.15, boxZ = z - 8.15;
+  fixed(cube, 0x57534d, boxX, 0.36, boxZ, 0.84, 0.72, 0.60);
+  fixed(cube, 0x373d40, boxX, 0.74, boxZ, 0.88, 0.06, 0.64);
+  obstacles.push([boxX, boxZ, 0.42, 0.30]);
+  for (const u of [-3.6, 3.6]) fixed(cube, 0x26323b, x + u, 1.85, z - 19, 0.24, 3.7, 0.24);
+  const title = canvasTexture(512, 96, (g, width, height) => {
+    g.fillStyle = "#25313b";
+    g.fillRect(0, 0, width, height);
+    g.strokeStyle = "#b98b51";
+    g.lineWidth = 5;
+    g.strokeRect(5, 5, width - 10, height - 10);
+    g.fillStyle = "#f4ead5";
+    g.font = "bold 58px Arial";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("DRIFTIPLATS", width / 2, height / 2);
+  });
+  model(group, new T.PlaneGeometry(7.5, 1.05), new T.MeshStandardMaterial({ map: title }), x, ground(x, z - 19) + 3.65, z - 19.18).rotation.y = pi;
 }
