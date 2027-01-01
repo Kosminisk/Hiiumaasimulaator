@@ -412,7 +412,7 @@ function hudClick(x, y, mouse = true) {
   const px = (x * hudWidth) / 1440,
     py = (y * hudHeight) / 940;
   if (s.jail) {
-    if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+    if (miniShown() && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
     return;
   }
   if (intro) return introClick(px, py);
@@ -420,7 +420,7 @@ function hudClick(x, y, mouse = true) {
   if (phone && phoneClick(px, py)) return;
   const [phoneX, phoneY, phoneSize] = phoneHudButton(hudHeight);
   if (px >= phoneX && px <= phoneX + phoneSize && py >= phoneY && py <= phoneY + phoneSize) togglePhone();
-  else if (prefs.map < 2 && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
+  else if (miniShown() && px < mini.x + mini.w && py > hudHeight - mini.h - 30) toggleMap();
   else if (craft) return;
   else if (px < 520 && py < 105 && showHudGoal() && taskLines()) navigate();
   else if (mouseLookRequest && !mouseLookRequest.cancelled) return;
