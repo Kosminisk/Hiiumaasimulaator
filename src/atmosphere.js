@@ -124,6 +124,48 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
     return new T.CanvasTexture(sheet);
   }
 
+  // Other cars light the road with a patch of glow, not a real lamp: one draw call for all of them,
+  // plus one for the red smear their tail lamps leave on a wet road.
+  function carGlows(halo) {
+    const dummy = new T.Object3D();
+    dummy.rotation.order = "YXZ";
+    const kind = (color, width, length) => {
+      const geometry = new T.PlaneGeometry(width, length).rotateX(-Math.PI / 2);
+      const mesh = new T.InstancedMesh(geometry, new T.MeshBasicMaterial({
+        map: halo, color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false,
+      }), 32);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      scene.add(mesh);
+      return mesh;
+    };
+    const beams = kind(0xffe2b0, 7, 16), glare = kind(0xff2a18, 2.4, 9);
+    beams.name = "carBeams";
+    const lay = (mesh, car, from, to) => {
+      const { x, z } = car.position, h = car.rotation.y, dx = -sin(h), dz = -cos(h), mid = (from + to) / 2;
+      const near = ground(x + dx * from, z + dz * from), far = ground(x + dx * to, z + dz * to);
+      dummy.position.set(x + dx * mid, (near + far) / 2 + 0.16, z + dz * mid);
+      dummy.rotation.set(Math.atan2(far - near, to - from), h, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(mesh.count++, dummy.matrix);
+    };
+    const add = (car) => {
+      if (car === myCar || !car.visible || beams.count > 31 || dist(car.position.x, car.position.z) > 150) return;
+      lay(beams, car, 1.5, 17.5);
+      if (glare.visible) lay(glare, car, -2, -11);
+    };
+    return (night) => {
+      beams.count = glare.count = 0;
+      beams.material.opacity = night * 0.42;
+      glare.material.opacity = night * wetness.value * 0.5;
+      glare.visible = glare.material.opacity > 0.01;
+      if (night < 0.05) return;
+      for (const t of traffic) add(t.car);
+      for (const cop of cops) if (cop.on) add(cop.car);
+      beams.instanceMatrix.needsUpdate = glare.instanceMatrix.needsUpdate = true;
+    };
+  }
+
   function lights() {
     const additive = {
       transparent: true,
@@ -131,6 +173,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       blending: T.AdditiveBlending,
     };
     const halo = lampTexture();
+    const glows = carGlows(halo);
     // A single unshadowed moving light follows the player across hills,
     // whether on foot, on a bicycle or driving. No extra light per car.
     const headlamp = new T.SpotLight(0xffedc4, 0, 70, 0.36, 1, 0.8);
@@ -199,6 +242,7 @@ const { setupAtmosphere, atmosphereTick, islandHour, islandTime, setWeatherMode,
       lastNight = -1;
     return (time, night, cover) => {
       nightNow = night;
+      glows(night);
       const light = (1 - night * 0.8) * (1 - cover * 0.28);
       if (Math.abs(light - lastLight) > 0.002) {
         for (const [mat, intensity] of reflections)
