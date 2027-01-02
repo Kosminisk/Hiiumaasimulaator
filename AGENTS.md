@@ -105,6 +105,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `real-ferry-story.js` | Metre-scale ferry story checkpoints in Sõru, Ristna and Heltermaa. |
 | `real-save.js` | Selects a real-world starting landmark the first time a legacy save opens the 1:1 map. |
 | `real-taxi.js` | Metre-scale taxi stops, fare persistence and tip calculation. |
+| `real-boats.js` | Boardable boats and safe shore points on the metre-scale map. |
 | `real-quays.js`, `real-harbours.js`, `real-marinas.js`, `real-kaina.js`, `real-posti.js` | Metre-scale piers, ferry terminals, small craft and Käina. Refresh dock polygons with tools/make_quays.py. |
 | `real-roofs.js`, `real-facades.js` | Blender exports from tools/make_houses.py and tools/make_facades.py. Generate editable files locally as in docs/kaart.md. |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |

@@ -861,5 +861,31 @@ with sync_playwright() as pw:
     assert page.evaluate("s.money===0 && fuelLeft()===54/economy.fuel")
     press("Escape")
     assert page.evaluate("JSON.parse(localStorage.hiiu1).fuel[myCar.userData.look[1]]===54/economy.fuel")
+    # All three boats can be found by name, boarded and driven, and leave the
+    # last shore position in the save when the metre-scale view closes.
+    for name in ("Merike","Katariina","Leiger"):
+        open_real_menu()
+        press("/")
+        page.keyboard.type(name)
+        press("Enter")
+        press("f")
+        press("f")
+        press("f")
+        key=page.evaluate("prefs.bindings.car.accelerate")
+        page.keyboard.down(key)
+        boat_trip=page.evaluate("""name=>{
+          const now=performance.now,render=renderer.render;
+          let t=now.call(performance), boat, start;
+          performance.now=()=>t;renderer.render=area=>{boat=area.getObjectByName("Hiiumaa 1:1 · "+name);};
+          try{
+            drawIsland();start=boat.position.clone();
+            for(let i=0;i<100;i++){t+=50;drawIsland();}
+            return {distance:boat.position.distanceTo(start),visible:boat.visible};
+          }finally {performance.now=now;renderer.render=render;}
+        }""",name)
+        page.keyboard.up(key)
+        assert boat_trip["visible"] and boat_trip["distance"]>10, (name,boat_trip)
+        press("Escape")
+        assert page.evaluate("JSON.parse(localStorage.hiiuRealIsland).focus").endswith("· "+name)
     assert not errors, errors
     browser.close()

@@ -11758,7 +11758,7 @@ function engineSound(view) {
     // The note climbs with the revs and drops on each gear change. Motorcycles have five simple gears.
     const rev = airframe ? 0.15 + airframe.throttle * 0.85 : spec ? rpm / 6600 : rpm;
     for (const [o, k] of engine.notes)
-      o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (airframe?.tone || vehicle.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
+      o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (view?.tone || airframe?.tone || vehicle.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = (260 + rev * 900) * (exhaust ? 1.24 : 1);
     engine.gain.gain.setTargetAtTime(!onRealMap && s.car && outOfFuel() ? 0 : (0.018 + rev * 0.022) * (exhaust ? 1.65 : 1), audioCtx.currentTime, 0.1);
   } catch {}
@@ -23207,7 +23207,7 @@ function detailHarbours(root,T,names) {
 // Marina positions are mapped. The small craft are scenery, not a berth register.
 // Find an open patch of sea next to shore rather than assuming a port label
 // is in the water. Keep clear of the two modelled ferry terminals.
-function addMarinas(root,T,data,roads,isDeck,views,canStand) {
+function addMarinas(root,T,data,roads,isDeck,views,canStand,workingHarbours=[]) {
   const hull=new T.BufferGeometry(), xyz=[], indices=[];
   const rail=[[-3.65,-.86],[-3,-1.12],[1.9,-1.12],[3.32,-.66],[4.32,0],[3.32,.66],[1.9,1.12],[-3,1.12],[-3.65,.86]];
   for(let i=0;i<rail.length;i++){
@@ -23220,12 +23220,12 @@ function addMarinas(root,T,data,roads,isDeck,views,canStand) {
   hull.setIndex(indices);hull.computeVertexNormals();
   const deck=new T.BoxGeometry(1,1,1), mast=new T.CylinderGeometry(1,1,1,8);
   const paint=new T.MeshLambertMaterial({side:T.DoubleSide});
-  const pose=new T.Object3D(),boats=[],berths=[];
+  const pose=new T.Object3D(),boats=[],berths=[],docks=new Map();
   const afloat=(x,z)=>roads.isWater(x,z)&&!isDeck(x,z);
   for(const name of data.marinas){
     if(name.startsWith("Heltermaa")||name.startsWith("Sõru"))continue;
     const [x,z]=data.names[name];
-    let best=null,score=Infinity,number=0;
+    let best=null,bestDock=null,score=Infinity,number=0;
     for(let d=0;d<=100&&number<4;d+=8)for(let k=0;k<(d?16:1)&&number<4;k++){
       const a=k*Math.PI/8, u=x+d*Math.sin(a),v=z+d*Math.cos(a);
       if(!afloat(u,v)||berths.some(([m,n])=>(m-u)**2+(n-v)**2<105))continue;
@@ -23249,11 +23249,16 @@ function addMarinas(root,T,data,roads,isDeck,views,canStand) {
       if(!clear)continue;
       berths.push([u,v]);
       boats.push([u,v,yaw,number++]);
-      if(d+r<score){score=d+r;best=[m,n,-yaw,27];}
+      if(d+r<score){
+        score=d+r;
+        best=[m,n,-yaw,27];
+        bestDock={x:u,z:v,point:[m,n],heading:Math.atan2(u-m,n-v)};
+      }
     }
     if(best&&!views[name])views[name]=best;
+    if(bestDock&&workingHarbours.includes(name))docks.set(name,bestDock);
   }
-  if(!boats.length)return;
+  if(!boats.length)return docks;
   const white=0xeee7d6,slate=0x304355;
   const paints=[0x235378,0x942d25,0xf5ebca,0x235348];
   // One hull and two shared meshes for every visible boat.
@@ -23267,6 +23272,7 @@ function addMarinas(root,T,data,roads,isDeck,views,canStand) {
     shapes.get(geometry).push([pose.matrix.clone(),new T.Color(color)]);
   }
   for(const [x,z,a,i] of boats){
+    if([...docks.values()].some(d=>d.x===x&&d.z===z))continue;
     const c=Math.cos(a),s=Math.sin(a);
     const box=(u,y,v,w,h,d,tint)=>part(deck,x+u*c+v*s,y,z-u*s+v*c,w,h,d,tint,a);
     part(hull,x,0,z,1,1,1,paints[i],a);
@@ -23287,6 +23293,7 @@ function addMarinas(root,T,data,roads,isDeck,views,canStand) {
     items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
     root.add(mesh);
   }
+  return docks;
 }
 
 // Käina. The grounds and elevations are interpretations. The footprints come
@@ -24052,13 +24059,52 @@ function realTaxiTip(fare,task){
   return Math.round(fare*.5*Math.min(1,2*task.left/task.limit)*task.care/100);
 }
 
+// Recreational boats use surveyed marina locations and the campaign hulls.
+const realBoatHarbours=["Kärdla sadam","Orjaku sadam","Kalana sadam"];
+
+function makeRealBoats(area,docks,roads,isDeck,canStand){
+  const models=crafts.filter(one=>one.kind==="boat");
+  const names=["Merike","Katariina","Leiger"], colours=[0x1f4e79,0xa8322a,0x1f6b52];
+  const boats=realBoatHarbours.flatMap((port,i)=>{
+    const dock=docks.get(port);
+    if(!dock)return [];
+    const obj=models[i]?openingClone(models[i].obj):boatModel(colours[i],names[i].toUpperCase());
+    const boat={...dock,obj,top:models[i]?.top||craftRules.boat.top,
+      name:names[i],port,home:dock.point.slice(),start:[dock.x,dock.z,dock.heading],speed:0,slip:0,roll:0,throttle:0};
+    obj.visible=true;
+    obj.name="Hiiumaa 1:1 · "+boat.name;
+    area.add(obj);
+    poseBoat(boat,0,0);
+    return [boat];
+  });
+  const water=(x,z)=>Math.abs(x)<57000&&Math.abs(z)<53000&&roads.isWater(x,z)&&!isDeck(x,z);
+  function near(x,z){
+    return boats.find(({point:[a,b]})=>Math.hypot(x-a,z-b)<4.5);
+  }
+  function blocked(x,z,own){
+    const u=Math.sin(own.heading),v=-Math.cos(own.heading);
+    for(const across of [-.87,.87])for(const forward of [-2.4,0,2.4]){
+      if(!water(x+u*forward-v*across,z+v*forward+u*across))return true;
+    }
+    return boats.some(o=>o!==own&&Math.hypot(x-o.x,z-o.z)<3.5);
+  }
+  function shore(boat){
+    for(let d=2;d<=17;d+=1.5)for(let i=0;i<16;i++){
+      const angle=i*Math.PI/8, x=boat.x+Math.sin(angle)*d, z=boat.z-Math.cos(angle)*d;
+      if(canStand(x,z))return [x,z];
+    }
+    return null;
+  }
+  return {boats,near,water,blocked,shore};
+}
+
 // A walkable, drivable map in local metres. The campaign keeps its shorter
 // distances and save coordinates, and stays paused like it does on the 2D map.
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice, leida;
+  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice, leida, sea, boat=null;
   const introPlan=storyDrives[0], photoPlan=storyDrives[1];
   const roadJobs={
     2:{field:"realKopu",plan:storyDrives[2],stops:[realKopuStops[1],realKopuStops[0]],
@@ -24080,7 +24126,8 @@ const realIsland = (() => {
     if (!ready || !changed) return;
     try {
       weatherSaved=s.islandSeconds||0;
-      localStorage[saveKey] = JSON.stringify({x, z, angle, zoom, focus, distance: travelledMetres, islandSeconds:weatherSaved});
+      const [u,v]=boat?boat.point:[x,z];
+      localStorage[saveKey] = JSON.stringify({x:u,z:v,angle,zoom,focus,distance:travelledMetres,islandSeconds:weatherSaved});
       changed = false;
     } catch {}
   }
@@ -24226,7 +24273,8 @@ const realIsland = (() => {
     square=detailKardla(detailRoot(0,20),T);
     shops=detailShops(area,T,data.buildings,heightAt);
     posti=detailPosti(detailRoot(246,-650),T,data.names,views,data.roads);
-    addMarinas(area,T,data,roads,isDeck,views,canStand);
+    const docks=addMarinas(area,T,data,roads,isDeck,views,canStand,realBoatHarbours);
+    sea=makeRealBoats(area,docks,roads,isDeck,canStand);
     car=cloneRealCar(myCar);
     area.add(car);
     const localCars=parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2]));
@@ -24247,6 +24295,11 @@ const realIsland = (() => {
       data.names[key]=views[key].slice(0,2);
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
+    for(const one of sea.boats){
+      const name=one.port+" · "+one.name;
+      data.names[name]=one.point;
+      views[name]=[...one.point,Math.atan2(one.x-one.point[0],one.point[1]-one.z),0];
+    }
     for(const stop of [...realKopuStops,...realTrialStops,...realWrongKeyStops,realFerryStart,...realFerryStops,realTaxiStart,...realTaxiStops])data.names[stop.name]=stop.point;
     // Keep the villages searchable even when a short search picks the ferry.
     const suggested={"Kärdla Keskväljak":[-10.7,-5.8]};
@@ -24275,6 +24328,7 @@ const realIsland = (() => {
     return loading;
   }
   function close(){
+    if(boat)leaveRealBoat(true);
     if(s.realOpening&&openingAvailable()){rememberOpening();save();}
     rememberRoadTask();
     rememberWrongKey();
@@ -24375,6 +24429,7 @@ const realIsland = (() => {
   }
   function jump(row){
     if(!row)return;
+    if(boat){notice="Enne mine kaldale.";return;}
     if((s.realOpening&&openingAvailable())||(s.realPhoto&&photoAvailable())||roadTask()||wrongKeyTask()||s.realTaxi){
       notice="Ülesande ajal juhatab sihtkohta GPS.";
       return;
@@ -24499,11 +24554,12 @@ const realIsland = (() => {
     if(k==="escape"||k==="m"){close();return;}
     if(k==="f11"){if(!e.repeat)fullscreen();return;}
     if(!ready||e.repeat)return;
-    if(k==="/"&&boundGameKey(driving?"car":"walk",k)==="/")find();
+    if(k==="/"&&boundGameKey(driving||boat?"car":"walk",k)==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="y"){cycleWeather();atmosphereTick(0,eye);notice=islandTime();}
     else if(k==="9")realFuelService();
-    else if(k==="g"||k==="f")changeVehicle();
+    else if(k==="f"&&useRealBoat())return;
+    else if((k==="g"||k==="f")&&!boat)changeVehicle();
     else if(k==="e"){
       if(buyRealGoods()||offerTaxi())return;
       if(photoAvailable())photoInteract();
@@ -24821,7 +24877,7 @@ const realIsland = (() => {
     }
   }
   function realStoryAvailable(index){
-    return s.story===index && !drive && !s.jail && !intro && !race && !craft && !s.realTaxi;
+    return s.story===index && !drive && !s.jail && !intro && !race && !craft && !s.realTaxi && !boat;
   }
   function openingAvailable(){
     return realStoryAvailable(0);
@@ -24982,6 +25038,46 @@ const realIsland = (() => {
       txt(label+"  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
     }
   }
+  function useRealBoat(){
+    if(boat){leaveRealBoat();return true;}
+    if(driving||drive||s.realOpening||s.realPhoto||roadTask()||wrongKeyTask()||s.realTaxi)return false;
+    const candidate=sea.near(x,z);
+    if(!candidate)return false;
+    boat=candidate;
+    [x,z,angle]=[boat.x,boat.z,boat.heading];
+    zoom=11;
+    changed=true;
+    notice=boat.name+" · F kaldale";
+    return true;
+  }
+  function leaveRealBoat(force=false){
+    if(!force&&Math.abs(boat.speed)>1.5){notice="Peatu enne kaldale astumist.";return;}
+    const shore=sea.shore(boat);
+    if(!shore&&!force){notice="Sõida kaldale lähemale.";return;}
+    if(shore)boat.point=shore;
+    else{
+      [boat.x,boat.z,boat.heading]=boat.start;
+      boat.point=boat.home.slice();
+    }
+    [x,z]=boat.point;
+    boat.speed=boat.slip=boat.roll=boat.throttle=0;
+    boat=null;
+    zoom=0;
+    changed=true;
+    notice="";
+  }
+  function moveRealBoat(dt){
+    const b=prefs.bindings.car;
+    const held=(binding,alternate)=>keysDown.has(binding)||keysDown.has(alternate);
+    const turn=Number(held(b.right,"arrowright"))-Number(held(b.left,"arrowleft"));
+    const gas=Number(held(b.accelerate,"arrowup"))-Number(held(b.reverse,"arrowdown"));
+    navigateBoat(boat,turn,gas,keysDown.has("shift"),keysDown.has(b.handbrake),dt,
+      sea.water,(a,b)=>sea.blocked(a,b,boat),false);
+    const distance=Math.hypot(x-boat.x,z-boat.z);
+    if(distance||turn)changed=true;
+    travelledMetres+=distance;
+    [x,z,angle]=[boat.x,boat.z,boat.heading];
+  }
   function activeCar(){
     if(openingAvailable()&&s.realOpening)return openingActors.car;
     if(wrongKeyTask()?.step>0)return keyActors.car;
@@ -25037,6 +25133,11 @@ const realIsland = (() => {
     else if(before>low&&left<=low)notice="Kütus hakkab otsa saama. 9 näitab lähimat tanklat.";
   }
   function realCarAudio(car){
+    if(boat&&!search&&!document.hidden){
+      engineSound({car:boat.obj,spec:null,rpm:.22+boat.throttle*.68,tone:.75});
+      vehicleSounds.quiet();
+      return;
+    }
     if(search||!driving||document.hidden){
       engineSound(null);
       vehicleSounds.quiet();
@@ -25150,12 +25251,15 @@ const realIsland = (() => {
     }
     if(!search){
       coffee=Math.max(0,coffee-dt);
-      move(dt);
-      roadTraffic.tick(dt,x,z,driving);
-      checkOpening(dt);
-      checkRoadJob(dt);
-      checkWrongKey(dt);
-      checkTaxi(dt);
+      if(boat)moveRealBoat(dt);
+      else{
+        move(dt);
+        roadTraffic.tick(dt,x,z,driving);
+        checkOpening(dt);
+        checkRoadJob(dt);
+        checkWrongKey(dt);
+        checkTaxi(dt);
+      }
     }
     followCourse();
     if ((s.islandSeconds||0)>weatherSaved+5)changed=true;
@@ -25215,6 +25319,7 @@ const realIsland = (() => {
     dome.children[0].visible=scene.userData.sky.children[0].visible;
     area.fog.color.copy(scene.fog.color);
     area.fog.density=Math.max(.0029,scene.fog.density-.0013);
+    for(const one of sea.boats)poseBoat(one,s.islandSeconds||0,0);
     renderer.render(area,eye);
     const ink="#102b37ed",white="#fff8e9";
     box(18,18,376,124,ink,13);
@@ -25223,11 +25328,15 @@ const realIsland = (() => {
     const height=elevation.at(x,z), altitude=height===null ? "" : "  ·  Maapind " + metres.format(height) + " m";
     txt("Läbitud " + km.format(travelledMetres / 1000) + " km" + altitude,34,102,15,white,"left",600);
     txt(islandTime(),34,124,14,"#afd2dd","left",600);
-    const searchKey=boundGameKey(driving?"car":"walk","/")==="/";
+    const searchKey=boundGameKey(driving||boat?"car":"walk","/")==="/";
     mapButton(w-284,22,126,42,searchKey?"Otsi   /":"Otsi",find);
     mapButton(w-146,22,124,42,returnToMenu ? "Menüü  Esc" : "Kaart  Esc",close);
     box(18,h-86,Math.min(850,w-36),65,ink,12);
-    txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    "+movementLabel(driving?"car":"walk")+"  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
+    const controls=boat
+      ? boat.name+" · "+Math.round(Math.abs(boat.speed)*3.6)+" km/h    "+movementLabel("car")+"  Sõida     F  Kaldale"
+      : (driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    "+movementLabel(driving?"car":"walk")+
+        "  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak";
+    txt(controls,32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
     if(!search&&s.realTaxi)taxiHud(w,ink,white);
     else if(!search){
@@ -25242,7 +25351,9 @@ const realIsland = (() => {
         txt((photoNearby()?"E  ":"")+next,left+14,top+48,14,white,"left",650);
         mapButton(left+width-73,top+6,63,29,"GPS  R",()=>guide(photoTarget()));
       }
-      if(realShopHere())txt("E  "+realShopPrompt(),w/2,h-106,16,white,"center",700);
+      const berth=!driving&&!boat&&sea.near(x,z);
+      if(berth)txt("F  "+berth.name,w/2,h-106,16,white,"center",700);
+      if(!boat&&realShopHere())txt("E  "+realShopPrompt(),w/2,h-106,16,white,"center",700);
       if(driving&&realFuelStation().distance<=18)txt("9  Tangi",w/2,h-106,16,white,"center",700);
       if(driving&&taxiNearStop()&&!s.realOpening&&!s.realPhoto&&!roadTask()&&!wrongKeyTask())
         txt("E  Võta taksoklient peale",w/2,h-106,16,white,"center",700);
@@ -26110,21 +26221,24 @@ function flyStep(turn, dt) {
   }
 }
 function sailBoat(turn, dt) {
-  const c = craft, gas = +!!(keys.w || keys.arrowup) - +!!(keys.s || keys.arrowdown);
-  const goal = gas > 0 ? c.top * (keys.shift ? 1.35 : 1) : gas < 0 ? -4 : 0;
-  c.throttle += ((gas ? 0.75 + 0.25 * !!keys.shift : 0) - c.throttle) * Math.min(1, dt * 4);
+  const gas = +!!(keys.w || keys.arrowup) - +!!(keys.s || keys.arrowdown);
+  navigateBoat(craft,turn,gas,!!keys.shift,!!keys[" "],dt,afloat,ferryAt);
+}
+function navigateBoat(c,turn,gas,boost,brake,dt,water,blocked,escapeInvalid=true) {
+  const goal = gas > 0 ? c.top * (boost ? 1.35 : 1) : gas < 0 ? -4 : 0;
+  c.throttle += ((gas ? 0.75 + 0.25 * boost : 0) - c.throttle) * Math.min(1, dt * 4);
   c.speed += (goal - c.speed) * Math.min(1, dt * (gas < 0 && c.speed > 0 ? 1.6 : gas ? 0.7 : 0.45));
-  if (keys[" "]) c.speed *= Math.exp(-dt * 1.5);
+  if (brake) c.speed *= Math.exp(-dt * 1.5);
   const before = c.heading;
   c.heading += turn * dt * 1.25 * Math.min(1, Math.max(Math.abs(c.speed) / 7, gas ? 0.35 : 0)) * (c.speed < 0 ? -1 : 1);
   // The hull keeps sliding the old way for a moment.
   c.slip = (c.slip - (c.heading - before) * c.speed) * Math.exp(-dt * 1.9);
   c.roll += (turn * Math.min(1, Math.abs(c.speed) / 12) * 0.26 - c.roll) * Math.min(1, dt * 3);
   const u = sin(c.heading) * c.speed + cos(c.heading) * c.slip, v = -cos(c.heading) * c.speed + sin(c.heading) * c.slip;
-  const free = (x, z) => afloat(x + sin(c.heading) * 1.5, z - cos(c.heading) * 1.5) && afloat(x, z) && !ferryAt(x, z);
+  const free = (x, z) => water(x + sin(c.heading) * 1.5, z - cos(c.heading) * 1.5) && water(x, z) && !blocked(x, z);
   const x = c.x + u * dt, z = c.z + v * dt;
-  if (free(x, z) || !free(c.x, c.z)) {
-    if (afloat(x, z)) [c.x, c.z] = [x, z];
+  if (free(x, z) || (escapeInvalid&&!free(c.x, c.z))) {
+    if (water(x, z)) [c.x, c.z] = [x, z];
     else c.speed *= -0.2;
   } else if (free(x, c.z)) { c.x = x; c.speed *= Math.exp(-dt * 2); c.slip = 0; }
   else if (free(c.x, z)) { c.z = z; c.speed *= Math.exp(-dt * 2); c.slip = 0; }
@@ -26259,15 +26373,17 @@ function finishErrand(pay, top) {
 }
 
 // ---- Every frame: place the models, the hero and the camera ----
+function poseBoat(one, time, level) {
+  const {obj}=one;
+  obj.rotation.order="YXZ";
+  const plane = Math.min(1, Math.abs(one.speed) / 14), chop = 0.02 + plane * 0.035;
+  obj.position.set(one.x, level + 0.1 + plane * 0.16 + sin(time * 1.6 + one.start[0]) * 0.05 + sin(time * (4 + plane * 5)) * chop * plane, one.z);
+  obj.rotation.set(plane * 0.085 * Math.sign(one.speed) + sin(time * 1.2 + one.start[1]) * 0.018, -one.heading, -one.roll + sin(time * 0.95 + one.start[0]) * 0.03);
+}
 function poseCraft(one, dt) {
   const { obj } = one;
   obj.rotation.order = "YXZ";
-  if (one.kind === "boat") {
-    const plane = Math.min(1, Math.abs(one.speed) / 14), chop = 0.02 + plane * 0.035;
-    obj.position.set(one.x, SEA + 0.1 + plane * 0.16 + sin(clock * 1.6 + one.start[0]) * 0.05 + sin(clock * (4 + plane * 5)) * chop * plane, one.z);
-    obj.rotation.set(plane * 0.085 * Math.sign(one.speed) + sin(clock * 1.2 + one.start[1]) * 0.018, -one.heading, -one.roll + sin(clock * 0.95 + one.start[0]) * 0.03);
-    return;
-  }
+  if (one.kind === "boat") return poseBoat(one,clock,SEA);
   obj.position.set(one.x, one.alt, one.z);
   obj.rotation.set(one.pitch, -one.heading, -one.roll);
   const { prop, blur, beacon, aileronL, aileronR, elevator, rudder, flapL, flapR } = obj.userData, on = craft === one;

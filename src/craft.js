@@ -474,21 +474,24 @@ function flyStep(turn, dt) {
   }
 }
 function sailBoat(turn, dt) {
-  const c = craft, gas = +!!(keys.w || keys.arrowup) - +!!(keys.s || keys.arrowdown);
-  const goal = gas > 0 ? c.top * (keys.shift ? 1.35 : 1) : gas < 0 ? -4 : 0;
-  c.throttle += ((gas ? 0.75 + 0.25 * !!keys.shift : 0) - c.throttle) * Math.min(1, dt * 4);
+  const gas = +!!(keys.w || keys.arrowup) - +!!(keys.s || keys.arrowdown);
+  navigateBoat(craft,turn,gas,!!keys.shift,!!keys[" "],dt,afloat,ferryAt);
+}
+function navigateBoat(c,turn,gas,boost,brake,dt,water,blocked,escapeInvalid=true) {
+  const goal = gas > 0 ? c.top * (boost ? 1.35 : 1) : gas < 0 ? -4 : 0;
+  c.throttle += ((gas ? 0.75 + 0.25 * boost : 0) - c.throttle) * Math.min(1, dt * 4);
   c.speed += (goal - c.speed) * Math.min(1, dt * (gas < 0 && c.speed > 0 ? 1.6 : gas ? 0.7 : 0.45));
-  if (keys[" "]) c.speed *= Math.exp(-dt * 1.5);
+  if (brake) c.speed *= Math.exp(-dt * 1.5);
   const before = c.heading;
   c.heading += turn * dt * 1.25 * Math.min(1, Math.max(Math.abs(c.speed) / 7, gas ? 0.35 : 0)) * (c.speed < 0 ? -1 : 1);
   // The hull keeps sliding the old way for a moment.
   c.slip = (c.slip - (c.heading - before) * c.speed) * Math.exp(-dt * 1.9);
   c.roll += (turn * Math.min(1, Math.abs(c.speed) / 12) * 0.26 - c.roll) * Math.min(1, dt * 3);
   const u = sin(c.heading) * c.speed + cos(c.heading) * c.slip, v = -cos(c.heading) * c.speed + sin(c.heading) * c.slip;
-  const free = (x, z) => afloat(x + sin(c.heading) * 1.5, z - cos(c.heading) * 1.5) && afloat(x, z) && !ferryAt(x, z);
+  const free = (x, z) => water(x + sin(c.heading) * 1.5, z - cos(c.heading) * 1.5) && water(x, z) && !blocked(x, z);
   const x = c.x + u * dt, z = c.z + v * dt;
-  if (free(x, z) || !free(c.x, c.z)) {
-    if (afloat(x, z)) [c.x, c.z] = [x, z];
+  if (free(x, z) || (escapeInvalid&&!free(c.x, c.z))) {
+    if (water(x, z)) [c.x, c.z] = [x, z];
     else c.speed *= -0.2;
   } else if (free(x, c.z)) { c.x = x; c.speed *= Math.exp(-dt * 2); c.slip = 0; }
   else if (free(c.x, z)) { c.z = z; c.speed *= Math.exp(-dt * 2); c.slip = 0; }
@@ -623,15 +626,17 @@ function finishErrand(pay, top) {
 }
 
 // ---- Every frame: place the models, the hero and the camera ----
+function poseBoat(one, time, level) {
+  const {obj}=one;
+  obj.rotation.order="YXZ";
+  const plane = Math.min(1, Math.abs(one.speed) / 14), chop = 0.02 + plane * 0.035;
+  obj.position.set(one.x, level + 0.1 + plane * 0.16 + sin(time * 1.6 + one.start[0]) * 0.05 + sin(time * (4 + plane * 5)) * chop * plane, one.z);
+  obj.rotation.set(plane * 0.085 * Math.sign(one.speed) + sin(time * 1.2 + one.start[1]) * 0.018, -one.heading, -one.roll + sin(time * 0.95 + one.start[0]) * 0.03);
+}
 function poseCraft(one, dt) {
   const { obj } = one;
   obj.rotation.order = "YXZ";
-  if (one.kind === "boat") {
-    const plane = Math.min(1, Math.abs(one.speed) / 14), chop = 0.02 + plane * 0.035;
-    obj.position.set(one.x, SEA + 0.1 + plane * 0.16 + sin(clock * 1.6 + one.start[0]) * 0.05 + sin(clock * (4 + plane * 5)) * chop * plane, one.z);
-    obj.rotation.set(plane * 0.085 * Math.sign(one.speed) + sin(clock * 1.2 + one.start[1]) * 0.018, -one.heading, -one.roll + sin(clock * 0.95 + one.start[0]) * 0.03);
-    return;
-  }
+  if (one.kind === "boat") return poseBoat(one,clock,SEA);
   obj.position.set(one.x, one.alt, one.z);
   obj.rotation.set(one.pitch, -one.heading, -one.roll);
   const { prop, blur, beacon, aileronL, aileronR, elevator, rudder, flapL, flapR } = obj.userData, on = craft === one;

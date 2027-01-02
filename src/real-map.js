@@ -4,7 +4,7 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice, leida;
+  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice, leida, sea, boat=null;
   const introPlan=storyDrives[0], photoPlan=storyDrives[1];
   const roadJobs={
     2:{field:"realKopu",plan:storyDrives[2],stops:[realKopuStops[1],realKopuStops[0]],
@@ -26,7 +26,8 @@ const realIsland = (() => {
     if (!ready || !changed) return;
     try {
       weatherSaved=s.islandSeconds||0;
-      localStorage[saveKey] = JSON.stringify({x, z, angle, zoom, focus, distance: travelledMetres, islandSeconds:weatherSaved});
+      const [u,v]=boat?boat.point:[x,z];
+      localStorage[saveKey] = JSON.stringify({x:u,z:v,angle,zoom,focus,distance:travelledMetres,islandSeconds:weatherSaved});
       changed = false;
     } catch {}
   }
@@ -172,7 +173,8 @@ const realIsland = (() => {
     square=detailKardla(detailRoot(0,20),T);
     shops=detailShops(area,T,data.buildings,heightAt);
     posti=detailPosti(detailRoot(246,-650),T,data.names,views,data.roads);
-    addMarinas(area,T,data,roads,isDeck,views,canStand);
+    const docks=addMarinas(area,T,data,roads,isDeck,views,canStand,realBoatHarbours);
+    sea=makeRealBoats(area,docks,roads,isDeck,canStand);
     car=cloneRealCar(myCar);
     area.add(car);
     const localCars=parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2]));
@@ -193,6 +195,11 @@ const realIsland = (() => {
       data.names[key]=views[key].slice(0,2);
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
+    for(const one of sea.boats){
+      const name=one.port+" · "+one.name;
+      data.names[name]=one.point;
+      views[name]=[...one.point,Math.atan2(one.x-one.point[0],one.point[1]-one.z),0];
+    }
     for(const stop of [...realKopuStops,...realTrialStops,...realWrongKeyStops,realFerryStart,...realFerryStops,realTaxiStart,...realTaxiStops])data.names[stop.name]=stop.point;
     // Keep the villages searchable even when a short search picks the ferry.
     const suggested={"Kärdla Keskväljak":[-10.7,-5.8]};
@@ -221,6 +228,7 @@ const realIsland = (() => {
     return loading;
   }
   function close(){
+    if(boat)leaveRealBoat(true);
     if(s.realOpening&&openingAvailable()){rememberOpening();save();}
     rememberRoadTask();
     rememberWrongKey();
@@ -321,6 +329,7 @@ const realIsland = (() => {
   }
   function jump(row){
     if(!row)return;
+    if(boat){notice="Enne mine kaldale.";return;}
     if((s.realOpening&&openingAvailable())||(s.realPhoto&&photoAvailable())||roadTask()||wrongKeyTask()||s.realTaxi){
       notice="Ülesande ajal juhatab sihtkohta GPS.";
       return;
@@ -445,11 +454,12 @@ const realIsland = (() => {
     if(k==="escape"||k==="m"){close();return;}
     if(k==="f11"){if(!e.repeat)fullscreen();return;}
     if(!ready||e.repeat)return;
-    if(k==="/"&&boundGameKey(driving?"car":"walk",k)==="/")find();
+    if(k==="/"&&boundGameKey(driving||boat?"car":"walk",k)==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="y"){cycleWeather();atmosphereTick(0,eye);notice=islandTime();}
     else if(k==="9")realFuelService();
-    else if(k==="g"||k==="f")changeVehicle();
+    else if(k==="f"&&useRealBoat())return;
+    else if((k==="g"||k==="f")&&!boat)changeVehicle();
     else if(k==="e"){
       if(buyRealGoods()||offerTaxi())return;
       if(photoAvailable())photoInteract();
@@ -767,7 +777,7 @@ const realIsland = (() => {
     }
   }
   function realStoryAvailable(index){
-    return s.story===index && !drive && !s.jail && !intro && !race && !craft && !s.realTaxi;
+    return s.story===index && !drive && !s.jail && !intro && !race && !craft && !s.realTaxi && !boat;
   }
   function openingAvailable(){
     return realStoryAvailable(0);
@@ -928,6 +938,46 @@ const realIsland = (() => {
       txt(label+"  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
     }
   }
+  function useRealBoat(){
+    if(boat){leaveRealBoat();return true;}
+    if(driving||drive||s.realOpening||s.realPhoto||roadTask()||wrongKeyTask()||s.realTaxi)return false;
+    const candidate=sea.near(x,z);
+    if(!candidate)return false;
+    boat=candidate;
+    [x,z,angle]=[boat.x,boat.z,boat.heading];
+    zoom=11;
+    changed=true;
+    notice=boat.name+" · F kaldale";
+    return true;
+  }
+  function leaveRealBoat(force=false){
+    if(!force&&Math.abs(boat.speed)>1.5){notice="Peatu enne kaldale astumist.";return;}
+    const shore=sea.shore(boat);
+    if(!shore&&!force){notice="Sõida kaldale lähemale.";return;}
+    if(shore)boat.point=shore;
+    else{
+      [boat.x,boat.z,boat.heading]=boat.start;
+      boat.point=boat.home.slice();
+    }
+    [x,z]=boat.point;
+    boat.speed=boat.slip=boat.roll=boat.throttle=0;
+    boat=null;
+    zoom=0;
+    changed=true;
+    notice="";
+  }
+  function moveRealBoat(dt){
+    const b=prefs.bindings.car;
+    const held=(binding,alternate)=>keysDown.has(binding)||keysDown.has(alternate);
+    const turn=Number(held(b.right,"arrowright"))-Number(held(b.left,"arrowleft"));
+    const gas=Number(held(b.accelerate,"arrowup"))-Number(held(b.reverse,"arrowdown"));
+    navigateBoat(boat,turn,gas,keysDown.has("shift"),keysDown.has(b.handbrake),dt,
+      sea.water,(a,b)=>sea.blocked(a,b,boat),false);
+    const distance=Math.hypot(x-boat.x,z-boat.z);
+    if(distance||turn)changed=true;
+    travelledMetres+=distance;
+    [x,z,angle]=[boat.x,boat.z,boat.heading];
+  }
   function activeCar(){
     if(openingAvailable()&&s.realOpening)return openingActors.car;
     if(wrongKeyTask()?.step>0)return keyActors.car;
@@ -983,6 +1033,11 @@ const realIsland = (() => {
     else if(before>low&&left<=low)notice="Kütus hakkab otsa saama. 9 näitab lähimat tanklat.";
   }
   function realCarAudio(car){
+    if(boat&&!search&&!document.hidden){
+      engineSound({car:boat.obj,spec:null,rpm:.22+boat.throttle*.68,tone:.75});
+      vehicleSounds.quiet();
+      return;
+    }
     if(search||!driving||document.hidden){
       engineSound(null);
       vehicleSounds.quiet();
@@ -1096,12 +1151,15 @@ const realIsland = (() => {
     }
     if(!search){
       coffee=Math.max(0,coffee-dt);
-      move(dt);
-      roadTraffic.tick(dt,x,z,driving);
-      checkOpening(dt);
-      checkRoadJob(dt);
-      checkWrongKey(dt);
-      checkTaxi(dt);
+      if(boat)moveRealBoat(dt);
+      else{
+        move(dt);
+        roadTraffic.tick(dt,x,z,driving);
+        checkOpening(dt);
+        checkRoadJob(dt);
+        checkWrongKey(dt);
+        checkTaxi(dt);
+      }
     }
     followCourse();
     if ((s.islandSeconds||0)>weatherSaved+5)changed=true;
@@ -1161,6 +1219,7 @@ const realIsland = (() => {
     dome.children[0].visible=scene.userData.sky.children[0].visible;
     area.fog.color.copy(scene.fog.color);
     area.fog.density=Math.max(.0029,scene.fog.density-.0013);
+    for(const one of sea.boats)poseBoat(one,s.islandSeconds||0,0);
     renderer.render(area,eye);
     const ink="#102b37ed",white="#fff8e9";
     box(18,18,376,124,ink,13);
@@ -1169,11 +1228,15 @@ const realIsland = (() => {
     const height=elevation.at(x,z), altitude=height===null ? "" : "  ·  Maapind " + metres.format(height) + " m";
     txt("Läbitud " + km.format(travelledMetres / 1000) + " km" + altitude,34,102,15,white,"left",600);
     txt(islandTime(),34,124,14,"#afd2dd","left",600);
-    const searchKey=boundGameKey(driving?"car":"walk","/")==="/";
+    const searchKey=boundGameKey(driving||boat?"car":"walk","/")==="/";
     mapButton(w-284,22,126,42,searchKey?"Otsi   /":"Otsi",find);
     mapButton(w-146,22,124,42,returnToMenu ? "Menüü  Esc" : "Kaart  Esc",close);
     box(18,h-86,Math.min(850,w-36),65,ink,12);
-    txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    "+movementLabel(driving?"car":"walk")+"  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
+    const controls=boat
+      ? boat.name+" · "+Math.round(Math.abs(boat.speed)*3.6)+" km/h    "+movementLabel("car")+"  Sõida     F  Kaldale"
+      : (driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    "+movementLabel(driving?"car":"walk")+
+        "  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak";
+    txt(controls,32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
     if(!search&&s.realTaxi)taxiHud(w,ink,white);
     else if(!search){
@@ -1188,7 +1251,9 @@ const realIsland = (() => {
         txt((photoNearby()?"E  ":"")+next,left+14,top+48,14,white,"left",650);
         mapButton(left+width-73,top+6,63,29,"GPS  R",()=>guide(photoTarget()));
       }
-      if(realShopHere())txt("E  "+realShopPrompt(),w/2,h-106,16,white,"center",700);
+      const berth=!driving&&!boat&&sea.near(x,z);
+      if(berth)txt("F  "+berth.name,w/2,h-106,16,white,"center",700);
+      if(!boat&&realShopHere())txt("E  "+realShopPrompt(),w/2,h-106,16,white,"center",700);
       if(driving&&realFuelStation().distance<=18)txt("9  Tangi",w/2,h-106,16,white,"center",700);
       if(driving&&taxiNearStop()&&!s.realOpening&&!s.realPhoto&&!roadTask()&&!wrongKeyTask())
         txt("E  Võta taksoklient peale",w/2,h-106,16,white,"center",700);

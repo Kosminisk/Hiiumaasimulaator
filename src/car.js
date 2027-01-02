@@ -768,7 +768,7 @@ function engineSound(view) {
     // The note climbs with the revs and drops on each gear change. Motorcycles have five simple gears.
     const rev = airframe ? 0.15 + airframe.throttle * 0.85 : spec ? rpm / 6600 : rpm;
     for (const [o, k] of engine.notes)
-      o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (airframe?.tone || vehicle.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
+      o.frequency.setTargetAtTime((scooter ? 85 + scooter.accel + rev * 175 : (52 + rev * 120) * (view?.tone || airframe?.tone || vehicle.userData.kit?.tone || 1)) * k, audioCtx.currentTime, 0.05);
     engine.filter.frequency.value = (260 + rev * 900) * (exhaust ? 1.24 : 1);
     engine.gain.gain.setTargetAtTime(!onRealMap && s.car && outOfFuel() ? 0 : (0.018 + rev * 0.022) * (exhaust ? 1.65 : 1), audioCtx.currentTime, 0.1);
   } catch {}

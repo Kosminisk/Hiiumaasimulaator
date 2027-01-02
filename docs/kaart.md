@@ -12,6 +12,7 @@ Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Autod kasutavad mõlem
 | W, S, A, D | Liigu edasi või tagasi ja pööra. Vaikimisi joostakse Shiftiga ja kasutatakse autos käsipidurit tühikuga. Seadetes valitud klahve näed ekraanil. |
 | G | Võta auto või jätka jalgsi |
 | F1 ja hiireratas | Muuda vaadet ja kaamera kõrgust |
+| F | Mine sadamas paati. Kalda lähedal peatu ja vajuta sama klahvi kaldale astumiseks. |
 | H | Vaata otse ees oleva hoone tunnust, kaugust, aluspinda ja kõrgust |
 | Y | Vaheta automaatse ilma, saju ja selge ilma vahel |
 | 9 | Peatudes tangi. Tanklast eemal näitab teed lähimasse tanklasse. Tühja paagiga saad kütusekanistri. |
@@ -89,6 +90,14 @@ Kapten Leida ootab Sõru sadamas. Too pass Ristna lõunarannast ja sõida Helter
 ![Pass leitud Ristna lõunarannas](pildid/viimase-praami-pass.jpg)
 
 ![Viimase praami lugu lõpetatud Heltermaal](pildid/viimane-praam-heltermaal.jpg)
+
+### Paadid
+
+Merike ootab Kärdla sadamas, Katariina Orjakul ja Leiger Kalanas. Otsi paati nime järgi ja mine kaile. Paatidel on põhimänguga sama juhitavus. Kaardi sulgemisel salvestub lähim sobiv koht kaldal. Avaveelt lahkudes alustad järgmine kord paadi kodusadamast.
+
+| Kärdla sadam | Orjaku sadam | Kalana sadam |
+| --- | --- | --- |
+| ![Merike](pildid/paat-merike.jpg) | ![Katariina](pildid/paat-katariina.jpg) | ![Leiger](pildid/paat-leiger.jpg) |
 
 ### Takso
 
