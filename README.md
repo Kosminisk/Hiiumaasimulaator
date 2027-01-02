@@ -34,6 +34,8 @@ Kõik pildid on tehtud mängus.
 
 ## Alusta siit
 
+**Hiiumaa 1:1.** Vali avamenüüst **Hiiumaa 1:1**, et avastada saart jalgsi või autoga päris vahemaadega. Otsi kohti klahviga **/** ja võta auto klahviga **G**. Asukoht ja läbitud kilomeetrid salvestuvad selles režiimis eraldi.
+
 1. **Windows:** laadi ülalt alla `Hiiumaa.exe` ja ava see või mängi brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **F** ja sõida, kuhu tahad. Sõidu pealt väljudes veereb auto edasi, kuni peatub või millegi vastu jääb. Kui auto jääb kinni, paneb **9** → **Auto teele tagasi** selle lähimale teele.
@@ -127,7 +129,7 @@ Teeäärsest kiviaiast üle ronimiseks astu jalgsi aia ette, pööra nägu aia p
 <details>
 <summary><b>Lood ja tööotsad</b></summary>
 
-**Põhilugu.** Tuled saarele üheks nädalavahetuseks, et müüa vanaisa Arno osa Lehtma paadikuurist. Kaheksa peatüki jooksul selgub, miks Arno lahkus, ja lõpus otsustad ise, kellele kuur jääb. Hääletuse järel algab IX peatükk „Saare mälu“. Aita Maril koolinäituseks Kärdla kraatri lugu uurida. Senist lugu näeb telefonis: **P**, siis **N**.
+**Põhilugu.** Tuled saarele üheks nädalavahetuseks, et müüa vanaisa Arno osa Lehtma paadikuurist. Kaheksa peatüki jooksul selgub, miks Arno lahkus, ja lõpus otsustad ise, kellele kuur jääb. Hääletuse järel algab IX peatükk „Saare mälu“. Aita Maril koolinäituseks Kärdla kraatri lugu uurida. Loos „Vanad kindad“ küsib Leida, mida sa otsustad: vali **1** või **2** või klõpsa vastust. Valik salvestatakse ja sellest räägitakse hiljem. Senist lugu näeb telefonis: **P**, siis **N**.
 
 **Pika Maja foto.** Teises loos otsid Kärdla Vabrikuväljakult vana foto võttekohta. Kaheksandas otsid Ristna rannast sinisesse kalevisse mähitud pudelikirja, mis juhatab sind Kalanasse. Üheksateistkümnendas tunned tuttava poi ära raadiokutsungi järgi. Põhiloos pole enam vaja taarat korjata. Telefonis saab endiselt valida taararingi.
 

@@ -2,6 +2,7 @@
 import base64
 import gzip
 import json
+import math
 import os
 from pathlib import Path
 
@@ -10,6 +11,13 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 encoded = (root / "src/real-data.js").read_text().split('"')[1]
 data = json.loads(gzip.decompress(base64.b64decode(encoded)))
+# Catch a compressed or exaggerated island even when individual buildings still fit.
+land_x = [x for polygon in data["land"] for ring in polygon for x in ring[::2]]
+land_z = [z for polygon in data["land"] for ring in polygon for z in ring[1::2]]
+assert 64_000 < max(land_x) - min(land_x) < 66_000
+assert 44_000 < max(land_z) - min(land_z) < 46_000
+assert 32_500 < math.hypot(*data["names"]["Kõpu tuletorn"]) < 33_000
+
 houses = data["buildings"]
 assert len(houses) == 17558 and sum(b[1] > 0 for b in houses) == 4226
 assert all(h and all(len(r) >= 6 and len(r) % 2 == 0 for r in rings)
@@ -245,5 +253,174 @@ with sync_playwright() as pw:
         !hit(1673.65,1.65,18807,0,0,-1,3) && !hit(1669.6,3,18807,0,0,-1,3) &&
         hit(1669.6,1,18807,0,0,-1,3) && hit(1686,1,18774,0,-1,0,1);
     }""", [b for b in houses if b[0] in {1123673924, 1124458195, 215388991, 215390004, 1123423126}])
+    # Exact same-segment distances and no driving shortcuts over water or footpaths.
+    page.evaluate("""() => {
+      const network = buildRealRoutes([
+        ["residential",0,0,100,0,200,0],["stream",200,0,300,0],
+        ["footway",200,0,300,0],["residential",300,0,400,0],
+        ["service",150,15,160,15],
+      ]);
+      if (network.find([20,0],[50,0])?.metres!==30 ||
+          network.find([20,0],[160,0])?.metres!==140 ||
+          network.find([20,0],[160,15])?.metres!==140 ||
+          network.find([50,0],[350,0])!==null) throw Error("Street graph topology");
+    }""")
+    route_lengths = [
+        ("kaina", 19_000, 22_000), ("kopu tuletorn", 39_000, 43_000),
+        ("heltermaa sadam", 24_000, 28_000), ("soru sadam", 42_000, 47_000),
+    ]
+    page.evaluate("mapOpen=true;realIsland.enter()")
+    press("/")
+    page.keyboard.type("Rookopli")
+    press("Enter")
+    for destination, low, high in route_lengths:
+        press("/")
+        page.keyboard.type(destination)
+        press("Shift+Enter")
+        actual = page.evaluate("""() => {
+          const render=renderer.render;
+          let geometry;
+          renderer.render=area=>{geometry=area.getObjectByName("Hiiumaa 1:1 · GPS")?.geometry;};
+          try { window.labels=[];drawIsland(); } finally { renderer.render=render; }
+          return {labels, segments:(geometry?.getIndex().count || 0)/6};
+        }""")
+        assert actual["segments"] > 100, actual
+        label = next(line for line in actual["labels"] if "km teed mööda" in line)
+        km_number = label.split(" km ")[0].replace(",",".").replace("\u00a0","")
+        assert low < 1000*float(km_number) < high, (destination, actual)
+        draw("1:1   /   Rookopli")  # choosing GPS never moves the player
+    press("x")
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      let cleared=false;
+      renderer.render=area=>{cleared=!area.getObjectByName("Hiiumaa 1:1 · GPS");};
+      try { window.labels=[];drawIsland(); } finally {renderer.render=render;}
+      return cleared;
+    }""")
+    press("Escape")
+    press("m")
+    assert page.evaluate("!realIsland.active && !mapOpen")
+    # Traffic has real map actors and yields without changing campaign traffic.
+    assert page.evaluate("""() => {
+      const area=new T.Group(), source=new T.Group();
+      const network={nearbyTraffic:()=>[[[0,-200],[0,0],[0,250]]]};
+      const cars=makeRealTraffic(area,network,[source],()=>new T.Group());
+      const original=JSON.stringify(traffic.map(t=>[t.at,t.speed]));
+      cars.tick(0,0,0,false);
+      const car=area.children[0];
+      if(!car || Math.abs(car.position.x+1.35)>.001 || car.position.z!==-200)
+        throw Error("Cars did not enter the right lane on the scale map");
+      for(let i=0;i<320;i++)cars.tick(.1,0,0,false);
+      if(car.position.z < -8 || car.position.z > -3.299 || !cars.blocks(car.position.x,car.position.z,.38))
+        throw Error("A metre-scale car failed to stop for a walker: " + car.position.z);
+      for(let i=0;i<140;i++)cars.tick(.1,10,0,false);
+      if(car.position.z<22)throw Error("Traffic did not resume after the player moved");
+      cars.tick(.1,900,900,false);
+      if(area.children.includes(car))throw Error("Far traffic was not removed");
+      const endArea=new T.Group();
+      let starts=0;
+      const endNetwork={nearbyTraffic:()=>starts++===0 ? [[[0,-180],[0,-40],[0,130]]] : []};
+      const endTraffic=makeRealTraffic(endArea,endNetwork,[source],()=>new T.Group());
+      for(let i=0;i<800;i++)endTraffic.tick(.1,10,110,true);
+      if(endArea.children.length||endTraffic.blocks(-1.35,129.99,1.18))
+        throw Error("Traffic abandoned a car in the lane at the end of its route");
+      return original===JSON.stringify(traffic.map(t=>[t.at,t.speed]));
+    }""")
+    # Elevation keeps the official data in the same east/south metre grid.
+    heights = page.evaluate("""async () => {
+      const sample=new ArrayBuffer(8), view=new DataView(sample);
+      [0,20,40,60].forEach((value,i)=>view.setInt16(i*2,value,true));
+      const synthetic=makeRealElevation({x:0,z:0,step:50,width:2,height:2},sample);
+      if(synthetic.at(25,25)!==3 || synthetic.at(-1,25)!==null)
+        throw Error("Elevation grid interpolation");
+      const bytes=Uint8Array.from(atob(realElevationData),c=>c.charCodeAt(0));
+      const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const actual=makeRealElevation(realElevationGrid,await new Response(stream).arrayBuffer());
+      return [actual.at(0,0),actual.at(-31457.5,9083.9),actual.at(-35000,-9500)];
+    }""")
+    assert 2 < heights[0] < 6 and 64 < heights[1] < 69 and heights[2] is None, heights
+    page.evaluate("mapOpen=true;realIsland.enter()")
+    press("/")
+    page.keyboard.type("Rookopli")
+    press("Enter")
+    press("/")
+    page.keyboard.type("kopu tuletorn")
+    press("Shift+Enter")
+    press("l")
+    draw("Tee kõrgusprofiil")
+    draw("Maapind · Maa- ja Ruumiamet 2021–2024")
+    press("l")
+    labels = page.evaluate("()=>{window.labels=[];drawIsland();return labels}")
+    assert "Tee kõrgusprofiil" not in labels, labels
+    press("x")
+    press("Escape")
+    press("m")
+    # The full-scale mode is reachable on startup and saves separately.
+    def open_real_menu():
+        page.evaluate("prefs.menu=true;beginMenu();menuFrame(performance.now())")
+        page.locator('#start [data-do="real"]').click()
+        assert page.evaluate("mapOpen && realIsland.active && !startPanel.open")
+        page.evaluate("realIsland.enter()")
+
+    campaign = page.evaluate("() => {save();return [localStorage.hiiu1,s.x,s.y,s.story,clock];}")
+    open_real_menu()
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      let count=0;
+      renderer.render=area=>{count=area.children.filter(c=>c.name==="Hiiumaa 1:1 · liiklus").length;};
+      try { window.labels=[];drawIsland(); } finally {renderer.render=render;}
+      return count>0 && count<=4;
+    }""")
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      renderer.render=()=>{};
+      try { window.labels=[];frame(performance.now()+60000); }
+      finally { renderer.render=render; }
+      return realIsland.active;
+    }""")
+    after = page.evaluate("() => [localStorage.hiiu1 || null,s.x,s.y,s.story,clock]")
+    assert after == campaign, (after[0] == campaign[0], after[1:], campaign[1:])
+    press("/")
+    page.keyboard.type("Rookopli")
+    press("Enter")
+    draw("Rookopli")
+    press("Escape")
+    assert page.evaluate("startPanel.open && !mapOpen && !realIsland.active")
+    initial = page.evaluate("JSON.parse(localStorage.hiiuRealIsland)")
+    assert initial["distance"] == 0
+    page.locator('#start [data-do="real"]').click()
+    page.keyboard.down("w")
+    page.evaluate("""() => {
+      let now=performance.now();
+      const original=performance.now,render=renderer.render;
+      performance.now=()=>now;
+      renderer.render=()=>{};
+      try {
+        for(let i=0;i<20;i++){now+=50;drawIsland();}
+      } finally {performance.now=original;renderer.render=render;}
+    }""")
+    page.keyboard.up("w")
+    press("Escape")
+    travelled = page.evaluate("JSON.parse(localStorage.hiiuRealIsland)")
+    assert 0.5 < travelled["distance"] < 3, travelled
+    assert math.isclose(travelled["distance"],
+                        math.hypot(travelled["x"]-initial["x"], travelled["z"]-initial["z"]),
+                        abs_tol=.001), travelled
+    after = page.evaluate("() => [localStorage.hiiu1 || null,s.x,s.y,s.story,clock]")
+    assert after == campaign, (after[0] == campaign[0], after[1:], campaign[1:])
+    page.reload(timeout=300000)
+    open_real_menu()
+    restored = page.evaluate("""() => {
+      const render=renderer.render, write=ctx.fillText;
+      const labels=[];
+      let position;
+      renderer.render=(area,eye)=>{position=[eye.position.x,eye.position.z];};
+      ctx.fillText=(label,...args)=>{labels.push(label);write.call(ctx,label,...args);};
+      try { drawIsland(); } finally { renderer.render=render;ctx.fillText=write; }
+      return {position,labels};
+    }""")
+    assert restored["position"] == [travelled["x"], travelled["z"]], (restored, travelled)
+    assert "1:1   /   Rookopli" in restored["labels"], restored
+    assert "Läbitud 0,002 km  ·  Maapind 3,2 m" in restored["labels"], restored
     assert not errors, errors
     browser.close()

@@ -3,7 +3,9 @@
 ## Hiiumaa 1:1
 ![Kärdla Keskväljak meetrites](pildid/keskvaljak-meetrites.jpg)
 
-Ava 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Lugu ja politsei jäävad kaardi avamise ajaks seisma ning naased samasse mängukohta. Allpool kirjeldatud lühendatud teekonnad kehtivad põhimängus.
+Vali avamenüüst **Hiiumaa 1:1** või vajuta 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Kaardiandmed ulatuvad koos ümbritsevate saartega umbes 65 km idast läände ja 45 km põhjast lõunasse. Kärdla keskväljaku ja Kõpu tuletorni vahe on linnulennult umbes 32,7 km.
+
+Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Lugu, politsei ja tavaline salvestus kasutavad endiselt lühendatud mängukaarti.
 
 | Klahv | Tegevus |
 | --- | --- |
@@ -11,9 +13,25 @@ Ava 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligi
 | G | Võta auto või jätka jalgsi |
 | F1 ja hiireratas | Muuda vaadet ja kaamera kõrgust |
 | H | Vaata otse ees oleva hoone tunnust, kaugust, aluspinda ja kõrgust |
-| / | Otsi nime või koordinaate, näiteks `58.99750, 22.74703`. Vali nooleklahvide ja Enteriga. |
+| / | Otsi nime või koordinaate, näiteks `58.99750, 22.74703`. Vali nooleklahvide ja Enteriga. Marsruudiks vajuta Shift+Enter või sihtkoha kõrval GPS. |
 | Home | Tagasi Kärdla Keskväljakule |
-| Esc | Sulge otsing või naase saarekaardile |
+| Esc | Sulge otsing või naase sinna, kust avasid 1:1 vaate |
+
+GPS kuvab tee pikkuse kilomeetrites ja märgib sõidutee sinise joonega. **X** eemaldab marsruudi. Marsruut lõpeb sihtkoha lähimal sõiduteel. Praegune võrguväljavõte ei sisalda ühesuunalisuse ega ligipääsupiirangute andmeid. Suurematel teedel sõidavad läheduses olevad autod parempoolses sõidureas ning annavad ees olevale mängijale või autole teed.
+
+### Maapinna kõrgus
+
+1:1 vaate asukohakaart näitab mõõdetud maapinna kõrgust. GPS-iga valitud teekonnal avab **L** mõõdetud kõrgusprofiili. Kõrgused on EH2000 süsteemis. Päris reljeef on praegu profiilil ja asukohakaardil, 3D-maastiku, teede ning hoonete kõrgus pole veel nende andmetega ühendatud.
+
+Alusandmed on Maa- ja Ruumiameti maapinna kõrgusmudel 25 m (LiDAR 2021–2024). Lõikasime Hiiumaa osa välja ja proovistasime selle mängu 50 m võrgule. Mäng ei laadi töötamise ajal andmeid võrgust. [Andmeallikas](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data/download-elevation-data-p664.html) · [Avaandmete litsents](https://geoportaal.maaruum.ee/opendata-licence)
+
+Taastamiseks laadi Geoportaalist alla kogu Eesti 25 m DTM failina ning käivita:
+
+```sh
+python3 -m pip install rasterio==1.5.2
+python3 tools/pack_real_elevation.py DTM_25m_eesti.tif
+python3 tools/pack.py
+```
 
 ### Kärdla Keskväljak
 
@@ -73,6 +91,12 @@ blender -b -t 2 -P tools/make_facades.py
 python3 tools/pack.py
 python3 tests/test_real_map.py
 ```
+
+## Põhimängu üleviimine 1:1 kaardile
+
+1. Seo missioonide algus- ja sihtkohad päris aadresside, teeotste või kaardipunktidega. Kasuta asukoha tunnuseid, et loo järjekord vanas salvestuses säiliks.
+2. Ühenda teedel liikumine, GPS ja liiklus 1:1 võrgu külge. Vii üle poed, päästmine, politsei ja tööd. Arvesta taimerites mõõdetud teepikkust.
+3. Lisa vana salvestuse ühekordne teisendus. Taasta mängija ja sõiduk võimaluse korral samas kohas või lähima sobiva tee ääres. Kontrolli raha, omandit, ülesandeid ja praegust looetappi enne vaikekaardi vahetamist.
 
 ## Põhimängu kaart
 

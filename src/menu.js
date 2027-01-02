@@ -20,6 +20,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
       play.append(line);
     }
     item("fresh").hidden = !old;
+    item("real").hidden = !renderer;
     item("quit").hidden = !ownWindow;
     startPanel.classList.toggle("flat", !renderer);
     startPanel.showModal();
@@ -39,6 +40,16 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     const what = e.target.closest("button")?.dataset.do;
     if (what !== "fresh") calm();
     if (what === "play") close();
+    else if (what === "real" && renderer) {
+      const wasOpen = mapOpen;
+      startPanel.close();
+      mapOpen = true;
+      realIsland.enter(() => {
+        mapOpen = wasOpen;
+        open();
+        item("real").focus();
+      });
+    }
     else if (what === "settings") {
       labels("AVAMENÜÜ", "Tagasi ");
       openOptions(() => {
