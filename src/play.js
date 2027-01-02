@@ -970,6 +970,7 @@ function driveSave(g) {
     realWrongKey: savedRealWrongKey(g.realWrongKey, g.story),
     realFerry: savedRealFerry(g.realFerry, g.story),
     realTaxi: savedRealTaxi(g.realTaxi),
+    choices: Object.fromEntries(Object.entries(g.choices || {}).filter(([, n]) => n === 1 || n === 2)),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),
