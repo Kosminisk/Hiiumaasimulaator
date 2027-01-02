@@ -1,3 +1,17 @@
+v1.5.0    •    Uus lennuk ja GTA klahvid
+
+LENNUK    /    Aerodünaamiline lend
+Uus mudel liikuvate tüüridega. Parema hiirenupuga
+vaatad ringi. Krahhi järel ärkad Selveri prügikastis.
+
+KLAHVID    /    Nagu GTA-s
+F sisse ja välja, V kaamera, 0 teeabi GPS, F11
+täisekraan. G ja F1 töötavad endiselt.
+
+PILT    /    Tuled ja hämarik
+Auto tuled paistavad öösel teel, koit ja hämarik on
+mahedamad ning mäng jookseb kergemalt.
+
 v1.4.1    •    Parem sõit, kaart ja rahakott
 
 SÕIT    /    Liiklus ja drift
