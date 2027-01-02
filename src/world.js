@@ -750,6 +750,7 @@ function setupWorld() {
   setupAngling();
   makePhone();
   makeCrafts();
+  makeMarina();
   makeSights();
   makePost();
   lighting();
