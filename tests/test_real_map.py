@@ -723,5 +723,25 @@ with sync_playwright() as pw:
     assert page.evaluate("[s.money,s.jobs,s.story,s.realTaxi]") == [77+payout, 1, 6, None]
     page.evaluate("drawIsland()")
     assert page.evaluate("s.money") == 77+payout
+    # The 1:1 shops use the same purse, basket and prices as the compact map.
+    press("Escape")
+    page.evaluate("""() => {
+      s.money=0;
+      save();
+      localStorage.hiiuRealIsland=JSON.stringify({x:970.88,z:889.286,angle:0,zoom:0,
+          focus:"Selver",distance:0});
+    }""")
+    page.reload(timeout=300000)
+    open_real_menu()
+    press("e")
+    assert page.evaluate("s.money===0")
+    page.evaluate("s.money=18")
+    press("e")
+    assert page.evaluate("s.money===18-economy.coffee")
+    page.evaluate("s.basket=3")
+    press("e")
+    assert page.evaluate("s.basket===0 && s.money===18-economy.coffee+3*economy.forage")
+    press("Escape")
+    assert page.evaluate("JSON.parse(localStorage.hiiu1).basket===0")
     assert not errors, errors
     browser.close()

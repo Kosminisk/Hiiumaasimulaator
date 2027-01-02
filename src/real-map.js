@@ -15,7 +15,7 @@ const realIsland = (() => {
       deadline:realFerryDeadline, offer:"Räägi Leidaga Sõru sadamas"},
   };
   const wrongKeyPlan=storyDrives[4];
-  let showProfile = false, taxiHitAt = -Infinity;
+  let showProfile = false, taxiHitAt = -Infinity, coffee = 0;
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
   const saveKey = "hiiuRealIsland";
@@ -405,7 +405,7 @@ const realIsland = (() => {
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="g"||k==="f")changeVehicle();
     else if(k==="e"){
-      if(offerTaxi())return;
+      if(buyRealGoods()||offerTaxi())return;
       if(photoAvailable())photoInteract();
       else if(roadJobAvailable())offerRoadJob();
       else if(wrongKeyAvailable())offerWrongKey();
@@ -440,6 +440,32 @@ const realIsland = (() => {
     zoom=Math.min(170,Math.max(0,(zoom+2)*Math.exp(.0016*e.deltaY)-2));
     changed=true;
   },{capture:true,passive:false});
+  function realShopHere(){
+    return !driving&&shops.entrances.find(({point:[a,b]})=>Math.hypot(x-a,z-b)<3);
+  }
+  function realShopPrompt(){
+    return s.basket ? "Müü korvitäis · "+s.basket*economy.forage+" €" : "Kohv ja pirukas · "+economy.coffee+" €";
+  }
+  function buyRealGoods(){
+    const shop=realShopHere();
+    if(!shop)return false;
+    if(s.basket){
+      const price=s.basket*economy.forage;
+      s.money+=price;
+      s.basket=0;
+      notice=shop.name+" ostis korvitäie ära · "+price+" €.";
+    }else if(s.money<economy.coffee){
+      notice="Raha jääb puudu.";
+      return true;
+    }else{
+      s.money-=economy.coffee;
+      coffee=30;
+      notice="Kohv ja pirukas · 30 sekundit kiiremat sammu.";
+    }
+    bell();
+    save();
+    return true;
+  }
   function taxiNearStop(){
     const [a,b]=realTaxiStart.point;
     return Math.hypot(x-a,z-b)<8;
@@ -866,7 +892,7 @@ const realIsland = (() => {
       angle+=turn*dt*Math.max(-1,Math.min(1,speed/3))*1.6/(1+.032*Math.abs(speed));
     }else{
       angle+=turn*dt*1.95;
-      speed=gas*(keysDown.has("shift")?6.2:2.1);
+      speed=gas*(keysDown.has("shift")?6.2:2.1)*(coffee>0?1.18:1);
     }
     if (turn) changed = true;
     if(!speed)return;
@@ -923,6 +949,7 @@ const realIsland = (() => {
       return;
     }
     if(!search){
+      coffee=Math.max(0,coffee-dt);
       move(dt);
       roadTraffic.tick(dt,x,z,driving);
       checkOpening(dt);
@@ -999,6 +1026,7 @@ const realIsland = (() => {
         txt((photoNearby()?"E  ":"")+next,left+14,top+48,14,white,"left",650);
         mapButton(left+width-73,top+6,63,29,"GPS  R",()=>guide(photoTarget()));
       }
+      if(realShopHere())txt("E  "+realShopPrompt(),w/2,h-106,16,white,"center",700);
       if(driving&&taxiNearStop()&&!s.realOpening&&!s.realPhoto&&!roadTask()&&!wrongKeyTask())
         txt("E  Võta taksoklient peale",w/2,h-106,16,white,"center",700);
     }

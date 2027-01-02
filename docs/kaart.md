@@ -85,6 +85,10 @@ Istu autosse ja otsi Kärdla taksopeatust. Peatu ning võta klient klahviga **E*
 
 ![Lõpetatud taksosõit Kärdla kooli juures](pildid/takso-kooli-soit.jpg)
 
+### Selver ja Hiiu Konsum
+
+Mine poe sissepääsu juurde ja vajuta **E**. Kui korvis on seeni või marju, saad need maha müüa. Tühja korviga ostad kohvi ja piruka ning liigud pool minutit kiiremini. Poe tehingud kasutavad sama raha ja korvi kui lühendatud kaart.
+
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 
 ### Kärdla Keskväljak
