@@ -52,6 +52,94 @@ def install_pointer_lock_double(page):
     }""")
 
 
+def check_arrival(browser, url, game):
+    """A new game begins on the ferry. Only a new game, only once, and the same whether watched or skipped."""
+    errors = []
+    def boot(menu=True, args=""):
+        page = browser.new_context(viewport={"width": 800, "height": 500}).new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script("localStorage.hiiuSettings ??= JSON.stringify({opening:false, menu:%s})" % str(menu).lower())
+        page.route(url + "*", lambda request: request.fulfill(path=game, content_type="text/html"))
+        page.goto(url + args, timeout=120000)
+        return page
+
+    def menu(page, what="play"):
+        page.wait_for_selector("#start[open]", timeout=60000)
+        # Step the scene by hand from here.
+        page.evaluate("window.requestAnimationFrame = () => 0; voiceOff = true")
+        page.click(f'#start [data-do="{what}"]')
+
+    # The HUD is drawn with every step, as in a real frame.
+    watch = "() => { for (let i = 0; i < 400 && intro; i++) { introCamera(.25); hud(); } }"
+    end = "[s.x, s.y, s.carAt, s.foot, s.car, s.arrived, yaw, velocity, intro, !!arrivalShip.parent]"
+    page = boot()
+    menu(page)
+    ev = page.evaluate
+    assert ev("!!renderer && intro?.arrival && !s.arrived && !!arrivalShip.parent"), errors
+    ev("renderWorld(.05)")
+    ev(watch)
+    watched = ev(end)
+    assert watched[5] and watched[8] is None and not watched[9], watched
+    ev("renderWorld(.05)")
+    assert ev("""hero.visible && dryGround(s.x, s.y) && !blocked(s.x, s.y) && dryGround(...s.carAt)
+        && dist(...s.carAt) > 3 && dist(...s.carAt) < 30"""), watched
+    # The way leads to the Selver and the island can be driven there.
+    assert ev("""() => {
+        navigate();
+        const goal = wayGoal(), here = [s.x, s.y];
+        go(...goal);
+        const ok = goal[0] === places[0][0] && goal[1] === places[0][1] && route.length
+            && Math.hypot(route[0][0] - goal[0], route[0][1] - goal[1]) < 12;
+        route = [];
+        return ok && dist(...here) === 0;
+    }""")
+    page.reload(timeout=120000)
+    menu(page)
+    assert page.evaluate("s.arrived && !intro"), "A finished crossing must not replay"
+
+    # A new game from the map sheet closes the map. A reload in the middle starts the scene again.
+    ev("() => { toggleMap(); newGame(); }")
+    assert ev("!mapOpen && intro?.arrival"), "The map must not hold the crossing still"
+    ev("() => { introCamera(1); introCamera(1); save(); }")
+    page.reload(timeout=120000)
+    menu(page)
+    assert ev("intro?.arrival && !s.arrived")
+    # Keys of the phone and the map wait, Space skips at any moment after the first half second.
+    press = page.keyboard.press
+    press("p"); press("m"); press("r")
+    assert ev("intro?.arrival && !phone && !mapOpen && !waypoint")
+    ev("introCamera(1)")
+    press("Space")
+    assert ev(end) == watched, "Skipping must end where watching ends"
+    # E through every line also ends it.
+    ev("() => { newGame(); introCamera(1); }")
+    for _ in range(12):
+        press("e")
+        ev("hud()")
+    assert ev(end) == watched
+
+    # A game that has been played elsewhere never gets the crossing.
+    ev("() => { s.arrived = false; s.distance = 40; startArrival(); }")
+    assert ev("!intro && s.arrived")
+    assert ev("driveSave({}).arrived && driveSave({arrived: false}).arrived === false")
+    page.context.close()
+
+    for page in (boot(menu=False), boot(args="#classic")):
+        if "#classic" in page.url:
+            menu(page)
+        page.evaluate("newGame()")
+        assert page.evaluate("!intro"), page.url
+        page.context.close()
+    flat = browser.browser_type.launch(executable_path=os.environ.get("CHROMIUM"), args=["--disable-webgl"])
+    browser, page = flat, None
+    page = boot()
+    menu(page)
+    page.evaluate("newGame()")
+    assert page.evaluate("!renderer && !intro")
+    flat.close()
+    assert not errors, errors
+
+
 def test_tour():
     game = Path(__file__).resolve().parents[1] / "Hiiumaa.html"
     with sync_playwright() as pw:
@@ -828,8 +916,9 @@ def test_tour():
             return rebuilt&&drawn
         }""")
         assert not errors, errors
+        check_arrival(browser, url, game)
         browser.close()
-        print("OK: Ristna–Kõpu–Ristna, immediate G+R, 3P orbit, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")
+        print("OK: Ristna–Kõpu–Ristna, immediate G+R, 3P orbit, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs, ferry arrival")
 
 
 if __name__ == "__main__":

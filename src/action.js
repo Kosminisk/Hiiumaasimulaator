@@ -763,7 +763,7 @@ function nextLine() {
   intro.line++;
   intro.since = 0;
   const text = intro.lines[intro.line];
-  if (!text) return hushVoice();
+  if (!text) return intro.arrival ? finishArrival() : hushVoice();
   const name = text.split(" • ")[0];
   if (giverLooks[name]) showGiver(name, intro.spot);
   intro.speaker = name;

@@ -30,6 +30,8 @@ function arrivalHarbour() {
 }
 function startArrival() {
   if (!renderer || s.arrived || intro || classicMode) return;
+  if (s.distance) return void (s.arrived = true); // Already played with the menu off or in 2D.
+  if (mapOpen) toggleMap(); // The map sheet would hold the scene still.
   arrivalAt = arrivalHarbour();
   if (!arrivalAt) return void (s.arrived = true);
   const { quay, ux, uz } = arrivalAt;
@@ -45,9 +47,10 @@ function startArrival() {
   velocity = 0;
   keys = {};
   phone = false;
+  armed = null;
   yaw = camYaw = Math.atan2(-ux, uz);
   const meet = [quay[0] - uz * 2.5, quay[1] + ux * 2.5];
-  showGiver("Rein", meet); // Waits on the quay until the next story giver takes over.
+  showGiver("Rein", meet); // placeGiver takes him away when the scene ends.
   intro = { arrival: true, at: 0, spot: meet, lines: arrivalTalk, line: -1, since: 0, card: 3.4, name: "Rein" };
   until = 0;
   hushVoice();
@@ -103,7 +106,6 @@ function arrivalCamera() {
     return;
   }
   const text = lines[line];
-  if (!text) return finishArrival();
   // Rein speaks only once the ramp is down.
   const wait = lines[line + 1]?.startsWith("Rein") && !text.startsWith("Rein") && at < arrivalSail + 2.2;
   if (!wait && since > 1 + text.length * 0.06 && !voiceNow) nextLine();

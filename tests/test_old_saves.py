@@ -39,7 +39,7 @@ def check_save_generations(browser, url):
     for name, fixture in saves.items():
         start = perf_counter()
         print(f'Island: starting {name}', flush=True)
-        expected = dict(fixture, map=2, distance=250, carAt=base["carAt"])
+        expected = dict(fixture, map=2, distance=250, carAt=base["carAt"], arrived=True)
         if "map" not in fixture and fixture["x"] == 210:
             expected.update(x=-579, y=612.5)
         errors = []
@@ -69,6 +69,9 @@ def check_save_generations(browser, url):
                     assert page.evaluate("save()"), name
                     page.evaluate("history.replaceState(null, '', location.pathname)")
                     page.reload(timeout=120000)
+            # A save from before the ferry arrival goes straight on, without the crossing.
+            page.click('#start [data-do="play"]')
+            assert page.evaluate("!intro"), name
         finally:
             page.close()
             print(f'Island: {name} ran for {perf_counter() - start:.1f} s', flush=True)
