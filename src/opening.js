@@ -3,7 +3,6 @@ const openingLength = 20;
 let openingKey = null, openingActive = false, openingTime = 0, openingLast = null, openingSkipped = false;
 let openingFade = null, openingView, openingActors, openingSound, openingSoundTried = false, openingSimple = false;
 const openingCuts = [1.65, 6.1, 9.2, 10.35, 11.5, 12.65, 13.8, 15, 16.25];
-const openingLerp = (a, b, t) => a + (b - a) * t;
 const openingEase = (t) => t * t * (3 - 2 * t);
 
 function beginOpening() {
@@ -218,7 +217,7 @@ function renderOpeningWorld(view, dawn, rave, t) {
     sun.target.position.set(view.position.x, 0, view.position.z);
     sun.position.copy(sun.target.position).addScaledVector(SUN, 85);
     showGround(view.position.x, view.position.z, 115, 1600, 0);
-    windTime.value = t; viewer.value.copy(view.position); lodCentre.value.set(view.position.x, view.position.z);
+    windTime.value = t; viewer.value.copy(view.position); updateTrees(view.position.x, view.position.z);
     renderer.setRenderTarget(null);
     renderer.render(scene, view);
   } finally {

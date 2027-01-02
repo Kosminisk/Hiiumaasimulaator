@@ -911,6 +911,19 @@ def test_tour():
                 if(bubble?.shout)throw Error('Praise on foot')
             } finally {await audio.close();voiceOff=muted;newGame()}
         }""")
+        # GTA keys: F gets in and G still gets out, V changes the camera, 0 tracks the roadside job.
+        ev("() => { newGame(); phone = mapOpen = false; s.foot = true; [s.x, s.y] = s.carAt }")
+        eye = ev("useEyeView()")
+        press("v")
+        assert ev("useEyeView()") != eye
+        press("v")
+        press("f")
+        assert ev("s.car")
+        press("g")
+        assert ev("!s.car && !roadside.tracking()")
+        press("0")
+        assert ev("roadside.tracking()")
+        ev("newGame()")
         # Switching graphics must rebuild the materials, and only high graphics
         # keeps a wide shadow map for far houses and trees.
         assert page.evaluate("""()=>{
@@ -922,6 +935,83 @@ def test_tour():
             const wide=scene.userData.wide,drawn=!!wide.shadow.map&&scene.userData.sun.shadow.autoUpdate
             quality(was)
             return rebuilt&&drawn
+        }""")
+        # A story that rings, and a retry from a checkpoint.
+        page.evaluate("""()=>{
+            const check=(ok,why)=>{if(!ok)throw Error(why)}
+            const tick=(t)=>{clock+=t;hushVoice();updateCall()}
+            newGame()
+            s.story=8;tick(0);tick(9)
+            check(ringUntil,'No ring')
+            phone=true;check(phoneApps().map(a=>a[1]).join()==='Vasta,Keeldu','Call buttons')
+            phoneKey('2');tick(30);check(!ringUntil&&!drive,'Declined call kept ringing')
+            tick(70);check(ringUntil,'No call back after decline')
+            tick(20);check(!ringUntil,'Call never missed')
+            tick(70);check(ringUntil,'No call back after miss')
+            stars=1;tick(1);check(!ringUntil,'Rang during a chase');stars=0;tick(1)
+            const away=[s.x,s.y];[s.x,s.y]=giverSpot();tick(1);check(!ringUntil,'Rang beside the giver')
+            ;[s.x,s.y]=away;tick(1);check(ringUntil,'No ring after leaving the giver')
+            phoneKey('n');stars=1;tick(0);check(!sagaQueue.length&&!drive,'Interrupted call kept talking')
+            stars=0;tick(31);check(ringUntil,'No call back after interruption')
+            const here=[s.x,s.y].join()
+            phoneKey('n');tick(0);check(!drive&&sagaQueue.length,'Mission before the talk')
+            for(let i=0;i<20&&!drive;i++){hushVoice();clock+=20;updateSaga()}
+            check(drive?.title==='Sahisev eeter'&&drive.step===0&&[s.x,s.y].join()===here,'Call did not start the mission')
+
+            newGame()
+            const plan=storyDrives[12]
+            check(plan.steps[2].checkpoint,'Demo checkpoint moved')
+            s.story=12;startDrive(plan,'story');failDrive('x')
+            startDrive(plan,'story');check(drive.step===0,'Resumed before any checkpoint')
+            nextStep();nextStep();check(s.checkpoint===2,'Checkpoint not stored')
+            failDrive('Aeg sai läbi');check(banner.low.includes('kontrollpunkt'),'Resume not offered')
+            check(validateAlbum({version:1,game:{...s}}).checkpoint===2,'Backup lost the checkpoint')
+            const old={...s};delete old.checkpoint
+            check(validateAlbum({version:1,game:old}).checkpoint===0&&readLocalState(JSON.stringify(old)).checkpoint===0,'Old save')
+            stars=1;phone=true;phoneKey('1');stars=0
+            check(drive?.step===2&&drive.left>=stepTime(plan.steps[2],plan.steps[1].to),'Did not resume')
+            const money=s.money;nextStep();nextStep()
+            check(s.story===13&&!s.checkpoint&&s.money===money+plan.pay,'Finish after resume')
+            newGame()
+        }""")
+        # A choice in the talk is asked, cannot be skipped, is saved and is answered back one mission later.
+        page.evaluate("""()=>{
+            const check=(ok,why)=>{if(!ok)throw Error(why)}
+            const one=sagaChoices[50],plan=storyDrives[50]
+            check(plan.title==='Vanad kindad'&&!plan.call,'Demo mission moved')
+            for(const n of [1,2]){
+                newGame();progress();s.story=50;[s.x,s.y]=giverSpot()
+                check(startStory(),'No start');openMission(giverSpot(),plan);introCamera(1)
+                introKey(' ');introKey(' ');introKey('e')
+                check(intro&&intro.lines[intro.line]===one.ask,'Choice skipped')
+                hud()
+                if(n===1)introKey('1')
+                else{const [x,y]=voteButton(1,hudWidth,hudHeight);introClick(x+5,y+5)}
+                check(s.choices[50]===n&&intro.lines===one.options[n-1][1],'Not chosen')
+                introCamera(1);introKey(' ')
+                check(!intro&&drive?.title===plan.title,'Mission lost')
+                check(readLocalState(localStorage.hiiu1).choices[50]===n,'Not saved')
+                check(validateAlbum({version:1,game:{...s}}).choices[50]===n,'Backup lost the choice')
+                check(sagaLines(storyDrives[51]).at(-1)===one.later[n-1],'No later line')
+            }
+            progress()
+            const old={...s,story:51};delete old.choices
+            s=readLocalState(JSON.stringify(old))
+            check(!one.later.includes(sagaLines(storyDrives[51]).at(-1))&&Object.keys(validateAlbum({version:1,game:old}).choices).length===0,'Old save')
+            newGame()
+        }""")
+        # The aeroplane turns freely: a full barrel roll without a limit.
+        ev("""() => {
+            const plane=crafts.find(one=>one.kind==='plane'), was=craft, held=keys;
+            craft=plane;keys={d:true};
+            Object.assign(plane,{x:1000,z:246,heading:-pi/2,alt:80,speed:32,pitch:0,roll:0,vy:0,air:5,throttle:1,power:1,was:null});
+            let turned=0,last=0;
+            // Once round, then let go close to level: a held bank stays, as in a real aeroplane.
+            for(let i=0;i<600&&!(turned>5.5&&Math.abs(plane.roll)<.1);i++){flyPlane(1,1/60);const d=plane.roll-last;turned+=Math.atan2(Math.sin(d),Math.cos(d));last=plane.roll}
+            if(turned<5.5)throw Error('No barrel roll: '+turned);
+            keys={};for(let i=0;i<180;i++)flyPlane(0,1/60);
+            if(plane.wreck||Math.abs(plane.roll)>0.3)throw Error('Did not level out: '+plane.roll);
+            craft=was;keys=held;sendHome(plane);
         }""")
         assert not errors, errors
         check_arrival(browser, url, game)
