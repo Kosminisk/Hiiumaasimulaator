@@ -877,6 +877,75 @@ def test_tour():
             const money=s.money;nextStep();nextStep()
             check(s.story===13&&!s.checkpoint&&s.money===money+plan.pay,'Finish after resume')
             newGame()
+
+            // Following a moving car.
+            const index=storyDrives.findIndex(one=>one.steps.some(step=>step.follow))
+            const at=storyDrives[index].steps.findIndex(step=>step.follow)
+            const begin=()=>{
+                newGame();s.story=index;s.checkpoint=at;startDrive(storyDrives[index],'story')
+                check(drive.step===at&&drive.chase,'No car to follow')
+                return drive.chase.t
+            }
+            // The player keeps `gap` metres behind the car.
+            const tail=(t,gap,seconds)=>{
+                for(let n=0;n<seconds*20&&drive?.step===at;n++){
+                    clock+=.05;driveTraffic(.05)
+                    const {x,z}=t.car.position,h=t.turn
+                    ;[s.x,s.y]=[x-sin(h)*gap,z+cos(h)*gap];s.carAt=[s.x,s.y,h];s.car=true;s.foot=false
+                    updateMissions(.05)
+                }
+            }
+            let t=begin()
+            const start=[t.car.position.x,t.car.position.z]
+            const wait=()=>{for(let n=0;n<100;n++){clock+=.05;driveTraffic(.05);updateMissions(.05)}}
+            ;[s.x,s.y]=[start[0]+100,start[1]];s.car=true;wait()
+            ;[s.x,s.y]=[start[0]+20,start[1]];s.car=false;s.foot=true;wait()
+            check(!drive.chase.on&&Math.hypot(t.car.position.x-start[0],t.car.position.z-start[1])<1,'Left without the player')
+            s.car=true;s.foot=false;s.x=t.car.position.x;s.y=t.car.position.z
+            check(nearCar()?.extra!==t,'The followed car can be taken')
+            tail(t,30,200)
+            check(drive.step===at+1&&!t.follow&&t.roams,'Following did not finish')
+            t=begin();tail(t,5,60)
+            check(!drive&&banner.low.includes('vahet')&&t.roams,'Tailgating unnoticed')
+            t=begin();tail(t,30,3);const lastX=t.car.position.x
+            for(let n=0;n<400&&drive;n++){clock+=.05;driveTraffic(.05);s.x=lastX+400;updateMissions(.05)}
+            check(!drive&&banner.low.includes('silmist')&&banner.low.includes('kontrollpunkt'),'Lost car unnoticed')
+            newGame()
+        }""")
+        # F is the car key with the phone open too, and the road help badge names its own key.
+        page.evaluate("""()=>{
+            newGame();window.screens=0
+            document.documentElement.requestFullscreen=()=>{screens++;return Promise.resolve()}
+        }""")
+        press("p")
+        press("f")
+        assert page.evaluate("!screens"), "F with the phone open went full screen"
+        page.evaluate("()=>{newGame();phone=false;shop.open=true}")
+        press("v")
+        assert page.evaluate("!waypoint"), "V in a shop set the road help GPS"
+        page.evaluate("shop.open=false")
+        # Restoring a backup in the middle of a call starts nothing by itself.
+        page.evaluate("()=>{newGame();s.story=8;updateCall();ringUntil=clock+9;answerCall();backupHome()}")
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role("button", name="Taasta failist").click()
+        backup = page.evaluate("JSON.stringify({version:1,game:s})")
+        chooser.value.set_files({"name": "a.json", "mimeType": "application/json", "buffer": backup.encode()})
+        page.get_by_role("button", name="Taasta failist").click()
+        assert page.evaluate("()=>{updateCall();return !sagaQueue.length&&callTalk===null&&!drive}"), "Old call survived a restore"
+        page.evaluate("book.close()")
+        # A failed job, a new game and a restored one leave no talk or race behind.
+        page.evaluate("""()=>{
+            const check=(ok,why)=>{if(!ok)throw Error(why)}
+            newGame();startDrive(storyDrives[0],'story');sagaSay(['a • b'],0);failDrive('x')
+            check(!sagaQueue.length,'Talk of a failed job went on')
+            ;[s.x,s.y]=places[0];raceKey();check(race,'No race')
+            sagaSay(['a • b'],0);newGame();check(!sagaQueue.length&&!race,'New game kept the old talk or race')
+            const texts=[],draw=shade;shade=(t,...a)=>{texts.push(t);draw(t,...a)}
+            s.stage=5
+            for(let i=0;i<90&&!texts.length;i++){clock+=1;roadside.tick(1);roadside.hud(800,500,true)}
+            shade=draw
+            check(texts[0]?.startsWith('0  Teeabi'),'Wrong road help key: '+texts[0])
+            newGame()
         }""")
         # A choice in the talk is asked, cannot be skipped, is saved and is answered back one mission later.
         page.evaluate("""()=>{

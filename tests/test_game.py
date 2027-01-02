@@ -828,7 +828,16 @@ with sync_playwright() as pw:
                             if(drive?.steps[drive.step]!==step)throw Error('Stopped at speed gate')
                         }
                         velocity=(step.speed||0)/3.6
-                        if(step.scopeBoat){
+                        if(step.follow){
+                            // Tail the moving car until it stops.
+                            for(let t=0;t<6000&&drive?.steps[drive.step]===step;t++){
+                                clock+=.05;driveTraffic(.05)
+                                const {position}=drive.chase.t.car,h=drive.chase.t.turn
+                                ;[s.x,s.y]=[position.x-sin(h)*30,position.z+cos(h)*30]
+                                s.carAt=[s.x,s.y,h];updateMissions(.05)
+                            }
+                            if(drive?.steps[drive.step]===step)throw Error('Cannot follow '+step.text)
+                        }else if(step.scopeBoat){
                             const [x,z]=lostBoatSpot() || [];
                             if(!afloat(x,z))throw Error('Missing boat is not afloat');
                             updateMissions(1);

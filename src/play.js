@@ -142,7 +142,7 @@ function nearCar() {
   };
   check(myCar, s.carAt[0], s.carAt[1], "own");
   for (const car of parked) if (!car.userData.police) check(car, car.position.x, car.position.z, "parked");
-  for (const t of traffic) if (t.car.visible) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
+  for (const t of traffic) if (t.car.visible && !t.follow) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
   return best;
 }
 function ownedAuto(car) {
@@ -607,6 +607,7 @@ function rewardStory(plan) {
   sagaStep(true);
 }
 function nextStep() {
+  chaseEnd();
   drive.step++;
   drive.work = 0;
   drive.ring = null;
@@ -651,6 +652,7 @@ function nextStep() {
     if (drive.step === 1) drive.left = drive.limit = 60;
   } else drive.left = drive.limit = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
+  if (step.follow) chaseStart(step);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
     let car = findPlate(step.take);
@@ -687,7 +689,9 @@ function failDrive(reason) {
   if (!drive) return;
   const resume = drive.kind === "story" && drive.steps[s.checkpoint]?.checkpoint ? "  •  P → 1 jätkab kontrollpunktist" : "";
   if (reason) banner = { top: "Ülesanne katkes", low: reason + resume, until: clock + 5, bad: true };
+  chaseEnd();
   drive = null;
+  sagaQueue = []; // The rest of the talk on the way belonged to this job.
   gps = null;
   rider3.off = true;
   if (mailbox) mailbox.visible = false;
@@ -700,6 +704,7 @@ function driveTarget() {
   const step = drive.steps[drive.step];
   if (drive.carry) return s.carAt.slice(0, 2);
   if (step.reportBoat) return giverSpot();
+  if (drive.chase) return [drive.chase.t.car.position.x, drive.chase.t.car.position.z];
   if (step.take) {
     const car = findPlate(step.take);
     if (!car) return step.from;
@@ -776,7 +781,7 @@ function updateMissions(dt) {
   showLostBoat(step?.scopeBoat || step?.reportBoat);
   if (!step) return;
   const goal = driveTarget();
-  if (goal && !step.bottles && !(drive.spot && dist(...goal) < searchRange) && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
+  if (goal && !onTheClock() && !step.bottles && !(drive.spot && dist(...goal) < searchRange) && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }
@@ -819,6 +824,9 @@ function updateMissions(dt) {
       done = drive.work >= step.work;
       if (done && step.load && carWaits()) done = !(drive.carry = true);
     }
+  } else if (drive.chase) {
+    done = chaseTick(dt, step);
+    if (!drive) return;
   } else {
     const speed = route.length ? routeSpeed() : Math.abs(velocity);
     done = dist(...goal) < (step.stop ? 9 : 11) && inMissionVehicle(step) &&
@@ -833,6 +841,7 @@ function updateMissions(dt) {
 // ---- GPS and phone ----
 let gps = null, waypoint = null, gpsAt = 0, phone = false, banner = null;
 function wayGoal() {
+  if (race) return circuit[race.next];
   if (drive) {
     const step = drive.steps[drive.step];
     if (!s.car && (step.car || step.plate)) {
@@ -858,7 +867,8 @@ function updateGps() {
   // Craft use the heading marker. A road route is only useful after disembarking.
   if (craft) return;
   if (waypoint && !drive && dist(...waypoint) < 2) waypoint = null;
-  const goal = wayGoal();
+  // No route line to a moving car: it would be searched again every few metres.
+  const goal = drive?.chase?.on && !drive.chase.done ? null : wayGoal();
   if (!goal || route.length) {
     if (!goal) gps = null;
     return;

@@ -468,6 +468,8 @@ function importAlbum() {
           "Taasta failist",
           () => {
             failDrive("");
+            sagaHush();
+            race = null;
             clearPolice();
             s = candidate;
             realIsland.replaceBackupView(realView);

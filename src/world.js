@@ -89,7 +89,8 @@ function blocked(x, z) {
 }
 // Old saves can predate a building. Move only obstructed land positions.
 function savedPosition(x, z) {
-  if (dryGround(x, z) && blocked(x, z)) {
+  // The garage is still one block while a save is loaded; its walls are cut after the scenery.
+  if (dryGround(x, z) && blocked(x, z) && !inGarage(x, z)) {
     const [a, b] = clearSpot(x, z, 0, 0.6);
     if (!blocked(a, b)) return [a, b];
   }
@@ -343,7 +344,7 @@ function bell() {
   } catch {}
 }
 function collect() {
-  if (race) return;
+  if (onTheClock()) return;
   s.gems ??= [];
   tokens.forEach((m, i) => {
     if (
@@ -517,7 +518,7 @@ function renderWorld(dt) {
   updateLook();
   tokens.forEach((m, i) => {
     m.visible =
-      dist(m.position.x, m.position.z) < 110 && !race && !s.gems?.includes(i);
+      dist(m.position.x, m.position.z) < 110 && !onTheClock() && !s.gems?.includes(i);
     m.rotation.y = clock * 2;
     m.position.y =
       ground(m.position.x, m.position.z) + 1.15 + 0.12 * sin(clock * 3 + i);
@@ -765,7 +766,7 @@ function setupWorld() {
       for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
         if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y) || !shallow(s.x, s.y)) {
+  if (blocked(s.x, s.y) && !inGarage() || !shallow(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }
