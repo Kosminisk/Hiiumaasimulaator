@@ -218,7 +218,7 @@ function renderOpeningWorld(view, dawn, rave, t) {
     sun.target.position.set(view.position.x, 0, view.position.z);
     sun.position.copy(sun.target.position).addScaledVector(SUN, 85);
     showGround(view.position.x, view.position.z, 115, 1600, 0);
-    windTime.value = t; viewer.value.copy(view.position); lodCentre.value.set(view.position.x, view.position.z);
+    windTime.value = t; viewer.value.copy(view.position); updateTrees(view.position.x, view.position.z);
     renderer.setRenderTarget(null);
     renderer.render(scene, view);
   } finally {

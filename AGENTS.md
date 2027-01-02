@@ -32,7 +32,7 @@ Read both sides and keep the intent of both. Never take a whole file from one si
 
 ## Files
 
-Run commands from the repository root. Game sources below are under `src/`, tests under `tests/`, and scripts under `tools/`. Three.js, `WebView2Loader.dll` (Microsoft.Web.WebView2 1.0.4443.33 from NuGet) and their licences are in `vendor/`. Player instructions and screenshots live in `docs/`. The pictures in `README.md` are in `docs/pildid/`, taken in the game without the on-screen texts. Keep `launcher.zig` beside `Hiiumaa.html` at the root so Zig can embed the packed game.
+Run commands from the repository root. Game sources below are under `src/`, tests under `tests/`, and scripts under `tools/`. Three.js, `WebView2Loader.dll` (Microsoft.Web.WebView2 1.0.4443.33 from NuGet) and their licences are in `vendor/`. Player instructions and screenshots live in `docs/`. `docs/agendid/index.html` is the GitHub Pages view of what every agent has pushed; it reads the branch prefixes from "Every task". The pictures in `README.md` are in `docs/pildid/`, taken in the game without the on-screen texts. Keep `launcher.zig` beside `Hiiumaa.html` at the root so Zig can embed the packed game.
 
 | File | What it is |
 |---|---|
