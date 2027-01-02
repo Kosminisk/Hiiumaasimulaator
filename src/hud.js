@@ -487,6 +487,8 @@ function newGame() {
     landHero(s.x, s.y);
   }
   failDrive("");
+  sagaHush();
+  race = null;
   clearPolice();
   if (myCar) resetCars();
   selection=0;

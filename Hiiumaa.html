@@ -2219,8 +2219,8 @@ function makeKardla() {
       }
       if (optionsKey(e) || mapKey(e)) return;
       // GTA layout: F gets in and out, V changes the camera, 0 points to roadside jobs. G and F1 still work.
-      // Not while the phone or a shop is open: 0 and other keys pick things there.
-      if (renderer && !classicMode && !phone && !shop.open && !aid.open && boundGameKey(controlProfile(), k) === k) k = { f: "g", v: "f1", 0: "v" }[k] || k;
+      // V is the road help app of the open phone, and 0 picks in the phone or a shop.
+      if (renderer && !classicMode && (k === "f" || !phone && (k === "v" || !shop.open && !aid.open)) && boundGameKey(controlProfile(), k) === k) k = { f: "g", v: "f1", 0: "v" }[k] || k;
       if (renderer && craftKey(k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && k === "f1") {
@@ -2765,7 +2765,8 @@ function blocked(x, z) {
 }
 // Old saves can predate a building. Move only obstructed land positions.
 function savedPosition(x, z) {
-  if (dryGround(x, z) && blocked(x, z)) {
+  // The garage is still one block while a save is loaded; its walls are cut after the scenery.
+  if (dryGround(x, z) && blocked(x, z) && !inGarage(x, z)) {
     const [a, b] = clearSpot(x, z, 0, 0.6);
     if (!blocked(a, b)) return [a, b];
   }
@@ -3441,7 +3442,7 @@ function setupWorld() {
       for (let i = Math.ceil((x - w - MAP.x) / 5); i * 5 + MAP.x < x + w; i++)
         if (Math.abs(i * 5 + MAP.x - x) < w && Math.abs(j * 5 + MAP.z - z) < d) safe[j * navWide + i] = 0;
   [s.x, s.y] = savedPosition(s.x, s.y);
-  if (blocked(s.x, s.y) || !shallow(s.x, s.y)) {
+  if (blocked(s.x, s.y) && !inGarage() || !shallow(s.x, s.y)) {
     s.x = 754;
     s.y = 270;
   }
@@ -14642,6 +14643,12 @@ function sagaSay(lines, wait) {
   sagaQueue = lines.slice();
   sagaWait = clock + wait;
 }
+function sagaHush() {
+  // A new or restored game: no line or call from the old one goes on.
+  sagaQueue = [];
+  ringUntil = 0;
+  callTalk = ringStory = null;
+}
 function sagaStep(done) {
   // Called by nextStep: `done` right after a story mission, otherwise at the start of a step.
   if (!done) return sagaSay((drive.kind === "story" && sagaRide[s.story]?.[drive.step]) || [], 5);
@@ -16480,6 +16487,7 @@ function failDrive(reason) {
   if (reason) banner = { top: "Ülesanne katkes", low: reason + resume, until: clock + 5, bad: true };
   chaseEnd();
   drive = null;
+  sagaQueue = []; // The rest of the talk on the way belonged to this job.
   gps = null;
   rider3.off = true;
   if (mailbox) mailbox.visible = false;
@@ -19945,6 +19953,8 @@ function newGame() {
     landHero(s.x, s.y);
   }
   failDrive("");
+  sagaHush();
+  race = null;
   clearPolice();
   if (myCar) resetCars();
   selection=0;
@@ -29373,6 +29383,8 @@ function importAlbum() {
           "Taasta failist",
           () => {
             failDrive("");
+            sagaHush();
+            race = null;
             clearPolice();
             s = candidate;
             if (renderer) wearOutfit();

@@ -462,6 +462,8 @@ function importAlbum() {
           "Taasta failist",
           () => {
             failDrive("");
+            sagaHush();
+            race = null;
             clearPolice();
             s = candidate;
             if (renderer) wearOutfit();
