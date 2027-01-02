@@ -32,7 +32,7 @@ function makeHarbour() {
   const { ux, uz, shore } = measured, [hx, hz] = places[7];
   // The ferry's lowered ramp rests just past the edge of the quay.
   const ox = hx + ux * (shore + 2), oz = hz + uz * (shore + 2);
-  const { at, local, isDeck } = buildHarbour(ox, oz, Math.atan2(uz, ux));
+  const { at, local, isDeck } = buildHarbour(ox, oz, Math.atan2(uz, ux), quayFit);
   // The terrain must not poke through the concrete, and grass does not grow on it.
   for (let j = Math.floor((oz - 130 - MAP.z) / CELL); j < (oz + 130 - MAP.z) / CELL; j++)
     for (let i = Math.floor((ox - 130 - MAP.x) / CELL); i < (ox + 130 - MAP.x) / CELL; i++)
@@ -45,8 +45,8 @@ function makeHarbour() {
   harbourSpot.mooring = at(48, 16); // Open water west of the berth, clear of the ferry.
 }
 // Everything in metres round (ox, oz), where the ramp rests; heading is atan2(z, x) of the way out to sea.
-// For the 1:1 island: call this with the real Heltermaa ramp and heading.
-function buildHarbour(ox, oz, heading) {
+// For the 1:1 island: buildHarbour(17297.33, 14611.69, -0.526) is the mapped ramp. fit shrinks the quay.
+function buildHarbour(ox, oz, heading, fit = (p) => p) {
   const ux = cos(heading), uz = sin(heading);
   const at = (a, b) => [ox + ux * a - uz * b, oz + uz * a + ux * b];
   const local = (x, z) => [(x - ox) * ux + (z - oz) * uz, (z - oz) * ux - (x - ox) * uz];
@@ -72,7 +72,7 @@ function buildHarbour(ox, oz, heading) {
     }
     return [[
       ring(harbourClip(mapped, [-46, 0, -14, 14])), // Approach and lanes.
-      ring(harbourClip(mapped, [0, 114, -33, -11 + QUAY_BEAM]).map(quayFit)), // The long quay with its pointed end.
+      ring(harbourClip(mapped, [0, 114, -33, -11 + QUAY_BEAM]).map(fit)), // The long quay with its pointed end.
       rect(-34, -2, 14, 28), // Forecourt of the terminal.
     ], []];
   });
@@ -123,7 +123,7 @@ function buildHarbour(ox, oz, heading) {
   const rand = () => ((seed = (seed * 48271) % 2147483647), seed / 2147483647); // Not rnd(): it would move the island's scenery.
   for (const [line, wide] of [
     [[[1, 14.6], [-9, 14.6]], 2],
-    [[[2, -33.4], [65, -33.4], [114, -13.8]].map(quayFit), 2], // The mapped seaward side.
+    [[[2, -33.4], [65, -33.4], [114, -13.8]].map(fit), 2], // The mapped seaward side.
   ])
     for (let i = 1; i < line.length; i++) {
       const [a, b] = line[i - 1], [p, q] = line[i], long = Math.hypot(p - a, q - b);
