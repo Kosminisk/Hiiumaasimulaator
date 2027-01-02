@@ -300,6 +300,32 @@ with sync_playwright() as pw:
     press("Escape")
     press("m")
     assert page.evaluate("!realIsland.active && !mapOpen")
+    # Traffic has real map actors and yields without changing campaign traffic.
+    assert page.evaluate("""() => {
+      const area=new T.Group(), source=new T.Group();
+      const network={nearbyTraffic:()=>[[[0,-200],[0,0],[0,250]]]};
+      const cars=makeRealTraffic(area,network,[source],()=>new T.Group());
+      const original=JSON.stringify(traffic.map(t=>[t.at,t.speed]));
+      cars.tick(0,0,0,false);
+      const car=area.children[0];
+      if(!car || Math.abs(car.position.x+1.35)>.001 || car.position.z!==-200)
+        throw Error("Cars did not enter the right lane on the scale map");
+      for(let i=0;i<320;i++)cars.tick(.1,0,0,false);
+      if(car.position.z < -8 || car.position.z > -3.299 || !cars.blocks(car.position.x,car.position.z,.38))
+        throw Error("A metre-scale car failed to stop for a walker: " + car.position.z);
+      for(let i=0;i<140;i++)cars.tick(.1,10,0,false);
+      if(car.position.z<22)throw Error("Traffic did not resume after the player moved");
+      cars.tick(.1,900,900,false);
+      if(area.children.includes(car))throw Error("Far traffic was not removed");
+      const endArea=new T.Group();
+      let starts=0;
+      const endNetwork={nearbyTraffic:()=>starts++===0 ? [[[0,-180],[0,-40],[0,130]]] : []};
+      const endTraffic=makeRealTraffic(endArea,endNetwork,[source],()=>new T.Group());
+      for(let i=0;i<800;i++)endTraffic.tick(.1,10,110,true);
+      if(endArea.children.length||endTraffic.blocks(-1.35,129.99,1.18))
+        throw Error("Traffic abandoned a car in the lane at the end of its route");
+      return original===JSON.stringify(traffic.map(t=>[t.at,t.speed]));
+    }""")
     # The full-scale mode is reachable on startup and saves separately.
     def open_real_menu():
         page.evaluate("prefs.menu=true;beginMenu();menuFrame(performance.now())")
@@ -309,6 +335,13 @@ with sync_playwright() as pw:
 
     campaign = page.evaluate("() => {save();return [localStorage.hiiu1,s.x,s.y,s.story,clock];}")
     open_real_menu()
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      let count=0;
+      renderer.render=area=>{count=area.children.filter(c=>c.name==="Hiiumaa 1:1 · liiklus").length;};
+      try { window.labels=[];drawIsland(); } finally {renderer.render=render;}
+      return count>0 && count<=4;
+    }""")
     assert page.evaluate("""() => {
       const render=renderer.render;
       renderer.render=()=>{};

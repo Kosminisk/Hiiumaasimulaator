@@ -26,9 +26,9 @@ function buildRealRoutes(roads) {
       const a = vertex(path[i], path[i + 1]), b = vertex(path[i + 2], path[i + 3]);
       if (a === b) continue;
       const from = vertices[a].point, to = vertices[b].point, length = distance(from, to);
-      const edge = {a, b, from, to, length, weight};
-      vertices[a].edges.push([b, length * weight]);
-      vertices[b].edges.push([a, length * weight]);
+      const edge = {a, b, from, to, length, weight, kind};
+      vertices[a].edges.push([b, length * weight, kind]);
+      vertices[b].edges.push([a, length * weight, kind]);
       for (let x = Math.floor(Math.min(from[0], to[0]) / cellSize); x <= Math.floor(Math.max(from[0], to[0]) / cellSize); x++) {
         for (let z = Math.floor(Math.min(from[1], to[1]) / cellSize); z <= Math.floor(Math.max(from[1], to[1]) / cellSize); z++) {
           const key = cellKey(x, z);
@@ -151,5 +151,48 @@ function buildRealRoutes(roads) {
     for (let i = 1; i < points.length; i++) cumulative.push(cumulative[i - 1] + distance(points[i - 1], points[i]));
     return {points, cumulative, metres: cumulative.at(-1), approach: first.gap, arrival: last.gap};
   }
-  return {find};
+  function nearbyTraffic(at, count) {
+    const radius = 350, edges = new Set(), candidates = [], picked = [];
+    const through = (kind) => kind !== "track" && kind !== "service" && kind !== "living_street";
+    for (let x = Math.floor((at[0]-radius)/cellSize); x <= Math.floor((at[0]+radius)/cellSize); x++) {
+      for (let z = Math.floor((at[1]-radius)/cellSize); z <= Math.floor((at[1]+radius)/cellSize); z++) {
+        for (const edge of cells.get(cellKey(x,z)) || []) {
+          if (edges.has(edge) || !through(edge.kind)) continue;
+          edges.add(edge);
+          const midpoint = along(edge.from,edge.to,.5), gap = distance(midpoint,at);
+          if (gap < 165 || gap > radius) continue;
+          candidates.push({edge,midpoint,gap});
+        }
+      }
+    }
+    candidates.sort((a,b)=>Math.abs(a.gap-245)-Math.abs(b.gap-245));
+    for (const {edge,midpoint} of candidates) {
+      if (picked.some(path=>distance(path[0],midpoint)<85)) continue;
+      const path = [midpoint], visited = new Set([edge.a,edge.b]);
+      let current = distance(edge.to,at)<distance(edge.from,at) ? edge.b : edge.a, length = 0;
+      while (length < 540) {
+        const point = vertices[current].point, last = path.at(-1), step = distance(point,last);
+        const u=(point[0]-last[0])/step, v=(point[1]-last[1])/step;
+        path.push(point);
+        length+=step;
+        if(length>=540)break;
+        let direction = -.38, next = -1;
+        for (const [id,,kind] of vertices[current].edges) {
+          if (visited.has(id) || !through(kind)) continue;
+          const other=vertices[id].point, size=distance(point,other);
+          const score=(u*(other[0]-point[0])+v*(other[1]-point[1]))/size;
+          if(score<=direction)continue;
+          direction=score;next=id;
+        }
+        if(next<0)break;
+        current=next;
+        visited.add(next);
+      }
+      if (length < 260 || path.length < 3) continue;
+      picked.push(path);
+      if (picked.length >= count) break;
+    }
+    return picked;
+  }
+  return {find,nearbyTraffic};
 }
