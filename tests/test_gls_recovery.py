@@ -108,7 +108,30 @@ audit = r"""() => {
     assert(s.y > z - 4.5, "Recovery went through the wall");
     leaveCar();
     assert(!glsRecovery.left && !glsRecovery.blend, "Recovery survived leaving the car");
-    return {normal, assist, lift, peak, distance, chassis: gls ? "gls" : "pickup fixture"};
+    const parkedAt = s.carAt.slice();
+    s.x = parkedAt[0] + 8;
+    s.y = parkedAt[1];
+    key();
+    assert(!glsRecovery.left, "Distant player started recovery");
+    s.x = parkedAt[0] + 2;
+    runaway.at = s.carAt;
+    runaway.v = 1;
+    key();
+    assert(!glsRecovery.left, "Started recovery while the parked car was rolling");
+    runaway.v = 0;
+    key();
+    assert(glsRecovery.left > 0, "Recovery did not start from beside the parked GLS");
+    let parkedLift = 0;
+    for (let i = 0; i < 90; i++) {
+        clock += dt;
+        updateCars(dt);
+        parkedLift = Math.max(parkedLift, myCar.userData.shell.position.y + (myCar.userData.drop || 0));
+        assert(!s.car && s.carAt.every((value, i) => value === parkedAt[i]), "Parked recovery moved the car");
+    }
+    assert(parkedLift > .21 && parkedLift < .26, "Parked GLS did not bounce");
+    key();
+    assert(!glsRecovery.left, "Could not stop recovery from beside the GLS");
+    return {normal, assist, lift, peak, distance, parkedLift, chassis: gls ? "gls" : "pickup fixture"};
 }"""
 
 

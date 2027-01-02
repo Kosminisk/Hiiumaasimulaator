@@ -265,11 +265,11 @@ function ladderRows() {
   const c = craft, rows = [];
   if (c.scope) return [["E", "Pane binokkel ära"], ...(clock < craftHint + 20 ? [["W", "Suumi   •   S kaugemale   •   A D vaata ringi"]] : [])];
   if (c.over === 1) {
-    if (byLadder()) rows.push(["G", "Roni redelist alla"]);
+    if (byLadder()) rows.push(["F", "Roni redelist alla"]);
     rows.push(["␣", "Hüppa langevarjuga"], ["E", "Vaata binokliga"]);
     if (clock < craftHint + 12) rows.push(["W", "Kõnni ringi   •   S pööra ümber"]);
   } else if (!c.over) {
-    if (c.up < 0.7) rows.push(["G", "Lase redelist lahti"]);
+    if (c.up < 0.7) rows.push(["F", "Lase redelist lahti"]);
     if (clock < craftHint) rows.push(["W", "Roni üles   •   S alla   •   Shift kiiremini"]);
   }
   return rows;

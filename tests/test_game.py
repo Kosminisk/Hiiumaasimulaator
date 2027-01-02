@@ -1602,6 +1602,10 @@ with sync_playwright() as pw:
                 for(const place of [{x:worldAt(900,200)[0],z:worldAt(900,200)[1],alt:1},{x:829,z:246,alt:.2}]){
                     const before=s.money
                     board(plane);Object.assign(craft,{...place,air:9,speed:30,vy:-20,pitch:-.4});sim(.3,{shift:true})
+                    // The wreck burns with the camera on it, then you wake in the bin.
+                    if(!craft?.wreck||banner.top!=='Said surma')stop('wreck')
+                    press('g');for(let i=0;i<900&&(craft||waking);i++)craftTick(1/60)
+                    if(waking||dist(...trashBin.out)>.01)stop('wake up')
                     if(craft||s.money!==before-economy.planeRepair||!dryGround(s.x,s.y)||blocked(s.x,s.y))stop('repair')
                 }
                 board(plane)
