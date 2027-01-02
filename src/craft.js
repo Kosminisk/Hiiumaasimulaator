@@ -164,7 +164,7 @@ function makeCrafts() {
   piers.push([fishingBank[0] + 4.4, fishingBank[1], 0, 3.6]);
   const [rx, rz, w] = runway;
   addCraft("plane", planeModel(), rx - w + 5.5, rz, pi / 2);
-  const harbours = [[landmarks.find((one) => one.icon === "⚓").at, 0x1f4e79, "MERIKE"], [places[7], 0xa8322a, "KATARIINA"], [places[6], 0x1f6b52, "LEIGER"]];
+  const harbours = [[landmarks.find((one) => one.icon === "⚓").at, 0x1f4e79, "MERIKE"], [harbourSpot?.mooring ?? places[7], 0xa8322a, "KATARIINA"], [places[6], 0x1f6b52, "LEIGER"]];
   for (const [at, tone, name] of harbours) {
     const spot = mooring(...at);
     if (spot) addCraft("boat", boatModel(tone, name), ...spot, Math.atan2(spot[0] - at[0], at[1] - spot[1]) + pi / 2);

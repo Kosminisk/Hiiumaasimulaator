@@ -729,6 +729,7 @@ function setupWorld() {
   setupSigns();
   pickSights();
   makeByways();
+  makeHarbour();
   makeIslandPins();
   makeTerrain();
   makeRoads();
@@ -751,13 +752,14 @@ function setupWorld() {
   setupAngling();
   makePhone();
   makeCrafts();
+  makeMarina();
   makeSights();
   makePost();
   lighting();
   for (let k = 0; k < safe.length; k++) {
     const [x, z] = navAt(k);
     // Where the coast cuts into a road, the asphalt still counts.
-    if (!safe[k] && offRoad(x, z) < 3.8 && dryGround(x, z)) safe[k] = 1;
+    if (!safe[k] && ((offRoad(x, z) < 3.8 && dryGround(x, z)) || onQuay(x, z))) safe[k] = 1;
     if (!safe[k]) continue;
     onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
