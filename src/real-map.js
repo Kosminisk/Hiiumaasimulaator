@@ -3,7 +3,32 @@
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
-  let dome;
+  let dome, returnToMenu = null;
+  let travelledMetres = 0, saveAt = 0, changed = false;
+  const saveKey = "hiiuRealIsland";
+  const km = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 3});
+  function save() {
+    if (!ready || !changed) return;
+    try {
+      localStorage[saveKey] = JSON.stringify({x, z, angle, zoom, focus, distance: travelledMetres});
+      changed = false;
+    } catch {}
+  }
+  function restore() {
+    try {
+      const stored = JSON.parse(localStorage[saveKey] || "null");
+      if (!stored) return;
+      const {x: u, z: v, angle: heading, zoom: height} = stored;
+      if ([u, v].every(Number.isFinite) && canStand(u, v)) {
+        x = u; z = v;
+        if (Number.isFinite(heading)) angle = heading;
+        if (Number.isFinite(height)) zoom = Math.min(170, Math.max(0, height));
+        if (typeof stored.focus === "string" && names.some(row => row.name === stored.focus)) focus = stored.focus;
+      }
+      if (Number.isFinite(stored.distance) && stored.distance >= 0) travelledMetres = stored.distance;
+    } catch {}
+  }
+  addEventListener("pagehide", save);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
@@ -71,10 +96,13 @@ const realIsland = (() => {
       suggested[name]=data.names[name];
     names=Object.entries({...suggested,...data.names})
       .map(([name,point])=>({name,point,key:plain(name)}));
+    restore();
     ready=true;
   }
-  function enter() {
-    if(!mapOpen || !renderer)return;
+  function enter(onExit) {
+    if (!mapOpen || !renderer) return;
+    if (active) return loading;
+    returnToMenu = typeof onExit === "function" ? onExit : null;
     active=true;
     last=speed=0;
     grab=null;
@@ -86,12 +114,16 @@ const realIsland = (() => {
     return loading;
   }
   function close(){
+    save();
     active=driving=search=false;
     speed=0;
     keysDown.clear();
     renderer.domElement.style.display="none";
     mapButtons=[];
     grab=null;
+    const onExit = returnToMenu;
+    returnToMenu = null;
+    onExit?.();
   }
   function filter(){
     const term=plain(query.trim());
@@ -114,6 +146,7 @@ const realIsland = (() => {
     if(entrance && canStand(entrance[0],entrance[1],1.2)){
       [x,z,angle,zoom]=entrance;
       speed=0;focus=row.name;driving=search=false;notice="";
+      changed = true;
       return;
     }
     // A named building's centre is usually inside a wall.
@@ -128,6 +161,7 @@ const realIsland = (() => {
       focus=row.name;
       driving=search=false;
       notice="";
+      changed = true;
       return;
     }
     notice="Selles kohas pole käidavat maad.";
@@ -153,11 +187,12 @@ const realIsland = (() => {
       return;
     }
     if(k==="escape"||k==="m"){close();return;}
+    if(k==="f11"){if(!e.repeat)fullscreen();return;}
     if(!ready||e.repeat)return;
     if(k==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="g")changeVehicle();
-    else if(k==="f1")zoom=zoom>0?0:20;
+    else if(k==="f1"){zoom=zoom>0?0:20;changed=true;}
     else if(k==="home")jump(names[0]);
     else keysDown.add(k);
   }
@@ -167,6 +202,7 @@ const realIsland = (() => {
     if(!active)return;
     e.preventDefault();e.stopImmediatePropagation();
     zoom=Math.min(170,Math.max(0,(zoom+2)*Math.exp(.0016*e.deltaY)-2));
+    changed=true;
   },{capture:true,passive:false});
   function move(dt){
     const turn=Number(keysDown.has("d")||keysDown.has("arrowright"))-Number(keysDown.has("a")||keysDown.has("arrowleft"));
@@ -180,7 +216,9 @@ const realIsland = (() => {
       angle+=turn*dt*1.95;
       speed=gas*(keysDown.has("shift")?6.2:2.1);
     }
+    if (turn) changed = true;
     if(!speed)return;
+    const fromX = x, fromZ = z;
     const n=Math.ceil(Math.abs(speed*dt)/.34), d=speed*dt/n;
     const dx=Math.sin(angle)*d,dz=-Math.cos(angle)*d,r=driving?1.18:.38;
     for(let i=0;i<n;i++){
@@ -188,6 +226,11 @@ const realIsland = (() => {
       else if(!driving&&dx&&canStand(x+dx,z,r))x+=dx;
       else if(!driving&&dz&&canStand(x,z+dz,r))z+=dz;
       else {speed=0;break;}
+    }
+    const moved = Math.hypot(x - fromX, z - fromZ);
+    if (moved) {
+      travelledMetres += moved;
+      changed = true;
     }
   }
   function draw(w,h){
@@ -200,6 +243,10 @@ const realIsland = (() => {
       return;
     }
     if(!search)move(dt);
+    if (now >= saveAt && changed) {
+      saveAt = now + 5000;
+      save();
+    }
     roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
     shops.update(x,z,dt);
     posti.tick(x,z);
@@ -227,21 +274,22 @@ const realIsland = (() => {
     area.fog.color.copy(scene.fog.color);
     renderer.render(area,eye);
     const ink="#102b37ed",white="#fff8e9";
-    box(18,18,376,78,ink,13);
+    box(18,18,376,102,ink,13);
     txt("1:1   /   "+focus.slice(0,29),34,48,20,white,"left",700);
     txt((58.9975-z/111400).toFixed(5)+"° N   "+(22.74703+x/57470).toFixed(5)+"° E",34,77,16,"#b7d9de","left");
+    txt("Läbitud " + km.format(travelledMetres / 1000) + " km",34,102,15,white,"left",600);
     mapButton(w-284,22,126,42,"Otsi   /",find);
-    mapButton(w-146,22,124,42,"Kaart  Esc",close);
+    mapButton(w-146,22,124,42,returnToMenu ? "Menüü  Esc" : "Kaart  Esc",close);
     box(18,h-86,Math.min(850,w-36),65,ink,12);
     txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    WASD  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
     if(search){
       const start=Math.max(0,index-6), end=Math.min(start+7,rows.length);
-      box(18,106,475,104+(end-start)*42,ink,14);
-      txt(query+"▏",35,142,21,white,"left",600);
-      txt(notice||"Kohanimi või laius- ja pikkuskraad   ·   ↑ ↓   Enter",35,171,15,"#bedee1","left");
+      box(18,130,475,104+(end-start)*42,ink,14);
+      txt(query+"▏",35,166,21,white,"left",600);
+      txt(notice||"Kohanimi või laius- ja pikkuskraad   ·   ↑ ↓   Enter",35,195,15,"#bedee1","left");
       for(let i=start;i<end;i++){
-        const row=rows[i], top=186+42*(i-start);
+        const row=rows[i], top=210+42*(i-start);
         if(i===index)box(29,top,451,39,"#215a66",6);
         txt(row.name.slice(0,42),40,top+26,17,white,"left",600);
         mapButtons.push([29,top,451,39,()=>jump(row)]);

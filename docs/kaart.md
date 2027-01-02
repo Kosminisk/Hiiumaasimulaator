@@ -3,7 +3,9 @@
 ## Hiiumaa 1:1
 ![Kärdla Keskväljak meetrites](pildid/keskvaljak-meetrites.jpg)
 
-Ava 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Lugu ja politsei jäävad kaardi avamise ajaks seisma ning naased samasse mängukohta. Allpool kirjeldatud lühendatud teekonnad kehtivad põhimängus.
+Vali avamenüüst **Hiiumaa 1:1** või vajuta 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Kaardiandmed ulatuvad koos ümbritsevate saartega umbes 65 km idast läände ja 45 km põhjast lõunasse. Kärdla keskväljaku ja Kõpu tuletorni vahe on linnulennult umbes 32,7 km.
+
+Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Lugu, politsei ja tavaline salvestus kasutavad endiselt lühendatud mängukaarti.
 
 | Klahv | Tegevus |
 | --- | --- |
@@ -13,7 +15,7 @@ Ava 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligi
 | H | Vaata otse ees oleva hoone tunnust, kaugust, aluspinda ja kõrgust |
 | / | Otsi nime või koordinaate, näiteks `58.99750, 22.74703`. Vali nooleklahvide ja Enteriga. |
 | Home | Tagasi Kärdla Keskväljakule |
-| Esc | Sulge otsing või naase saarekaardile |
+| Esc | Sulge otsing või naase sinna, kust avasid 1:1 vaate |
 
 ### Kärdla Keskväljak
 
@@ -73,6 +75,12 @@ blender -b -t 2 -P tools/make_facades.py
 python3 tools/pack.py
 python3 tests/test_real_map.py
 ```
+
+## Põhimängu üleviimine 1:1 kaardile
+
+1. Seo missioonide algus- ja sihtkohad päris aadresside, teeotste või kaardipunktidega. Kasuta asukoha tunnuseid, et loo järjekord vanas salvestuses säiliks.
+2. Ühenda teedel liikumine, GPS ja liiklus 1:1 võrgu külge. Vii üle poed, päästmine, politsei ja tööd. Arvesta taimerites mõõdetud teepikkust.
+3. Lisa vana salvestuse ühekordne teisendus. Taasta mängija ja sõiduk võimaluse korral samas kohas või lähima sobiva tee ääres. Kontrolli raha, omandit, ülesandeid ja praegust looetappi enne vaikekaardi vahetamist.
 
 ## Põhimängu kaart
 

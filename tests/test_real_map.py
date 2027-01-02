@@ -2,6 +2,7 @@
 import base64
 import gzip
 import json
+import math
 import os
 from pathlib import Path
 
@@ -10,6 +11,13 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 encoded = (root / "src/real-data.js").read_text().split('"')[1]
 data = json.loads(gzip.decompress(base64.b64decode(encoded)))
+# Catch a compressed or exaggerated island even when individual buildings still fit.
+land_x = [x for polygon in data["land"] for ring in polygon for x in ring[::2]]
+land_z = [z for polygon in data["land"] for ring in polygon for z in ring[1::2]]
+assert 64_000 < max(land_x) - min(land_x) < 66_000
+assert 44_000 < max(land_z) - min(land_z) < 46_000
+assert 32_500 < math.hypot(*data["names"]["Kõpu tuletorn"]) < 33_000
+
 houses = data["buildings"]
 assert len(houses) == 17558 and sum(b[1] > 0 for b in houses) == 4226
 assert all(h and all(len(r) >= 6 and len(r) % 2 == 0 for r in rings)
@@ -245,5 +253,61 @@ with sync_playwright() as pw:
         !hit(1673.65,1.65,18807,0,0,-1,3) && !hit(1669.6,3,18807,0,0,-1,3) &&
         hit(1669.6,1,18807,0,0,-1,3) && hit(1686,1,18774,0,-1,0,1);
     }""", [b for b in houses if b[0] in {1123673924, 1124458195, 215388991, 215390004, 1123423126}])
+    # The full-scale mode is reachable on startup and saves separately.
+    def open_real_menu():
+        page.evaluate("prefs.menu=true;beginMenu();menuFrame(performance.now())")
+        page.locator('#start [data-do="real"]').click()
+        assert page.evaluate("mapOpen && realIsland.active && !startPanel.open")
+        page.evaluate("realIsland.enter()")
+
+    campaign = page.evaluate("() => {save();return [localStorage.hiiu1,s.x,s.y,s.story,clock];}")
+    open_real_menu()
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      renderer.render=()=>{};
+      try { window.labels=[];frame(performance.now()+60000); }
+      finally { renderer.render=render; }
+      return realIsland.active;
+    }""")
+    after = page.evaluate("() => [localStorage.hiiu1 || null,s.x,s.y,s.story,clock]")
+    assert after == campaign, (after[0] == campaign[0], after[1:], campaign[1:])
+    press("/")
+    page.keyboard.type("Rookopli")
+    press("Enter")
+    draw("Rookopli")
+    press("Escape")
+    assert page.evaluate("startPanel.open && !mapOpen && !realIsland.active")
+    initial = page.evaluate("JSON.parse(localStorage.hiiuRealIsland)")
+    assert initial["distance"] == 0
+    page.locator('#start [data-do="real"]').click()
+    page.keyboard.down("w")
+    page.evaluate("""() => {
+      let now=performance.now();
+      const original=performance.now,render=renderer.render;
+      performance.now=()=>now;
+      renderer.render=()=>{};
+      try {
+        for(let i=0;i<20;i++){now+=50;drawIsland();}
+      } finally {performance.now=original;renderer.render=render;}
+    }""")
+    page.keyboard.up("w")
+    press("Escape")
+    travelled = page.evaluate("JSON.parse(localStorage.hiiuRealIsland)")
+    assert 0.5 < travelled["distance"] < 3, travelled
+    assert math.isclose(travelled["distance"],
+                        math.hypot(travelled["x"]-initial["x"], travelled["z"]-initial["z"]),
+                        abs_tol=.001), travelled
+    after = page.evaluate("() => [localStorage.hiiu1 || null,s.x,s.y,s.story,clock]")
+    assert after == campaign, (after[0] == campaign[0], after[1:], campaign[1:])
+    page.reload(timeout=300000)
+    open_real_menu()
+    assert page.evaluate("""expected => {
+      const render=renderer.render;
+      let position;
+      renderer.render=(area,eye)=>{position=[eye.position.x,eye.position.z];};
+      try { window.labels=[];drawIsland(); } finally {renderer.render=render;}
+      return position[0]===expected.x && position[1]===expected.z &&
+        labels.some(line=>line.includes("Rookopli"));
+    }""", travelled), travelled
     assert not errors, errors
     browser.close()

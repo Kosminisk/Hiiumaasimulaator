@@ -479,10 +479,10 @@ function drawMapFog(w, h, k, cx, cy) {
 }
 function drawIsland() {
   const { W, H, k, cx, cy } = mapFrame();
-  updateGps();
   mapButtons = [];
   ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
   if (realIsland.active) return realIsland.draw(W,H);
+  updateGps();
   box(0, 0, W, H, satellite ? "#153444" : "rgb(" + sheetTone.deep + ")");
   ctx.save();
   ctx.translate(cx, cy);
