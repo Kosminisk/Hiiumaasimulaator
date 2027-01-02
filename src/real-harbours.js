@@ -1,12 +1,13 @@
 // The routes end at the mapped loading ramps. Local x follows the ferry out
 // to sea, local z points to starboard. The vessels and booths are models,
 // not live timetables. Quay surfaces and individual pontoons are separate.
-function detailHarbours(root,T,names) {
+// queue: only the check-in lanes, [x, z, heading, lanes, destination, from, to] (harbour.js).
+function detailHarbours(root,T,names,queue) {
   const views={}, barriers=[], cube=new T.BoxGeometry(), tube=new T.CylinderGeometry(.5,.5,1,12);
   const white=0xf8faf5, blue=0x125a99, navy=0x162e48, sea=0x009ca1, glass=0x264653;
   const yellow=0xf2bc36, orange=0xf57728, black=0x242b2c, red=0xc82c36, grey=0x73818b;
   const matte=new T.MeshLambertMaterial(), half=Math.PI/2;
-  function harbour(name, ox, oz, angle, large) {
+  function harbour(name, ox, oz, angle, large, queue) {
     const port=new T.Group(), batches=new Map(), dummy=new T.Object3D(), basis=new T.Matrix4();
     port.position.set(ox,0,oz);
     root.add(port);
@@ -43,6 +44,7 @@ function detailHarbours(root,T,names) {
       port.add(face);
     }
 
+    if(!queue){
     // The berth follows the seawall. Leave the painted embarkation lane
     // open up to the ramp, but don't let a car drive into a stationary ship.
     const length=large?114:45, beam=large?19.7:12, centre=length/2+4;
@@ -128,14 +130,15 @@ function detailHarbours(root,T,names) {
     for(const [i,color] of [blue,black,white].entries())
       box(color,1.13,wheelhouse+8.8-i*.44,0,2.15,.44,.05);
 
+    }
     // Check-in islands and queue lanes. Gate arms are raised for boarding.
-    function lanes(x,z,heading,count,destination) {
+    function lanes(x,z,heading,count,destination,from=-16,to=36) {
       frame(x,z,heading);
       const width=count*4;
-      box(0x64686a,10,.034,0,52,.034,width+1.6);
+      box(0x64686a,(from+to)/2,.034,0,to-from,.034,width+1.6);
       for(let i=0;i<=count;i++){
         const side=i*4-width/2;
-        box(white,11,.061,side,49,.015,.14);
+        box(white,(from+to)/2+1,.061,side,to-from-3,.015,.14);
         box(0xbabdb7,0,.17,side,7,.25,.78);
         pole(yellow,2,side,.29,1.2,.21);
         if(i===count)continue;
@@ -155,7 +158,8 @@ function detailHarbours(root,T,names) {
       box(blue,-3.3,5.9,0,.45,1.24,width+2.48);
       sign(destination,"#154f82",-3.55,5.92,0,7.3,1.19,-half);
     }
-    if(large){
+    if(queue)lanes(...queue);
+    else if(large){
       lanes(-155,145,.45,4,"ROHUKÜLA");
       view(name,-3,-63,2.15,45);
       view("Heltermaa piletikassa",-165,152,1.12,17);
@@ -164,6 +168,7 @@ function detailHarbours(root,T,names) {
       view(name,-21,35,1.10,34);
       view("Sõru piletikassa",35.7,-235,-3.02,16);
     }
+    if(!queue){
     frame(0,0,angle);
     for(const side of [-1,1]){
       const z=side*(large?7.2:5.25);
@@ -175,6 +180,7 @@ function detailHarbours(root,T,names) {
       box(0x155244,-7.36,1.99,z,.11,.44,.45);
     }
     sign(name.toUpperCase(),"#154f82",-7.21,4.95,large?7.2:5.25,5.9,1.07,-half);
+    }
     for(const [geometry,items] of batches){
       const mesh=new T.InstancedMesh(geometry,matte,items.length);
       items.forEach(([color,matrix],i)=>{
@@ -185,8 +191,11 @@ function detailHarbours(root,T,names) {
       port.add(mesh);
     }
   }
+  if(queue)harbour("",0,0,0,true,queue);
+  else{
   harbour("Heltermaa sadam",17297.33,14611.69,.526,true);
   harbour("Sõru sadam",-12945.76,34122.83,-1.79,false);
+  }
   function blocked(x,z,r=.38) {
     for(const b of barriers){
       const dx=x-b.x,dz=z-b.z;
@@ -194,5 +203,5 @@ function detailHarbours(root,T,names) {
     }
     return false;
   }
-  return {blocked,views};
+  return {blocked,views,barriers};
 }
