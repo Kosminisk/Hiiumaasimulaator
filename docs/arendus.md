@@ -38,6 +38,10 @@ Pakitud kered on failis `src/carmodels.js`. Blenderi import sobitas väliskered 
 | [VAZ 2101](https://sketchfab.com/3d-models/vaz-2101-95d34f63b5b14e2197fd41383776e031) | Javkal | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Mercedes Vito Utility Car](https://sketchfab.com/3d-models/mercedes-vito-utility-car-fe704a2aa87a4921990d4973a6eef36d) | solid3DDD | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
+## Parvlaev avastseenis
+
+Avastseeni autoparvlaev on sealandairi mudel [Korean LCT Type Car Ferry](https://sketchfab.com/3d-models/692f8369b39740cfab7feb962f1693c3), litsents [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fail võeti [Objaverse'i kogust](https://huggingface.co/datasets/allenai/objaverse). Muudatused: `tools/make_ship.py` asendas tekstuurid ühtlaste värvidega, tegi aknaklaasi tumedamaks, eraldas vöörirambi liikuvaks ja kirjutas faili `src/shipmesh.js`; `src/arrivalship.js` lisab käsipuud, päästerõngad ja väljamõeldud nime „HIIU TUULED“.
+
 ## Kärdla fassaadid
 
 Kärdla majade laudise ja krohvi allikad on Amal Kumari [Wood Planks](https://polyhaven.com/a/wood_planks) ja [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall). Kivikatuse allikas on Stephan Seeligeri [Roof Tiles](https://polyhaven.com/a/roof_tiles). Kõik kolm on [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Failis `src/soil.js` on 192 × 192 korduvad tekstuurid, mille kanalites on heledus, karedus ja reljeefi kaks komponenti. Pakitud PNG-andmeid on kokku 155 972 baiti enne Base64 kodeerimist.

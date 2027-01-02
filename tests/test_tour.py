@@ -71,7 +71,7 @@ def check_arrival(browser, url, game):
 
     # The HUD is drawn with every step, as in a real frame.
     watch = "() => { for (let i = 0; i < 400 && intro; i++) { introCamera(.25); hud(); } }"
-    end = "[s.x, s.y, s.carAt, s.foot, s.car, s.arrived, yaw, velocity, intro, !!arrivalShip.parent]"
+    end = "[s.x, s.y, s.carAt, s.foot, s.car, s.arrived, yaw, velocity, intro, !!arrivalShip.parent, !!arrivalPier.parent]"
     page = boot()
     menu(page)
     ev = page.evaluate
@@ -79,7 +79,7 @@ def check_arrival(browser, url, game):
     ev("renderWorld(.05)")
     ev(watch)
     watched = ev(end)
-    assert watched[5] and watched[8] is None and not watched[9], watched
+    assert watched[5] and watched[8] is None and not any(watched[9:]), watched
     ev("renderWorld(.05)")
     assert ev("""hero.visible && dryGround(s.x, s.y) && !blocked(s.x, s.y) && dryGround(...s.carAt)
         && dist(...s.carAt) > 3 && dist(...s.carAt) < 30"""), watched
