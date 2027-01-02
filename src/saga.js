@@ -247,6 +247,7 @@ function sagaStep(done) {
 }
 function updateSaga() {
   if (intro) return;
+  updateCall();
   if (voteOpen() && !drive && !race && !craft && !stars && !s.jail && s.foot && !s.car && dist(...squareStop) < 14) return openVote();
   if (!sagaQueue.length || clock < sagaWait || clock < until || voiceNow) return;
   const line = sagaQueue.shift();

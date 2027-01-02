@@ -579,9 +579,16 @@ function startDrive(plan, kind) {
     say("Lõpeta enne võistlus.");
     return;
   }
-  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, charge: 0, step: -1, left: null };
+  // A failed story goes on from its last checkpoint. A saved number that is not one does nothing.
+  const from = kind === "story" && plan.steps[s.checkpoint]?.checkpoint ? s.checkpoint : 0;
+  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, charge: 0, step: from - 1, left: null };
   say(plan.offer || plan.title);
   nextStep();
+  if (from && drive?.left !== null) {
+    // The limit assumes a start from the previous target. Farther away gets more seconds.
+    const a = spotOf(plan.steps.slice(0, from).findLast((one) => one.to !== undefined)?.to ?? plan.at), b = spotOf(drive.steps[from].to);
+    drive.left = drive.limit = Math.round(drive.left * Math.max(1, dist(...b) / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))));
+  }
 }
 function nextStep() {
   drive.step++;
@@ -604,6 +611,7 @@ function nextStep() {
     s.money += drive.pay;
     if (drive.kind === "story") {
       s.story++;
+      s.checkpoint = 0;
       community.story(drive.title);
       sagaStep(true);
     }
@@ -617,6 +625,10 @@ function nextStep() {
   }
   sagaStep();
   const step = drive.steps[drive.step];
+  if (drive.kind === "story" && step.checkpoint) {
+    s.checkpoint = drive.step;
+    save();
+  }
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
   if (step.mailbox) {
     const [x,z] = step.to;
@@ -659,7 +671,8 @@ function nextStep() {
 }
 function failDrive(reason) {
   if (!drive) return;
-  if (reason) banner = { top: "Ülesanne katkes", low: reason, until: clock + 5, bad: true };
+  const resume = drive.kind === "story" && drive.steps[s.checkpoint]?.checkpoint ? "  •  P → 1 jätkab kontrollpunktist" : "";
+  if (reason) banner = { top: "Ülesanne katkes", low: reason + resume, until: clock + 5, bad: true };
   drive = null;
   gps = null;
   rider3.off = true;
@@ -865,6 +878,9 @@ function setWaypoint(x, z) {
   }
 }
 function phoneKey(k) {
+  // N answers with the phone closed too.
+  if (ringUntil && (k === "n" || phone && !phoneWallet && k === "1")) { answerCall(); return true; }
+  if (ringUntil && phone && !phoneWallet && k === "2") { phone = false; endCall("Kõne katkestatud", 90); return true; }
   if (!phone) return false;
   if (k === "r") { phoneWallet = !phoneWallet; return true; }
   if (phoneWallet && (k === "1" || k === "2")) { transferSavings(k === "1"); return true; }
@@ -876,6 +892,9 @@ function phoneKey(k) {
   if (k === "1") {
     const spot = giverSpot();
     if (drive) failDrive("Loobusid tööst");
+    else if (callTalk !== null) {} // Already on the line.
+    else if (spot && canCall()) answerCall();
+    else if (spot && renderer && storyDrives[s.story].steps[s.checkpoint]?.checkpoint && !craft && !s.jail) startDrive(storyDrives[s.story], "story");
     else if (spot) {
       setWaypoint(...spot);
       say("Kaardil !  •  " + storyDrives[s.story].title);
@@ -929,7 +948,7 @@ function driveSave(g) {
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     explored: savedExploration(g.explored),
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
-    story: savedStory(g.story), ending: count(g.ending, 0, 2),
+    story: savedStory(g.story), checkpoint: count(g.checkpoint, 0, 99), ending: count(g.ending, 0, 2),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),
