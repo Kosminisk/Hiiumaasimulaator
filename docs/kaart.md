@@ -13,9 +13,11 @@ Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta 
 | G | Võta auto või jätka jalgsi |
 | F1 ja hiireratas | Muuda vaadet ja kaamera kõrgust |
 | H | Vaata otse ees oleva hoone tunnust, kaugust, aluspinda ja kõrgust |
-| / | Otsi nime või koordinaate, näiteks `58.99750, 22.74703`. Vali nooleklahvide ja Enteriga. |
+| / | Otsi nime või koordinaate, näiteks `58.99750, 22.74703`. Vali nooleklahvide ja Enteriga. Marsruudiks vajuta Shift+Enter või sihtkoha kõrval GPS. |
 | Home | Tagasi Kärdla Keskväljakule |
 | Esc | Sulge otsing või naase sinna, kust avasid 1:1 vaate |
+
+GPS kuvab tee pikkuse kilomeetrites ja märgib sõidutee sinise joonega. **X** eemaldab marsruudi. Marsruut lõpeb sihtkoha lähimal sõiduteel. Praegune võrguväljavõte ei sisalda ühesuunalisuse ega ligipääsupiirangute andmeid.
 
 ### Kärdla Keskväljak
 

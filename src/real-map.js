@@ -4,6 +4,8 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
+  let roadGraph, roadLines, course, ribbon;
+  const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
   const saveKey = "hiiuRealIsland";
   const km = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 3});
@@ -72,6 +74,7 @@ const realIsland = (() => {
     area.add(sun.target);
     realBeacons(area,T,data.names);
     area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
+    roadLines = data.roads;
     roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
     isDeck=buildRealQuays(area,T,roads);
     harbours=detailHarbours(area,T,data.names);
@@ -138,6 +141,68 @@ const realIsland = (() => {
   function find(){
     search=true;keysDown.clear();speed=0;query=notice="";filter();
   }
+  function clearCourse() {
+    course = null;
+    if (ribbon) {
+      area.remove(ribbon);
+      ribbon.geometry.dispose();
+      ribbon.material.dispose();
+      ribbon = null;
+    }
+  }
+  function guide(row) {
+    if (!row) return;
+    roadGraph ??= buildRealRoutes(roadLines);
+    const trip = roadGraph.find([x,z], row.point);
+    if (!trip) {
+      notice = "Sihtkohani ei leitud sõiduteed.";
+      return;
+    }
+    clearCourse();
+    course = {...trip, name:row.name, index:0, remaining:trip.metres, arrived:false};
+    search = false;
+    notice = "";
+    const positions = [], indices = [];
+    for (let i=1;i<trip.points.length;i++) {
+      const [a,b]=trip.points[i-1], [c,d]=trip.points[i], len=trip.cumulative[i]-trip.cumulative[i-1];
+      const u=(d-b)*.47/len, v=(c-a)*.47/len, n=positions.length/3;
+      positions.push(a+u,.069,b-v,a-u,.069,b+v,c+u,.069,d-v,c-u,.069,d+v);
+      indices.push(n,n+1,n+2,n+2,n+1,n+3);
+    }
+    if (positions.length) {
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+      geometry.setIndex(indices);
+      ribbon = new T.Mesh(geometry,new T.MeshBasicMaterial({color:0x28d9ef,side:T.DoubleSide}));
+      ribbon.name = "Hiiumaa 1:1 · GPS";
+      area.add(ribbon);
+    }
+  }
+  function followCourse() {
+    if (!course || course.arrived) return;
+    const {points,cumulative,metres,index} = course;
+    if (points.length === 1) {
+      course.arrived = Math.hypot(x-points[0][0],z-points[0][1]) < 12;
+      return;
+    }
+    let gap = Infinity, at = index, remaining = course.remaining;
+    for (let i=Math.max(0,index-4);i<Math.min(points.length-1,index+32);i++) {
+      const [a,b]=points[i], [c,d]=points[i+1], length=cumulative[i+1]-cumulative[i];
+      const t=Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/(length*length)));
+      const distance=Math.hypot(x-a-t*(c-a),z-b-t*(d-b));
+      if (distance >= gap) continue;
+      gap=distance; at=i; remaining=metres-cumulative[i]-length*t;
+    }
+    if (gap <= 12) {
+      course.index = at;
+      course.remaining = remaining;
+      course.arrived = remaining < 12;
+    }
+    const ahead=points[Math.min(points.length-1,course.index+1)];
+    const direction=Math.round(Math.atan2(ahead[0]-x,z-ahead[1])*4/Math.PI);
+    course.direction=compass[(direction+8)%8];
+    course.offRoute=gap>20;
+  }
   function jump(row){
     if(!row)return;
     const [a,b]=row.point;
@@ -179,7 +244,7 @@ const realIsland = (() => {
     if(e.type==="keyup"){keysDown.delete(k);return;}
     if(search){
       if(k==="escape")search=false;
-      else if(k==="enter")jump(rows[index]);
+      else if(k==="enter") (e.shiftKey ? guide : jump)(rows[index]);
       else if(k==="arrowdown")index=Math.min(rows.length-1,index+1);
       else if(k==="arrowup")index=Math.max(0,index-1);
       else if(k==="backspace"){query=query.slice(0,-1);filter();}
@@ -194,6 +259,7 @@ const realIsland = (() => {
     else if(k==="g")changeVehicle();
     else if(k==="f1"){zoom=zoom>0?0:20;changed=true;}
     else if(k==="home")jump(names[0]);
+    else if(k==="x")clearCourse();
     else keysDown.add(k);
   }
   for(const name of ["keydown","keyup"])addEventListener(name,key,true);
@@ -243,6 +309,7 @@ const realIsland = (() => {
       return;
     }
     if(!search)move(dt);
+    followCourse();
     if (now >= saveAt && changed) {
       saveAt = now + 5000;
       save();
@@ -283,16 +350,28 @@ const realIsland = (() => {
     box(18,h-86,Math.min(850,w-36),65,ink,12);
     txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    WASD  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
+    if (course && !search) {
+      const top = 130, width = Math.min(430,w-36);
+      box(18,top,width,66,ink,12);
+      txt(course.name.slice(0,37),34,top+24,16,white,"left",700);
+      const next = course.offRoute ? "Leia lähim marsruudijoon" :
+        course.direction ? "Suund " + course.direction : "Sõida marsruudile";
+      const guidance = course.arrived ? "Kohal · lähim sõidutee" :
+        km.format(course.remaining / 1000) + " km teed mööda · " + next;
+      txt(guidance,34,top+49,14,white,"left");
+      mapButton(18+width-49,top+8,40,36,"×",clearCourse);
+    }
     if(search){
       const start=Math.max(0,index-6), end=Math.min(start+7,rows.length);
       box(18,130,475,104+(end-start)*42,ink,14);
       txt(query+"▏",35,166,21,white,"left",600);
-      txt(notice||"Kohanimi või laius- ja pikkuskraad   ·   ↑ ↓   Enter",35,195,15,"#bedee1","left");
+      txt(notice||"Kohanimi või koordinaadid · Enter vaata · Shift+Enter GPS",35,195,14,"#bedee1","left");
       for(let i=start;i<end;i++){
         const row=rows[i], top=210+42*(i-start);
         if(i===index)box(29,top,451,39,"#215a66",6);
-        txt(row.name.slice(0,42),40,top+26,17,white,"left",600);
-        mapButtons.push([29,top,451,39,()=>jump(row)]);
+        txt(row.name.slice(0,35),40,top+26,17,white,"left",600);
+        mapButtons.push([29,top,384,39,()=>jump(row)]);
+        mapButton(418,top+4,61,31,"GPS",()=>guide(row));
       }
     }
   }
