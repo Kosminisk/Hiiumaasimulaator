@@ -766,7 +766,7 @@ function updateMissions(dt) {
   showLostBoat(step?.scopeBoat || step?.reportBoat);
   if (!step) return;
   const goal = driveTarget();
-  if (goal && !step.bottles && !(drive.spot && dist(...goal) < searchRange) && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
+  if (goal && !onTheClock() && !step.bottles && !(drive.spot && dist(...goal) < searchRange) && !(step.work && atWork()) && !(step.scopeBoat && craft?.kind === "ladder")) {
     beam.visible = true;
     beam.position.set(goal[0], ground(...goal) + 4.5, goal[1]);
   }
@@ -826,6 +826,7 @@ function updateMissions(dt) {
 // ---- GPS and phone ----
 let gps = null, waypoint = null, gpsAt = 0, phone = false, banner = null;
 function wayGoal() {
+  if (race) return circuit[race.next];
   if (drive) {
     const step = drive.steps[drive.step];
     if (!s.car && (step.car || step.plate)) {
