@@ -34,6 +34,8 @@ Kõik pildid on tehtud mängus.
 
 ## Alusta siit
 
+**Hiiumaa 1:1.** Vali avamenüüst **Hiiumaa 1:1**, et avastada saart jalgsi või autoga päris vahemaadega. Otsi kohti klahviga **/** ja võta auto klahviga **G**. Asukoht ja läbitud kilomeetrid salvestuvad selles režiimis eraldi.
+
 1. **Windows:** laadi ülalt alla `Hiiumaa.exe` ja ava see või mängi brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
 3. Istu autosse klahviga **F** ja sõida, kuhu tahad. Sõidu pealt väljudes veereb auto edasi, kuni peatub või millegi vastu jääb. Kui auto jääb kinni, paneb **9** → **Auto teele tagasi** selle lähimale teele.

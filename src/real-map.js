@@ -3,7 +3,36 @@
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
-  let dome;
+  let dome, returnToMenu = null;
+  let roadGraph, roadTraffic, course, ribbon, elevation;
+  let showProfile = false;
+  const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
+  let travelledMetres = 0, saveAt = 0, changed = false;
+  const saveKey = "hiiuRealIsland";
+  const km = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 3});
+  const metres = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 1});
+  function save() {
+    if (!ready || !changed) return;
+    try {
+      localStorage[saveKey] = JSON.stringify({x, z, angle, zoom, focus, distance: travelledMetres});
+      changed = false;
+    } catch {}
+  }
+  function restore() {
+    try {
+      const stored = JSON.parse(localStorage[saveKey] || "null");
+      if (!stored) return;
+      const {x: u, z: v, angle: heading, zoom: height} = stored;
+      if ([u, v].every(Number.isFinite) && canStand(u, v)) {
+        x = u; z = v;
+        if (Number.isFinite(heading)) angle = heading;
+        if (Number.isFinite(height)) zoom = Math.min(170, Math.max(0, height));
+        if (typeof stored.focus === "string" && names.some(row => row.name === stored.focus)) focus = stored.focus;
+      }
+      if (Number.isFinite(stored.distance) && stored.distance >= 0) travelledMetres = stored.distance;
+    } catch {}
+  }
+  addEventListener("pagehide", save);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
@@ -13,13 +42,16 @@ const realIsland = (() => {
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
-  async function unpack(payload) {
+  function unpack(payload) {
     const bytes=Uint8Array.from(atob(payload), c=>c.charCodeAt(0));
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-    return new Response(stream).json();
+    return new Response(stream);
   }
   async function load() {
-    const [data,roofMeshes]=await Promise.all([unpack(realMapData),unpack(realRoofs)]);
+    const [data,roofMeshes,terrain]=await Promise.all([
+      unpack(realMapData).json(),unpack(realRoofs).json(),unpack(realElevationData).arrayBuffer()
+    ]);
+    elevation=makeRealElevation(realElevationGrid,terrain);
     area=new T.Scene();
     // setupAtmosphere moves makeSky's panorama into the dome's clouds uniform.
     // Share its textures and weather uniforms, but follow the map camera.
@@ -47,6 +79,7 @@ const realIsland = (() => {
     area.add(sun.target);
     realBeacons(area,T,data.names);
     area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
+    roadGraph = buildRealRoutes(data.roads);
     roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
     isDeck=buildRealQuays(area,T,roads);
     harbours=detailHarbours(area,T,data.names);
@@ -60,6 +93,7 @@ const realIsland = (() => {
     addMarinas(area,T,data,roads,isDeck,views,canStand);
     car=openingClone(myCar);
     area.add(car);
+    roadTraffic = makeRealTraffic(area,roadGraph,parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2])));
     delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
     for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
       data.names[key]=views[key].slice(0,2);
@@ -71,10 +105,13 @@ const realIsland = (() => {
       suggested[name]=data.names[name];
     names=Object.entries({...suggested,...data.names})
       .map(([name,point])=>({name,point,key:plain(name)}));
+    restore();
     ready=true;
   }
-  function enter() {
-    if(!mapOpen || !renderer)return;
+  function enter(onExit) {
+    if (!mapOpen || !renderer) return;
+    if (active) return loading;
+    returnToMenu = typeof onExit === "function" ? onExit : null;
     active=true;
     last=speed=0;
     grab=null;
@@ -86,12 +123,16 @@ const realIsland = (() => {
     return loading;
   }
   function close(){
+    save();
     active=driving=search=false;
     speed=0;
     keysDown.clear();
     renderer.domElement.style.display="none";
     mapButtons=[];
     grab=null;
+    const onExit = returnToMenu;
+    returnToMenu = null;
+    onExit?.();
   }
   function filter(){
     const term=plain(query.trim());
@@ -106,6 +147,68 @@ const realIsland = (() => {
   function find(){
     search=true;keysDown.clear();speed=0;query=notice="";filter();
   }
+  function clearCourse() {
+    course = null;
+    if (ribbon) {
+      area.remove(ribbon);
+      ribbon.geometry.dispose();
+      ribbon.material.dispose();
+      ribbon = null;
+    }
+  }
+  function guide(row) {
+    if (!row) return;
+    const trip = roadGraph.find([x,z], row.point);
+    if (!trip) {
+      notice = "Sihtkohani ei leitud sõiduteed.";
+      return;
+    }
+    clearCourse();
+    course = {...trip, name:row.name, index:0, remaining:trip.metres, arrived:false,
+      elevation:elevation.profile(trip)};
+    search = false;
+    notice = "";
+    const positions = [], indices = [];
+    for (let i=1;i<trip.points.length;i++) {
+      const [a,b]=trip.points[i-1], [c,d]=trip.points[i], len=trip.cumulative[i]-trip.cumulative[i-1];
+      const u=(d-b)*.47/len, v=(c-a)*.47/len, n=positions.length/3;
+      positions.push(a+u,.069,b-v,a-u,.069,b+v,c+u,.069,d-v,c-u,.069,d+v);
+      indices.push(n,n+1,n+2,n+2,n+1,n+3);
+    }
+    if (positions.length) {
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+      geometry.setIndex(indices);
+      ribbon = new T.Mesh(geometry,new T.MeshBasicMaterial({color:0x28d9ef,side:T.DoubleSide}));
+      ribbon.name = "Hiiumaa 1:1 · GPS";
+      area.add(ribbon);
+    }
+  }
+  function followCourse() {
+    if (!course || course.arrived) return;
+    const {points,cumulative,metres,index} = course;
+    if (points.length === 1) {
+      course.arrived = Math.hypot(x-points[0][0],z-points[0][1]) < 12;
+      return;
+    }
+    let gap = Infinity, at = index, remaining = course.remaining;
+    for (let i=Math.max(0,index-4);i<Math.min(points.length-1,index+32);i++) {
+      const [a,b]=points[i], [c,d]=points[i+1], length=cumulative[i+1]-cumulative[i];
+      const t=Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/(length*length)));
+      const distance=Math.hypot(x-a-t*(c-a),z-b-t*(d-b));
+      if (distance >= gap) continue;
+      gap=distance; at=i; remaining=metres-cumulative[i]-length*t;
+    }
+    if (gap <= 12) {
+      course.index = at;
+      course.remaining = remaining;
+      course.arrived = remaining < 12;
+    }
+    const ahead=points[Math.min(points.length-1,course.index+1)];
+    const direction=Math.round(Math.atan2(ahead[0]-x,z-ahead[1])*4/Math.PI);
+    course.direction=compass[(direction+8)%8];
+    course.offRoute=gap>20;
+  }
   function jump(row){
     if(!row)return;
     const [a,b]=row.point;
@@ -114,6 +217,7 @@ const realIsland = (() => {
     if(entrance && canStand(entrance[0],entrance[1],1.2)){
       [x,z,angle,zoom]=entrance;
       speed=0;focus=row.name;driving=search=false;notice="";
+      changed = true;
       return;
     }
     // A named building's centre is usually inside a wall.
@@ -128,6 +232,7 @@ const realIsland = (() => {
       focus=row.name;
       driving=search=false;
       notice="";
+      changed = true;
       return;
     }
     notice="Selles kohas pole käidavat maad.";
@@ -145,7 +250,7 @@ const realIsland = (() => {
     if(e.type==="keyup"){keysDown.delete(k);return;}
     if(search){
       if(k==="escape")search=false;
-      else if(k==="enter")jump(rows[index]);
+      else if(k==="enter") (e.shiftKey ? guide : jump)(rows[index]);
       else if(k==="arrowdown")index=Math.min(rows.length-1,index+1);
       else if(k==="arrowup")index=Math.max(0,index-1);
       else if(k==="backspace"){query=query.slice(0,-1);filter();}
@@ -153,12 +258,15 @@ const realIsland = (() => {
       return;
     }
     if(k==="escape"||k==="m"){close();return;}
+    if(k==="f11"){if(!e.repeat)fullscreen();return;}
     if(!ready||e.repeat)return;
     if(k==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="g")changeVehicle();
-    else if(k==="f1")zoom=zoom>0?0:20;
+    else if(k==="f1"){zoom=zoom>0?0:20;changed=true;}
     else if(k==="home")jump(names[0]);
+    else if(k==="x")clearCourse();
+    else if(k==="l" && course)showProfile=!showProfile;
     else keysDown.add(k);
   }
   for(const name of ["keydown","keyup"])addEventListener(name,key,true);
@@ -167,6 +275,7 @@ const realIsland = (() => {
     if(!active)return;
     e.preventDefault();e.stopImmediatePropagation();
     zoom=Math.min(170,Math.max(0,(zoom+2)*Math.exp(.0016*e.deltaY)-2));
+    changed=true;
   },{capture:true,passive:false});
   function move(dt){
     const turn=Number(keysDown.has("d")||keysDown.has("arrowright"))-Number(keysDown.has("a")||keysDown.has("arrowleft"));
@@ -180,18 +289,50 @@ const realIsland = (() => {
       angle+=turn*dt*1.95;
       speed=gas*(keysDown.has("shift")?6.2:2.1);
     }
+    if (turn) changed = true;
     if(!speed)return;
+    const fromX = x, fromZ = z;
     const n=Math.ceil(Math.abs(speed*dt)/.34), d=speed*dt/n;
     const dx=Math.sin(angle)*d,dz=-Math.cos(angle)*d,r=driving?1.18:.38;
     for(let i=0;i<n;i++){
-      if(canStand(x+dx,z+dz,r)){x+=dx;z+=dz;}
-      else if(!driving&&dx&&canStand(x+dx,z,r))x+=dx;
-      else if(!driving&&dz&&canStand(x,z+dz,r))z+=dz;
+      if(canStand(x+dx,z+dz,r) && !roadTraffic.blocks(x+dx,z+dz,r)){x+=dx;z+=dz;}
+      else if(!driving&&dx&&canStand(x+dx,z,r)&&!roadTraffic.blocks(x+dx,z,r))x+=dx;
+      else if(!driving&&dz&&canStand(x,z+dz,r)&&!roadTraffic.blocks(x,z+dz,r))z+=dz;
       else {speed=0;break;}
     }
+    const moved = Math.hypot(x - fromX, z - fromZ);
+    if (moved) {
+      travelledMetres += moved;
+      changed = true;
+    }
+  }
+  function drawElevation(width,top,ink,white) {
+    const series=course.elevation, known=series.filter(h=>h!==null);
+    const low=Math.floor(Math.min(...known)), high=Math.ceil(Math.max(...known));
+    const plotLeft=36,plotRight=width-3,plotTop=top+41,plotBottom=top+101;
+    box(18,top,width,150,ink,12);
+    txt("Tee kõrgusprofiil",34,top+26,16,white,"left",700);
+    txt(low+"–"+high+" m",plotRight,top+26,14,"#afd2dd","right");
+    ctx.beginPath();
+    let connected=false;
+    for(let i=0;i<series.length;i++){
+      const metres=series[i];
+      if(metres===null){connected=false;continue;}
+      const u=plotLeft+(plotRight-plotLeft)*i/(series.length-1);
+      const v=plotBottom-(plotBottom-plotTop)*(metres-low)/Math.max(1,high-low);
+      if(connected)ctx.lineTo(u,v);
+      else ctx.moveTo(u,v);
+      connected=true;
+    }
+    ctx.lineWidth=2;
+    ctx.strokeStyle="#58deed";
+    ctx.stroke();
+    txt("0 km",plotLeft,top+119,12,white,"left");
+    txt(km.format(course.metres/1000)+" km",plotRight,top+119,12,white,"right");
+    txt("Maapind · Maa- ja Ruumiamet 2021–2024",plotLeft,top+140,12,"#afd2dd","left");
   }
   function draw(w,h){
-    const now=performance.now(),dt=Math.min(.09,(now-last)/1000);
+    const now=performance.now(),dt=Math.max(0,Math.min(.09,(now-last)/1000));
     last=now;
     ctx.clearRect(0,0,w,h);
     if(!ready){
@@ -199,7 +340,12 @@ const realIsland = (() => {
       txt(failure||"Laadin Hiiumaa hooneid…",w/2,h/2,23,"#fff","center",700);
       return;
     }
-    if(!search)move(dt);
+    if(!search){move(dt);roadTraffic.tick(dt,x,z,driving);}
+    followCourse();
+    if (now >= saveAt && changed) {
+      saveAt = now + 5000;
+      save();
+    }
     roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
     shops.update(x,z,dt);
     posti.tick(x,z);
@@ -227,24 +373,42 @@ const realIsland = (() => {
     area.fog.color.copy(scene.fog.color);
     renderer.render(area,eye);
     const ink="#102b37ed",white="#fff8e9";
-    box(18,18,376,78,ink,13);
+    box(18,18,376,102,ink,13);
     txt("1:1   /   "+focus.slice(0,29),34,48,20,white,"left",700);
     txt((58.9975-z/111400).toFixed(5)+"° N   "+(22.74703+x/57470).toFixed(5)+"° E",34,77,16,"#b7d9de","left");
+    const height=elevation.at(x,z), altitude=height===null ? "" : "  ·  Maapind " + metres.format(height) + " m";
+    txt("Läbitud " + km.format(travelledMetres / 1000) + " km" + altitude,34,102,15,white,"left",600);
     mapButton(w-284,22,126,42,"Otsi   /",find);
-    mapButton(w-146,22,124,42,"Kaart  Esc",close);
+    mapButton(w-146,22,124,42,returnToMenu ? "Menüü  Esc" : "Kaart  Esc",close);
     box(18,h-86,Math.min(850,w-36),65,ink,12);
     txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    WASD  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
+    if (course && !search) {
+      const top = 130, width = Math.min(430,w-36);
+      box(18,top,width,69,ink,12);
+      txt(course.name.slice(0,26),34,top+24,16,white,"left",700);
+      const next = course.offRoute ? "Leia lähim marsruudijoon" :
+        course.direction ? "Suund " + course.direction : "Sõida marsruudile";
+      const guidance = course.arrived ? "Kohal · lähim sõidutee" :
+        km.format(course.remaining / 1000) + " km teed mööda · " + next;
+      txt(guidance,34,top+49,14,white,"left");
+      mapButton(18+width-49,top+8,40,36,"×",clearCourse);
+      if(course.elevation.some(value=>value!==null)){
+        mapButton(18+width-145,top+7,85,32,showProfile?"Peida L":"Reljeef L",()=>{showProfile=!showProfile;});
+        if(showProfile)drawElevation(width,top+76,ink,white);
+      }
+    }
     if(search){
       const start=Math.max(0,index-6), end=Math.min(start+7,rows.length);
-      box(18,106,475,104+(end-start)*42,ink,14);
-      txt(query+"▏",35,142,21,white,"left",600);
-      txt(notice||"Kohanimi või laius- ja pikkuskraad   ·   ↑ ↓   Enter",35,171,15,"#bedee1","left");
+      box(18,130,475,104+(end-start)*42,ink,14);
+      txt(query+"▏",35,166,21,white,"left",600);
+      txt(notice||"Kohanimi või koordinaadid · Enter vaata · Shift+Enter GPS",35,195,14,"#bedee1","left");
       for(let i=start;i<end;i++){
-        const row=rows[i], top=186+42*(i-start);
+        const row=rows[i], top=210+42*(i-start);
         if(i===index)box(29,top,451,39,"#215a66",6);
-        txt(row.name.slice(0,42),40,top+26,17,white,"left",600);
-        mapButtons.push([29,top,451,39,()=>jump(row)]);
+        txt(row.name.slice(0,35),40,top+26,17,white,"left",600);
+        mapButtons.push([29,top,384,39,()=>jump(row)]);
+        mapButton(418,top+4,61,31,"GPS",()=>guide(row));
       }
     }
   }
