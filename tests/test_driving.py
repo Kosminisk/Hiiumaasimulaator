@@ -70,6 +70,10 @@ measure = """() => {
     const slide = (shift, kit) => { start(undefined, road, 60); s.tune = 0; s.builds = kit ? {[myCar.userData.look[1]]: {diff: 1}} : {}
         let most = 0; for (let i = 0; i < 240; i++) { keys = shift && i < 90 ? {shift: true} : {}; driveFourWheels(carSpec(), i < 90 ? 1 : 0, 1, 1 / 60); if (i < 90) most = Math.max(most, Math.abs(Math.atan2(ride.side, velocity))) }
         keys = {}; s.builds = {}; return [most, Math.abs(Math.atan2(ride.side, velocity))] }
+    // Spinning the tyres on the spot first makes the start a little quicker.
+    const launch = warm => { start(dealerFleet.e36); for (let i = 0; i < warm * 60; i++) driveCar(0, 1, 1 / 60, true)
+        for (let i = 0; i < 180; i++) driveCar(0, 1, 1 / 60); return [velocity, ride.boost] }
+    const warm = launch(1.5), cold = launch(0), boost = [warm[0] / cold[0], warm[1], cold[1]]
     const drifts = {grip: slide(false, false), shift: slide(true, false), kit: slide(false, true)}
     // Throttle and a held wheel from rest, no Shift: the tail comes out and the car turns tightly, not a slow circle.
     start(); for (let i = 0; i < 180; i++) driveFourWheels(carSpec(), 1, 1, 1 / 60)
@@ -105,7 +109,7 @@ measure = """() => {
     drive(0, -1, 20, 60, () => { wet += Math.max(0, velocity) / 60; return velocity <= .1 }); wetness.value = 0
     start(undefined, road, 60); drive(0, 0, .1); const live = {...telemetry}
     myCar = real
-    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, donut, winterDrifts, kept, cornering, glsLevels}
+    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, boost, donut, winterDrifts, kept, cornering, glsLevels}
 }"""
 
 coasting = """() => {
@@ -531,6 +535,8 @@ assert c["away"] > .7 and c["drift"] > 45 and c["upgraded"] > 65, ("steering eat
 for winter in result["winterDrifts"]:
     assert winter["speed"] > (30 if winter["initial"] else 23), ("winter drift lost speed", winter)
     assert 0.31 < winter["angle"] < 0.7 and winter["exit"] < 0.15, ("winter drift angle and exit", winter)
+gain, warm, cold = result["boost"]
+assert 1.02 < gain < 1.12 and warm > 0 and not cold, ("warm tyre start", result["boost"])
 angle, spin, after = result["donut"]
 assert angle > .45 and spin > 1.1 and after < .12, ("power oversteer", result["donut"])
 d = result["drifts"]

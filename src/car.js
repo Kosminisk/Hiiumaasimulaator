@@ -278,7 +278,7 @@ function resetCarMotion() {
   clearWheelie();
   steerNow = ride.stuck = 0;
   lastSpot = null;
-  Object.assign(ride, { burnout: false, tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, points: 0, held: 0, times: 1, rest: 0, practice: false });
+  Object.assign(ride, { burnout: false, tip: 0, down: 0, free: 0, side: 0, y: null, vy: 0, air: 0, ramp: 0, pitch: 0, impact: 0, rebound: 0, push: 0, lean: 0, spin: 0, warm: 0, boost: 0, swing: 0, points: 0, held: 0, times: 1, rest: 0, practice: false });
 }
 function drivenWheel(spec, steer) {
   return spec.drive === "a" || (spec.drive === "f" ? !!steer : !steer);
@@ -287,6 +287,15 @@ function driveCar(turn, gas, dt, burnout = false) {
   // Forces along the car, then a turn that leaves some of the old direction as a slide.
   const spec = carSpec();
   ride.burnout = false;
+  ride.boost = Math.max(0, (ride.boost || 0) - dt);
+  // A second of spinning tyres warms them: the start that follows pulls 5% harder for four seconds.
+  if (!burnout) {
+    if (ride.warm > 1 && gas > 0) {
+      ride.boost = 4;
+      say("Soojad rehvid  •  +5% hoogu");
+    }
+    ride.warm = 0;
+  }
   if (ride.air > 0.12) return spinFree(spec, gas, dt); // No grip in the air.
   ride.free *= Math.exp(-dt * 8);
   if (spec) {
@@ -294,6 +303,7 @@ function driveCar(turn, gas, dt, burnout = false) {
       gas = -Math.sign(velocity);
       if (Math.hypot(velocity, ride.side) < 0.45 && ride.air < 0.05 && !roadEngineCutoff()) {
         ride.burnout = true;
+        ride.warm = (ride.warm || 0) + dt;
         velocity = ride.side = ride.spin = 0;
         motor.car = myCar;
         motor.gear = motor.change = 0;

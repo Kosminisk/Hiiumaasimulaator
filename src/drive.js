@@ -105,7 +105,7 @@ function pedalForces(q, gas, handbrake, changing, ground, dt) {
     const limit = 1 - smooth(1, 1.03, ratio);
     // The governor tapers upgraded torque before the car's speed limit.
     const power = 1 + (tuning.power - 1) * (1 - smooth(0.87, 1, speed * 3.6 / q.top));
-    if (!motor.change) carPush.drive = (motor.pedal * limit * q.power * power * driveline * health * engineCurve(rev, q.diesel)) / end / q.mass / tuning.mass;
+    if (!motor.change) carPush.drive = (motor.pedal * limit * q.power * power * (ride.boost > 0 ? 1.05 : 1) * driveline * health * engineCurve(rev, q.diesel)) / end / q.mass / tuning.mass;
   } else if (gas < 0) carPush.drive = -5 * Math.max(0, 1 - speed / 8);
   else carPush.drag += way * (0.3 + 1.1 * motor.rev * (1 - 0.13 * motor.gear)); // Engine braking, strongest in low gears.
 }
