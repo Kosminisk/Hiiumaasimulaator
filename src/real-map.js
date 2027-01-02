@@ -4,7 +4,7 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice, leida, sea, boat=null;
+  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice, leida, sea, fishing, boat=null;
   const introPlan=storyDrives[0], photoPlan=storyDrives[1];
   const roadJobs={
     2:{field:"realKopu",plan:storyDrives[2],stops:[realKopuStops[1],realKopuStops[0]],
@@ -175,6 +175,7 @@ const realIsland = (() => {
     posti=detailPosti(detailRoot(246,-650),T,data.names,views,data.roads);
     const docks=addMarinas(area,T,data,roads,isDeck,views,canStand,realBoatHarbours);
     sea=makeRealBoats(area,docks,roads,isDeck,canStand);
+    fishing=makeRealNets(area,sea);
     car=cloneRealCar(myCar);
     area.add(car);
     const localCars=parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2]));
@@ -460,7 +461,12 @@ const realIsland = (() => {
     else if(k==="9")realFuelService();
     else if(k==="f"&&useRealBoat())return;
     else if((k==="g"||k==="f")&&!boat)changeVehicle();
+    else if(k==="q"&&boat&&fishing.active()){
+      fishing.stop();
+      notice="Loobusid võrgupüügist.";
+    }
     else if(k==="e"){
+      if(boat){if(!fishing.active())notice=fishing.start(boat);return;}
       if(buyRealGoods()||offerTaxi())return;
       if(photoAvailable())photoInteract();
       else if(roadJobAvailable())offerRoadJob();
@@ -961,6 +967,7 @@ const realIsland = (() => {
     }
     [x,z]=boat.point;
     boat.speed=boat.slip=boat.roll=boat.throttle=0;
+    fishing.stop();
     boat=null;
     zoom=0;
     changed=true;
@@ -977,6 +984,8 @@ const realIsland = (() => {
     if(distance||turn)changed=true;
     travelledMetres+=distance;
     [x,z,angle]=[boat.x,boat.z,boat.heading];
+    const result=fishing.tick(boat,dt,s.islandSeconds||0);
+    if(result)notice=result;
   }
   function activeCar(){
     if(openingAvailable()&&s.realOpening)return openingActors.car;
@@ -1251,6 +1260,14 @@ const realIsland = (() => {
         txt((photoNearby()?"E  ":"")+next,left+14,top+48,14,white,"left",650);
         mapButton(left+width-73,top+6,63,29,"GPS  R",()=>guide(photoTarget()));
       }
+      if(boat&&fishing.active()){
+        const [title,detail]=fishing.status(boat), left=Math.max(18,w-349);
+        box(left,73,331,68,ink,12);
+        txt(title,left+14,97,16,white,"left",750);
+        txt(detail+"  ·  Q Loobu",left+14,123,14,white,"left",650);
+      }
+      else if(boat&&Math.hypot(boat.x-boat.start[0],boat.z-boat.start[1])<12)
+        txt("E  Mine võrkudele",w/2,h-106,16,white,"center",700);
       const berth=!driving&&!boat&&sea.near(x,z);
       if(berth)txt("F  "+berth.name,w/2,h-106,16,white,"center",700);
       if(!boat&&realShopHere())txt("E  "+realShopPrompt(),w/2,h-106,16,white,"center",700);

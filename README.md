@@ -34,7 +34,7 @@ Kõik pildid on tehtud mängus.
 
 ## Alusta siit
 
-**Hiiumaa 1:1.** Vali avamenüüst **Hiiumaa 1:1**, et avastada saart jalgsi või autoga päris vahemaadega. Otsi kohti klahviga **/** ja võta auto klahviga **G**. Asukoht ja läbitud kilomeetrid salvestuvad selles režiimis eraldi. Vana salvestuse esimesel avamisel alustad lähima tuttava koha juures. Kuus esimest lugu viivad päris Selveri, Kärdla kooli, Pika Maja, Kärdla sadama, Kõpu tuletorni, Kärdla-Nõmme, Sõru, Ristna ja Heltermaa juurde.
+**Hiiumaa 1:1.** Vali avamenüüst **Hiiumaa 1:1**, et avastada saart jalgsi või autoga päris vahemaadega. Otsi kohti klahviga **/** ja võta auto klahviga **G**. Asukoht ja läbitud kilomeetrid salvestuvad selles režiimis eraldi. Vana salvestuse esimesel avamisel alustad lähima tuttava koha juures. Kuus esimest lugu viivad päris Selveri, Kärdla kooli, Pika Maja, Kärdla sadama, Kõpu tuletorni, Kärdla-Nõmme, Sõru, Ristna ja Heltermaa juurde. Kärdla, Orjaku ja Kalana sadamas astu paati klahviga **F**. Vajuta kai juures **E**, korja nelja poi juurest võrgud ning vii saak tagasi samasse sadamasse.
 
 1. **Windows:** laadi ülalt alla `Hiiumaa.exe` ja ava see või mängi brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.

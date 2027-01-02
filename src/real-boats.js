@@ -20,8 +20,8 @@ function makeRealBoats(area,docks,roads,isDeck,canStand){
   function near(x,z){
     return boats.find(({point:[a,b]})=>Math.hypot(x-a,z-b)<4.5);
   }
-  function blocked(x,z,own){
-    const u=Math.sin(own.heading),v=-Math.cos(own.heading);
+  function blocked(x,z,own,heading=own.heading){
+    const u=Math.sin(heading),v=-Math.cos(heading);
     for(const across of [-.87,.87])for(const forward of [-2.4,0,2.4]){
       if(!water(x+u*forward-v*across,z+v*forward+u*across))return true;
     }
