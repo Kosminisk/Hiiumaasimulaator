@@ -30,7 +30,20 @@ const realIsland = (() => {
   }
   function restore() {
     try {
-      const stored = JSON.parse(localStorage[saveKey] || "null");
+      const legacy = localStorage.getItem(saveKey);
+      if(legacy===null){
+        for(const name of realSaveLandmarks(s)){
+          const row=names.find(row=>row.name===name);
+          if(!row)continue;
+          jump(row);
+          if(!changed)continue;
+          notice="Asukoht vanast salvestusest · "+focus;
+          return;
+        }
+        notice="";
+        return;
+      }
+      const stored = JSON.parse(legacy);
       if (!stored) return;
       const {x: u, z: v, angle: heading, zoom: height} = stored;
       if ([u, v].every(Number.isFinite) && canStand(u, v)) {
@@ -151,6 +164,7 @@ const realIsland = (() => {
       .map(([name,point])=>({name,point,key:plain(name)}));
     restore();
     ready=true;
+    saveView();
   }
   function enter(onExit) {
     if (!mapOpen || !renderer) return;

@@ -674,5 +674,26 @@ with sync_playwright() as pw:
         elif leg==1:
             assert page.evaluate("s.realFerry?.leg === 2 && s.realFerry.left >= 44")
     assert page.evaluate("s.story === 6 && s.realFerry === null")
+    # First launch from a legacy save starts near the closest real landmark.
+    press("Escape")
+    legacy = page.evaluate("""() => {
+      [s.x,s.y]=places[6].slice(0,2);
+      s.money=77;
+      save();
+      localStorage.removeItem("hiiuRealIsland");
+      return JSON.parse(localStorage.hiiu1);
+    }""")
+    page.reload(timeout=300000)
+    open_real_menu()
+    migrated = page.evaluate("JSON.parse(localStorage.hiiuRealIsland)")
+    assert migrated["focus"] == "Sõru sadam" and migrated["distance"] == 0, migrated
+    assert math.hypot(migrated["x"]+12919.7,migrated["z"]-33947.5) < 280, migrated
+    assert page.evaluate("JSON.parse(localStorage.hiiu1)") == legacy
+    press("Escape")
+    page.evaluate("[s.x,s.y]=places[4].slice(0,2);save()")
+    page.reload(timeout=300000)
+    open_real_menu()
+    assert page.evaluate("JSON.parse(localStorage.hiiuRealIsland)") == migrated
+    assert page.evaluate("s.money===77 && s.story===6")
     assert not errors, errors
     browser.close()
