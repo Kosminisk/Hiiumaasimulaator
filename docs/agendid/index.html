@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="et">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hiiumaa agendid</title>
+<style>
+  :root { color-scheme: dark; --bg:#0c1a22; --card:#142833; --ink:#f3efe4; --soft:#93a9b3; --line:#23404e; --gold:#e8b54a; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--ink); font:15px/1.45 system-ui,sans-serif; }
+  h1 { margin:0; font-size:26px; } h2 { margin:0 0 2px; font-size:18px; } h3 { margin:12px 0 4px; font-size:13px; color:var(--soft); }
+  p { margin:4px 0; color:var(--soft); }
+  main { display:grid; gap:16px; margin-top:18px; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  ul { list-style:none; margin:0; padding:0; } li { padding:6px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+  a { color:var(--ink); text-decoration:none; } a:hover { text-decoration:underline; }
+  small { display:block; color:var(--soft); }
+  .now { color:var(--gold); }
+</style>
+<h1>Hiiumaa agendid</h1>
+<p id="status">Laen GitHubist…</p>
+<p>Näha on ainult see, mis on GitHubi pushitud. Arvutis pooleli töö siia ei jõua. Leht värskendab end iga 15 minuti järel.</p>
+<main id="agents"></main>
+<script>
+const repo = "maidla63/Hiiumaasimulaator";
+const agents = [["pleo-claude", "Pleo Claude"], ["pleo-codex", "Pleo Codex"], ["kosmi-codex", "Kosmi Codex"],
+  ["okkerveski-codex", "Okkerveski Codex"], ["gemini", "Gemini"], ["muu", "Muud harud"]];
+const agentOf = (ref) => agents.find(([id]) => ref.startsWith(id + "/"))?.[0] ?? "muu";
+console.assert(agentOf("gemini/x") === "gemini" && agentOf("codex/x") === "muu" && agentOf("pleo-codexx/x") === "muu");
+
+async function api(path) {
+  const r = await fetch(`https://api.github.com/repos/${repo}/${path}`);
+  if (r.status === 403 || r.status === 429) throw Error("GitHubi tunnilimiit on täis (60 päringut tunnis). Proovin hiljem uuesti.");
+  if (!r.ok) throw Error("GitHub vastas: " + r.status);
+  return r.json();
+}
+// Titles and branch names are other people's text: only ever textContent.
+function add(parent, tag, text, cls) {
+  const e = parent.appendChild(document.createElement(tag));
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function ago(when) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(when)) / 60000));
+  return min < 60 ? min + " min tagasi" : min < 1440 ? Math.round(min / 60) + " h tagasi" : Math.round(min / 1440) + " p tagasi";
+}
+function item(list, text, url, note) {
+  const li = add(list, "li");
+  const a = add(li, "a", text);
+  a.href = url;
+  add(li, "small", note);
+}
+async function checks(sha) {
+  const { check_runs: runs } = await api(`commits/${sha}/check-runs`);
+  if (!runs.length) return "teste pole";
+  if (runs.some((r) => ["failure", "timed_out", "cancelled"].includes(r.conclusion))) return "✗ testid punased";
+  return runs.some((r) => r.status !== "completed") ? "… testid jooksevad" : "✓ testid rohelised";
+}
+async function load() {
+  const status = document.getElementById("status");
+  try {
+    const [pulls, events] = await Promise.all([api("pulls?state=all&sort=updated&direction=desc&per_page=60"), api("events?per_page=100")]);
+    const open = pulls.filter((p) => p.state === "open");
+    // A limit of ten keeps four refreshes an hour under GitHub's 60 requests.
+    const state = new Map(await Promise.all(open.slice(0, 10).map(async (p) => [p.number, await checks(p.head.sha)])));
+    const pushes = new Map();
+    for (const e of events) {
+      const ref = e.type === "PushEvent" && e.payload.ref.replace("refs/heads/", "");
+      if (ref && ref !== "main" && !pushes.has(ref)) pushes.set(ref, e.created_at);
+    }
+    const main = document.createDocumentFragment();
+    for (const [id, name] of agents) {
+      const mine = (ref) => agentOf(ref) === id;
+      const opened = open.filter((p) => mine(p.head.ref));
+      const merged = pulls.filter((p) => p.merged_at && mine(p.head.ref)).sort((a, b) => b.merged_at.localeCompare(a.merged_at)).slice(0, 4);
+      const loose = [...pushes].filter(([ref]) => mine(ref) && !pulls.some((p) => p.head.ref === ref));
+      if (id === "muu" && !opened.length && !loose.length) continue;
+      const last = [...[...pushes].filter(([ref]) => mine(ref)).map(([, at]) => at), ...[...opened, ...merged].map((p) => p.updated_at)].sort().at(-1);
+      const card = add(main, "section");
+      add(card, "h2", name);
+      const busy = last && Date.now() - new Date(last) < 45 * 60000;
+      add(card, "p", !last ? "Viimasel ajal vaikne" : (busy ? "Töötab · " : "Viimati ") + ago(last), busy ? "now" : "");
+      if (opened.length) {
+        add(card, "h3", "Pooleli");
+        const list = add(card, "ul");
+        for (const p of opened) item(list, `#${p.number} ${p.title}`, p.html_url, `${p.draft ? "mustand" : "valmis"} · ${state.get(p.number) ?? "testid vaata PR-ist"} · ${ago(p.updated_at)}`);
+      }
+      if (loose.length) {
+        add(card, "h3", "Harud ilma PR-ita");
+        const list = add(card, "ul");
+        for (const [ref, at] of loose) item(list, ref, `https://github.com/${repo}/tree/${ref}`, ago(at));
+      }
+      if (merged.length) {
+        add(card, "h3", "Viimati mainis");
+        const list = add(card, "ul");
+        for (const p of merged) item(list, `#${p.number} ${p.title}`, p.html_url, ago(p.merged_at));
+      }
+    }
+    document.getElementById("agents").replaceChildren(main);
+    status.textContent = "Uuendatud " + new Date().toLocaleTimeString("et");
+  } catch (e) {
+    status.textContent = e.message;
+  }
+}
+load();
+setInterval(load, 15 * 60000);
+</script>
+</html>
