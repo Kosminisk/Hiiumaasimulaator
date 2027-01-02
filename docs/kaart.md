@@ -59,7 +59,11 @@ Otsi Kärdlas Pompsude töökoda ja räägi Volliga. Sõida Kõpu tuletorni park
 
 ### Pompsude proovisõit
 
-Räägi Sassiga töökoja juures ja sõida järjest Kärdla-Nõmme metsateele, Kärdla-Nõmme ristmikule, Selveri juurdesõidule ning tagasi töökotta. Viimases punktis peatu. Iga lõigu aeg arvestab selle teepikkust ja GPS liigub ise järgmisele punktile.
+Räägi Sassiga töökoja juures ja sõida järjest Kärdla-Nõmme metsateele, Kärdla-Nõmme ristmikule, Selveri juurdesõidule ning tagasi töökotta. Viimases punktis peatu. Iga lõigu aeg arvestab selle teepikkust ja GPS liigub ise järgmisele punktile. Ring on umbes 10,85 km pikk.
+
+![Proovisõit pärast Kärdla-Nõmme metsatee kontrollpunkti](pildid/proovisoit-metsatee.jpg)
+
+![Proovisõit lõpetatud Pompsude töökojas](pildid/proovisoit-tagasi.jpg)
 
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 
