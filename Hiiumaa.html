@@ -21308,6 +21308,162 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
   return {update, isWater, nearRoad, dispose};
 }
 
+// The offline road extract uses metres. Route only on eligible road lines,
+// using their vertices as junctions. Waterways and pedestrian paths stay out.
+function buildRealRoutes(roads) {
+  const weights = new Map([
+    ["motorway", 1], ["trunk", 1], ["primary", 1], ["secondary", 1], ["tertiary", 1],
+    ["major_road", 1], ["secondary_link", 1], ["tertiary_link", 1],
+    ["residential", 1.05], ["unclassified", 1.05], ["living_street", 1.15],
+    ["service", 1.2], ["track", 1.55],
+  ]);
+  const cells = new Map(), vertices = [], byPoint = new Map(), cellSize = 100;
+  const cellKey = (x, z) => x + ":" + z;
+  const along = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  function vertex(x, z) {
+    const key = cellKey(x, z);
+    if (!byPoint.has(key)) {
+      byPoint.set(key, vertices.length);
+      vertices.push({point: [x, z], edges: []});
+    }
+    return byPoint.get(key);
+  }
+  for (const [kind, ...path] of roads) {
+    const weight = weights.get(kind);
+    if (!weight) continue;
+    for (let i = 0; i + 3 < path.length; i += 2) {
+      const a = vertex(path[i], path[i + 1]), b = vertex(path[i + 2], path[i + 3]);
+      if (a === b) continue;
+      const from = vertices[a].point, to = vertices[b].point, length = distance(from, to);
+      const edge = {a, b, from, to, length, weight};
+      vertices[a].edges.push([b, length * weight]);
+      vertices[b].edges.push([a, length * weight]);
+      for (let x = Math.floor(Math.min(from[0], to[0]) / cellSize); x <= Math.floor(Math.max(from[0], to[0]) / cellSize); x++) {
+        for (let z = Math.floor(Math.min(from[1], to[1]) / cellSize); z <= Math.floor(Math.max(from[1], to[1]) / cellSize); z++) {
+          const key = cellKey(x, z);
+          if (!cells.has(key)) cells.set(key, []);
+          cells.get(key).push(edge);
+        }
+      }
+    }
+  }
+
+  // Keep the nearest entry to each road component. A short disconnected
+  // driveway may be closer than the connected street outside a building.
+  const components = new Int32Array(vertices.length).fill(-1);
+  for (let root = 0; root < vertices.length; root++) {
+    if (components[root] >= 0) continue;
+    const pending = [root];
+    components[root] = root;
+    while (pending.length) {
+      for (const [next] of vertices[pending.pop()].edges) {
+        if (components[next] >= 0) continue;
+        components[next] = root;
+        pending.push(next);
+      }
+    }
+  }
+
+  function snaps(at) {
+    const radius = 150, seen = new Set(), found = [];
+    for (let x = Math.floor((at[0] - radius) / cellSize); x <= Math.floor((at[0] + radius) / cellSize); x++) {
+      for (let z = Math.floor((at[1] - radius) / cellSize); z <= Math.floor((at[1] + radius) / cellSize); z++) {
+        for (const edge of cells.get(cellKey(x, z)) || []) {
+          if (seen.has(edge)) continue;
+          seen.add(edge);
+          const {from, to, length} = edge;
+          const t = Math.max(0, Math.min(1, ((at[0] - from[0]) * (to[0] - from[0]) +
+            (at[1] - from[1]) * (to[1] - from[1])) / (length * length)));
+          const point = along(from, to, t), gap = distance(at, point);
+          if (gap <= radius) found.push({edge, t, point, gap});
+        }
+      }
+    }
+    found.sort((a, b) => a.gap - b.gap);
+    const groups = new Map(), nearest = found[0]?.gap ?? 0;
+    for (const snap of found) {
+      if (snap.gap > nearest + 45) break;
+      const group = components[snap.edge.a];
+      if (!groups.has(group)) groups.set(group,snap);
+    }
+    return groups;
+  }
+
+  function find(from, to) {
+    const starts = snaps(from), finishes = snaps(to);
+    let first, last, gap = Infinity;
+    for (const [group, a] of starts) {
+      const b = finishes.get(group);
+      if (!b || a.gap + b.gap >= gap) continue;
+      first = a; last = b; gap = a.gap + b.gap;
+    }
+    if (!first || !last) return null;
+    const queue = [], costs = new Float64Array(vertices.length).fill(Infinity);
+    const previous = new Int32Array(vertices.length).fill(-1);
+    const ends = new Map([
+      [last.edge.a, last.t * last.edge.length * last.edge.weight],
+      [last.edge.b, (1 - last.t) * last.edge.length * last.edge.weight],
+    ]);
+    let terminal = -1;
+    let best = first.edge === last.edge ? Math.abs(first.t - last.t) * first.edge.length * first.edge.weight : Infinity;
+    function push(id, cost) {
+      const score = cost + distance(vertices[id].point, last.point);
+      let i = queue.length;
+      while (i > 0 && queue[(i - 1) >> 1][0] > score) {
+        queue[i] = queue[(i - 1) >> 1];
+        i = (i - 1) >> 1;
+      }
+      queue[i] = [score, id, cost];
+    }
+    function pop() {
+      const first = queue[0], tail = queue.pop();
+      if (queue.length) {
+        let i = 0;
+        while (i * 2 + 1 < queue.length) {
+          let next = i * 2 + 1;
+          if (next + 1 < queue.length && queue[next + 1][0] < queue[next][0]) next++;
+          if (queue[next][0] >= tail[0]) break;
+          queue[i] = queue[next];
+          i = next;
+        }
+        queue[i] = tail;
+      }
+      return first;
+    }
+    for (const [id, fraction] of [[first.edge.a, first.t], [first.edge.b, 1 - first.t]]) {
+      costs[id] = fraction * first.edge.length * first.edge.weight;
+      push(id, costs[id]);
+    }
+    while (queue.length) {
+      const [score, id, cost] = pop();
+      if (score >= best) break;
+      if (cost !== costs[id]) continue;
+      if (ends.has(id) && cost + ends.get(id) < best) {
+        best = cost + ends.get(id);
+        terminal = id;
+      }
+      for (const [next, weight] of vertices[id].edges) {
+        const price = cost + weight;
+        if (price >= costs[next]) continue;
+        costs[next] = price;
+        previous[next] = id;
+        push(next, price);
+      }
+    }
+    if (!Number.isFinite(best)) return null;
+    const path = [last.point];
+    for (let id = terminal; id >= 0; id = previous[id]) path.push(vertices[id].point);
+    path.push(first.point);
+    path.reverse();
+    const points = path.filter((point, i) => !i || distance(point, path[i - 1]) > .001);
+    const cumulative = [0];
+    for (let i = 1; i < points.length; i++) cumulative.push(cumulative[i - 1] + distance(points[i - 1], points[i]));
+    return {points, cumulative, metres: cumulative.at(-1), approach: first.gap, arrival: last.gap};
+  }
+  return {find};
+}
+
 // The map gives forest boundaries and clearings. Individual trees are seeded
 // within those boundaries, so leaving an area and returning keeps every tree.
 function buildRealWoods(group,T,woods,buildings,roads) {
@@ -23095,6 +23251,8 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
+  let roadGraph, roadLines, course, ribbon;
+  const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
   const saveKey = "hiiuRealIsland";
   const km = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 3});
@@ -23163,6 +23321,7 @@ const realIsland = (() => {
     area.add(sun.target);
     realBeacons(area,T,data.names);
     area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
+    roadLines = data.roads;
     roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
     isDeck=buildRealQuays(area,T,roads);
     harbours=detailHarbours(area,T,data.names);
@@ -23229,6 +23388,68 @@ const realIsland = (() => {
   function find(){
     search=true;keysDown.clear();speed=0;query=notice="";filter();
   }
+  function clearCourse() {
+    course = null;
+    if (ribbon) {
+      area.remove(ribbon);
+      ribbon.geometry.dispose();
+      ribbon.material.dispose();
+      ribbon = null;
+    }
+  }
+  function guide(row) {
+    if (!row) return;
+    roadGraph ??= buildRealRoutes(roadLines);
+    const trip = roadGraph.find([x,z], row.point);
+    if (!trip) {
+      notice = "Sihtkohani ei leitud sõiduteed.";
+      return;
+    }
+    clearCourse();
+    course = {...trip, name:row.name, index:0, remaining:trip.metres, arrived:false};
+    search = false;
+    notice = "";
+    const positions = [], indices = [];
+    for (let i=1;i<trip.points.length;i++) {
+      const [a,b]=trip.points[i-1], [c,d]=trip.points[i], len=trip.cumulative[i]-trip.cumulative[i-1];
+      const u=(d-b)*.47/len, v=(c-a)*.47/len, n=positions.length/3;
+      positions.push(a+u,.069,b-v,a-u,.069,b+v,c+u,.069,d-v,c-u,.069,d+v);
+      indices.push(n,n+1,n+2,n+2,n+1,n+3);
+    }
+    if (positions.length) {
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+      geometry.setIndex(indices);
+      ribbon = new T.Mesh(geometry,new T.MeshBasicMaterial({color:0x28d9ef,side:T.DoubleSide}));
+      ribbon.name = "Hiiumaa 1:1 · GPS";
+      area.add(ribbon);
+    }
+  }
+  function followCourse() {
+    if (!course || course.arrived) return;
+    const {points,cumulative,metres,index} = course;
+    if (points.length === 1) {
+      course.arrived = Math.hypot(x-points[0][0],z-points[0][1]) < 12;
+      return;
+    }
+    let gap = Infinity, at = index, remaining = course.remaining;
+    for (let i=Math.max(0,index-4);i<Math.min(points.length-1,index+32);i++) {
+      const [a,b]=points[i], [c,d]=points[i+1], length=cumulative[i+1]-cumulative[i];
+      const t=Math.max(0,Math.min(1,((x-a)*(c-a)+(z-b)*(d-b))/(length*length)));
+      const distance=Math.hypot(x-a-t*(c-a),z-b-t*(d-b));
+      if (distance >= gap) continue;
+      gap=distance; at=i; remaining=metres-cumulative[i]-length*t;
+    }
+    if (gap <= 12) {
+      course.index = at;
+      course.remaining = remaining;
+      course.arrived = remaining < 12;
+    }
+    const ahead=points[Math.min(points.length-1,course.index+1)];
+    const direction=Math.round(Math.atan2(ahead[0]-x,z-ahead[1])*4/Math.PI);
+    course.direction=compass[(direction+8)%8];
+    course.offRoute=gap>20;
+  }
   function jump(row){
     if(!row)return;
     const [a,b]=row.point;
@@ -23270,7 +23491,7 @@ const realIsland = (() => {
     if(e.type==="keyup"){keysDown.delete(k);return;}
     if(search){
       if(k==="escape")search=false;
-      else if(k==="enter")jump(rows[index]);
+      else if(k==="enter") (e.shiftKey ? guide : jump)(rows[index]);
       else if(k==="arrowdown")index=Math.min(rows.length-1,index+1);
       else if(k==="arrowup")index=Math.max(0,index-1);
       else if(k==="backspace"){query=query.slice(0,-1);filter();}
@@ -23285,6 +23506,7 @@ const realIsland = (() => {
     else if(k==="g")changeVehicle();
     else if(k==="f1"){zoom=zoom>0?0:20;changed=true;}
     else if(k==="home")jump(names[0]);
+    else if(k==="x")clearCourse();
     else keysDown.add(k);
   }
   for(const name of ["keydown","keyup"])addEventListener(name,key,true);
@@ -23334,6 +23556,7 @@ const realIsland = (() => {
       return;
     }
     if(!search)move(dt);
+    followCourse();
     if (now >= saveAt && changed) {
       saveAt = now + 5000;
       save();
@@ -23374,16 +23597,28 @@ const realIsland = (() => {
     box(18,h-86,Math.min(850,w-36),65,ink,12);
     txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    WASD  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
+    if (course && !search) {
+      const top = 130, width = Math.min(430,w-36);
+      box(18,top,width,66,ink,12);
+      txt(course.name.slice(0,37),34,top+24,16,white,"left",700);
+      const next = course.offRoute ? "Leia lähim marsruudijoon" :
+        course.direction ? "Suund " + course.direction : "Sõida marsruudile";
+      const guidance = course.arrived ? "Kohal · lähim sõidutee" :
+        km.format(course.remaining / 1000) + " km teed mööda · " + next;
+      txt(guidance,34,top+49,14,white,"left");
+      mapButton(18+width-49,top+8,40,36,"×",clearCourse);
+    }
     if(search){
       const start=Math.max(0,index-6), end=Math.min(start+7,rows.length);
       box(18,130,475,104+(end-start)*42,ink,14);
       txt(query+"▏",35,166,21,white,"left",600);
-      txt(notice||"Kohanimi või laius- ja pikkuskraad   ·   ↑ ↓   Enter",35,195,15,"#bedee1","left");
+      txt(notice||"Kohanimi või koordinaadid · Enter vaata · Shift+Enter GPS",35,195,14,"#bedee1","left");
       for(let i=start;i<end;i++){
         const row=rows[i], top=210+42*(i-start);
         if(i===index)box(29,top,451,39,"#215a66",6);
-        txt(row.name.slice(0,42),40,top+26,17,white,"left",600);
-        mapButtons.push([29,top,451,39,()=>jump(row)]);
+        txt(row.name.slice(0,35),40,top+26,17,white,"left",600);
+        mapButtons.push([29,top,384,39,()=>jump(row)]);
+        mapButton(418,top+4,61,31,"GPS",()=>guide(row));
       }
     }
   }

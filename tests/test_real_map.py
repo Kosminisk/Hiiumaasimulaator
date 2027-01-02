@@ -253,6 +253,53 @@ with sync_playwright() as pw:
         !hit(1673.65,1.65,18807,0,0,-1,3) && !hit(1669.6,3,18807,0,0,-1,3) &&
         hit(1669.6,1,18807,0,0,-1,3) && hit(1686,1,18774,0,-1,0,1);
     }""", [b for b in houses if b[0] in {1123673924, 1124458195, 215388991, 215390004, 1123423126}])
+    # Exact same-segment distances and no driving shortcuts over water or footpaths.
+    page.evaluate("""() => {
+      const network = buildRealRoutes([
+        ["residential",0,0,100,0,200,0],["stream",200,0,300,0],
+        ["footway",200,0,300,0],["residential",300,0,400,0],
+        ["service",150,15,160,15],
+      ]);
+      if (network.find([20,0],[50,0])?.metres!==30 ||
+          network.find([20,0],[160,0])?.metres!==140 ||
+          network.find([20,0],[160,15])?.metres!==140 ||
+          network.find([50,0],[350,0])!==null) throw Error("Street graph topology");
+    }""")
+    route_lengths = [
+        ("kaina", 19_000, 22_000), ("kopu tuletorn", 39_000, 43_000),
+        ("heltermaa sadam", 24_000, 28_000), ("soru sadam", 42_000, 47_000),
+    ]
+    page.evaluate("mapOpen=true;realIsland.enter()")
+    press("/")
+    page.keyboard.type("Rookopli")
+    press("Enter")
+    for destination, low, high in route_lengths:
+        press("/")
+        page.keyboard.type(destination)
+        press("Shift+Enter")
+        actual = page.evaluate("""() => {
+          const render=renderer.render;
+          let geometry;
+          renderer.render=area=>{geometry=area.getObjectByName("Hiiumaa 1:1 · GPS")?.geometry;};
+          try { window.labels=[];drawIsland(); } finally { renderer.render=render; }
+          return {labels, segments:(geometry?.getIndex().count || 0)/6};
+        }""")
+        assert actual["segments"] > 100, actual
+        label = next(line for line in actual["labels"] if "km teed mööda" in line)
+        km_number = label.split(" km ")[0].replace(",",".").replace("\u00a0","")
+        assert low < 1000*float(km_number) < high, (destination, actual)
+        draw("1:1   /   Rookopli")  # choosing GPS never moves the player
+    press("x")
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      let cleared=false;
+      renderer.render=area=>{cleared=!area.getObjectByName("Hiiumaa 1:1 · GPS");};
+      try { window.labels=[];drawIsland(); } finally {renderer.render=render;}
+      return cleared;
+    }""")
+    press("Escape")
+    press("m")
+    assert page.evaluate("!realIsland.active && !mapOpen")
     # The full-scale mode is reachable on startup and saves separately.
     def open_real_menu():
         page.evaluate("prefs.menu=true;beginMenu();menuFrame(performance.now())")
