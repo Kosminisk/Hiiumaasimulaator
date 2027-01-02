@@ -474,16 +474,20 @@ function navigatePlane(c,turn,up,accelerate,brake,dt,surface){
   const trim = up ? 0 : c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : Math.min(0, c.speed - 21) * 0.04;
   // Near the ground the air under the wings holds an idling plane up, so Shift can't slam it down.
   const dive = c.throttle < 0.3 ? 0.38 * Math.min(1, 0.25 + (c.alt - floor) / 16) : 0.38;
-  const nose = trim * (1 - stall) - stall * 0.45;
+  // Loops and rolls need room: a key pressed low or slow keeps the gentle limits, so a take-off can't stall.
+  const high = c.alt - floor > 20;
+  c.loops = up > 0 ? c.loops || (high && c.speed > 24 ? 1 : -1) : 0;
+  c.rolls = turn ? c.rolls || (high ? 1 : -1) : 0;
+  const nose = up * (up > 0 ? 0.3 * (1 - stall) : dive) + trim * (1 - stall) - stall * 0.45;
   // Flare assist: close to the ground the nose comes up before the wheels hit too hard.
   const sinking = -c.vy - (2 + (c.alt - floor) * 0.3);
-  // Keys turn the plane freely. Hands off, it levels out only when it is nearly level already.
+  // Hands off, it levels out only when it is nearly level already.
   const upright = Math.cos(c.roll) > 0.5 && Math.abs(c.pitch) < 0.8;
-  const pitch = up > 0 ? { rate: 1.3 * (1 - stall) }
-    : up < 0 ? c.throttle < 0.3 && c.pitch < -dive ? { angle: -dive } : { rate: -1.1 }
-    : upright ? { angle: sinking > 0 ? Math.max(nose, Math.min(0.28, sinking * 0.15 - 0.05)) : nose }
+  const pitch = c.loops > 0 ? { rate: 1.3 * (1 - stall) } // Shift keeps the gentle dive, so a descent stays a descent.
+    : up || upright ? { angle: sinking > 0 ? Math.max(nose, Math.min(0.28, sinking * 0.15 - 0.05)) : nose }
     : { rate: -stall * 0.4 };
-  const roll = turn ? { rate: turn * 2.8 } : Math.abs(c.roll) < 0.2 || Math.abs(c.roll) > 1.35 ? { angle: 0 } : { rate: 0 };
+  const roll = c.rolls > 0 ? { rate: turn * 2.8 } : turn ? { angle: turn * 0.85 }
+    : Math.abs(c.roll) < 0.2 || Math.abs(c.roll) > 1.35 ? { angle: 0 } : { rate: 0 };
   flyAir(c, { pitch, roll }, c.power, dt);
   if (flaps && c.vel) c.speed = c.was[0] = c.speed - flaps * dt, c.vel.setLength(c.speed), c.vy = c.was[1] = c.vel.y;
   const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
