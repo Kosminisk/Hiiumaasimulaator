@@ -731,12 +731,44 @@ function makeExhaustFlash() {
   }
   return flame;
 }
+// The recorded engine loops of sfx.js. Until one is decoded, or without them, the synthetic note plays.
+const engineBuffers = {};
+let recorded = null;
+function hushRecorded() {
+  recorded?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
+}
+function recordedEngine(kind, rev, loud) {
+  if (kind && !(kind in engineBuffers)) {
+    engineBuffers[kind] = null;
+    const bytes = Uint8Array.from(atob(engineClips[kind]), (c) => c.charCodeAt(0));
+    audioCtx.decodeAudioData(bytes.buffer).then((buffer) => (engineBuffers[kind] = buffer), () => {});
+  }
+  const buffer = engineBuffers[kind];
+  if (recorded && (!buffer || recorded.kind !== kind)) {
+    recorded.source.stop();
+    recorded = null;
+  }
+  if (!buffer) return false;
+  if (!recorded) {
+    const source = audioCtx.createBufferSource(), gain = audioCtx.createGain();
+    // Skip the silent padding that MP3 adds at both ends, or every turn of the loop clicks.
+    Object.assign(source, { buffer, loop: true, loopStart: 0.06, loopEnd: buffer.duration - 0.06 });
+    gain.gain.value = 0;
+    source.connect(gain).connect(audioGroups.engine);
+    source.start(0, 0.06);
+    recorded = { kind, source, gain };
+  }
+  recorded.source.playbackRate.setTargetAtTime(0.7 + rev * 0.9, audioCtx.currentTime, 0.06);
+  recorded.gain.gain.setTargetAtTime(loud, audioCtx.currentTime, 0.1);
+  return true;
+}
 function engineSound(view) {
   const onRealMap=view!==undefined;
   const scooter=onRealMap?null:ridingScooter(), vehicle=onRealMap?view?.car:myCar;
   const airframe=onRealMap?null:craft;
   if (onRealMap ? !vehicle||view.cutoff : ((!s.car && !scooter && !craft?.tone) || roadEngineCutoff())) {
     engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
+    if (typeof hushRecorded === "function") hushRecorded();
     return;
   }
   try {
@@ -759,6 +791,18 @@ function engineSound(view) {
     const spec=onRealMap?view.spec:!craft&&!scooter&&carSpec();
     const rpm=onRealMap?view.rpm:craft?0:roadRevs(scooter,spec);
     const exhaust=spec?(onRealMap?buildOf(vehicle)?.exhaust||0:partLevel("exhaust")):0;
+    // Scooters keep their synthetic whine.
+    const kind = onRealMap && !spec ? "boat" : airframe ? (airframe.kind === "plane" ? "plane" : "boat")
+      : scooter ? null : vehicle?.userData.kit?.bike ? "moto" : vehicle?.userData.kit?.diesel ? "diesel" : "car";
+    if (typeof recordedEngine === "function") {
+      const rev = airframe ? 0.15 + airframe.throttle * 0.85 : rpm / 6600;
+      const tone = airframe ? 1 : view?.tone || vehicle?.userData.kit?.tone || 1;
+      const loud = !onRealMap && s.car && outOfFuel() ? 0 : (0.07 + rev * 0.08) * (exhaust ? 1.65 : 1);
+      if (recordedEngine(kind, rev * (0.6 + 0.4 * tone), loud)) {
+        engine.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+        return;
+      }
+    }
     if(spec&&vehicle.userData.kit?.diesel)return dieselSound(rpm,exhaust,onRealMap?view.pull:undefined);
     if (engine.diesel) {
       for (const [o] of engine.notes) o.type = "sawtooth";

@@ -943,6 +943,7 @@ function phoneKey(k) {
 function quiet() {
   // Engine and siren pause while the journal is open.
   engine?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+  hushRecorded();
   siren?.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
 }
 function savedStory(n) {
