@@ -846,6 +846,22 @@ with sync_playwright() as pw:
     assert page.evaluate("engineGains.at(-1)>0")
     press("Escape")
     assert page.evaluate("engineGains.at(-1)===0")
+
+    # The aeroplane takes off from the mapped Kärdla runway and cannot be left in the air.
+    open_real_menu()
+    press("/")
+    page.keyboard.type("Lennuk")
+    press("Enter")
+    press("f")
+    page.keyboard.down("Space")
+    real_controls("w", 200)
+    page.keyboard.up("Space")
+    height = "Number(labels.filter(l=>l.startsWith('Lennuk ·')).at(-1).split('·')[2].trim().split(' ')[0])"
+    assert page.evaluate(height) > 10, page.evaluate("labels.slice(-12)")
+    press("f")
+    real_controls("w", 2)
+    assert page.evaluate(height) > 10
+    press("Escape")
     # The real petrol station fills the same tank and charges the same purse.
     page.evaluate("""() => {
       s.money=54;

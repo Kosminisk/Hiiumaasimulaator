@@ -474,10 +474,17 @@ function navigatePlane(c,turn,up,accelerate,brake,dt,surface){
   const trim = up ? 0 : c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : Math.min(0, c.speed - 21) * 0.04;
   // Near the ground the air under the wings holds an idling plane up, so Shift can't slam it down.
   const dive = c.throttle < 0.3 ? 0.38 * Math.min(1, 0.25 + (c.alt - floor) / 16) : 0.38;
-  const nose = up * (up > 0 ? 0.3 * (1 - stall) : dive) + trim * (1 - stall) - stall * 0.45;
+  const nose = trim * (1 - stall) - stall * 0.45;
   // Flare assist: close to the ground the nose comes up before the wheels hit too hard.
   const sinking = -c.vy - (2 + (c.alt - floor) * 0.3);
-  flyAir(c, { pitch: sinking > 0 ? Math.max(nose, Math.min(0.28, sinking * 0.15 - 0.05)) : nose, roll: turn * 0.85 }, c.power, dt);
+  // Keys turn the plane freely. Hands off, it levels out only when it is nearly level already.
+  const upright = Math.cos(c.roll) > 0.5 && Math.abs(c.pitch) < 0.8;
+  const pitch = up > 0 ? { rate: 1.3 * (1 - stall) }
+    : up < 0 ? c.throttle < 0.3 && c.pitch < -dive ? { angle: -dive } : { rate: -1.1 }
+    : upright ? { angle: sinking > 0 ? Math.max(nose, Math.min(0.28, sinking * 0.15 - 0.05)) : nose }
+    : { rate: -stall * 0.4 };
+  const roll = turn ? { rate: turn * 2.8 } : Math.abs(c.roll) < 0.2 || Math.abs(c.roll) > 1.35 ? { angle: 0 } : { rate: 0 };
+  flyAir(c, { pitch, roll }, c.power, dt);
   if (flaps && c.vel) c.speed = c.was[0] = c.speed - flaps * dt, c.vel.setLength(c.speed), c.vy = c.was[1] = c.vel.y;
   const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
   if (!dryGround(c.x, c.z) && c.alt < level + 0.7) return trouble("Lendasid merre");
@@ -777,7 +784,7 @@ function craftTick(dt) {
   camera.position.set(x, Math.max(base + up + sin(tilt) * back - (c.pitch || 0) * back * 0.35 * behind, Math.max(SEA, ground(x, z)) + 1.1), z);
   const ahead = around || tilt ? 9 * Math.max(0, 1 - Math.abs(around) - Math.abs(tilt) * 2) : 9;
   camera.lookAt(c.x + sin(heading) * ahead, base + (c.kind === "chute" && c.open ? 1.9 : 0.6) + (c.pitch || 0) * 7 * behind, c.z - cos(heading) * ahead);
-  if (plane) camera.rotateZ(-c.roll * 0.28 * behind);
+  if (plane) camera.rotateZ(-sin(c.roll) * 0.28 * behind); // No jump as a roll passes upside down.
   cameraHeight = null;
 }
 

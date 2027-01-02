@@ -199,3 +199,7 @@ Mängus jäävad Keskväljak ja Kärdla Põhikool Selverist loodesse. Kool on v�
 ## Keskväljak
 
 Hiiu Konsumi keskpunkt on mängus (634, 127,3) ja purskkaev (634,6, 141,7). Peatuste tähised ja mänguväljak jäävad purskkaevust lõuna poole. Samaaria, Gahwa, turismiinfo ja kultuurikeskus on nihutatud mõne mängumeetri võrra, et uste juurde jääks käiguruumi. Turuletid on Uue tänava lõunaküljel. Väljaku sillutis, tänavakell, valgustus ja hoonete välisilme on kunstniku tõlgendus.
+
+## Lennuk
+
+`src/real-flight.js` kasutab põhimängu lennukit ja `navigatePlane` füüsikat. Lennuk seisab kaardiandmete pikimal `runway` real (otsingus „Lennuk · Kärdla lennuväli“). Iga takistus loetakse 14 m kõrguseks; katuste ja puude päris kõrgused, langevari ja õhupost on veel üle toomata.
