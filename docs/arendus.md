@@ -37,6 +37,7 @@ Pakitud kered on failis `src/carmodels.js`. Blenderi import sobitas väliskered 
 | [(FREE) Porsche 911 Carrera 4S](https://sketchfab.com/3d-models/free-porsche-911-carrera-4s-d01b254483794de3819786d93e0e1ebf) | Lionsharp Studios | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | [VAZ 2101](https://sketchfab.com/3d-models/vaz-2101-95d34f63b5b14e2197fd41383776e031) | Javkal | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Mercedes Vito Utility Car](https://sketchfab.com/3d-models/mercedes-vito-utility-car-fe704a2aa87a4921990d4973a6eef36d) | solid3DDD | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [Skoda Superb 2024](https://sketchfab.com/3d-models/skoda-superb-2024-64561439289e46499a74f1b51aa8c13e) | Sketchfabi mudel, ainult välisosad, lihtsustatud | [Sketchfab Free Standard](https://sketchfab.com/licenses) |
 
 ## Parvlaev avastseenis
 

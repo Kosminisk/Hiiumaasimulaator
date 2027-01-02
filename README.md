@@ -70,7 +70,7 @@ Avamenüüs liiguvad **↑ / ↓** valikute vahel ja **Enter** kinnitab valiku. 
 
 - **Saabumine:** uus mäng algab praamil Rohukülast Heltermaale, kus ootavad sadam, terminal ja sinu auto.
 
-Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbrimärgiga 217 HII.
+Käina kandis on katsetamiseks pargitud diisel **Skooda Superb** numbrimärgiga 217 HII.
 
 | | |
 |---|---|
