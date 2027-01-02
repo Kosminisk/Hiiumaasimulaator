@@ -75,6 +75,42 @@ function sourceCarMaterials(kind) {
   }
   return importedMaterials.get(kind);
 }
+// Real makers' logos and lettering that came with downloaded bodies: boxes [x, y, z, half width, half height].
+const realBadges = {
+  gls: [[0, 1.26, 2.52, 0.07, 0.06], [-0.48, 1.24, 2.5, 0.17, 0.05], [0.48, 1.24, 2.5, 0.17, 0.05], [0, 1.115, -2.34, 0.06, 0.05]],
+  passat: [[0, 0.945, 2.14, 0.07, 0.07], [0, 0.625, -2.38, 0.09, 0.08]],
+  omega: [[0, 0.8, 2.32, 0.09, 0.07], [-0.46, 0.68, 2.29, 0.06, 0.03], [0.45, 0.68, 2.3, 0.06, 0.03]],
+  vito: [[0, 0.715, -2.37, 0.11, 0.1]],
+};
+// Drop the triangles of one material that lie wholly inside a logo's box.
+function withoutBadges(kind, geo) {
+  const cuts = realBadges[kind];
+  if (!cuts) return geo;
+  const pos = geo.attributes.position, idx = geo.index.array, keep = [];
+  const inside = (i, [x, y, z, w, h]) => Math.abs(pos.getX(i) - x) < w && Math.abs(pos.getY(i) - y) < h && Math.abs(pos.getZ(i) - z) < 0.07;
+  for (let t = 0; t < idx.length; t += 3)
+    if (!cuts.some((c) => inside(idx[t], c) && inside(idx[t + 1], c) && inside(idx[t + 2], c))) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+  if (keep.length < idx.length) geo.setIndex(keep);
+  return geo;
+}
+// Triangles a download gave the wrong material: [from, to, x, y, z, half width, half height].
+const miscoloured = {
+  e46: [["trim", "paint", 0.06, 0.775, -2.07, 0.1, 0.03]], // a black chip on the bonnet
+  sedan: [["paint", "trim", 0, 0.63, -1.93, 0.52, 0.14]], // the grille panel was half body colour
+};
+function recolour(kind, parts) {
+  for (const [from, to, x, y, z, w, h] of miscoloured[kind] || []) {
+    const geo = parts[from], pos = geo.attributes.position, idx = geo.index.array, keep = [], move = [];
+    const inside = (i) => Math.abs(pos.getX(i) - x) <= w && Math.abs(pos.getY(i) - y) <= h && Math.abs(pos.getZ(i) - z) <= 0.06;
+    for (let t = 0; t < idx.length; t += 3)
+      (inside(idx[t]) && inside(idx[t + 1]) && inside(idx[t + 2]) ? move : keep).push(idx[t], idx[t + 1], idx[t + 2]);
+    geo.setIndex(keep);
+    // The name before the dot picks the material; the corners stay shared.
+    const fixed = geo.clone();
+    fixed.setIndex(move);
+    parts[`${to}.fix`] = fixed;
+  }
+}
 function modelledBody(shell, kind, paint) {
   // A body from Blender (tools/make_cars.py). Cars of one kind share their geometry.
   if (!bodyShapes.has(kind)) {
@@ -84,8 +120,9 @@ function modelledBody(shell, kind, paint) {
       geo.setAttribute("position", new T.BufferAttribute(Float32Array.from(new Int16Array(raw, 0, verts * 3), (n) => n / 8000), 3));
       geo.setAttribute("normal", new T.BufferAttribute(Float32Array.from(new Int8Array(raw, verts * 6, verts * 3), (n) => n / 120), 3));
       geo.setIndex(new T.BufferAttribute(new Uint16Array(raw, verts * 9 + (verts % 2), count), 1));
-      parts[name] = geo;
+      parts[name] = /^(paint|glass)/.test(name) ? geo : withoutBadges(kind, geo);
     }
+    recolour(kind, parts);
     bodyShapes.set(kind, parts);
   }
   detailMaterials();
@@ -101,6 +138,61 @@ function modelledBody(shell, kind, paint) {
     if (imported[tag] && ["red", "amber", "white", "lamp", "lens"].includes(tag))
       m.userData.originalLamp = tag === "lamp" ? "head" : tag;
   }
+}
+// ---- Badges ----
+// The game's own parody names and roundels, never a real logo: [brand, model, roundel colour].
+const badgeNames = {
+  e36: ["WMB", "E36", "#1d6b4f"], e46: ["WMB", "E46", "#1d6b4f"], e60: ["WMB", "E60", "#1d6b4f"], z3: ["WMB", "Z3", "#1d6b4f"],
+  omega: ["OBEL", "OMEGA", "#5b5f66"], passat: ["WOLKSVAGEN", "PASSAT", "#25457a"], ponyche: ["PONYCHE", "911", "#7a2430"],
+  gls: ["MERTSEDEES", "GLS 600", "#22252a"], vito: ["MERTSEDEES", "VITO", "#22252a"], superb: ["SKOODA", "SUPERB", "#2f7d46"],
+  sedan: ["ŽIGULI", "2101", "#9a2a22"], hatch: ["PEŽOO", "106", "#31507f"], van: ["FOORT", "TRANSIT", "#1f4f9c"],
+  pickup: ["TOJOOTA", "HILUX", "#a32a26"], wagon: ["WOLWO", "940", "#2b3f66"], surf: ["WOLWO", "940", "#2b3f66"],
+};
+const badgeLooks = new Map();
+function badgeLook(kind) {
+  if (!badgeLooks.has(kind)) {
+    const [brand, type, colour] = badgeNames[kind];
+    const look = (width, height, paint) => new T.MeshStandardMaterial({
+      map: canvasTexture(width, height, paint), transparent: true, roughness: 0.25, metalness: 0.5, polygonOffset: true, polygonOffsetFactor: -2,
+    });
+    badgeLooks.set(kind, [
+      look(128, 128, (g) => {
+        g.fillStyle = "#d9dde2"; g.beginPath(); g.arc(64, 64, 62, 0, 2 * pi); g.fill();
+        g.fillStyle = colour; g.beginPath(); g.arc(64, 64, 50, 0, 2 * pi); g.fill();
+        g.fillStyle = "#ffffff"; g.font = "900 66px Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(brand[0], 64, 68);
+      }),
+      look(512, 72, (g) => {
+        g.font = "700 44px Arial"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.lineWidth = 7; g.strokeStyle = "#22252a"; g.fillStyle = "#e6e9ee";
+        g.strokeText(`${brand}  ${type}`, 256, 38, 500); g.fillText(`${brand}  ${type}`, 256, 38, 500);
+      }),
+    ]);
+  }
+  return badgeLooks.get(kind);
+}
+// Stick a roundel on the nose and the name on the tail, wherever this body's skin is.
+function carBadges(shell, kind, { L, plates }) {
+  if (!badgeNames[kind]) return;
+  shell.updateMatrixWorld(true);
+  const skin = shell.children.filter((m) => m.userData.whole), ray = new T.Raycaster(), [emblem, name] = badgeLook(kind);
+  for (const [end, plate, material, w, h, lifts] of [
+    [-1, plates[0], emblem, 0.11, 0.11, [0.26, 0.2, 0.14, 0.09]],
+    [1, plates[1], name, 0.5, 0.07, [0.15, 0.2, 0.11, 0.25]],
+  ]) for (const lift of lifts) {
+    ray.set(new T.Vector3(0, plate[0] + lift, end * 6), new T.Vector3(0, 0, -end));
+    const hit = ray.intersectObjects(skin, false)[0];
+    if (!hit || hit.point.z * end < L - 0.7) continue;
+    const out = hit.face.normal.clone();
+    if (out.z * end < 0) out.negate();
+    const badge = model(shell, new T.PlaneGeometry(w, h), material, 0, 0, 0);
+    badge.position.copy(hit.point).addScaledVector(out, 0.015);
+    badge.lookAt(badge.position.clone().add(out));
+    badge.userData.badge = true;
+    break;
+  }
+  // Chrome bars across the flat grille of the old saloon.
+  if (kind === "sedan") for (const y of [0.55, 0.59, 0.67, 0.71]) model(shell, cube, carParts.chrome, 0, y, -1.945, 0.98, 0.012, 0.012);
 }
 // ---- Dents ----
 let struck = null; // Direction of the last crash in the car's own frame: [right, forward].
