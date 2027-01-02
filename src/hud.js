@@ -158,7 +158,7 @@ function taskLines() {
       else if (step.cycle) hint = s.car ? "F   Välju autost, siis B rattale" : "B   Võta jalgratas";
       else if (s.car || s.scooter) hint = "F   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "F   Istu rooli";
-      else hint = "Mine auto juurde, seejärel G";
+      else hint = "Mine auto juurde, seejärel F";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
     else if (drive.spot && dist(...driveTarget()) < searchRange) hint = searchHint();
     if (step.speed && s.foot && !craft) hint = "F   Istu autosse, ratas ei jõua nii kiiresti";
@@ -353,6 +353,7 @@ function prompts(W, H) {
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
   if (race || phone || shop.open || aid.open || atWork()) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
+  if (ringUntil) rows.push(["N", "Vasta: " + caller() + " helistab"]);
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? [drivingLabel("reverse"), "Tagurda või pööra kõrvale"] : [drivingLabel("accelerate"), "Sõida edasi või pööra kõrvale"]);
   if ((drivingGls() || nearParkedGls()) && (glsRecovery.left || canGlsRecover()))

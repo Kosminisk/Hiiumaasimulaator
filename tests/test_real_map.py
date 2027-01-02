@@ -805,14 +805,14 @@ with sync_playwright() as pw:
     def real_controls(key, frames):
         page.keyboard.down(key)
         result=page.evaluate("""frames => {
-          const now=performance.now,render=renderer.render;let time=now.call(performance),pos;
+          const now=performance.now,render=renderer.render;let time=Math.max(now.call(performance),window.fakeTime||0),pos; // Never behind the last call: dt must not go negative.
           performance.now=()=>time;
           renderer.render=(area,eye)=>{pos=[eye.position.x,eye.position.z];};
           try{
             window.labels=[];
             for(let i=0;i<frames;i++){time+=50;drawIsland();}
             return {pos,label:labels.find(line=>line.includes("Liigu"))};
-          }finally{renderer.render=render;performance.now=now;}
+          }finally{renderer.render=render;performance.now=now;window.fakeTime=time;}
         }""",frames)
         page.keyboard.up(key)
         return result

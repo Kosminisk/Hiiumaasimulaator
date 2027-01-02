@@ -238,7 +238,7 @@ const roadside = (() => {
       const out=s.car||!s.foot;
       promptRow(out?"F":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(showShortcut&&!drive&&!stars){
-      shade("V  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
+      shade("0  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}

@@ -1,6 +1,7 @@
 // Driving missions. This file is only data, so new missions need no other code.
 //
 // at:    place index from `places`, or [x, z] on the map
+// call: true also rings the player, the giver need not be visited (3D only).
 // offer: what the giver says. steps run in order. pay: euros at the end, scaled by economy.story.
 // Each step has a `text` and any of these:
 //   to      drive here (place index or [x, z]); `stop: true` also asks you to stop
@@ -19,6 +20,8 @@
 //   stars   start the step with this many police stars
 //   lose    true: shake off the police
 //   say     line shown when the step is done
+//   checkpoint  after a failure the mission goes on from this step. Nothing from the skipped
+//           steps is restored, so not where a passenger, charge or car from them is needed
 const storyDrives = [
   {
     title: "Esimene ots",

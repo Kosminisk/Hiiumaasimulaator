@@ -1442,7 +1442,7 @@ function makeKardla() {
       damage: {}, fuel: {}, builds: {}, ending: 0,
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
-      story: 0,
+      story: 0, checkpoint: 0,
       realOpening: null,
       realPhoto: 0,
       realKopu: null,
@@ -13544,6 +13544,7 @@ function makePatrol(i) {
 // Driving missions. This file is only data, so new missions need no other code.
 //
 // at:    place index from `places`, or [x, z] on the map
+// call: true also rings the player, the giver need not be visited (3D only).
 // offer: what the giver says. steps run in order. pay: euros at the end, scaled by economy.story.
 // Each step has a `text` and any of these:
 //   to      drive here (place index or [x, z]); `stop: true` also asks you to stop
@@ -13562,6 +13563,8 @@ function makePatrol(i) {
 //   stars   start the step with this many police stars
 //   lose    true: shake off the police
 //   say     line shown when the step is done
+//   checkpoint  after a failure the mission goes on from this step. Nothing from the skipped
+//           steps is restored, so not where a passenger, charge or car from them is needed
 const storyDrives = [
   {
     title: "Esimene ots",
@@ -13818,7 +13821,7 @@ storyDrives.push(
     ],
   },
   {
-    title: "Sahisev eeter", at: 4, pay: 85,
+    title: "Sahisev eeter", at: 4, pay: 85, call: true,
     offer: "Majakavaht • Isa kirjutas üles vana sageduse. Proovime, kas keegi vastab.",
     steps: [
       { text: "Häälesta Luidja teel raadio", to: [311,366], prop: "radio", work: 3, say: "Majakavaht • Müra seest kostis üks kutsung." },
@@ -13860,7 +13863,7 @@ storyDrives.push(
     steps: [
       { text: "Ületa teerist vähemalt 40 km/h", to: [621,170], speed: 40, prop: "flag", time: 80 },
       { text: "Võta Kärdlast varuaku", to: 0, prop: "battery", work: 2, time: 100 },
-      { text: "Sõida Palade kaudu", to: [870,328], time: 80 },
+      { text: "Sõida Palade kaudu", to: [870,328], time: 80, checkpoint: true },
       { text: "Saada Heltermaalt tormihoiatus", to: 7, prop: "radio", work: 3, time: 105, say: "Rein • Viimane praam jõudis kai äärde." },
     ],
   },
@@ -14590,6 +14593,7 @@ function sagaStep(done) {
 }
 function updateSaga() {
   if (intro) return;
+  updateCall();
   if (voteOpen() && !drive && !race && !craft && !stars && !s.jail && s.foot && !s.car && dist(...squareStop) < 14) return openVote();
   if (!sagaQueue.length || clock < sagaWait || clock < until || voiceNow) return;
   const line = sagaQueue.shift();
@@ -16323,13 +16327,21 @@ function startDrive(plan, kind) {
     say("Lõpeta enne võistlus.");
     return;
   }
-  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, charge: 0, step: -1, left: null };
+  // A failed story goes on from its last checkpoint. A saved number that is not one does nothing.
+  const from = kind === "story" && plan.steps[s.checkpoint]?.checkpoint ? s.checkpoint : 0;
+  drive = { title: plan.title, pay: plan.pay, steps: plan.steps, kind, charge: 0, step: from - 1, left: null };
   say(plan.offer || plan.title);
   nextStep();
+  if (from && drive?.left !== null) {
+    // The limit assumes a start from the previous target. Farther away gets more seconds.
+    const a = spotOf(plan.steps.slice(0, from).findLast((one) => one.to !== undefined)?.to ?? plan.at), b = spotOf(drive.steps[from].to);
+    drive.left = drive.limit = Math.round(drive.left * Math.max(1, dist(...b) / Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]))));
+  }
 }
 function rewardStory(plan) {
   s.money += plan.pay;
   s.story++;
+  s.checkpoint = 0;
   s.realOpening = null;
   s.realPhoto = 0;
   s.realKopu = null;
@@ -16372,6 +16384,10 @@ function nextStep() {
   }
   sagaStep();
   const step = drive.steps[drive.step];
+  if (drive.kind === "story" && step.checkpoint) {
+    s.checkpoint = drive.step;
+    save();
+  }
   const before = drive.steps.slice(0, drive.step).findLast((one) => one.to !== undefined)?.to ?? drive.at;
   if (step.mailbox) {
     const [x,z] = step.to;
@@ -16414,7 +16430,8 @@ function nextStep() {
 }
 function failDrive(reason) {
   if (!drive) return;
-  if (reason) banner = { top: "Ülesanne katkes", low: reason, until: clock + 5, bad: true };
+  const resume = drive.kind === "story" && drive.steps[s.checkpoint]?.checkpoint ? "  •  P → 1 jätkab kontrollpunktist" : "";
+  if (reason) banner = { top: "Ülesanne katkes", low: reason + resume, until: clock + 5, bad: true };
   drive = null;
   gps = null;
   rider3.off = true;
@@ -16620,6 +16637,9 @@ function setWaypoint(x, z) {
   }
 }
 function phoneKey(k) {
+  // N answers with the phone closed too.
+  if (ringUntil && (k === "n" || phone && !phoneWallet && k === "1")) { answerCall(); return true; }
+  if (ringUntil && phone && !phoneWallet && k === "2") { phone = false; endCall("Kõne katkestatud", 90); return true; }
   if (!phone) return false;
   if (k === "r") { phoneWallet = !phoneWallet; return true; }
   if (phoneWallet && (k === "1" || k === "2")) { transferSavings(k === "1"); return true; }
@@ -16631,6 +16651,9 @@ function phoneKey(k) {
   if (k === "1") {
     const spot = giverSpot();
     if (drive) failDrive("Loobusid tööst");
+    else if (callTalk !== null) {} // Already on the line.
+    else if (spot && canCall()) answerCall();
+    else if (spot && renderer && storyDrives[s.story].steps[s.checkpoint]?.checkpoint && !craft && !s.jail) startDrive(storyDrives[s.story], "story");
     else if (spot) {
       setWaypoint(...spot);
       say("Kaardil !  •  " + storyDrives[s.story].title);
@@ -16684,7 +16707,7 @@ function driveSave(g) {
     arms: Array.isArray(g.arms) ? g.arms.filter((k) => Object.hasOwn(gadgets, k)) : [],
     explored: savedExploration(g.explored),
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
-    story: savedStory(g.story), ending: count(g.ending, 0, 2),
+    story: savedStory(g.story), checkpoint: count(g.checkpoint, 0, 99), ending: count(g.ending, 0, 2),
     realOpening: savedRealOpening(g.realOpening, g.story),
     realPhoto: savedRealPhoto(g.realPhoto, g.story),
     realKopu: savedRealKopu(g.realKopu, g.story),
@@ -17929,6 +17952,7 @@ function drawIcon(name, x, y, size) {
   ctx.restore();
 }
 function phoneApps() {
+  if (ringUntil) return [["1", "Vasta", "mobile", "#3f9a57"], ["2", "Keeldu", "cross", "#c9393f"]];
   const next = nextStoryPlan();
   const fb = ["0","Facebook","f","#176ae6"];
   const extra = classicMode
@@ -17937,7 +17961,7 @@ function phoneApps() {
   if (drive) return [["1", "Loobu tööst", "cross", "#c9393f"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb];
   if (tracksPage) return trackApps();
   return [
-    ["1", next ? "Lugu " + (s.story + 1) : voteOpen() ? "Hääletus" : "Lood tehtud", "star", next || voteOpen() ? "#d9a024" : "#4b5a5e"],
+    ["1", next ? next.steps[s.checkpoint]?.checkpoint ? "Jätka lugu" : "Lugu " + (s.story + 1) : voteOpen() ? "Hääletus" : "Lood tehtud", "star", next || voteOpen() ? "#d9a024" : "#4b5a5e"],
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
     ["8", "Joonas · Aku", "bolt", "#3c9869"], ["9", "Rajad", "flag", "#c9573a"],
@@ -17992,7 +18016,7 @@ function drawPhone(W, H) {
   keycap("R", x + w - 48, y + 110, 12);
   // One notification with what matters now.
   const next = nextStoryPlan();
-  const note = drive ? [drive.title, drive.steps[drive.step].text] : next ? [next.offer.split(" • ")[0], next.title + "  ·  " + next.pay + " €"]
+  const note = ringUntil ? ["Saabuv kõne", caller() + " helistab"] : drive ? [drive.title, drive.steps[drive.step].text] : next ? [next.offer.split(" • ")[0], next.title + "  ·  " + next.pay + " €"]
     : voteOpen() ? ["Hääletus", "Mine jalgsi Keskväljakule"] : ["Hiiumaa", "Kõik lood on läbi"];
   box(x + 14, y + 140, w - 28, 46, "rgba(255,255,255,.24)", 14);
   txt(note[0], x + 28, y + 159, 13, "#fff", "left", 800);
@@ -18087,6 +18111,70 @@ function phoneClick(px, py) {
     else journal();
   } else if (key) phoneKey(key);
   return true;
+}
+
+// A story mission with `call` opens by phone. Nothing here is saved: after a reload it rings again.
+// ringUntil: when the ringing call is given up. callTalk: the story whose call is being talked through.
+let ringUntil = 0, ringDue = 0, ringBeat = 0, ringStory = null, callTalk = null;
+const caller = () => storyDrives[s.story].offer.split(" • ")[0];
+const canCall = () => !!renderer && !!storyDrives[s.story]?.call && !drive && !race && !craft && !stars && !s.jail && !intro;
+function updateCall() {
+  if (ringStory !== s.story) {
+    ringStory = s.story;
+    ringUntil = 0;
+    callTalk = null;
+    ringDue = clock + 8;
+  }
+  if (callTalk !== null) {
+    // The mission and its clock start only after the last line.
+    if (!canCall()) {
+      callTalk = null;
+      ringDue = clock + 30;
+      if (!drive) sagaQueue = []; // A new job has already queued its own lines.
+    } else if (!sagaQueue.length && clock >= until && !voiceNow) {
+      callTalk = null;
+      startDrive(storyDrives[s.story], "story");
+      // The offer was just heard on the phone.
+      hushVoice();
+      if (drive) say(drive.steps[drive.step].text);
+    }
+  // Beside the giver N starts the talk face to face, so no call.
+  } else if (!canCall() || mapOpen || shop.open || aid.open || dist(...giverSpot()) < storyRange()) ringUntil = 0;
+  else if (ringUntil) {
+    if (clock > ringUntil) endCall("Vastamata kõne", 60);
+    else if (clock >= ringBeat) {
+      ringBeat = clock + 2.4;
+      ringTone();
+    }
+  } else if (clock >= ringDue && clock >= until && !sagaQueue.length && !voiceNow) {
+    ringUntil = clock + 16;
+    ringBeat = clock;
+  }
+}
+function endCall(why, wait) {
+  ringUntil = 0;
+  ringDue = clock + wait;
+  say(why + "  •  P → 1 helistab tagasi");
+}
+function answerCall() {
+  ringUntil = 0;
+  phone = false;
+  callTalk = s.story;
+  until = 0;
+  hushVoice();
+  sagaSay(sagaLines(storyDrives[s.story]), 0);
+}
+function ringTone() {
+  try {
+    if (!startAudio()) return;
+    const tone = audioCtx.createOscillator(), gain = audioCtx.createGain(), t = audioCtx.currentTime;
+    for (let i = 0; i < 18; i++) tone.frequency.setValueAtTime(i % 2 ? 1320 : 1050, t + i * 0.05);
+    gain.gain.setValueAtTime(0.05, t);
+    gain.gain.setTargetAtTime(0, t + 0.8, 0.03);
+    tone.connect(gain).connect(audioGroups.effects);
+    tone.start(t);
+    tone.stop(t + 1);
+  } catch {}
 }
 
 // Album games remain opt-in for old saves. Normal 3D play never opens a puzzle.
@@ -18329,7 +18417,7 @@ const roadside = (() => {
       const out=s.car||!s.foot;
       promptRow(out?"F":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(showShortcut&&!drive&&!stars){
-      shade("V  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
+      shade("0  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
@@ -19485,7 +19573,7 @@ function taskLines() {
       else if (step.cycle) hint = s.car ? "F   Välju autost, siis B rattale" : "B   Võta jalgratas";
       else if (s.car || s.scooter) hint = "F   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "F   Istu rooli";
-      else hint = "Mine auto juurde, seejärel G";
+      else hint = "Mine auto juurde, seejärel F";
     } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
     else if (drive.spot && dist(...driveTarget()) < searchRange) hint = searchHint();
     if (step.speed && s.foot && !craft) hint = "F   Istu autosse, ratas ei jõua nii kiiresti";
@@ -19680,6 +19768,7 @@ function prompts(W, H) {
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
   if (race || phone || shop.open || aid.open || atWork()) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
+  if (ringUntil) rows.push(["N", "Vasta: " + caller() + " helistab"]);
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? [drivingLabel("reverse"), "Tagurda või pööra kõrvale"] : [drivingLabel("accelerate"), "Sõida edasi või pööra kõrvale"]);
   if ((drivingGls() || nearParkedGls()) && (glsRecovery.left || canGlsRecover()))
@@ -25972,15 +26061,6 @@ const afloat = (x, z) => x > MAP.x && z > MAP.z && x < MAP.x + MAP.w && z < MAP.
 // ---- Models. They face -z and stand on y = 0 like the cars ----
 function craftPaint(color, rough = 0.32) {
   return new T.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 0.8, clearcoatRoughness: 0.12, side: T.DoubleSide });
-}
-function foil(parent, material, from, to, c0, c1, thick, upright = false) {
-  // Wing or fin between two points: rounded leading edge, sharp trailing edge, closed tip.
-  patchMesh(parent, material, 22, 20, (u, v) => {
-    const t = 1 - (1 - v) ** 2.4, a = u * pi * 2, e = Math.max(0, 1 - (1 - t) * 14), k = Math.sqrt(1 - e * e);
-    const c = (c0 + (c1 - c0) * t) * (0.62 + 0.38 * k), h = sin(a) * thick * c * (0.62 - 0.5 * cos(a)) * k;
-    const p = from.map((n, i) => n + (to[i] - n) * t);
-    return [p[0] + (upright ? h : 0), p[1] + (upright ? 0 : h), p[2] + (cos(a) * c) / 2];
-  });
 }
 function stickName(parent, name, tone, fn) {
   // Letters on a curved side: fn gives the surface from left to right and bottom to top.
@@ -33372,7 +33452,6 @@ const openingLength = 20;
 let openingKey = null, openingActive = false, openingTime = 0, openingLast = null, openingSkipped = false;
 let openingFade = null, openingView, openingActors, openingSound, openingSoundTried = false, openingSimple = false;
 const openingCuts = [1.65, 6.1, 9.2, 10.35, 11.5, 12.65, 13.8, 15, 16.25];
-const openingLerp = (a, b, t) => a + (b - a) * t;
 const openingEase = (t) => t * t * (3 - 2 * t);
 
 function beginOpening() {
