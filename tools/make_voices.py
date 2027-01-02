@@ -1,8 +1,12 @@
 """Record the characters' lines into voices.js.
 
-    python3 tools/make_voices.py                  record only new lines, TartuNLP neural voices
+    python3 tools/make_voices.py                  record only new lines (the `eleven` engine below)
     python3 tools/make_voices.py --all            record every line again, for example after changing `cast`
+    python3 tools/make_voices.py --engine tartu   TartuNLP neural voices alone, free
     python3 tools/make_voices.py --engine espeak  espeak-ng: offline, robotic
+    python3 tools/make_voices.py --all --engine eleven
+        TartuNLP gives the Estonian pronunciation, ElevenLabs speech-to-speech the voice (`eleven`).
+        Costs credits. The key comes from ELEVENLABS_API_KEY or from a proxy that adds it.
     python3 tools/make_voices.py --list           only print the lines
 
 Needs ffmpeg, and internet access or espeak-ng. Run it after changing what
@@ -11,6 +15,11 @@ a character says, then run pack.py. Lines are found in the sources by their
 """
 import argparse
 import base64
+import hashlib
+import os
+import tempfile
+import time
+import urllib.error
 import json
 import re
 import subprocess
@@ -49,6 +58,21 @@ cast = {
     "Karjane": ("f2", 40, 145, "kylli", 0.95),
     "Juht": ("m3", 66, 185, "tambet", 1.1),
     "Rattur": ("m2", 55, 165, "meelis", 1.0),
+}
+# speaker: ElevenLabs premade voice that reads the TartuNLP recording again.
+_F = {"Sarah": "EXAVITQu4vr4xnSDxMaL", "Laura": "FGY2WhTYpPnrIDTdsKH5", "Alice": "Xb7hH8MSUJpSbSDYk0k2",
+      "Matilda": "XrExE9yKIg1WjnnlVkGX", "Jessica": "cgSgspJ2msm6clMCkdW9", "Lily": "pFZP5JQG7iQjIQuC4Bku"}
+_M = {"George": "JBFqnCBsd6RMkjVDRZzb", "Charlie": "IKne3meq5aSn9XLyUdCD", "Callum": "N2lVS1w4EtoT3dr4eOWO",
+      "Liam": "TX3LPaxmHKxFdv7VOQHJ", "Will": "bIHbv24MWmeRgasZH58o", "Eric": "cjVigY5qzO86Huf0OWal",
+      "Chris": "iP95p4xoKVk53GoZ742B", "Brian": "nPczCjzI2devNBz1zQrb", "Daniel": "onwK4e9ZLuTAKqWW03F9",
+      "Bill": "pqHfZKP75CvOlQylNhV4", "Roger": "CwhRBWXzGAHq8TQ4Fs17"}
+eleven = {
+    "Joonas": _M["Will"], "Sina": _M["Liam"], "Raivo": _M["Roger"], "Valvur": _M["Brian"], "Mari": _F["Sarah"],
+    "Sass": _M["Callum"], "Volli": _M["George"], "Aadu": _M["Bill"], "Majakavaht": _M["Daniel"],
+    "Tahkuna": _M["Eric"], "Leida": _F["Matilda"], "Rein": _M["Chris"], "Liis": _F["Jessica"],
+    "Metsaülem": _M["George"], "Vello": _M["Bill"], "Kalju": _M["Brian"], "Uudo": _M["Daniel"],
+    "Klient": _F["Alice"], "Liida": _F["Lily"], "Taavi": _M["Charlie"], "Kärt": _F["Laura"], "Villu": _M["Roger"],
+    "Marko": _M["Eric"], "Rattur": _M["Liam"], "Piret": _F["Alice"], "Karjane": _F["Matilda"], "Juht": _M["Charlie"],
 }
 # Lines whose speaker is not written in the text.
 unnamed = {
@@ -115,7 +139,37 @@ def tartu(text, speaker):
         return answer.read()
 
 
-engines = {"espeak": (espeak, 8), "tartu": (tartu, 2)}
+def elevenlabs(text, speaker):
+    # Paid answers are kept outside the repository, so an interrupted run costs nothing twice.
+    voice = eleven.get(speaker) or eleven["Sina"]
+    cache = Path(tempfile.gettempdir()) / "hiiumaa-eleven"
+    cache.mkdir(exist_ok=True)
+    kept = cache / (hashlib.sha256(f"{voice} {speaker} {text}".encode()).hexdigest() + ".mp3")
+    if kept.exists():
+        return kept.read_bytes()
+    edge = b"--hiiumaa-voice"
+    body = b"".join([
+        edge, b'\r\nContent-Disposition: form-data; name="model_id"\r\n\r\neleven_multilingual_sts_v2\r\n',
+        edge, b'\r\nContent-Disposition: form-data; name="audio"; filename="a.wav"\r\n\r\n', tartu(text, speaker),
+        b"\r\n", edge, b"--\r\n",
+    ])
+    headers = {"Content-Type": "multipart/form-data; boundary=" + edge[2:].decode()}
+    if os.environ.get("ELEVENLABS_API_KEY"):
+        headers["xi-api-key"] = os.environ["ELEVENLABS_API_KEY"]
+    url = f"https://api.elevenlabs.io/v1/speech-to-speech/{voice}?output_format=mp3_44100_128"
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, body, headers), timeout=90) as answer:
+                sound = answer.read()
+            kept.write_bytes(sound)
+            return sound
+        except urllib.error.HTTPError as error:
+            if error.code != 429 and error.code < 500 or attempt == 5:
+                sys.exit(f"ElevenLabs {error.code}: {error.read()[:300].decode(errors='replace')}")
+            time.sleep(2 ** attempt)
+
+
+engines = {"espeak": (espeak, 8), "tartu": (tartu, 2), "eleven": (elevenlabs, 2)}
 
 
 def shrink(wav):
@@ -139,7 +193,7 @@ def write(clips):
 
 def main():
     options = argparse.ArgumentParser(description="Record the characters' lines into voices.js")
-    options.add_argument("--engine", choices=engines, default="tartu")
+    options.add_argument("--engine", choices=engines, default="eleven")
     options.add_argument("--all", action="store_true")
     options.add_argument("--list", action="store_true")
     options = options.parse_args()
