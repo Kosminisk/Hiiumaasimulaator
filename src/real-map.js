@@ -15,7 +15,8 @@ const realIsland = (() => {
       deadline:realFerryDeadline, offer:"Räägi Leidaga Sõru sadamas"},
   };
   const wrongKeyPlan=storyDrives[4];
-  let showProfile = false, taxiHitAt = -Infinity, coffee = 0;
+  let showProfile = false, taxiHitAt = -Infinity, coffee = 0, realFuelDirty = false, fuelStations = [];
+  const fuelStationNames=["Kärdla Olerex","Jetoil Kärdla tankla","Neste","Käina Olerex","Jetoil Käina tankla","Alexela"];
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false, weatherSaved = 0;
   const saveKey = "hiiuRealIsland";
@@ -199,6 +200,7 @@ const realIsland = (() => {
       suggested[name]=data.names[name];
     names=Object.entries({...suggested,...data.names})
       .map(([name,point])=>({name,point,key:plain(name)}));
+    fuelStations=names.filter(row=>fuelStationNames.includes(row.name));
     restore();
     ready=true;
     saveView();
@@ -223,6 +225,7 @@ const realIsland = (() => {
     rememberRoadTask();
     rememberWrongKey();
     rememberTaxi();
+    saveRealFuel();
     realPolice?.clear();
     engineSound(null);
     vehicleSounds.quiet();
@@ -381,6 +384,7 @@ const realIsland = (() => {
       }
       rememberWrongKey();
       rememberTaxi();
+      saveRealFuel();
       saveView();
       return;
     }
@@ -444,6 +448,7 @@ const realIsland = (() => {
     if(k==="/"&&boundGameKey(driving?"car":"walk",k)==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="y"){cycleWeather();atmosphereTick(0,eye);notice=islandTime();}
+    else if(k==="9")realFuelService();
     else if(k==="g"||k==="f")changeVehicle();
     else if(k==="e"){
       if(buyRealGoods()||offerTaxi())return;
@@ -928,6 +933,55 @@ const realIsland = (() => {
     if(wrongKeyTask()?.step>0)return keyActors.car;
     return car;
   }
+  function saveRealFuel(){
+    if(!realFuelDirty)return;
+    realFuelDirty=false;
+    save();
+  }
+  function realFuelStation(){
+    let station=null,distance=Infinity;
+    for(const row of fuelStations){
+      const d=Math.hypot(x-row.point[0],z-row.point[1]);
+      if(d<distance){station=row;distance=d;}
+    }
+    return {station,distance};
+  }
+  function realFuelService(){
+    if(!driving||Math.abs(speed)>.5){notice="Tankimiseks peatu autoga.";return;}
+    const vehicle=activeCar(), kind=carClass(vehicle);
+    if(!kind)return;
+    const before=fuelLeft(vehicle), available=realFuelStation();
+    if(available.station&&available.distance<=18){
+      const need=kind.tank-before, litres=Math.min(need,purse()/economy.fuel);
+      if(need<.3){notice="Paak on täis.";return;}
+      if(litres<.3){notice="Tankimiseks jääb raha puudu.";return;}
+      const paid=spend(litres*economy.fuel);
+      setFuel(before+litres,vehicle);
+      notice=available.station.name+" · Tangitud "+metres.format(litres)+" l · "+paid+" €.";
+      bell();
+      save();
+    }else if(before<=0){
+      const paid=spend(economy.canister.price);
+      setFuel(economy.canister.litres,vehicle);
+      notice="Kütusekanister · "+economy.canister.litres+" l · "+paid+" €.";
+      bell();
+      save();
+    }else if(available.station){
+      guide(available.station);
+      notice="Lähim tankla · "+available.station.name;
+    }
+  }
+  function burnRealFuel(vehicle,spec,dt){
+    const before=fuelLeft(vehicle);
+    if(!before||!dt)return;
+    const load=driven.handbrake||speed*driven.gas<0?0:Math.abs(driven.gas)*driven.motor.rev;
+    const left=before-fuelUsed(spec,load,dt);
+    setFuel(left,vehicle);
+    realFuelDirty=true;
+    const low=carClass(vehicle).tank*.12;
+    if(left<=0)notice="Paak on tühi. Vajuta 9 kütusekanistri tellimiseks.";
+    else if(before>low&&left<=low)notice="Kütus hakkab otsa saama. 9 näitab lähimat tanklat.";
+  }
   function realCarAudio(car){
     if(search||!driving||document.hidden){
       engineSound(null);
@@ -936,7 +990,7 @@ const realIsland = (() => {
     }
     const spec=carSpec(car), motor=driven.motor;
     const running=spec&&driven.car===car&&motor.car===car;
-    const cutoff=(s.damage?.[car.userData.look?.[1]]||0)>=100;
+    const cutoff=(s.damage?.[car.userData.look?.[1]]||0)>=100||fuelLeft(car)<=0;
     const roadSpeed=Math.hypot(speed,running?driven.ride.side:0)*3.6;
     const state={car,spec,cutoff,speed:roadSpeed,
       rpm:spec?(running?Math.max(820,motor.rev*spec.redline):820):twoWheelRev(null,Math.abs(speed)),
@@ -967,13 +1021,14 @@ const realIsland = (() => {
         const name=roads.surfaceAt(x,z),type=surfaceTypes[name],parts=buildOf(car)||{};
         const grip=type.grip*(1-(snowNow[0]?type.snow:type.rain*wetness.value));
         fitParts(parts,s.tune,driven.tuning);
-        Object.assign(driven,{car,velocity:speed,yaw:angle,handbrake:brake,empty:false,
+        Object.assign(driven,{car,velocity:speed,yaw:angle,handbrake:brake,empty:fuelLeft(car)<=0,
           health:1-(s.damage?.[car.userData.look?.[1]]||0)*.007,drift:keysDown.has("shift")||parts.diff,
           ground:{name,grip,slow:type.slow,loose:1-type.grip}});
         integrateFourWheels(spec,steering,gas,dt,driven);
         speed=driven.velocity;
         angle=driven.yaw;
         lateral=driven.ride.side;
+        burnRealFuel(car,spec,dt);
       }else{
         speed=Math.max(-8,Math.min(32,speed+gas*dt*(gas*speed<0?14:6)));
         if(!gas||brake)speed*=Math.exp(-dt*(brake?7:1.2));
@@ -1055,6 +1110,7 @@ const realIsland = (() => {
       rememberRoadTask();
       rememberWrongKey();
       rememberTaxi();
+      saveRealFuel();
       saveView();
     }
     roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
@@ -1133,6 +1189,7 @@ const realIsland = (() => {
         mapButton(left+width-73,top+6,63,29,"GPS  R",()=>guide(photoTarget()));
       }
       if(realShopHere())txt("E  "+realShopPrompt(),w/2,h-106,16,white,"center",700);
+      if(driving&&realFuelStation().distance<=18)txt("9  Tangi",w/2,h-106,16,white,"center",700);
       if(driving&&taxiNearStop()&&!s.realOpening&&!s.realPhoto&&!roadTask()&&!wrongKeyTask())
         txt("E  Võta taksoklient peale",w/2,h-106,16,white,"center",700);
     }

@@ -14,6 +14,7 @@ Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Autod kasutavad mõlem
 | F1 ja hiireratas | Muuda vaadet ja kaamera kõrgust |
 | H | Vaata otse ees oleva hoone tunnust, kaugust, aluspinda ja kõrgust |
 | Y | Vaheta automaatse ilma, saju ja selge ilma vahel |
+| 9 | Peatudes tangi. Tanklast eemal näitab teed lähimasse tanklasse. Tühja paagiga saad kütusekanistri. |
 | / | Otsi nime või koordinaate, näiteks `58.99750, 22.74703`. Vali nooleklahvide ja Enteriga. Marsruudiks vajuta Shift+Enter või sihtkoha kõrval GPS. |
 | Home | Tagasi Kärdla Keskväljakule |
 | Esc | Sulge otsing või naase sinna, kust avasid 1:1 vaate |
@@ -94,6 +95,12 @@ Kapten Leida ootab Sõru sadamas. Too pass Ristna lõunarannast ja sõida Helter
 Istu autosse ja otsi Kärdla taksopeatust. Peatu ning võta klient klahviga **E** peale. Sõidud viivad Kärdla kooli, sadamasse ja Selveri juurde. Sõiduraha sõltub teepikkusest ning jootraha sellest, kui palju aega jäi ja kui rahul klient oli. Pooleli jäänud sõit taastub mängu uuesti avamisel. **Q** tühistab sõidu.
 
 ![Lõpetatud taksosõit Kärdla kooli juures](pildid/takso-kooli-soit.jpg)
+
+### Tanklad
+
+1:1 kaardil saab tankida Kärdlas, Käinas ja Emmaste kandis. Peatu tankla juures ja vajuta **9**. Paak ja raha on lühendatud kaardiga ühised ning sõit kulutab kütust päris vahemaa järgi.
+
+![Tankimine Kärdla Nestes](pildid/kaardi-tankimine.jpg)
 
 ### Selver ja Hiiu Konsum
 

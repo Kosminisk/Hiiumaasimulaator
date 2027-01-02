@@ -846,5 +846,20 @@ with sync_playwright() as pw:
     assert page.evaluate("engineGains.at(-1)>0")
     press("Escape")
     assert page.evaluate("engineGains.at(-1)===0")
+    # The real petrol station fills the same tank and charges the same purse.
+    page.evaluate("""() => {
+      s.money=54;
+      setFuel(0);
+      save();
+      localStorage.hiiuRealIsland=JSON.stringify({x:1037,z:915.3,angle:-1.24,zoom:0,
+          focus:"Neste",distance:0});
+    }""")
+    page.reload(timeout=300000)
+    open_real_menu()
+    press("g")
+    press("9")
+    assert page.evaluate("s.money===0 && fuelLeft()===54/economy.fuel")
+    press("Escape")
+    assert page.evaluate("JSON.parse(localStorage.hiiu1).fuel[myCar.userData.look[1]]===54/economy.fuel")
     assert not errors, errors
     browser.close()
