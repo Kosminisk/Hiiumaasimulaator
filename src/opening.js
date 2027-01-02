@@ -3,7 +3,6 @@ const openingLength = 20;
 let openingKey = null, openingActive = false, openingTime = 0, openingLast = null, openingSkipped = false;
 let openingFade = null, openingView, openingActors, openingSound, openingSoundTried = false, openingSimple = false;
 const openingCuts = [1.65, 6.1, 9.2, 10.35, 11.5, 12.65, 13.8, 15, 16.25];
-const openingLerp = (a, b, t) => a + (b - a) * t;
 const openingEase = (t) => t * t * (3 - 2 * t);
 
 function beginOpening() {
