@@ -815,6 +815,19 @@ def test_tour():
                 if(bubble?.shout)throw Error('Praise on foot')
             } finally {await audio.close();voiceOff=muted;newGame()}
         }""")
+        # GTA keys: F gets in and G still gets out, V changes the camera, 0 tracks the roadside job.
+        ev("() => { newGame(); phone = mapOpen = false; s.foot = true; [s.x, s.y] = s.carAt }")
+        eye = ev("useEyeView()")
+        press("v")
+        assert ev("useEyeView()") != eye
+        press("v")
+        press("f")
+        assert ev("s.car")
+        press("g")
+        assert ev("!s.car && !roadside.tracking()")
+        press("0")
+        assert ev("roadside.tracking()")
+        ev("newGame()")
         # Switching graphics must rebuild the materials, and only high graphics
         # keeps a wide shadow map for far houses and trees.
         assert page.evaluate("""()=>{
@@ -890,6 +903,19 @@ def test_tour():
             s=readLocalState(JSON.stringify(old))
             check(!one.later.includes(sagaLines(storyDrives[51]).at(-1))&&Object.keys(validateAlbum({version:1,game:old}).choices).length===0,'Old save')
             newGame()
+        }""")
+        # The aeroplane turns freely: a full barrel roll without a limit.
+        ev("""() => {
+            const plane=crafts.find(one=>one.kind==='plane'), was=craft, held=keys;
+            craft=plane;keys={d:true};
+            Object.assign(plane,{x:1000,z:246,heading:-pi/2,alt:80,speed:32,pitch:0,roll:0,vy:0,air:5,throttle:1,power:1,was:null});
+            let turned=0,last=0;
+            // Once round, then let go close to level: a held bank stays, as in a real aeroplane.
+            for(let i=0;i<600&&!(turned>5.5&&Math.abs(plane.roll)<.1);i++){flyPlane(1,1/60);const d=plane.roll-last;turned+=Math.atan2(Math.sin(d),Math.cos(d));last=plane.roll}
+            if(turned<5.5)throw Error('No barrel roll: '+turned);
+            keys={};for(let i=0;i<180;i++)flyPlane(0,1/60);
+            if(plane.wreck||Math.abs(plane.roll)>0.3)throw Error('Did not level out: '+plane.roll);
+            craft=was;keys=held;sendHome(plane);
         }""")
         assert not errors, errors
         browser.close()

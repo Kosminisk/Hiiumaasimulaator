@@ -38,7 +38,8 @@ function aeroForces(body, spin, rho, controls, force, torque) {
 const flightSpin = new T.Vector3(), flightBody = new T.Vector3(), flightForce = new T.Vector3(), flightTorque = new T.Vector3();
 const flightTurn = new T.Quaternion(), flightStep = new T.Quaternion(), flightAngles = new T.Euler(0, 0, 0, "YXZ");
 const clampOne = (v) => Math.max(-1, Math.min(1, v));
-// One short step in the air. want: { pitch, roll, up } from the keys; power 0..1.
+// One short step in the air. want: pitch and roll each as { angle } to hold or { rate } in rad/s,
+// so that loops and barrel rolls have no limit; power 0..1.
 function flyAir(c, want, power, dt) {
   // Speed or climb changed from outside (take-off, a new start): begin from them.
   if (!c.was || c.was[0] !== c.speed || c.was[1] !== c.vy) {
@@ -51,12 +52,14 @@ function flyAir(c, want, power, dt) {
   flightBody.copy(c.vel).applyQuaternion(flightStep.copy(flightTurn).invert());
   const rho = 1.225 * Math.exp(-Math.max(0, c.alt) / 8500), speed = flightBody.length(), spin = c.spin;
   // Stability augmentation: stiffer when the air is thin or slow, and it trims itself.
-  const stiff = Math.min(3, 450 / Math.max(120, 0.5 * rho * speed * speed)), miss = want.pitch - c.pitch;
+  const stiff = Math.min(3, 450 / Math.max(120, 0.5 * rho * speed * speed));
+  const miss = "angle" in want.pitch ? want.pitch.angle - c.pitch : 0;
   c.trim = clampOne(c.trim + miss * dt * 0.9);
   c.aoa = Math.atan2(-flightBody.y, -flightBody.z);
   const controls = {
-    elevator: clampOne((miss * 2.6 - spin.x * 1.1) * stiff + c.trim),
-    aileron: clampOne(((want.roll - c.roll) * 2 + spin.z * 0.8) * stiff),
+    elevator: clampOne(("rate" in want.pitch ? (want.pitch.rate - spin.x) * 2.2 : miss * 2.6 - spin.x * 1.1) * stiff + c.trim),
+    aileron: "rate" in want.roll ? clampOne((want.roll.rate + spin.z) * 1.4 * stiff) * 2 // A held key rolls hard.
+      : clampOne(((want.roll.angle - c.roll) * 2 + spin.z * 0.8) * stiff),
     // Yaw damper: steers out of any sideslip.
     rudder: clampOne((Math.atan2(-flightBody.x, -flightBody.z) * 2 + spin.y * 0.6) * stiff),
   };
