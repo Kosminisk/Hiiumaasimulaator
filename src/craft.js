@@ -15,15 +15,6 @@ const afloat = (x, z) => x > MAP.x && z > MAP.z && x < MAP.x + MAP.w && z < MAP.
 function craftPaint(color, rough = 0.32) {
   return new T.MeshPhysicalMaterial({ color, roughness: rough, clearcoat: 0.8, clearcoatRoughness: 0.12, side: T.DoubleSide });
 }
-function foil(parent, material, from, to, c0, c1, thick, upright = false) {
-  // Wing or fin between two points: rounded leading edge, sharp trailing edge, closed tip.
-  patchMesh(parent, material, 22, 20, (u, v) => {
-    const t = 1 - (1 - v) ** 2.4, a = u * pi * 2, e = Math.max(0, 1 - (1 - t) * 14), k = Math.sqrt(1 - e * e);
-    const c = (c0 + (c1 - c0) * t) * (0.62 + 0.38 * k), h = sin(a) * thick * c * (0.62 - 0.5 * cos(a)) * k;
-    const p = from.map((n, i) => n + (to[i] - n) * t);
-    return [p[0] + (upright ? h : 0), p[1] + (upright ? 0 : h), p[2] + (cos(a) * c) / 2];
-  });
-}
 function stickName(parent, name, tone, fn) {
   // Letters on a curved side: fn gives the surface from left to right and bottom to top.
   const map = canvasTexture(512, 96, (g, w) => { g.fillStyle = tone; g.font = "800 86px Arial"; g.textAlign = "center"; g.fillText(name, w / 2, 79, w - 8); });
