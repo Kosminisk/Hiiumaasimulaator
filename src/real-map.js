@@ -81,6 +81,9 @@ const realIsland = (() => {
     restore();
     saveView();
   }
+  addEventListener("visibilitychange",()=>{
+    if(active&&document.hidden)engineSound(null);
+  });
   addEventListener("pagehide", saveView);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
@@ -221,6 +224,8 @@ const realIsland = (() => {
     rememberWrongKey();
     rememberTaxi();
     realPolice?.clear();
+    engineSound(null);
+    vehicleSounds.quiet();
     if((s.islandSeconds||0)>weatherSaved+1)changed=true;
     saveView();
     active=driving=search=false;
@@ -923,6 +928,26 @@ const realIsland = (() => {
     if(wrongKeyTask()?.step>0)return keyActors.car;
     return car;
   }
+  function realCarAudio(car){
+    if(search||!driving||document.hidden){
+      engineSound(null);
+      vehicleSounds.quiet();
+      return;
+    }
+    const spec=carSpec(car), motor=driven.motor;
+    const running=spec&&driven.car===car&&motor.car===car;
+    const cutoff=(s.damage?.[car.userData.look?.[1]]||0)>=100;
+    const roadSpeed=Math.hypot(speed,running?driven.ride.side:0)*3.6;
+    const state={car,spec,cutoff,speed:roadSpeed,
+      rpm:spec?(running?Math.max(820,motor.rev*spec.redline):820):twoWheelRev(null,Math.abs(speed)),
+      gear:speed<-.1?-1:(running?motor.gear+1:1),
+      handbrake:!!(running&&driven.handbrake),brake:running&&speed*driven.gas<0?1:0,
+      ground:running?driven.ground:null,
+      pull:!!(running&&driven.gas>0&&!motor.change),
+      slipAngle:running&&Math.abs(speed)>1?Math.atan2(driven.ride.side,Math.abs(speed)):0};
+    engineSound(state);
+    vehicleSounds.tick(state);
+  }
   function move(dt){
     const bindings=prefs.bindings[driving?"car":"walk"];
     const held=(binding,alternate)=>keysDown.has(binding)||keysDown.has(alternate);
@@ -1074,6 +1099,7 @@ const realIsland = (() => {
       turnWheels(playerCar,search?0:wheelTravel,driven.steerNow*.5);
       wheelTravel=0;
     }
+    realCarAudio(playerCar);
     renderer.domElement.style.display="block";
     dome.position.copy(eye.position);
     dome.children[0].visible=scene.userData.sky.children[0].visible;

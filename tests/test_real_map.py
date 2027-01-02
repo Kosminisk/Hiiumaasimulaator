@@ -833,5 +833,18 @@ with sync_playwright() as pw:
       return !!car?.userData.kit && !!carSpec(car);
     }""")
 
+    # The same engine bus should make a sound on the real map and go quiet when leaving.
+    page.evaluate("""() => {
+      const write=AudioParam.prototype.setTargetAtTime;
+      window.engineGains=[];
+      AudioParam.prototype.setTargetAtTime=function(value,...args){
+        if(this===engine?.gain.gain)engineGains.push(value);
+        return write.call(this,value,...args);
+      };
+      drawIsland();
+    }""")
+    assert page.evaluate("engineGains.at(-1)>0")
+    press("Escape")
+    assert page.evaluate("engineGains.at(-1)===0")
     assert not errors, errors
     browser.close()

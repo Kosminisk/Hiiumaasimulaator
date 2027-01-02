@@ -1953,7 +1953,7 @@
       if (!prefs.gpuLook || !renderer || lite || document.hidden || mapOpen ||
           openingActive || menuOpen() || optionsPanel.open || workPanel || book.open ||
           bmwOpen || wardrobeOpen) webgpuLook.hide();
-      if (document.hidden || mapOpen || openingActive || menuOpen() || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
+      if (document.hidden || (mapOpen && !realIsland.active) || openingActive || menuOpen() || book.open) { vehicleSounds.quiet(); ambience.quiet(); }
       // The island goes on around the player while a work window is open.
       else if (workPanel) { vehicleSounds.quiet(); ambience.tick(); }
       syncMouseLook();
