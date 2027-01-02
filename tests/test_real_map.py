@@ -351,6 +351,8 @@ with sync_playwright() as pw:
       const car=area.children[0];
       if(!car || Math.abs(car.position.x+1.12)>.001 || car.position.z!==-200)
         throw Error("Cars did not enter the right lane on the scale map");
+      if(cars.blocks(1.12,car.position.z,1.18))
+        throw Error("A car blocked the opposite lane without touching it");
       for(let i=0;i<320;i++)cars.tick(.1,0,0,false);
       if(car.position.z < -8 || car.position.z > -3.299 || !cars.blocks(car.position.x,car.position.z,.38))
         throw Error("A metre-scale car failed to stop for a walker: " + car.position.z);
@@ -456,5 +458,52 @@ with sync_playwright() as pw:
     assert restored["position"] == [travelled["x"], travelled["z"]], (restored, travelled)
     assert "1:1   /   Rookopli" in restored["labels"], restored
     assert "Läbitud 0,002 km  ·  Maapind 3,2 m" in restored["labels"], restored
+    # The first campaign job uses the real buildings, the designated car,
+    # and the very same story index and money as the compact campaign.
+    money = page.evaluate("s.money")
+    press("/")
+    page.keyboard.type("selver")
+    press("Enter")
+    press("e")
+    offer = page.evaluate("s.realOpening")
+    assert offer and offer["step"] == 0 and offer["parked"][:2] == [947, 927], offer
+    assert page.evaluate("s.story === 0 && !drive")
+    press("Home")
+    assert page.evaluate("s.realOpening.at") == offer["at"]
+    press("Escape")
+    assert page.evaluate("JSON.parse(localStorage.hiiu1).realOpening.step === 0")
+    # Use a saved on-foot checkpoint in the car park. No teleport should
+    # occur while the quest is running through the user-facing controls.
+    page.evaluate("s.realOpening.at=s.realOpening.parked.slice();save()")
+    page.reload(timeout=300000)
+    open_real_menu()
+    assert page.evaluate("s.realOpening.step === 0")
+    press("f")
+    running = page.evaluate("s.realOpening")
+    assert running["step"] == 1 and running["driving"] and 180 < running["left"] < 280, running
+    assert page.evaluate("""() => {
+      const probe=driveSave(s).realOpening;
+      const invalid=savedRealOpening({...s.realOpening,left:-1},0);
+      return probe.left===s.realOpening.left && probe.parked[0]===947 && invalid===null;
+    }""")
+    press("Escape")
+    # An arrival on foot is not enough. Resume the car next to the school
+    # and complete only after getting in and stopping at the marked spot.
+    page.evaluate("""() => {
+      Object.assign(s.realOpening,{at:[264,-90,0],parked:[264,-90,0],driving:false});
+      save();
+    }""")
+    page.locator('#start [data-do="real"]').click()
+    page.evaluate("realIsland.enter()")
+    page.evaluate("drawIsland()")
+    assert page.evaluate("s.story === 0 && s.realOpening.step === 1")
+    press("g")
+    page.evaluate("drawIsland()")
+    assert page.evaluate("s.story === 1 && s.realOpening === null && !drive"), page.evaluate("s.realOpening")
+    assert page.evaluate("s.money") == money + page.evaluate("storyDrives[0].pay")
+    assert page.evaluate("JSON.parse(localStorage.hiiu1).story === 1")
+    press("e")
+    page.evaluate("drawIsland()")
+    assert page.evaluate("s.money") == money + page.evaluate("storyDrives[0].pay")
     assert not errors, errors
     browser.close()

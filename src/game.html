@@ -963,6 +963,7 @@
       carAt: [773.6, 247.8, Math.PI],
       foot: false,
       story: 0,
+      realOpening: null,
       bmws: [], outfits: [0], outfit: 0,
       arms: [],
       ammo: 0,
@@ -1031,6 +1032,7 @@
       game.trials = savedTrials(game.trials);
       game.jumps = savedJumps(game.jumps);
       game.savings = savedSavings(game.savings);
+      game.realOpening = savedRealOpening(game.realOpening, game.story);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;

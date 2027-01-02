@@ -4,14 +4,15 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadTraffic, course, ribbon, elevation;
+  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors;
+  const introPlan=storyDrives[0];
   let showProfile = false;
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
   const saveKey = "hiiuRealIsland";
   const km = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 3});
   const metres = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 1});
-  function save() {
+  function saveView() {
     if (!ready || !changed) return;
     try {
       localStorage[saveKey] = JSON.stringify({x, z, angle, zoom, focus, distance: travelledMetres});
@@ -32,7 +33,7 @@ const realIsland = (() => {
       if (Number.isFinite(stored.distance) && stored.distance >= 0) travelledMetres = stored.distance;
     } catch {}
   }
-  addEventListener("pagehide", save);
+  addEventListener("pagehide", saveView);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
   let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
@@ -116,6 +117,7 @@ const realIsland = (() => {
     area.add(car);
     const localCars=parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2]));
     roadTraffic = makeRealTraffic(area,roadGraph,localCars,openingClone,heightAt);
+    openingActors=makeRealOpeningActors(area,heightAt);
     delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
     for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
       data.names[key]=views[key].slice(0,2);
@@ -138,14 +140,16 @@ const realIsland = (() => {
     last=speed=0;
     grab=null;
     finder.open=false;
-    loading??=load().catch(error=>{
+    if(ready)resumeOpening();
+    loading??=load().then(()=>{if(active)resumeOpening();}).catch(error=>{
       failure="Kaarti ei õnnestunud laadida. Vajuta Esc.";
       console.error(error);
     });
     return loading;
   }
   function close(){
-    save();
+    if(s.realOpening&&openingAvailable()){rememberOpening();save();}
+    saveView();
     active=driving=search=false;
     speed=0;
     keysDown.clear();
@@ -236,6 +240,10 @@ const realIsland = (() => {
   }
   function jump(row){
     if(!row)return;
+    if(s.realOpening&&openingAvailable()){
+      notice="Ülesande ajal saad sihtkohta sõita GPS-i järgi.";
+      return;
+    }
     const [a,b]=row.point;
     beaconView=false;
     const entrance=views[row.name] || houses.searchView(row.name,a,b,canStand);
@@ -263,6 +271,36 @@ const realIsland = (() => {
     notice="Selles kohas pole käidavat maad.";
   }
   function changeVehicle(){
+    if(s.realOpening && openingAvailable()){
+      const task=s.realOpening;
+      if(driving){
+        task.parked=[x,z,angle];
+        driving=false;speed=0;zoom=0;
+      }else{
+        if(Math.hypot(x-task.parked[0],z-task.parked[1])>4.5){
+          notice="Mine punase WMB juurde.";
+          return;
+        }
+        if(!canStand(...task.parked.slice(0,2),1.18)){
+          notice="Auto ümber pole praegu ruumi.";
+          return;
+        }
+        [x,z,angle]=task.parked;
+        driving=true;speed=0;zoom=6;
+        if(!task.step){
+          const trip=roadGraph.find([x,z],realOpeningStops.school);
+          task.step=1;
+          task.left=trip ? Math.max(introPlan.steps[1].time,Math.ceil((trip.metres/11+40)/5)*5) : 240;
+          guideOpening();
+          notice=introPlan.steps[0].say;
+          speak(notice);
+        }
+      }
+      rememberOpening();
+      changed=true;
+      save();
+      return;
+    }
     if(!driving&&!canStand(x,z,1.5)){notice="Auto jaoks on vaja rohkem ruumi.";return;}
     driving=!driving;speed=0;notice="";zoom=driving?6:0;
   }
@@ -287,7 +325,10 @@ const realIsland = (() => {
     if(!ready||e.repeat)return;
     if(k==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
-    else if(k==="g")changeVehicle();
+    else if(k==="g"||k==="f")changeVehicle();
+    else if(k==="e")offerOpening();
+    else if(k==="r"&&openingAvailable())guideOpening();
+    else if(k==="q"&&s.realOpening&&openingAvailable())failOpening("Loobusid ülesandest.");
     else if(k==="f1"){zoom=zoom>0?0:20;changed=true;}
     else if(k==="home")jump(names[0]);
     else if(k==="x")clearCourse();
@@ -302,6 +343,92 @@ const realIsland = (() => {
     zoom=Math.min(170,Math.max(0,(zoom+2)*Math.exp(.0016*e.deltaY)-2));
     changed=true;
   },{capture:true,passive:false});
+  function openingAvailable(){
+    return s.story===0 && !drive && !s.jail && !intro && !race && !craft;
+  }
+  function rememberOpening(){
+    const task=s.realOpening;
+    if(!task)return;
+    task.at=[x,z,angle];
+    task.driving=driving;
+    if(driving)task.parked=task.at.slice();
+  }
+  function resumeOpening(){
+    const task=s.realOpening;
+    if(!task||!openingAvailable())return;
+    if(!canStand(...task.at.slice(0,2),task.driving?1.18:.38)||
+       !canStand(...task.parked.slice(0,2),1.18)){
+      failOpening("Auto asukoht ei olnud enam läbitav. Räägi Selveri juures Joonasega.");
+      return;
+    }
+    [x,z,angle]=task.at;
+    driving=task.driving;
+    if(driving&&zoom<1)zoom=6;
+    guideOpening();
+  }
+  function guideOpening(){
+    const task=s.realOpening;
+    const goal=task ? task.step ? ["Kärdla kool",realOpeningStops.school] : ["Punane WMB",task.parked] : ["Joonas · Selver",realOpeningStops.giver];
+    guide({name:goal[0],point:goal[1].slice(0,2)});
+  }
+  function offerOpening(){
+    if(!openingAvailable()||s.realOpening||driving||Math.hypot(x-realOpeningStops.giver[0],z-realOpeningStops.giver[1])>6)return;
+    if(!canStand(...realOpeningStops.parking.slice(0,2),1.18)){
+      notice="Parkimiskoht on kinni.";
+      return;
+    }
+    s.realOpening={step:0,left:null,at:[x,z,angle],parked:realOpeningStops.parking.slice(),driving:false};
+    guideOpening();
+    notice=introPlan.offer;
+    speak(notice);
+    save();
+  }
+  function failOpening(line){
+    if(!s.realOpening)return;
+    s.realOpening=null;
+    clearCourse();
+    notice=line;
+    save();
+  }
+  function checkOpening(dt){
+    if(!openingAvailable())return;
+    const task=s.realOpening;
+    if(!task)return;
+    rememberOpening();
+    if(!task.step)return;
+    task.left-=dt;
+    if(task.left<=0){
+      failOpening("Aeg sai läbi. Uue katse jaoks räägi Selveri juures Joonasega.");
+      return;
+    }
+    if(!driving||Math.abs(speed)>.5||Math.hypot(x-realOpeningStops.school[0],z-realOpeningStops.school[1])>=9)return;
+    const finished=openingActors.car;
+    area.remove(car);
+    car=openingClone(finished);
+    area.add(car);
+    finished.visible=false;
+    rewardStory(introPlan);
+    focus="Kärdla kool";
+    clearCourse();
+    notice=introPlan.steps[1].say+"  ·  +"+introPlan.pay+" €";
+    speak(introPlan.steps[1].say);
+    save();
+  }
+  function openingHud(w,ink,white){
+    if(!openingAvailable())return;
+    const task=s.realOpening, width=Math.min(375,w-36), left=w-width-18, top=73;
+    const next=task ? introPlan.steps[task.step].text :
+      Math.hypot(x-realOpeningStops.giver[0],z-realOpeningStops.giver[1])<=6&&!driving ?
+        "E  Räägi Joonasega" : "Räägi Joonasega Selveri juures";
+    box(left,top,width,task?95:70,ink,12);
+    txt(introPlan.title,left+15,top+25,17,white,"left",700);
+    txt(next,left+15,top+51,15,white,"left");
+    mapButton(left+width-78,top+7,68,31,"GPS  R",guideOpening);
+    if(task){
+      const label=task.step ? Math.ceil(task.left)+" s jäänud" : "F või G  Istu autosse";
+      txt(label+"  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
+    }
+  }
   function move(dt){
     const turn=Number(keysDown.has("d")||keysDown.has("arrowright"))-Number(keysDown.has("a")||keysDown.has("arrowleft"));
     const gas=Number(keysDown.has("w")||keysDown.has("arrowup"))-Number(keysDown.has("s")||keysDown.has("arrowdown"));
@@ -319,10 +446,13 @@ const realIsland = (() => {
     const fromX = x, fromZ = z;
     const n=Math.ceil(Math.abs(speed*dt)/.34), d=speed*dt/n;
     const dx=Math.sin(angle)*d,dz=-Math.cos(angle)*d,r=driving?1.18:.38;
+    const parked=openingAvailable()?s.realOpening?.parked:null;
+    const free=(a,b)=>canStand(a,b,r)&&!roadTraffic.blocks(a,b,r)&&
+      (driving||!parked||Math.hypot(a-parked[0],b-parked[1])>2);
     for(let i=0;i<n;i++){
-      if(canStand(x+dx,z+dz,r) && !roadTraffic.blocks(x+dx,z+dz,r)){x+=dx;z+=dz;}
-      else if(!driving&&dx&&canStand(x+dx,z,r)&&!roadTraffic.blocks(x+dx,z,r))x+=dx;
-      else if(!driving&&dz&&canStand(x,z+dz,r)&&!roadTraffic.blocks(x,z+dz,r))z+=dz;
+      if(free(x+dx,z+dz)){x+=dx;z+=dz;}
+      else if(!driving&&dx&&free(x+dx,z))x+=dx;
+      else if(!driving&&dz&&free(x,z+dz))z+=dz;
       else {speed=0;break;}
     }
     const moved = Math.hypot(x - fromX, z - fromZ);
@@ -365,11 +495,15 @@ const realIsland = (() => {
       txt(failure||"Laadin Hiiumaa hooneid…",w/2,h/2,23,"#fff","center",700);
       return;
     }
-    if(!search){move(dt);roadTraffic.tick(dt,x,z,driving);}
+    if(!search){
+      move(dt);
+      roadTraffic.tick(dt,x,z,driving);
+      checkOpening(dt);
+    }
     followCourse();
     if (now >= saveAt && changed) {
       saveAt = now + 5000;
-      save();
+      saveView();
     }
     roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
     shops.update(x,z,dt);
@@ -393,9 +527,15 @@ const realIsland = (() => {
     const targetX=x+dx*ahead,targetZ=z+dz*ahead;
     eye.lookAt(targetX,heightAt(targetX,targetZ)+1.55*(1-raised)+19*beacon,targetZ);
     if(eye.aspect!==w/h){eye.aspect=w/h;eye.updateProjectionMatrix();}
-    car.visible=driving&&zoom>1;
-    car.rotation.y=-angle;
-    if(car.visible)groundRealCar(car,x,z,dx,dz,heightAt,.12);
+    const available=openingAvailable(), story=available?s.realOpening:null;
+    openingActors.update(available,story,x,z,driving);
+    const playerCar=story ? openingActors.car : car;
+    car.visible=false;
+    if(driving){
+      playerCar.visible=zoom>1;
+      playerCar.rotation.y=-angle;
+      groundRealCar(playerCar,x,z,dx,dz,heightAt,.12);
+    }
     renderer.domElement.style.display="block";
     dome.position.copy(eye.position);
     dome.children[0].visible=scene.userData.sky.children[0].visible;
@@ -412,6 +552,7 @@ const realIsland = (() => {
     box(18,h-86,Math.min(850,w-36),65,ink,12);
     txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    WASD  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
+    if(!search)openingHud(w,ink,white);
     if (course && !search) {
       const top = 130, width = Math.min(430,w-36);
       box(18,top,width,69,ink,12);

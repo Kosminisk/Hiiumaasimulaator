@@ -5,7 +5,7 @@
 
 Vali avamenüüst **Hiiumaa 1:1** või vajuta 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Kaardiandmed ulatuvad koos ümbritsevate saartega umbes 65 km idast läände ja 45 km põhjast lõunasse. Kärdla keskväljaku ja Kõpu tuletorni vahe on linnulennult umbes 32,7 km.
 
-Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Lugu, politsei ja tavaline salvestus kasutavad endiselt lühendatud mängukaarti.
+Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Esimese loo tasu ja edenemine on kaartidel ühised.
 
 | Klahv | Tegevus |
 | --- | --- |
@@ -32,6 +32,16 @@ python3 -m pip install rasterio==1.5.2
 python3 tools/pack_real_elevation.py DTM_25m_eesti.tif
 python3 tools/pack.py
 ```
+
+### Esimene ots
+
+1:1 kaardil otsi Selverit või vajuta **R**, et näha teed Joonaseni. Räägi temaga **E**-ga, võta parklas punane WMB klahviga **F** või **G** ning sõida Kärdla kooli põhjapoolse sissesõidu juurde. Tasu saad, kui auto on märgitud kohas peatunud. Taimer arvestab päris teepikkust. Ülesande ajal töötab otsingu GPS, kohale hüppamine on lukus. **Q** katkestab ülesande.
+
+![GPS Selverist Kärdla kooli](pildid/esimene-ots-marsruut.jpg)
+
+![Ülesande lõpetamine Kärdla kooli juures](pildid/esimene-ots-kool.jpg)
+
+Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 
 ### Kärdla Keskväljak
 

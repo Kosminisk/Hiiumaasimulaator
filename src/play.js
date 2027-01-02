@@ -583,6 +583,13 @@ function startDrive(plan, kind) {
   say(plan.offer || plan.title);
   nextStep();
 }
+function rewardStory(plan) {
+  s.money += plan.pay;
+  s.story++;
+  s.realOpening = null;
+  community.story(plan.title);
+  sagaStep(true);
+}
 function nextStep() {
   drive.step++;
   drive.work = 0;
@@ -601,13 +608,12 @@ function nextStep() {
   if (drive.step === drive.steps.length) {
     if (drive.kind === "trial") return finishTrial();
     const note = jobPay();
-    s.money += drive.pay;
-    if (drive.kind === "story") {
-      s.story++;
-      community.story(drive.title);
-      sagaStep(true);
+    if (drive.kind === "story") rewardStory(drive);
+    else {
+      s.money += drive.pay;
+      s.jobs++;
+      community.job(drive.title);
     }
-    else { s.jobs++; community.job(drive.title); }
     banner = { top: drive.title + " tehtud", low: "+" + drive.pay + " €" + note, until: clock + 5 };
     drive = null;
     gps = null;
@@ -930,6 +936,7 @@ function driveSave(g) {
     explored: savedExploration(g.explored),
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story), ending: count(g.ending, 0, 2),
+    realOpening: savedRealOpening(g.realOpening, g.story),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),
