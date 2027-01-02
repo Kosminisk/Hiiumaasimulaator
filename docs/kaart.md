@@ -79,6 +79,12 @@ Kapten Leida ootab Sõru sadamas. Too pass Ristna lõunarannast ja sõida Helter
 
 ![Viimase praami lugu lõpetatud Heltermaal](pildid/viimane-praam-heltermaal.jpg)
 
+### Takso
+
+Istu autosse ja otsi Kärdla taksopeatust. Peatu ning võta klient klahviga **E** peale. Sõidud viivad Kärdla kooli, sadamasse ja Selveri juurde. Sõiduraha sõltub teepikkusest ning jootraha sellest, kui palju aega jäi ja kui rahul klient oli. Pooleli jäänud sõit taastub mängu uuesti avamisel. **Q** tühistab sõidu.
+
+![Lõpetatud taksosõit Kärdla kooli juures](pildid/takso-kooli-soit.jpg)
+
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 
 ### Kärdla Keskväljak

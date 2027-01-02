@@ -695,5 +695,33 @@ with sync_playwright() as pw:
     open_real_menu()
     assert page.evaluate("JSON.parse(localStorage.hiiuRealIsland)") == migrated
     assert page.evaluate("s.money===77 && s.story===6")
+    # A repeatable fare uses the shared job counter and preserves its timer.
+    press("Escape")
+    page.evaluate("""() => {
+      const {name,point:[x,z]}=realTaxiStart;
+      s.jobs=0;
+      save();
+      localStorage.hiiuRealIsland=JSON.stringify({x,z,angle:0,zoom:0,focus:name,distance:0});
+    }""")
+    page.reload(timeout=300000)
+    open_real_menu()
+    press("e")
+    assert page.evaluate("s.realTaxi === null")
+    press("g")
+    press("e")
+    fare = page.evaluate("s.realTaxi")
+    assert fare and fare["destination"] == 0 and 430 < fare["metres"] < 460 and fare["limit"] == 75
+    press("Escape")
+    page.evaluate("""() => {
+      const {name,point:[x,z]}=realTaxiStops[0];
+      localStorage.hiiuRealIsland=JSON.stringify({x,z,angle:0,zoom:0,focus:name,distance:0});
+    }""")
+    page.reload(timeout=300000)
+    open_real_menu()
+    payout = page.evaluate("economy.taxi(s.realTaxi.metres)+realTaxiTip(economy.taxi(s.realTaxi.metres),s.realTaxi)")
+    page.evaluate("drawIsland()")
+    assert page.evaluate("[s.money,s.jobs,s.story,s.realTaxi]") == [77+payout, 1, 6, None]
+    page.evaluate("drawIsland()")
+    assert page.evaluate("s.money") == 77+payout
     assert not errors, errors
     browser.close()

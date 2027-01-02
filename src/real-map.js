@@ -15,7 +15,7 @@ const realIsland = (() => {
       deadline:realFerryDeadline, offer:"Räägi Leidaga Sõru sadamas"},
   };
   const wrongKeyPlan=storyDrives[4];
-  let showProfile = false;
+  let showProfile = false, taxiHitAt = -Infinity;
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
   const saveKey = "hiiuRealIsland";
@@ -155,7 +155,7 @@ const realIsland = (() => {
       data.names[key]=views[key].slice(0,2);
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
-    for(const stop of [...realKopuStops,...realTrialStops,...realWrongKeyStops,realFerryStart,...realFerryStops])data.names[stop.name]=stop.point;
+    for(const stop of [...realKopuStops,...realTrialStops,...realWrongKeyStops,realFerryStart,...realFerryStops,realTaxiStart,...realTaxiStops])data.names[stop.name]=stop.point;
     // Keep the villages searchable even when a short search picks the ferry.
     const suggested={"Kärdla Keskväljak":[-10.7,-5.8]};
     for(const name of ["Heltermaa sadam","Sõru sadam","Käina","Elamuskeskus Tuuletorn","Orjaku sadam","Kalana sadam"])
@@ -185,6 +185,7 @@ const realIsland = (() => {
     if(s.realOpening&&openingAvailable()){rememberOpening();save();}
     rememberRoadTask();
     rememberWrongKey();
+    rememberTaxi();
     realPolice?.clear();
     saveView();
     active=driving=search=false;
@@ -277,7 +278,7 @@ const realIsland = (() => {
   }
   function jump(row){
     if(!row)return;
-    if((s.realOpening&&openingAvailable())||(s.realPhoto&&photoAvailable())||roadTask()||wrongKeyTask()){
+    if((s.realOpening&&openingAvailable())||(s.realPhoto&&photoAvailable())||roadTask()||wrongKeyTask()||s.realTaxi){
       notice="Ülesande ajal juhatab sihtkohta GPS.";
       return;
     }
@@ -339,6 +340,7 @@ const realIsland = (() => {
         speak(notice);
       }
       rememberWrongKey();
+      rememberTaxi();
       saveView();
       return;
     }
@@ -403,15 +405,18 @@ const realIsland = (() => {
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="g"||k==="f")changeVehicle();
     else if(k==="e"){
+      if(offerTaxi())return;
       if(photoAvailable())photoInteract();
       else if(roadJobAvailable())offerRoadJob();
       else if(wrongKeyAvailable())offerWrongKey();
       else offerOpening();
     }
+    else if(k==="r"&&s.realTaxi)guide(realTaxiStops[s.realTaxi.destination]);
     else if(k==="r"&&openingAvailable())guideOpening();
     else if(k==="r"&&photoAvailable())guide(photoTarget());
     else if(k==="r"&&roadJobAvailable())guide(roadTarget());
     else if(k==="r"&&wrongKeyAvailable())guideWrongKey();
+    else if(k==="q"&&s.realTaxi)endTaxi("Loobusid taksosõidust.");
     else if(k==="q"&&s.realOpening&&openingAvailable())failOpening("Loobusid ülesandest.");
     else if(k==="q"&&photoAvailable()&&s.realPhoto){
       s.realPhoto=0;
@@ -435,6 +440,68 @@ const realIsland = (() => {
     zoom=Math.min(170,Math.max(0,(zoom+2)*Math.exp(.0016*e.deltaY)-2));
     changed=true;
   },{capture:true,passive:false});
+  function taxiNearStop(){
+    const [a,b]=realTaxiStart.point;
+    return Math.hypot(x-a,z-b)<8;
+  }
+  function offerTaxi(){
+    if(!taxiNearStop()||!driving||Math.abs(speed)>.5||s.realTaxi||
+      s.realOpening||s.realPhoto||roadTask()||wrongKeyTask()||drive||s.jail||intro||race||craft)return false;
+    const destination=s.jobs%realTaxiStops.length, target=realTaxiStops[destination];
+    const trip=roadGraph.find([x,z],target.point);
+    if(!trip){notice="Kliendi sihtkohta ei leitud sõiduteed.";return true;}
+    const limit=Math.ceil((trip.metres/12+35)/5)*5;
+    s.realTaxi={destination,metres:trip.metres,limit,left:limit,care:100,driving};
+    taxiHitAt=-Infinity;
+    guide(target);
+    notice="Klient • "+target.name+", palun.";
+    speak(notice);
+    changed=true;
+    rememberTaxi();
+    saveView();
+    return true;
+  }
+  function rememberTaxi(){
+    if(!s.realTaxi)return;
+    s.realTaxi.driving=driving;
+    save();
+  }
+  function endTaxi(line){
+    s.realTaxi=null;
+    clearCourse();
+    notice=line;
+    save();
+  }
+  function taxiImpact(speed){
+    if(!s.realTaxi||speed<4||performance.now()-taxiHitAt<1200)return;
+    taxiHitAt=performance.now();
+    s.realTaxi.care=Math.max(0,s.realTaxi.care-Math.min(45,Math.round((speed-3)*4)));
+    notice="Klient • Ai! Vaata, kuhu sõidad!";
+  }
+  function checkTaxi(dt){
+    const task=s.realTaxi;
+    if(!task)return;
+    task.left-=dt;
+    if(task.left<=0){endTaxi("Taksosõidu aeg sai läbi.");return;}
+    const target=realTaxiStops[task.destination], [a,b]=target.point;
+    if(!driving||Math.abs(speed)>.5||Math.hypot(x-a,z-b)>8)return;
+    const fare=economy.taxi(task.metres),tip=realTaxiTip(fare,task);
+    s.money+=fare+tip;
+    s.jobs++;
+    community.job("Takso");
+    focus=target.name;
+    endTaxi("Taksosõit tehtud · "+fare+" € ja jootraha "+tip+" €.");
+    bell();
+  }
+  function taxiHud(w,ink,white){
+    const task=s.realTaxi,width=Math.min(375,w-36),left=w-width-18,top=73;
+    const target=realTaxiStops[task.destination];
+    box(left,top,width,95,ink,12);
+    txt("Takso",left+15,top+25,17,white,"left",700);
+    txt("Vii klient: "+target.name,left+15,top+50,15,white,"left");
+    mapButton(left+width-78,top+7,68,31,"GPS  R",()=>guide(target));
+    txt(Math.ceil(task.left)+" s jäänud  ·  Rahulolu "+task.care+"%  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
+  }
   function wrongKeyAvailable(){
     return realStoryAvailable(4);
   }
@@ -628,7 +695,7 @@ const realIsland = (() => {
     }
   }
   function realStoryAvailable(index){
-    return s.story===index && !drive && !s.jail && !intro && !race && !craft;
+    return s.story===index && !drive && !s.jail && !intro && !race && !craft && !s.realTaxi;
   }
   function openingAvailable(){
     return realStoryAvailable(0);
@@ -690,6 +757,12 @@ const realIsland = (() => {
     if(driving)task.parked=task.at.slice();
   }
   function resumeRealStory(){
+    if(s.realTaxi){
+      driving=s.realTaxi.driving&&canStand(x,z,1.18);
+      if(driving&&zoom<1)zoom=6;
+      guide(realTaxiStops[s.realTaxi.destination]);
+      return;
+    }
     const stolen=wrongKeyTask();
     if(stolen){
       driving=stolen.driving&&canStand(x,z,1.18);
@@ -807,7 +880,7 @@ const realIsland = (() => {
       if(free(x+dx,z+dz)){x+=dx;z+=dz;}
       else if(!driving&&dx&&free(x+dx,z))x+=dx;
       else if(!driving&&dz&&free(x,z+dz))z+=dz;
-      else {speed=0;break;}
+      else {if(driving)taxiImpact(Math.abs(speed));speed=0;break;}
     }
     const moved = Math.hypot(x - fromX, z - fromZ);
     if (moved) {
@@ -855,12 +928,14 @@ const realIsland = (() => {
       checkOpening(dt);
       checkRoadJob(dt);
       checkWrongKey(dt);
+      checkTaxi(dt);
     }
     followCourse();
-    if (now >= saveAt && (changed || roadTask() || wrongKeyTask())) {
+    if (now >= saveAt && (changed || roadTask() || wrongKeyTask() || s.realTaxi)) {
       saveAt = now + 5000;
       rememberRoadTask();
       rememberWrongKey();
+      rememberTaxi();
       saveView();
     }
     roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
@@ -911,7 +986,8 @@ const realIsland = (() => {
     box(18,h-86,Math.min(850,w-36),65,ink,12);
     txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    WASD  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
-    if(!search){
+    if(!search&&s.realTaxi)taxiHud(w,ink,white);
+    else if(!search){
       openingHud(w,ink,white);
       if(roadJobAvailable())roadJobHud(w,ink,white);
       if(wrongKeyAvailable())wrongKeyHud(w,ink,white);
@@ -923,6 +999,8 @@ const realIsland = (() => {
         txt((photoNearby()?"E  ":"")+next,left+14,top+48,14,white,"left",650);
         mapButton(left+width-73,top+6,63,29,"GPS  R",()=>guide(photoTarget()));
       }
+      if(driving&&taxiNearStop()&&!s.realOpening&&!s.realPhoto&&!roadTask()&&!wrongKeyTask())
+        txt("E  Võta taksoklient peale",w/2,h-106,16,white,"center",700);
     }
     if (course && !search) {
       const top = 130, width = Math.min(430,w-36);

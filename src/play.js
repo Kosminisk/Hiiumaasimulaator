@@ -950,6 +950,7 @@ function driveSave(g) {
     realTrial: savedRealTrial(g.realTrial, g.story),
     realWrongKey: savedRealWrongKey(g.realWrongKey, g.story),
     realFerry: savedRealFerry(g.realFerry, g.story),
+    realTaxi: savedRealTaxi(g.realTaxi),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),
