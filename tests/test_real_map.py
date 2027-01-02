@@ -505,5 +505,47 @@ with sync_playwright() as pw:
     press("e")
     page.evaluate("drawIsland()")
     assert page.evaluate("s.money") == money + page.evaluate("storyDrives[0].pay")
+    # Load from recorded checkpoints on the measured museum plot and quay.
+    def photo_checkpoint(i):
+        press("Escape")
+        page.evaluate("""i => {
+          const [x,z]=realPhotoStops[i].point;
+          localStorage.hiiuRealIsland=JSON.stringify({x,z,angle:0,zoom:0,
+              focus:"Pikk Maja",distance:0});
+        }""", i)
+        page.reload(timeout=300000)
+        open_real_menu()
+        return page.evaluate("""() => {
+          const render=renderer.render;
+          let at;
+          renderer.render=(area,eye)=>{at=[eye.position.x,eye.position.z];};
+          try {drawIsland();} finally {renderer.render=render;}
+          return at;
+        }""")
+
+    first_at = photo_checkpoint(0)
+    assert first_at == page.evaluate("realPhotoStops[0].point"), first_at
+    press("e")
+    assert page.evaluate("s.realPhoto === 1 && s.story === 1 && !drive")
+    press("Home")
+    assert page.evaluate("driveSave(s).realPhoto === 1")
+    second_at = photo_checkpoint(1)
+    assert second_at == page.evaluate("realPhotoStops[1].point"), second_at
+    press("g")
+    press("e")
+    assert page.evaluate("s.realPhoto === 1"), "A driver could inspect the facade"
+    press("g")
+    press("e")
+    assert page.evaluate("s.realPhoto === 2")
+    quay_at = photo_checkpoint(2)
+    assert quay_at == page.evaluate("realPhotoStops[2].point"), quay_at
+    press("e")
+    assert page.evaluate("s.realPhoto === 3")
+    photo_checkpoint(0)
+    press("e")
+    assert page.evaluate("s.story === 2 && s.realPhoto === 0")
+    assert page.evaluate("s.money") == money + page.evaluate("storyDrives[0].pay + storyDrives[1].pay")
+    press("e")
+    assert page.evaluate("s.story === 2"), "The photo story rewarded the player twice"
     assert not errors, errors
     browser.close()

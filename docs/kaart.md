@@ -5,7 +5,7 @@
 
 Vali avamenüüst **Hiiumaa 1:1** või vajuta 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Kaardiandmed ulatuvad koos ümbritsevate saartega umbes 65 km idast läände ja 45 km põhjast lõunasse. Kärdla keskväljaku ja Kõpu tuletorni vahe on linnulennult umbes 32,7 km.
 
-Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Esimese loo tasu ja edenemine on kaartidel ühised.
+Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Kahe esimese loo tasu ja edenemine on kaartidel ühised.
 
 | Klahv | Tegevus |
 | --- | --- |
@@ -40,6 +40,14 @@ python3 tools/pack.py
 ![GPS Selverist Kärdla kooli](pildid/esimene-ots-marsruut.jpg)
 
 ![Ülesande lõpetamine Kärdla kooli juures](pildid/esimene-ots-kool.jpg)
+
+### Pika Maja foto
+
+Pärast jäätiste viimist räägi Pika Maja juures Velloga. Võrdle fotot maja fassaadiga, käi Kärdla sadama kai juures ja tule Vello juurde tagasi. Kõigis kolmes kohas tegutsetakse jalgsi klahviga **E**. **R** näitab teed järgmisse kohta, **Q** katkestab loo. Pooleli jäänud samm taastub mängu uuesti avamisel. Pika Maja ja kai vahel on GPS-i järgi ligi kilomeeter.
+
+![Kärdla sadama kai ülesande ajal](pildid/pika-maja-sadam.jpg)
+
+![Tagasi Pika Maja juures pärast ülesande lõpetamist](pildid/pika-maja-tagasi.jpg)
 
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 

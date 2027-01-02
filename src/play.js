@@ -587,6 +587,7 @@ function rewardStory(plan) {
   s.money += plan.pay;
   s.story++;
   s.realOpening = null;
+  s.realPhoto = 0;
   community.story(plan.title);
   sagaStep(true);
 }
@@ -937,6 +938,7 @@ function driveSave(g) {
     spots: Array.isArray(g.spots) ? g.spots.filter((i) => sights[i]) : [],
     story: savedStory(g.story), ending: count(g.ending, 0, 2),
     realOpening: savedRealOpening(g.realOpening, g.story),
+    realPhoto: savedRealPhoto(g.realPhoto, g.story),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),
