@@ -342,7 +342,7 @@ function sample(field, x, z) {
     (field[n + GW] * (1 - a) + field[n + GW + 1] * a) * b
   );
 }
-const ground = (x, z) => (heights ? sample(heights, x, z) : 0);
+const ground = (x, z) => (heights ? (onQuay(x, z) ? QUAY_TOP : sample(heights, x, z)) : 0);
 const offRoad = (x, z) => (roadGap ? sample(roadGap, x, z) : 0);
 // The raised roadbed includes a grass verge where it crosses the coast.
 const roadBed = 5;

@@ -963,6 +963,7 @@ function driveSave(g) {
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),
+    arrived: g.arrived !== false,
     car: false,
     foot: false,
     carAt: validParked ? parked : s.carAt,

@@ -595,7 +595,7 @@
     bg.height = 1880;
     ctx = bg.getContext("2d");
     function inside(x, y) {
-      return ctxMap.isPointInPath(land, x, y) || ctxMap.isPointInPath(dams, x, y);
+      return ctxMap.isPointInPath(land, x, y) || ctxMap.isPointInPath(dams, x, y) || onQuay(x, y);
     }
     const ctxMap = document.createElement("canvas").getContext("2d");
     let seed = 456;
@@ -953,6 +953,7 @@
       seen: [],
       explored: [],
       distance: 0,
+      arrived: false, // The crossing on a new game. Saves from before it have arrived.
       money: 3,
       savings: 0,
       garage: [], chosen: null, scooter: false,
@@ -991,6 +992,7 @@
       // Preserve optional fields from older and newer saves, but never install a
       // partial or wrong-typed state before the early startup checks succeed.
       const game = { ...defaults, ...data };
+      if (data.arrived === undefined) game.arrived = true;
       const original = JSON.stringify(game);
       if (data !== stored) backupLocalState();
       for (const [key, fallback] of Object.entries(defaults)) {

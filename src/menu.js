@@ -31,6 +31,7 @@ const { beginMenu, menuFrame, menuOpen } = (() => {
     // The game clock starts here, as it does right after the film.
     pausedMillis = openingFade = performance.now();
     keys = {};
+    startArrival();
   }
   function calm() {
     sure = false;

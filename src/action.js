@@ -765,7 +765,7 @@ function nextLine() {
   intro.line++;
   intro.since = 0;
   const text = intro.lines[intro.line];
-  if (!text) return hushVoice();
+  if (!text) return intro.arrival ? finishArrival() : hushVoice();
   const name = text.split(" • ")[0];
   if (giverLooks[name]) showGiver(name, intro.spot);
   intro.speaker = name;
@@ -776,6 +776,7 @@ function introChoice(n) {
 }
 function skipIntro() {
   if (!intro || intro.at < 0.5) return !!intro;
+  if (intro.arrival) return finishArrival();
   if (intro.options) {
     // The decision itself cannot be skipped.
     if (intro.line < intro.lines.length - 1) {
@@ -795,6 +796,7 @@ function introCamera(dt) {
   if (!intro) return;
   intro.at += dt;
   intro.since += dt;
+  if (intro.arrival) return arrivalCamera();
   const { at, spot, angle, since, line, lines } = intro, text = lines[line], base = ground(...spot), slow = since * 0.05;
   const from = (turn, far, high, x, z, look) => {
     let r = far;
@@ -829,6 +831,12 @@ function drawIntro(W, H) {
   if (card) {
     ctx.globalAlpha = Math.min(1, (card - since) * 1.6);
     ctx.fillRect(0, 0, W, H);
+    if (intro.arrival) {
+      shade("ROHUKÜLA  →  HELTERMAA", W / 2, H / 2 - 34, 22, ui.gold, "center");
+      shade("Uus elu saarel", W / 2, H / 2 + 26, Math.min(64, W / 11), ui.cream, "center", 900);
+      ctx.globalAlpha = 1;
+      return;
+    }
     shade(roman(chapter) + " PEATÜKK", W / 2, H / 2 - 34, 22, ui.gold, "center");
     shade(saga[chapter].title, W / 2, H / 2 + 26, Math.min(64, W / 11), ui.cream, "center", 900);
     ctx.globalAlpha = 1;
