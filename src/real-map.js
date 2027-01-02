@@ -4,7 +4,7 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadLines, course, ribbon;
+  let roadGraph, roadTraffic, course, ribbon;
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
   const saveKey = "hiiuRealIsland";
@@ -74,7 +74,7 @@ const realIsland = (() => {
     area.add(sun.target);
     realBeacons(area,T,data.names);
     area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
-    roadLines = data.roads;
+    roadGraph = buildRealRoutes(data.roads);
     roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
     isDeck=buildRealQuays(area,T,roads);
     harbours=detailHarbours(area,T,data.names);
@@ -88,6 +88,7 @@ const realIsland = (() => {
     addMarinas(area,T,data,roads,isDeck,views,canStand);
     car=openingClone(myCar);
     area.add(car);
+    roadTraffic = makeRealTraffic(area,roadGraph,parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2])));
     delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
     for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
       data.names[key]=views[key].slice(0,2);
@@ -152,7 +153,6 @@ const realIsland = (() => {
   }
   function guide(row) {
     if (!row) return;
-    roadGraph ??= buildRealRoutes(roadLines);
     const trip = roadGraph.find([x,z], row.point);
     if (!trip) {
       notice = "Sihtkohani ei leitud sõiduteed.";
@@ -288,9 +288,9 @@ const realIsland = (() => {
     const n=Math.ceil(Math.abs(speed*dt)/.34), d=speed*dt/n;
     const dx=Math.sin(angle)*d,dz=-Math.cos(angle)*d,r=driving?1.18:.38;
     for(let i=0;i<n;i++){
-      if(canStand(x+dx,z+dz,r)){x+=dx;z+=dz;}
-      else if(!driving&&dx&&canStand(x+dx,z,r))x+=dx;
-      else if(!driving&&dz&&canStand(x,z+dz,r))z+=dz;
+      if(canStand(x+dx,z+dz,r) && !roadTraffic.blocks(x+dx,z+dz,r)){x+=dx;z+=dz;}
+      else if(!driving&&dx&&canStand(x+dx,z,r)&&!roadTraffic.blocks(x+dx,z,r))x+=dx;
+      else if(!driving&&dz&&canStand(x,z+dz,r)&&!roadTraffic.blocks(x,z+dz,r))z+=dz;
       else {speed=0;break;}
     }
     const moved = Math.hypot(x - fromX, z - fromZ);
@@ -300,7 +300,7 @@ const realIsland = (() => {
     }
   }
   function draw(w,h){
-    const now=performance.now(),dt=Math.min(.09,(now-last)/1000);
+    const now=performance.now(),dt=Math.max(0,Math.min(.09,(now-last)/1000));
     last=now;
     ctx.clearRect(0,0,w,h);
     if(!ready){
@@ -308,7 +308,7 @@ const realIsland = (() => {
       txt(failure||"Laadin Hiiumaa hooneid…",w/2,h/2,23,"#fff","center",700);
       return;
     }
-    if(!search)move(dt);
+    if(!search){move(dt);roadTraffic.tick(dt,x,z,driving);}
     followCourse();
     if (now >= saveAt && changed) {
       saveAt = now + 5000;

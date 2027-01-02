@@ -17,7 +17,7 @@ Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta 
 | Home | Tagasi Kärdla Keskväljakule |
 | Esc | Sulge otsing või naase sinna, kust avasid 1:1 vaate |
 
-GPS kuvab tee pikkuse kilomeetrites ja märgib sõidutee sinise joonega. **X** eemaldab marsruudi. Marsruut lõpeb sihtkoha lähimal sõiduteel. Praegune võrguväljavõte ei sisalda ühesuunalisuse ega ligipääsupiirangute andmeid.
+GPS kuvab tee pikkuse kilomeetrites ja märgib sõidutee sinise joonega. **X** eemaldab marsruudi. Marsruut lõpeb sihtkoha lähimal sõiduteel. Praegune võrguväljavõte ei sisalda ühesuunalisuse ega ligipääsupiirangute andmeid. Suurematel teedel sõidavad läheduses olevad autod parempoolses sõidureas ning annavad ees olevale mängijale või autole teed.
 
 ### Kärdla Keskväljak
 
