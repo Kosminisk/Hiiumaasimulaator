@@ -23740,7 +23740,8 @@ function aeroForces(body, spin, rho, controls, force, torque) {
 const flightSpin = new T.Vector3(), flightBody = new T.Vector3(), flightForce = new T.Vector3(), flightTorque = new T.Vector3();
 const flightTurn = new T.Quaternion(), flightStep = new T.Quaternion(), flightAngles = new T.Euler(0, 0, 0, "YXZ");
 const clampOne = (v) => Math.max(-1, Math.min(1, v));
-// One short step in the air. want: { pitch, roll, up } from the keys; power 0..1.
+// One short step in the air. want: pitch and roll each as { angle } to hold or { rate } in rad/s,
+// so that loops and barrel rolls have no limit; power 0..1.
 function flyAir(c, want, power, dt) {
   // Speed or climb changed from outside (take-off, a new start): begin from them.
   if (!c.was || c.was[0] !== c.speed || c.was[1] !== c.vy) {
@@ -23753,12 +23754,14 @@ function flyAir(c, want, power, dt) {
   flightBody.copy(c.vel).applyQuaternion(flightStep.copy(flightTurn).invert());
   const rho = 1.225 * Math.exp(-Math.max(0, c.alt) / 8500), speed = flightBody.length(), spin = c.spin;
   // Stability augmentation: stiffer when the air is thin or slow, and it trims itself.
-  const stiff = Math.min(3, 450 / Math.max(120, 0.5 * rho * speed * speed)), miss = want.pitch - c.pitch;
+  const stiff = Math.min(3, 450 / Math.max(120, 0.5 * rho * speed * speed));
+  const miss = "angle" in want.pitch ? want.pitch.angle - c.pitch : 0;
   c.trim = clampOne(c.trim + miss * dt * 0.9);
   c.aoa = Math.atan2(-flightBody.y, -flightBody.z);
   const controls = {
-    elevator: clampOne((miss * 2.6 - spin.x * 1.1) * stiff + c.trim),
-    aileron: clampOne(((want.roll - c.roll) * 2 + spin.z * 0.8) * stiff),
+    elevator: clampOne(("rate" in want.pitch ? (want.pitch.rate - spin.x) * 2.2 : miss * 2.6 - spin.x * 1.1) * stiff + c.trim),
+    aileron: "rate" in want.roll ? clampOne((want.roll.rate + spin.z) * 1.4 * stiff) * 2 // A held key rolls hard.
+      : clampOne(((want.roll.angle - c.roll) * 2 + spin.z * 0.8) * stiff),
     // Yaw damper: steers out of any sideslip.
     rudder: clampOne((Math.atan2(-flightBody.x, -flightBody.z) * 2 + spin.y * 0.6) * stiff),
   };
@@ -24238,10 +24241,17 @@ function flyStep(turn, dt) {
   const trim = up ? 0 : c.throttle > 0.6 && c.alt - floor < 16 ? 0.12 : Math.min(0, c.speed - 21) * 0.04;
   // Near the ground the air under the wings holds an idling plane up, so Shift can't slam it down.
   const dive = c.throttle < 0.3 ? 0.38 * Math.min(1, 0.25 + (c.alt - floor) / 16) : 0.38;
-  const nose = up * (up > 0 ? 0.3 * (1 - stall) : dive) + trim * (1 - stall) - stall * 0.45;
+  const nose = trim * (1 - stall) - stall * 0.45;
   // Flare assist: close to the ground the nose comes up before the wheels hit too hard.
   const sinking = -c.vy - (2 + (c.alt - floor) * 0.3);
-  flyAir(c, { pitch: sinking > 0 ? Math.max(nose, Math.min(0.28, sinking * 0.15 - 0.05)) : nose, roll: turn * 0.85 }, c.power, dt);
+  // Keys turn the plane freely. Hands off, it levels out only when it is nearly level already.
+  const upright = Math.cos(c.roll) > 0.5 && Math.abs(c.pitch) < 0.8;
+  const pitch = up > 0 ? { rate: 1.3 * (1 - stall) }
+    : up < 0 ? c.throttle < 0.3 && c.pitch < -dive ? { angle: -dive } : { rate: -1.1 }
+    : upright ? { angle: sinking > 0 ? Math.max(nose, Math.min(0.28, sinking * 0.15 - 0.05)) : nose }
+    : { rate: -stall * 0.4 };
+  const roll = turn ? { rate: turn * 2.8 } : Math.abs(c.roll) < 0.2 || Math.abs(c.roll) > 1.35 ? { angle: 0 } : { rate: 0 };
+  flyAir(c, { pitch, roll }, c.power, dt);
   if (flaps && c.vel) c.speed = c.was[0] = c.speed - flaps * dt, c.vel.setLength(c.speed), c.vy = c.was[1] = c.vel.y;
   const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
   if (!dryGround(c.x, c.z) && c.alt < SEA + 0.7) return craftTrouble("Lendasid merre");
@@ -24536,7 +24546,7 @@ function craftTick(dt) {
   camera.position.set(x, Math.max(base + up + sin(tilt) * back - (c.pitch || 0) * back * 0.35 * behind, Math.max(SEA, ground(x, z)) + 1.1), z);
   const ahead = around || tilt ? 9 * Math.max(0, 1 - Math.abs(around) - Math.abs(tilt) * 2) : 9;
   camera.lookAt(c.x + sin(heading) * ahead, base + (c.kind === "chute" && c.open ? 1.9 : 0.6) + (c.pitch || 0) * 7 * behind, c.z - cos(heading) * ahead);
-  if (plane) camera.rotateZ(-c.roll * 0.28 * behind);
+  if (plane) camera.rotateZ(-sin(c.roll) * 0.28 * behind); // No jump as a roll passes upside down.
   cameraHeight = null;
 }
 
