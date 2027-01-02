@@ -353,6 +353,7 @@ function prompts(W, H) {
   if (craft && !race && !phone) return promptRows(craftRows(), W, H);
   if (race || phone || shop.open || aid.open || atWork()) return;
   const b = nearBeggar(), n = nearest(), found = !s.car && !s.scooter && nearCar(), spot = !drive && giverSpot(), rows = [];
+  if (ringUntil) rows.push(["N", "Vasta: " + caller() + " helistab"]);
   if (s.car && Math.abs(ride.stuck) > 0.4 && Math.abs(ride.stuck) < 2.4)
     rows.push(ride.stuck > 0 ? [drivingLabel("reverse"), "Tagurda või pööra kõrvale"] : [drivingLabel("accelerate"), "Sõida edasi või pööra kõrvale"]);
   if ((drivingGls() || nearParkedGls()) && (glsRecovery.left || canGlsRecover()))

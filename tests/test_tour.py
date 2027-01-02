@@ -827,6 +827,44 @@ def test_tour():
             quality(was)
             return rebuilt&&drawn
         }""")
+        # A story that rings, and a retry from a checkpoint.
+        page.evaluate("""()=>{
+            const check=(ok,why)=>{if(!ok)throw Error(why)}
+            const tick=(t)=>{clock+=t;hushVoice();updateCall()}
+            newGame()
+            s.story=8;tick(0);tick(9)
+            check(ringUntil,'No ring')
+            phone=true;check(phoneApps().map(a=>a[1]).join()==='Vasta,Keeldu','Call buttons')
+            phoneKey('2');tick(30);check(!ringUntil&&!drive,'Declined call kept ringing')
+            tick(70);check(ringUntil,'No call back after decline')
+            tick(20);check(!ringUntil,'Call never missed')
+            tick(70);check(ringUntil,'No call back after miss')
+            stars=1;tick(1);check(!ringUntil,'Rang during a chase');stars=0;tick(1)
+            const away=[s.x,s.y];[s.x,s.y]=giverSpot();tick(1);check(!ringUntil,'Rang beside the giver')
+            ;[s.x,s.y]=away;tick(1);check(ringUntil,'No ring after leaving the giver')
+            phoneKey('n');stars=1;tick(0);check(!sagaQueue.length&&!drive,'Interrupted call kept talking')
+            stars=0;tick(31);check(ringUntil,'No call back after interruption')
+            const here=[s.x,s.y].join()
+            phoneKey('n');tick(0);check(!drive&&sagaQueue.length,'Mission before the talk')
+            for(let i=0;i<20&&!drive;i++){hushVoice();clock+=20;updateSaga()}
+            check(drive?.title==='Sahisev eeter'&&drive.step===0&&[s.x,s.y].join()===here,'Call did not start the mission')
+
+            newGame()
+            const plan=storyDrives[12]
+            check(plan.steps[2].checkpoint,'Demo checkpoint moved')
+            s.story=12;startDrive(plan,'story');failDrive('x')
+            startDrive(plan,'story');check(drive.step===0,'Resumed before any checkpoint')
+            nextStep();nextStep();check(s.checkpoint===2,'Checkpoint not stored')
+            failDrive('Aeg sai läbi');check(banner.low.includes('kontrollpunkt'),'Resume not offered')
+            check(validateAlbum({version:1,game:{...s}}).checkpoint===2,'Backup lost the checkpoint')
+            const old={...s};delete old.checkpoint
+            check(validateAlbum({version:1,game:old}).checkpoint===0&&readLocalState(JSON.stringify(old)).checkpoint===0,'Old save')
+            stars=1;phone=true;phoneKey('1');stars=0
+            check(drive?.step===2&&drive.left>=stepTime(plan.steps[2],plan.steps[1].to),'Did not resume')
+            const money=s.money;nextStep();nextStep()
+            check(s.story===13&&!s.checkpoint&&s.money===money+plan.pay,'Finish after resume')
+            newGame()
+        }""")
         assert not errors, errors
         browser.close()
         print("OK: Ristna–Kõpu–Ristna, immediate G+R, 3P orbit, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")

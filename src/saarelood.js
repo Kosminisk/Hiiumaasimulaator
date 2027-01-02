@@ -13,7 +13,7 @@ storyDrives.push(
     ],
   },
   {
-    title: "Sahisev eeter", at: 4, pay: 85,
+    title: "Sahisev eeter", at: 4, pay: 85, call: true,
     offer: "Majakavaht • Isa kirjutas üles vana sageduse. Proovime, kas keegi vastab.",
     steps: [
       { text: "Häälesta Luidja teel raadio", to: [311,366], prop: "radio", work: 3, say: "Majakavaht • Müra seest kostis üks kutsung." },
@@ -55,7 +55,7 @@ storyDrives.push(
     steps: [
       { text: "Ületa teerist vähemalt 40 km/h", to: [621,170], speed: 40, prop: "flag", time: 80 },
       { text: "Võta Kärdlast varuaku", to: 0, prop: "battery", work: 2, time: 100 },
-      { text: "Sõida Palade kaudu", to: [870,328], time: 80 },
+      { text: "Sõida Palade kaudu", to: [870,328], time: 80, checkpoint: true },
       { text: "Saada Heltermaalt tormihoiatus", to: 7, prop: "radio", work: 3, time: 105, say: "Rein • Viimane praam jõudis kai äärde." },
     ],
   },

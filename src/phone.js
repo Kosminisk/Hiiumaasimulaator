@@ -67,6 +67,7 @@ function drawIcon(name, x, y, size) {
   ctx.restore();
 }
 function phoneApps() {
+  if (ringUntil) return [["1", "Vasta", "mobile", "#3f9a57"], ["2", "Keeldu", "cross", "#c9393f"]];
   const next = nextStoryPlan();
   const fb = ["0","Facebook","f","#176ae6"];
   const extra = classicMode
@@ -75,7 +76,7 @@ function phoneApps() {
   if (drive) return [["1", "Loobu tööst", "cross", "#c9393f"], ...extra, ["m", "Kaart", "pin", "#3f8f6a"], fb];
   if (tracksPage) return trackApps();
   return [
-    ["1", next ? "Lugu " + (s.story + 1) : voteOpen() ? "Hääletus" : "Lood tehtud", "star", next || voteOpen() ? "#d9a024" : "#4b5a5e"],
+    ["1", next ? next.steps[s.checkpoint]?.checkpoint ? "Jätka lugu" : "Lugu " + (s.story + 1) : voteOpen() ? "Hääletus" : "Lood tehtud", "star", next || voteOpen() ? "#d9a024" : "#4b5a5e"],
     ["2", "Kuller", "box", "#3a7bd5"], ["3", "Takso", "taxi", "#e3b91f"], ["4", "Taararing", "bottle", "#3f9a57"],
     ["5", "Joonas · Pitsu", "paw", "#ab6d3b"], ["6", "Joonas · IT", "screen", "#3778a6"], ["7", "Kalapüük", "fish", "#267f85"],
     ["8", "Joonas · Aku", "bolt", "#3c9869"], ["9", "Rajad", "flag", "#c9573a"],
@@ -130,7 +131,7 @@ function drawPhone(W, H) {
   keycap("R", x + w - 48, y + 110, 12);
   // One notification with what matters now.
   const next = nextStoryPlan();
-  const note = drive ? [drive.title, drive.steps[drive.step].text] : next ? [next.offer.split(" • ")[0], next.title + "  ·  " + next.pay + " €"]
+  const note = ringUntil ? ["Saabuv kõne", caller() + " helistab"] : drive ? [drive.title, drive.steps[drive.step].text] : next ? [next.offer.split(" • ")[0], next.title + "  ·  " + next.pay + " €"]
     : voteOpen() ? ["Hääletus", "Mine jalgsi Keskväljakule"] : ["Hiiumaa", "Kõik lood on läbi"];
   box(x + 14, y + 140, w - 28, 46, "rgba(255,255,255,.24)", 14);
   txt(note[0], x + 28, y + 159, 13, "#fff", "left", 800);
@@ -225,4 +226,68 @@ function phoneClick(px, py) {
     else journal();
   } else if (key) phoneKey(key);
   return true;
+}
+
+// A story mission with `call` opens by phone. Nothing here is saved: after a reload it rings again.
+// ringUntil: when the ringing call is given up. callTalk: the story whose call is being talked through.
+let ringUntil = 0, ringDue = 0, ringBeat = 0, ringStory = null, callTalk = null;
+const caller = () => storyDrives[s.story].offer.split(" • ")[0];
+const canCall = () => !!renderer && !!storyDrives[s.story]?.call && !drive && !race && !craft && !stars && !s.jail && !intro;
+function updateCall() {
+  if (ringStory !== s.story) {
+    ringStory = s.story;
+    ringUntil = 0;
+    callTalk = null;
+    ringDue = clock + 8;
+  }
+  if (callTalk !== null) {
+    // The mission and its clock start only after the last line.
+    if (!canCall()) {
+      callTalk = null;
+      ringDue = clock + 30;
+      if (!drive) sagaQueue = []; // A new job has already queued its own lines.
+    } else if (!sagaQueue.length && clock >= until && !voiceNow) {
+      callTalk = null;
+      startDrive(storyDrives[s.story], "story");
+      // The offer was just heard on the phone.
+      hushVoice();
+      if (drive) say(drive.steps[drive.step].text);
+    }
+  // Beside the giver N starts the talk face to face, so no call.
+  } else if (!canCall() || mapOpen || shop.open || aid.open || dist(...giverSpot()) < storyRange()) ringUntil = 0;
+  else if (ringUntil) {
+    if (clock > ringUntil) endCall("Vastamata kõne", 60);
+    else if (clock >= ringBeat) {
+      ringBeat = clock + 2.4;
+      ringTone();
+    }
+  } else if (clock >= ringDue && clock >= until && !sagaQueue.length && !voiceNow) {
+    ringUntil = clock + 16;
+    ringBeat = clock;
+  }
+}
+function endCall(why, wait) {
+  ringUntil = 0;
+  ringDue = clock + wait;
+  say(why + "  •  P → 1 helistab tagasi");
+}
+function answerCall() {
+  ringUntil = 0;
+  phone = false;
+  callTalk = s.story;
+  until = 0;
+  hushVoice();
+  sagaSay(sagaLines(storyDrives[s.story]), 0);
+}
+function ringTone() {
+  try {
+    if (!startAudio()) return;
+    const tone = audioCtx.createOscillator(), gain = audioCtx.createGain(), t = audioCtx.currentTime;
+    for (let i = 0; i < 18; i++) tone.frequency.setValueAtTime(i % 2 ? 1320 : 1050, t + i * 0.05);
+    gain.gain.setValueAtTime(0.05, t);
+    gain.gain.setTargetAtTime(0, t + 0.8, 0.03);
+    tone.connect(gain).connect(audioGroups.effects);
+    tone.start(t);
+    tone.stop(t + 1);
+  } catch {}
 }
