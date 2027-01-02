@@ -349,7 +349,7 @@ with sync_playwright() as pw:
       const original=JSON.stringify(traffic.map(t=>[t.at,t.speed]));
       cars.tick(0,0,0,false);
       const car=area.children[0];
-      if(!car || Math.abs(car.position.x+1.12)>.001 || car.position.z!==-200)
+      if(!car || Math.abs(car.position.x+1.35)>.001 || car.position.z!==-200)
         throw Error("Cars did not enter the right lane on the scale map");
       if(cars.blocks(1.12,car.position.z,1.18))
         throw Error("A car blocked the opposite lane without touching it");
@@ -365,7 +365,7 @@ with sync_playwright() as pw:
       const endNetwork={nearbyTraffic:()=>starts++===0 ? [[[0,-180],[0,-40],[0,130]]] : []};
       const endTraffic=makeRealTraffic(endArea,endNetwork,[source],()=>new T.Group());
       for(let i=0;i<800;i++)endTraffic.tick(.1,10,110,true);
-      if(endArea.children.length||endTraffic.blocks(-1.12,129.99,1.18))
+      if(endArea.children.length||endTraffic.blocks(-1.35,129.99,1.18))
         throw Error("Traffic abandoned a car in the lane at the end of its route");
       return original===JSON.stringify(traffic.map(t=>[t.at,t.speed]));
     }""")
