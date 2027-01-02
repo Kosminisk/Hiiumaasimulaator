@@ -33,8 +33,8 @@ function makeRealTraffic(group, graph, sources, clone = openingClone, heightAt =
   }
   function tick(dt,x,z,playerDriving) {
     for(let i=members.length-1;i>=0;i--){
-      const {car}=members[i];
-      if(Math.hypot(car.position.x-x,car.position.z-z)<=365)continue;
+      const {car,at,total}=members[i];
+      if(total-at>.08&&Math.hypot(car.position.x-x,car.position.z-z)<=365)continue;
       group.remove(car);
       members.splice(i,1);
     }

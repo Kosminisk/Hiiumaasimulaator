@@ -358,6 +358,13 @@ with sync_playwright() as pw:
       if(car.position.z<22)throw Error("Traffic did not resume after the player moved");
       cars.tick(.1,900,900,false);
       if(area.children.includes(car))throw Error("Far traffic was not removed");
+      const endArea=new T.Group();
+      let starts=0;
+      const endNetwork={nearbyTraffic:()=>starts++===0 ? [[[0,-180],[0,-40],[0,130]]] : []};
+      const endTraffic=makeRealTraffic(endArea,endNetwork,[source],()=>new T.Group());
+      for(let i=0;i<800;i++)endTraffic.tick(.1,10,110,true);
+      if(endArea.children.length||endTraffic.blocks(-1.12,129.99,1.18))
+        throw Error("Traffic abandoned a car in the lane at the end of its route");
       return original===JSON.stringify(traffic.map(t=>[t.at,t.speed]));
     }""")
     # Elevation keeps the official data in the same east/south metre grid.
