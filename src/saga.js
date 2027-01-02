@@ -239,6 +239,12 @@ function sagaSay(lines, wait) {
   sagaQueue = lines.slice();
   sagaWait = clock + wait;
 }
+function sagaHush() {
+  // A new or restored game: no line or call from the old one goes on.
+  sagaQueue = [];
+  ringUntil = 0;
+  callTalk = ringStory = null;
+}
 function sagaStep(done) {
   // Called by nextStep: `done` right after a story mission, otherwise at the start of a step.
   if (!done) return sagaSay((drive.kind === "story" && sagaRide[s.story]?.[drive.step]) || [], 5);

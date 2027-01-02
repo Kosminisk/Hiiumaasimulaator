@@ -674,6 +674,7 @@ function failDrive(reason) {
   const resume = drive.kind === "story" && drive.steps[s.checkpoint]?.checkpoint ? "  •  P → 1 jätkab kontrollpunktist" : "";
   if (reason) banner = { top: "Ülesanne katkes", low: reason + resume, until: clock + 5, bad: true };
   drive = null;
+  sagaQueue = []; // The rest of the talk on the way belonged to this job.
   gps = null;
   rider3.off = true;
   if (mailbox) mailbox.visible = false;

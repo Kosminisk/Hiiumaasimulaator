@@ -865,6 +865,41 @@ def test_tour():
             check(s.story===13&&!s.checkpoint&&s.money===money+plan.pay,'Finish after resume')
             newGame()
         }""")
+        # F is the car key with the phone open too, and the road help badge names its own key.
+        page.evaluate("""()=>{
+            newGame();window.screens=0
+            document.documentElement.requestFullscreen=()=>{screens++;return Promise.resolve()}
+        }""")
+        press("p")
+        press("f")
+        assert page.evaluate("!screens"), "F with the phone open went full screen"
+        page.evaluate("()=>{newGame();phone=false;shop.open=true}")
+        press("v")
+        assert page.evaluate("!waypoint"), "V in a shop set the road help GPS"
+        page.evaluate("shop.open=false")
+        # Restoring a backup in the middle of a call starts nothing by itself.
+        page.evaluate("()=>{newGame();s.story=8;updateCall();ringUntil=clock+9;answerCall();backupHome()}")
+        with page.expect_file_chooser() as chooser:
+            page.get_by_role("button", name="Taasta failist").click()
+        backup = page.evaluate("JSON.stringify({version:1,game:s})")
+        chooser.value.set_files({"name": "a.json", "mimeType": "application/json", "buffer": backup.encode()})
+        page.get_by_role("button", name="Taasta failist").click()
+        assert page.evaluate("()=>{updateCall();return !sagaQueue.length&&callTalk===null&&!drive}"), "Old call survived a restore"
+        page.evaluate("book.close()")
+        # A failed job, a new game and a restored one leave no talk or race behind.
+        page.evaluate("""()=>{
+            const check=(ok,why)=>{if(!ok)throw Error(why)}
+            newGame();startDrive(storyDrives[0],'story');sagaSay(['a • b'],0);failDrive('x')
+            check(!sagaQueue.length,'Talk of a failed job went on')
+            ;[s.x,s.y]=places[0];raceKey();check(race,'No race')
+            sagaSay(['a • b'],0);newGame();check(!sagaQueue.length&&!race,'New game kept the old talk or race')
+            const texts=[],draw=shade;shade=(t,...a)=>{texts.push(t);draw(t,...a)}
+            s.stage=5
+            for(let i=0;i<90&&!texts.length;i++){clock+=1;roadside.tick(1);roadside.hud(800,500,true)}
+            shade=draw
+            check(texts[0]?.startsWith('0  Teeabi'),'Wrong road help key: '+texts[0])
+            newGame()
+        }""")
         assert not errors, errors
         browser.close()
         print("OK: Ristna–Kõpu–Ristna, immediate G+R, 3P orbit, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")

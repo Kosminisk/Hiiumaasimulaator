@@ -2218,8 +2218,8 @@ function makeKardla() {
       }
       if (optionsKey(e) || mapKey(e)) return;
       // GTA layout: F gets in and out, V changes the camera, 0 points to roadside jobs. G and F1 still work.
-      // Not while the phone or a shop is open: 0 and other keys pick things there.
-      if (renderer && !classicMode && !phone && !shop.open && !aid.open && boundGameKey(controlProfile(), k) === k) k = { f: "g", v: "f1", 0: "v" }[k] || k;
+      // V is the road help app of the open phone, and 0 picks in the phone or a shop.
+      if (renderer && !classicMode && (k === "f" || !phone && (k === "v" || !shop.open && !aid.open)) && boundGameKey(controlProfile(), k) === k) k = { f: "g", v: "f1", 0: "v" }[k] || k;
       if (renderer && craftKey(k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && k === "f1") {
@@ -14555,6 +14555,12 @@ function sagaSay(lines, wait) {
   sagaQueue = lines.slice();
   sagaWait = clock + wait;
 }
+function sagaHush() {
+  // A new or restored game: no line or call from the old one goes on.
+  sagaQueue = [];
+  ringUntil = 0;
+  callTalk = ringStory = null;
+}
 function sagaStep(done) {
   // Called by nextStep: `done` right after a story mission, otherwise at the start of a step.
   if (!done) return sagaSay((drive.kind === "story" && sagaRide[s.story]?.[drive.step]) || [], 5);
@@ -16389,6 +16395,7 @@ function failDrive(reason) {
   const resume = drive.kind === "story" && drive.steps[s.checkpoint]?.checkpoint ? "  •  P → 1 jätkab kontrollpunktist" : "";
   if (reason) banner = { top: "Ülesanne katkes", low: reason + resume, until: clock + 5, bad: true };
   drive = null;
+  sagaQueue = []; // The rest of the talk on the way belonged to this job.
   gps = null;
   rider3.off = true;
   if (mailbox) mailbox.visible = false;
@@ -18366,7 +18373,7 @@ const roadside = (() => {
       const out=s.car||!s.foot;
       promptRow(out?"F":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(showShortcut&&!drive&&!stars){
-      shade("V  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
+      shade("0  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
     }
   }
   function map(mark){if(point&&phase==="waiting")mark(point[0],point[1],9,"#f89943","+")}
@@ -19795,6 +19802,8 @@ function newGame() {
     landHero(s.x, s.y);
   }
   failDrive("");
+  sagaHush();
+  race = null;
   clearPolice();
   if (myCar) resetCars();
   selection=0;
@@ -28728,6 +28737,8 @@ function importAlbum() {
           "Taasta failist",
           () => {
             failDrive("");
+            sagaHush();
+            race = null;
             clearPolice();
             s = candidate;
             if (renderer) wearOutfit();
