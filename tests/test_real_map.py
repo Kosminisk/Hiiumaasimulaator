@@ -319,6 +319,35 @@ with sync_playwright() as pw:
       if(area.children.includes(car))throw Error("Far traffic was not removed");
       return original===JSON.stringify(traffic.map(t=>[t.at,t.speed]));
     }""")
+    # Elevation keeps the official data in the same east/south metre grid.
+    heights = page.evaluate("""async () => {
+      const sample=new ArrayBuffer(8), view=new DataView(sample);
+      [0,20,40,60].forEach((value,i)=>view.setInt16(i*2,value,true));
+      const synthetic=makeRealElevation({x:0,z:0,step:50,width:2,height:2},sample);
+      if(synthetic.at(25,25)!==3 || synthetic.at(-1,25)!==null)
+        throw Error("Elevation grid interpolation");
+      const bytes=Uint8Array.from(atob(realElevationData),c=>c.charCodeAt(0));
+      const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const actual=makeRealElevation(realElevationGrid,await new Response(stream).arrayBuffer());
+      return [actual.at(0,0),actual.at(-31457.5,9083.9),actual.at(-35000,-9500)];
+    }""")
+    assert 2 < heights[0] < 6 and 64 < heights[1] < 69 and heights[2] is None, heights
+    page.evaluate("mapOpen=true;realIsland.enter()")
+    press("/")
+    page.keyboard.type("Rookopli")
+    press("Enter")
+    press("/")
+    page.keyboard.type("kopu tuletorn")
+    press("Shift+Enter")
+    press("l")
+    draw("Tee kõrgusprofiil")
+    draw("Maapind · Maa- ja Ruumiamet 2021–2024")
+    press("l")
+    labels = page.evaluate("()=>{window.labels=[];drawIsland();return labels}")
+    assert "Tee kõrgusprofiil" not in labels, labels
+    press("x")
+    press("Escape")
+    press("m")
     # The full-scale mode is reachable on startup and saves separately.
     def open_real_menu():
         page.evaluate("prefs.menu=true;beginMenu();menuFrame(performance.now())")
@@ -385,6 +414,6 @@ with sync_playwright() as pw:
     }""")
     assert restored["position"] == [travelled["x"], travelled["z"]], (restored, travelled)
     assert "1:1   /   Rookopli" in restored["labels"], restored
-    assert "Läbitud 0,002 km" in restored["labels"], restored
+    assert "Läbitud 0,002 km  ·  Maapind 3,2 m" in restored["labels"], restored
     assert not errors, errors
     browser.close()

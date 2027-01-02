@@ -19,6 +19,20 @@ Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta 
 
 GPS kuvab tee pikkuse kilomeetrites ja märgib sõidutee sinise joonega. **X** eemaldab marsruudi. Marsruut lõpeb sihtkoha lähimal sõiduteel. Praegune võrguväljavõte ei sisalda ühesuunalisuse ega ligipääsupiirangute andmeid. Suurematel teedel sõidavad läheduses olevad autod parempoolses sõidureas ning annavad ees olevale mängijale või autole teed.
 
+### Maapinna kõrgus
+
+1:1 vaate asukohakaart näitab mõõdetud maapinna kõrgust. GPS-iga valitud teekonnal avab **L** mõõdetud kõrgusprofiili. Kõrgused on EH2000 süsteemis. Päris reljeef on praegu profiilil ja asukohakaardil, 3D-maastiku, teede ning hoonete kõrgus pole veel nende andmetega ühendatud.
+
+Alusandmed on Maa- ja Ruumiameti maapinna kõrgusmudel 25 m (LiDAR 2021–2024). Lõikasime Hiiumaa osa välja ja proovistasime selle mängu 50 m võrgule. Mäng ei laadi töötamise ajal andmeid võrgust. [Andmeallikas](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data/download-elevation-data-p664.html) · [Avaandmete litsents](https://geoportaal.maaruum.ee/opendata-licence)
+
+Taastamiseks laadi Geoportaalist alla kogu Eesti 25 m DTM failina ning käivita:
+
+```sh
+python3 -m pip install rasterio==1.5.2
+python3 tools/pack_real_elevation.py DTM_25m_eesti.tif
+python3 tools/pack.py
+```
+
 ### Kärdla Keskväljak
 
 Otsi **Rookopli**, et näha esimeses isikus ülekäigurada. **Idapeatus** viib väljaku ja **läänepeatus** vastaskülje bussipeatuse juurde. **Home** taastab väljaku vaate turupaviljonist kellatorni poole.
