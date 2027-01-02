@@ -1,6 +1,6 @@
 // The fictional workshop sits by a service road in Kärdla's industrial area.
 const realKopuStops = [
-  {name:"Pompsude töökoda", point:[-1146,624]},
+  {name:"Pompsude töökoda", point:[-1170,611]},
   {name:"Kõpu tuletorni parkla", point:[-31457,9047]},
 ];
 
@@ -28,7 +28,7 @@ function makeRealKopuActors(area, heightAt) {
     area.add(frame);
     return frame;
   }
-  const volli=actor("Volli",{coat:0x52654d,legs:0x31343b,top:"jacket",hair:0x3e3224},-1146,624);
+  const volli=actor("Volli",{coat:0x52654d,legs:0x31343b,top:"jacket",hair:0x3e3224},-1168.5,613.1);
   const keeper=actor("Majakavaht",{coat:0x99734d,legs:0x303743,top:"jacket",hair:0x9a9488},-31461,9047);
   function update(enabled,task,x,z){
     for(const person of [volli,keeper]){
