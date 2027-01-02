@@ -24455,7 +24455,7 @@ const realIsland = (() => {
     if(k==="escape"||k==="m"){close();return;}
     if(k==="f11"){if(!e.repeat)fullscreen();return;}
     if(!ready||e.repeat)return;
-    if(k==="/")find();
+    if(k==="/"&&boundGameKey(driving?"car":"walk",k)==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="y"){cycleWeather();atmosphereTick(0,eye);notice=islandTime();}
     else if(k==="g"||k==="f")changeVehicle();
@@ -24938,16 +24938,21 @@ const realIsland = (() => {
     }
   }
   function move(dt){
-    const turn=Number(keysDown.has("d")||keysDown.has("arrowright"))-Number(keysDown.has("a")||keysDown.has("arrowleft"));
-    const gas=Number(keysDown.has("w")||keysDown.has("arrowup"))-Number(keysDown.has("s")||keysDown.has("arrowdown"));
+    const bindings=prefs.bindings[driving?"car":"walk"];
+    const held=(binding,alternate)=>keysDown.has(binding)||keysDown.has(alternate);
+    const turn=Number(held(bindings.right,"arrowright"))-Number(held(bindings.left,"arrowleft"));
+    const gas=Number(held(bindings.forward??bindings.accelerate,"arrowup"))-
+      Number(held(bindings.back??bindings.reverse,"arrowdown"));
     if(turn||gas){notice="";beaconView=false;}
     if(driving){
       speed=Math.max(-8,Math.min(32,speed+gas*dt*(gas*speed<0?14:6)));
-      if(!gas||keysDown.has(" "))speed*=Math.exp(-dt*(keysDown.has(" ")?7:1.2));
-      angle+=turn*dt*Math.max(-1,Math.min(1,speed/3))*1.6/(1+.032*Math.abs(speed));
+      const brake=keysDown.has(bindings.handbrake);
+      if(!gas||brake)speed*=Math.exp(-dt*(brake?7:1.2));
+      const steering=turn*prefs.steering*(prefs.invert?-1:1);
+      angle+=steering*dt*Math.max(-1,Math.min(1,speed/3))*1.6/(1+.032*Math.abs(speed));
     }else{
       angle+=turn*dt*1.95;
-      speed=gas*(keysDown.has("shift")?6.2:2.1)*(coffee>0?1.18:1);
+      speed=gas*(keysDown.has(bindings.sprint)?6.2:2.1)*(coffee>0?1.18:1);
     }
     if (turn) changed = true;
     if(!speed)return;
@@ -25074,10 +25079,11 @@ const realIsland = (() => {
     const height=elevation.at(x,z), altitude=height===null ? "" : "  ·  Maapind " + metres.format(height) + " m";
     txt("Läbitud " + km.format(travelledMetres / 1000) + " km" + altitude,34,102,15,white,"left",600);
     txt(islandTime(),34,124,14,"#afd2dd","left",600);
-    mapButton(w-284,22,126,42,"Otsi   /",find);
+    const searchKey=boundGameKey(driving?"car":"walk","/")==="/";
+    mapButton(w-284,22,126,42,searchKey?"Otsi   /":"Otsi",find);
     mapButton(w-146,22,124,42,returnToMenu ? "Menüü  Esc" : "Kaart  Esc",close);
     box(18,h-86,Math.min(850,w-36),65,ink,12);
-    txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    WASD  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
+    txt((driving?Math.round(Math.abs(speed)*3.6)+" km/h":"Jalgsi")+"    "+movementLabel(driving?"car":"walk")+"  Liigu     G  "+(driving?"Välju":"Auto")+"     H  Hoone    F1  Vaade    Hiireratas  Kõrgus    Home  Keskväljak",32,h-59,16,white,"left",600);
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
     if(!search&&s.realTaxi)taxiHud(w,ink,white);
     else if(!search){

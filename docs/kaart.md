@@ -9,7 +9,7 @@ Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta 
 
 | Klahv | Tegevus |
 | --- | --- |
-| W, S, A, D | Liigu edasi või tagasi ja pööra. Jalgsi joostakse Shiftiga, autos pidurdatakse tühikuga. |
+| W, S, A, D | Liigu edasi või tagasi ja pööra. Vaikimisi joostakse Shiftiga ja kasutatakse autos käsipidurit tühikuga. Seadetes valitud klahve näed ekraanil. |
 | G | Võta auto või jätka jalgsi |
 | F1 ja hiireratas | Muuda vaadet ja kaamera kõrgust |
 | H | Vaata otse ees oleva hoone tunnust, kaugust, aluspinda ja kõrgust |

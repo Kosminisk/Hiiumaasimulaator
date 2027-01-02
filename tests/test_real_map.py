@@ -790,5 +790,39 @@ with sync_playwright() as pw:
     page.locator("#book footer").get_by_text("Taasta failist", exact=True).click()
     assert page.evaluate("realIsland.backupView()") == snapshot
     assert page.evaluate("s.money") == money
+    # Custom keys still work when opening the measured map after a reload.
+    press("Escape")
+    page.evaluate("""() => {
+      prefs.bindings.walk.forward="]";
+      prefs.bindings.car.accelerate=".";
+      savePrefs();
+      localStorage.hiiuRealIsland=JSON.stringify({x:-29.58,z:-6.34,angle:0,zoom:0,
+          focus:"Kärdla taksopeatus",distance:0});
+    }""")
+    page.reload(timeout=300000)
+    open_real_menu()
+
+    def real_controls(key, frames):
+        page.keyboard.down(key)
+        result=page.evaluate("""frames => {
+          const now=performance.now,render=renderer.render;let time=now.call(performance),pos;
+          performance.now=()=>time;
+          renderer.render=(area,eye)=>{pos=[eye.position.x,eye.position.z];};
+          try{
+            window.labels=[];
+            for(let i=0;i<frames;i++){time+=50;drawIsland();}
+            return {pos,label:labels.find(line=>line.includes("Liigu"))};
+          }finally{renderer.render=render;performance.now=now;}
+        }""",frames)
+        page.keyboard.up(key)
+        return result
+
+    ignored=real_controls("w",20)
+    walked=real_controls("]",20)
+    assert ignored["pos"]==[-29.58,-6.34] and walked["pos"][1]<-8.3 and "] A S D" in walked["label"]
+    press("g")
+    ignored=real_controls("w",20)
+    drove=real_controls(".",24)
+    assert ignored["label"].startswith("0 km/h") and drove["pos"][1]<ignored["pos"][1]-2 and ". A S D" in drove["label"]
     assert not errors, errors
     browser.close()
