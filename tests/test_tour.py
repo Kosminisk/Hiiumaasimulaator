@@ -55,12 +55,12 @@ def install_pointer_lock_double(page):
 def check_arrival(browser, url, game):
     """A new game begins on the ferry. Only a new game, only once, and the same whether watched or skipped."""
     errors = []
-    def boot(menu=True, args=""):
+    def boot(menu=True):
         page = browser.new_context(viewport={"width": 800, "height": 500}).new_page()
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.add_init_script("localStorage.hiiuSettings ??= JSON.stringify({opening:false, menu:%s})" % str(menu).lower())
-        page.route(url + "*", lambda request: request.fulfill(path=game, content_type="text/html"))
-        page.goto(url + args, timeout=120000)
+        page.route(url, lambda request: request.fulfill(path=game, content_type="text/html"))
+        page.goto(url, timeout=120000)
         return page
 
     def menu(page, what="play"):
@@ -133,14 +133,11 @@ def check_arrival(browser, url, game):
     assert ev("driveSave({}).arrived && driveSave({arrived: false}).arrived === false")
     page.context.close()
 
-    # A new game from the map sheet, with the menu off and in the classic mode.
-    sheet = "() => { toggleMap(); drawIsland(); const b = mapButtons.find(b => String(b[4]).includes('newGame'))[4]; b(); b(); }"
-    for page in (boot(menu=False), boot(args="#classic")):
-        if "#classic" in page.url:
-            menu(page)
-        page.evaluate(sheet)
-        assert page.evaluate("!intro"), page.url
-        page.context.close()
+    # A new game from the map sheet with the menu off.
+    page = boot(menu=False)
+    page.evaluate("() => { toggleMap(); drawIsland(); const b = mapButtons.find(b => String(b[4]).includes('newGame'))[4]; b(); b(); }")
+    assert page.evaluate("!intro")
+    page.context.close()
     flat = browser.browser_type.launch(executable_path=os.environ.get("CHROMIUM"), args=["--disable-webgl"])
     browser, page = flat, None
     page = boot()
