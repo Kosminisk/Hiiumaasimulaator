@@ -6364,25 +6364,26 @@ function makeTrees() {
     nearTrees.push(pair);
   }
 }
-function updateTrees() {
-  if (treeSpot && Math.hypot(treeSpot[0] - s.x, treeSpot[1] - s.y) < 4) return;
-  treeSpot = [s.x, s.y];
-  lodCentre.value.set(s.x, s.y);
+// Round the player, or round the camera of the film and the main menu.
+function updateTrees(x = s.x, z = s.y) {
+  lodCentre.value.set(x, z); // Also when the trees stand: a film frame puts the old centre back.
+  if (treeSpot && Math.hypot(treeSpot[0] - x, treeSpot[1] - z) < 4) return;
+  treeSpot = [x, z];
   const count = [0, 0, 0, 0],
     low = [],
-    a = Math.floor(s.x / 24),
-    b = Math.floor(s.y / 24);
+    a = Math.floor(x / 24),
+    b = Math.floor(z / 24);
   for (let j = b - 2; j <= b + 2; j++)
     for (let i = a - 2; i <= a + 2; i++)
       for (const t of treeCells.get(i + ":" + j) || []) {
-        if (Math.hypot(t.x - s.x, t.z - s.y) >= TREE_NEAR || count[t.type] >= 420)
+        if (Math.hypot(t.x - x, t.z - z) >= TREE_NEAR || count[t.type] >= 420)
           continue;
         tmp.position.set(t.x, t.y, t.z);
         // No two trees lean or spread alike.
         const broad = t.h * (0.86 + 0.3 * (t.turn % 1));
         tmp.rotation.set(sin(t.turn * 5) * 0.035, t.turn, sin(t.turn * 9) * 0.035);
         tmp.scale.set(broad, t.h, broad);
-        if (Math.hypot(t.x - s.x, t.z - s.y) < UNDER + 4) low.push(t);
+        if (Math.hypot(t.x - x, t.z - z) < UNDER + 4) low.push(t);
         tmp.updateMatrix();
         for (const obj of nearTrees[t.type])
           obj.setMatrixAt(count[t.type], tmp.matrix);
@@ -33073,7 +33074,7 @@ function renderOpeningWorld(view, dawn, rave, t) {
     sun.target.position.set(view.position.x, 0, view.position.z);
     sun.position.copy(sun.target.position).addScaledVector(SUN, 85);
     showGround(view.position.x, view.position.z, 115, 1600, 0);
-    windTime.value = t; viewer.value.copy(view.position); lodCentre.value.set(view.position.x, view.position.z);
+    windTime.value = t; viewer.value.copy(view.position); updateTrees(view.position.x, view.position.z);
     renderer.setRenderTarget(null);
     renderer.render(scene, view);
   } finally {
