@@ -13,6 +13,7 @@ Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta 
 | G | Võta auto või jätka jalgsi |
 | F1 ja hiireratas | Muuda vaadet ja kaamera kõrgust |
 | H | Vaata otse ees oleva hoone tunnust, kaugust, aluspinda ja kõrgust |
+| Y | Vaheta automaatse ilma, saju ja selge ilma vahel |
 | / | Otsi nime või koordinaate, näiteks `58.99750, 22.74703`. Vali nooleklahvide ja Enteriga. Marsruudiks vajuta Shift+Enter või sihtkoha kõrval GPS. |
 | Home | Tagasi Kärdla Keskväljakule |
 | Esc | Sulge otsing või naase sinna, kust avasid 1:1 vaate |
@@ -32,6 +33,15 @@ python3 -m pip install rasterio==1.5.2
 python3 tools/pack_real_elevation.py DTM_25m_eesti.tif
 python3 tools/pack.py
 ```
+
+### Ilm ja kellaaeg
+
+1:1 vaates kehtib sama 48-minutiline ööpäev kui põhimängus. Öösel valgustab maastikku kuu. Suvel sajab vihma ja talvel lund. Kohaotsingu ajal kell seisab ning mängu uuesti avamisel jätkub kell salvestatud ajast.
+
+| Ilm | Enne | Pärast |
+| --- | --- | --- |
+| Öö kell 23.00 | ![Öö enne](pildid/selver-oo-enne.jpg) | ![Öö pärast](pildid/selver-oo-parast.jpg) |
+| Vihm kell 15.30 | ![Vihm enne](pildid/selver-vihm-enne.jpg) | ![Vihm pärast](pildid/selver-vihm-parast.jpg) |
 
 ### Esimene ots
 

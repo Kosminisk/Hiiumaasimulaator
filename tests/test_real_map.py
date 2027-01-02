@@ -743,5 +743,35 @@ with sync_playwright() as pw:
     assert page.evaluate("s.basket===0 && s.money===18-economy.coffee+3*economy.forage")
     press("Escape")
     assert page.evaluate("JSON.parse(localStorage.hiiu1).basket===0")
+    # The 1:1 renderer shares the campaign's night lighting and two kinds of precipitation.
+    press("Escape")
+    open_real_menu()
+    assert page.evaluate("""() => {
+      const render=renderer.render, old=s.islandSeconds, weather=prefs.weather, season=prefs.season;
+      let area;
+      renderer.render=scene=>{area=scene;};
+      try{
+        s.islandSeconds=(23-15-1/3)*120;
+        setWeatherMode(2);
+        atmosphereTick(0);
+        drawIsland();
+        const sun=area.children.find(c=>c.isDirectionalLight);
+        if(sun.intensity>=.65)throw Error("The measured map kept daylight-strength lighting at night");
+        s.islandSeconds=20;
+        setWeatherMode(1);
+        for(const [winter,kind] of [[0,"isLineSegments"],[1,"isPoints"]]){
+          prefs.season=winter;
+          atmosphereTick(0);
+          drawIsland();
+          if(!area.children.some(c=>c[kind]&&c.visible&&c.material.uniforms?.power))
+            throw Error("The measured map is missing "+(winter?"snow":"rain"));
+        }
+        return true;
+      }finally {
+        renderer.render=render;
+        s.islandSeconds=old;setWeatherMode(weather);prefs.season=season;
+        atmosphereTick(0);
+      }
+    }""")
     assert not errors, errors
     browser.close()

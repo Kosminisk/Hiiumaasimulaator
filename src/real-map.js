@@ -17,19 +17,21 @@ const realIsland = (() => {
   const wrongKeyPlan=storyDrives[4];
   let showProfile = false, taxiHitAt = -Infinity, coffee = 0;
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
-  let travelledMetres = 0, saveAt = 0, changed = false;
+  let travelledMetres = 0, saveAt = 0, changed = false, weatherSaved = 0;
   const saveKey = "hiiuRealIsland";
   const km = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 3});
   const metres = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 1});
   function saveView() {
     if (!ready || !changed) return;
     try {
-      localStorage[saveKey] = JSON.stringify({x, z, angle, zoom, focus, distance: travelledMetres});
+      weatherSaved=s.islandSeconds||0;
+      localStorage[saveKey] = JSON.stringify({x, z, angle, zoom, focus, distance: travelledMetres, islandSeconds:weatherSaved});
       changed = false;
     } catch {}
   }
   function restore() {
     try {
+      weatherSaved=s.islandSeconds||0;
       const legacy = localStorage.getItem(saveKey);
       if(legacy===null){
         for(const name of realSaveLandmarks(s)){
@@ -53,12 +55,16 @@ const realIsland = (() => {
         if (typeof stored.focus === "string" && names.some(row => row.name === stored.focus)) focus = stored.focus;
       }
       if (Number.isFinite(stored.distance) && stored.distance >= 0) travelledMetres = stored.distance;
+      if(Number.isFinite(stored.islandSeconds)&&stored.islandSeconds>weatherSaved){
+        weatherSaved=stored.islandSeconds;
+        s.islandSeconds=weatherSaved;
+      }
     } catch {}
   }
   addEventListener("pagehide", saveView);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
-  let shops,square,sun,beaconView=false,harbours,kaina,isDeck,posti;
+  let shops,square,sun,hemisphere,weatherMeshes,lightAt=0,beaconView=false,harbours,kaina,isDeck,posti;
   const views={"Kärdla Keskväljak":[x,z,angle,zoom],
     "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
     "Keskväljak · läänepeatus":[-36,27.3,-2.451,0]};
@@ -101,7 +107,13 @@ const realIsland = (() => {
     sun.shadow.bias=-.0002;
     sun.shadow.autoUpdate=false;
     area.add(sun.target);
-    area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
+    hemisphere=new T.HemisphereLight(0xfffaff,0xabad85,1.18);
+    area.add(sun,hemisphere);
+    weatherMeshes=scene.userData.precipitation.map(source=>{
+      const clone=source.clone();
+      area.add(clone);
+      return {clone,source};
+    });
     roadGraph = buildRealRoutes(data.roads);
     // Detailed plazas and harbour aprons already have authored floors, steps
     // and ramps. Grade their immediate plots and join them back into the DTM.
@@ -187,6 +199,7 @@ const realIsland = (() => {
     rememberWrongKey();
     rememberTaxi();
     realPolice?.clear();
+    if((s.islandSeconds||0)>weatherSaved+1)changed=true;
     saveView();
     active=driving=search=false;
     speed=0;
@@ -403,6 +416,7 @@ const realIsland = (() => {
     if(!ready||e.repeat)return;
     if(k==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
+    else if(k==="y"){cycleWeather();atmosphereTick(0,eye);notice=islandTime();}
     else if(k==="g"||k==="f")changeVehicle();
     else if(k==="e"){
       if(buyRealGoods()||offerTaxi())return;
@@ -958,6 +972,7 @@ const realIsland = (() => {
       checkTaxi(dt);
     }
     followCourse();
+    if ((s.islandSeconds||0)>weatherSaved+5)changed=true;
     if (now >= saveAt && (changed || roadTask() || wrongKeyTask() || s.realTaxi)) {
       saveAt = now + 5000;
       rememberRoadTask();
@@ -970,12 +985,6 @@ const realIsland = (() => {
     posti.tick(x,z);
     if(Math.abs(x)<180 && Math.abs(z)<240)square(dt);
     const dx=Math.sin(angle), dz=-Math.cos(angle);
-    if(!sun.shadow.map||Math.abs(x-sun.target.position.x)>18||Math.abs(z-sun.target.position.z)>18){
-      const ground=heightAt(x,z);
-      sun.target.position.set(x,ground,z);
-      sun.position.set(x-80,ground+125,z+62);
-      sun.shadow.needsUpdate=true;
-    }
     const overhead=T.MathUtils.smoothstep(zoom,30,80);
     const distance=zoom*(1-.4*overhead);
     const y=1.69+zoom*(.59+.41*overhead);
@@ -987,6 +996,20 @@ const realIsland = (() => {
     const targetX=x+dx*ahead,targetZ=z+dz*ahead;
     eye.lookAt(targetX,heightAt(targetX,targetZ)+1.55*(1-raised)+19*beacon,targetZ);
     if(eye.aspect!==w/h){eye.aspect=w/h;eye.updateProjectionMatrix();}
+    // The full-size camera uses the same weather and day as the campaign.
+    atmosphereTick(search?0:dt,eye);
+    const campaignSun=scene.userData.sun;
+    sun.color.copy(campaignSun.color);
+    sun.intensity=campaignSun.intensity*2.1/4.6;
+    hemisphere.intensity=T.MathUtils.lerp(.18,1.18,dome.material.uniforms.daylight.value);
+    if(!sun.shadow.map||now>=lightAt||Math.abs(x-sun.target.position.x)>18||Math.abs(z-sun.target.position.z)>18){
+      sun.position.subVectors(campaignSun.position,campaignSun.target.position).normalize().multiplyScalar(148);
+      sun.target.position.set(x,heightAt(x,z),z);
+      sun.position.add(sun.target.position);
+      sun.shadow.needsUpdate=true;
+      lightAt=now+800;
+    }
+    for(const {clone,source} of weatherMeshes)clone.visible=source.visible;
     const available=openingAvailable(), story=available?s.realOpening:null;
     openingActors.update(available,story,x,z,driving);
     showStoryActors();
@@ -1001,13 +1024,15 @@ const realIsland = (() => {
     dome.position.copy(eye.position);
     dome.children[0].visible=scene.userData.sky.children[0].visible;
     area.fog.color.copy(scene.fog.color);
+    area.fog.density=Math.max(.0029,scene.fog.density-.0013);
     renderer.render(area,eye);
     const ink="#102b37ed",white="#fff8e9";
-    box(18,18,376,102,ink,13);
+    box(18,18,376,124,ink,13);
     txt("1:1   /   "+focus.slice(0,29),34,48,20,white,"left",700);
     txt((58.9975-z/111400).toFixed(5)+"° N   "+(22.74703+x/57470).toFixed(5)+"° E",34,77,16,"#b7d9de","left");
     const height=elevation.at(x,z), altitude=height===null ? "" : "  ·  Maapind " + metres.format(height) + " m";
     txt("Läbitud " + km.format(travelledMetres / 1000) + " km" + altitude,34,102,15,white,"left",600);
+    txt(islandTime(),34,124,14,"#afd2dd","left",600);
     mapButton(w-284,22,126,42,"Otsi   /",find);
     mapButton(w-146,22,124,42,returnToMenu ? "Menüü  Esc" : "Kaart  Esc",close);
     box(18,h-86,Math.min(850,w-36),65,ink,12);
@@ -1031,7 +1056,7 @@ const realIsland = (() => {
         txt("E  Võta taksoklient peale",w/2,h-106,16,white,"center",700);
     }
     if (course && !search) {
-      const top = 130, width = Math.min(430,w-36);
+      const top = 152, width = Math.min(430,w-36);
       box(18,top,width,69,ink,12);
       txt(course.name.slice(0,26),34,top+24,16,white,"left",700);
       const next = course.offRoute ? "Leia lähim marsruudijoon" :
@@ -1047,11 +1072,11 @@ const realIsland = (() => {
     }
     if(search){
       const start=Math.max(0,index-6), end=Math.min(start+7,rows.length);
-      box(18,130,475,104+(end-start)*42,ink,14);
-      txt(query+"▏",35,166,21,white,"left",600);
-      txt(notice||"Kohanimi või koordinaadid · Enter vaata · Shift+Enter GPS",35,195,14,"#bedee1","left");
+      box(18,152,475,104+(end-start)*42,ink,14);
+      txt(query+"▏",35,188,21,white,"left",600);
+      txt(notice||"Kohanimi või koordinaadid · Enter vaata · Shift+Enter GPS",35,217,14,"#bedee1","left");
       for(let i=start;i<end;i++){
-        const row=rows[i], top=210+42*(i-start);
+        const row=rows[i], top=232+42*(i-start);
         if(i===index)box(29,top,451,39,"#215a66",6);
         txt(row.name.slice(0,35),40,top+26,17,white,"left",600);
         mapButtons.push([29,top,384,39,()=>jump(row)]);
