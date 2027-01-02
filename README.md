@@ -36,7 +36,7 @@ Kõik pildid on tehtud mängus.
 
 1. **Windows:** laadi ülalt alla `Hiiumaa.exe` ja ava see või mängi brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
-3. Istu autosse klahviga **G** ja sõida, kuhu tahad. Sõidu pealt väljudes veereb auto edasi, kuni peatub või millegi vastu jääb. Kui auto jääb kinni, paneb **9** → **Auto teele tagasi** selle lähimale teele.
+3. Istu autosse klahviga **F** ja sõida, kuhu tahad. Sõidu pealt väljudes veereb auto edasi, kuni peatub või millegi vastu jääb. Kui auto jääb kinni, paneb **9** → **Auto teele tagasi** selle lähimale teele.
 
 Ava **Seaded → Klahvid**, et muuta jalgsi liikumise või auto juhtimise klahve. Sama juhtimisviisi puhul peab igal tegevusel olema eri klahv. **Taasta vaikeseaded** lähtestab kõik seaded, sealhulgas klahvid. Autos annab vaikimisi **W** täisgaasi ning roolimise ajal all hoitud **Shift** laseb auto driftima. Töökojast saab osta **Drifti komplekti**, millega auto driftib ka ilma Shiftita, kiirema käigukasti ja neli mootoritäiendust. Iga mootoritase lisab eelmisega võrreldes 10% mootorivõimsust. Auto tippkiirus on piiratud. Hoia paigal W ja S korraga all, et vedavad rattad kohapeal ringi käiksid. Tab näitab valitud klahve jalgsi ja autos eraldi. Liikumisreas tähistab ⇧ tõstuklahvi ja ␣ tühikut. Nooleklahvid töötavad edasi. **Seaded → Juhtimine** all saad pöörata hiire Y-telje ümber ning muuta 3D-vaatevälja ja vaatekaugust. Seaded salvestatakse selles seadmes mänguseisust eraldi.
 
@@ -81,7 +81,7 @@ Käina kandis on katsetamiseks pargitud diiseluniversaal **Skooda Superb** numbr
 
 Autoga sõites krudisevad kruus ja metsateed, libisevad rehvid kriuksuvad ning kiirusega kasvab tuulekohin. Käigu, käsipiduri, ukse ja avarii helid ning ohutule klõps on mängus tekitatud ja töötavad võrguühenduseta. Kui tõmbad kohe pärast käiguvahetust käsipidurit, läheb üks heli sujuvalt teiseks üle. Helitugevust muudad seadetes valikust „Heliefektid“. Minikaardi kohal olevad ikoonid näitavad auto kere seisukorda ja kütust. Protsendid ilmuvad, kui kere on tugevalt kahjustatud või kütust napib.
 
-Selveri parklasse viib maanteelt eraldi asfalttee. Poe esikülg järgib maantee suunda.
+Selveri parklasse viib maanteelt asfalttee. Sissesõit läheb sujuvalt üle parklapinnaks. Poe esikülg järgib maantee suunda.
 
 Kärdla autopoodi kõnnid jalgsi sisse: **E** avab ukse, autod vaatad ja ostad müügileti juures ning ostetud auto ootab maja ees.
 
@@ -89,7 +89,7 @@ Kärdla autopoodi kõnnid jalgsi sisse: **E** avab ukse, autod vaatad ja ostad m
 **Külaelu.** Emmaste, Palade, Kassari ja Reigi külapoed ostavad metsamarju ja kukeseeni, mida korjad küla ümbert (**E**, korvi mahub 12). Tühja korviga saad sealt kohvi ja piruka. Kalana ja Sarve saunas saad 12 € eest magada hommikuni.
 Päikese varje heidavad ka kaugemad majad ja puud (umbes 150 meetrini). Madala graafikaga varje ei ole.
 
-Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saab gaasiga mõnusalt driftida: drift hoiab hoo sees.
+Seadetes saab aastaajaks valida **Talve**: saar kattub lumega, sajab lund ja teed on libedad. Tagaveoga WMB-ga saad lumel driftida, kui hoiad gaasi ja keerad rooli tugevalt. Paigalt kiirendades hakkab auto külge võtma, kui hoog on üleval. Rooli vabastades sõidab auto taas otseks.
 
 Liiklus pidurdab sõidurajal oleva jalakäija ja ees veereva auto pärast. Vihmas ja tipptunnil hoiavad juhid pikemat vahet.
 
@@ -104,9 +104,19 @@ Saarel on ka oma hääled: tuul puudes, meri, vihm, linnud, ööloomad, külade 
 | **W A S D** | Liigu | **M** | Saarekaart (otsing **/**, pikad nimed kuvatakse väiksemas kirjas) |
 | **Shift** | Jookse | **P** | Telefon ja tööd |
 | **Tühik** | Hüppa või roni üle madala aia (ka Käina talli juures), autos käsipidur | **N** | Alusta lugu |
-| **G** | Sisse ja välja, redelile | **R** | Näita teed |
-| **E** | Räägi, osta, tegutse | **F1** | Esimese isiku vaade |
+| **F** | Sisse ja välja, redelile | **R** | Näita teed |
+| **E** | Räägi, osta, tegutse | **V** | Esimese isiku vaade |
 | **Y** | Vaheta ilma | **Esc** | Paus ja seaded |
+| **B** | Ratas, talli järel hobune | **F2** või parem hiir | Vaata ringi (ka lennukis) |
+| **U** | Kükita | **C** | Kaamera kaugus |
+| **J** | Pompsude garaaž | **9** | Teeabi: kütus, puksiir, remont |
+| **0** | Teeabi GPS | **F11** | Täisekraan |
+| **I** ja **Z** | Võta mängurelv ja lase | **O** ja **L** | Rolleripood ja oma roller |
+| **8** ja **Ä** | Riidepood ja autopoe GPS | **F** | Sisse ja välja (nagu GTA-s; **G** töötab ka) |
+| **X** | Peata automaatsõit või katkesta töö | **T** | Heltermaa sprint Selveri juures |
+| **Q**, **H**, **K** | Graafika, kell, hääled | **5** | GLS taastumisrežiim |
+
+**Lennukis:** **W** ja **S** gaas, **Tühik** üles, **Shift** alla, **A D** pööra, **F** välju või hüppa, **E** õhupost. Parema hiirenupuga (või **F2**) vaatad ringi. Lennuk lendab päris aerodünaamikaga: tiivad, saba ja kere saavad õhujõud eraldi, liiga aeglaselt lennates lennuk variseb. Ekraanil näed horisonti, tõusukiirust, kohtumisnurka ja rohelist märki, mis näitab, kuhu tegelikult liigud. Kui lennuk alla kukub, ärkad Selveri prügikastis ja maksad remondi.
 
 **Tab** näitab mängus kõiki klahve.
 
@@ -144,7 +154,7 @@ Missioon jätkub ka pärast trahvi. Kui pead politsei eest põgenema, saad uue k
 <details>
 <summary><b>Autod, liikumine ja teed</b></summary>
 
-Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **F1** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Rooli ja hiire tundlikkust ning kaamera kaugust ja jälgimiskiirust saad seadetes **Juhtimine** muuta skaalal 0–100. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **F1**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** märgib Kärdla autopoe. Mine autopoe ukse juurde jalgsi ja vajuta sisenemiseks **E**. Kui vanas salvestuses oli ostetud E92, tagastab mäng selle ostuhinna. Müügil on WMB E36, E46 ja E60, Obel Omega, Wolksvagen Passat, Ponyche 911 ning nelikveoline Mertsedees GLS 600. GLS-is vajuta paigal või aeglaselt sõites **5**, et käivitada kuni kaheksaks sekundiks taastumisrežiim. Vedrustus tõstab vaheldumisi kere esi- ja tagaosa. Murul ja liival annab režiim lisavedu ning hoiab täisgaasiga roomamiskiirust.
+Kolmandas isikus töötab jalgsi **W A S D** kaamera suuna järgi: **W** viib vaate suunas, **S** kaamera poole ning **A** ja **D** külgedele. Tegelane pöörab liikumise suunda. **Shift** kasvatab hoo sprindini, klahvi vabastamisel tegelane pidurdab ja hüppel saad suunda veidi korrigeerida. **V** vahetab vaadet. **Klõpsa üks kord mängupildi keskel** või vajuta **F2**, seejärel vaata ringi lihtsalt hiirt liigutades. **Esc** või **F2** vabastab kursori, nagu ka kaardi või menüü avamine. Kui brauser ei luba hiirt lukustada, hoia paremat hiirenuppu all ja lohista. Rooli ja hiire tundlikkust ning kaamera kaugust ja jälgimiskiirust saad seadetes **Juhtimine** muuta skaalal 0–100. Kolmandas isikus teeb kaamera täisringi, ilma et tegelane või sõiduk paigal kaasa pööraks. Vaate vahetamine **V**-ga nullib nurga. Sprintides tõmbub kolmanda isiku kaamera veidi kaugemale ja pärast seinast möödumist taastub vaade sujuvalt. Kükitamiseks hoia jalgsi **U** all. Kui telefon on kinni, viib **8** Samaaria riidepoodi ja **Ä** märgib Kärdla autopoe. Mine autopoe ukse juurde jalgsi ja vajuta sisenemiseks **E**. Kui vanas salvestuses oli ostetud E92, tagastab mäng selle ostuhinna. Müügil on WMB E36, E46 ja E60, Obel Omega, Wolksvagen Passat, Ponyche 911 ning nelikveoline Mertsedees GLS 600. GLS-is vajuta paigal või aeglaselt sõites **5**, et käivitada kuni kaheksaks sekundiks taastumisrežiim. Vajuta **5** ka kuni kuue meetri kaugusel oma pargitud GLS-ist. Autost väljas liigutab režiim vedrustust, auto jääb paigale. Vedrustus tõstab vaheldumisi kere esi- ja tagaosa. Murul ja liival annab režiim lisavedu ning hoiab täisgaasiga roomamiskiirust.
 
 Imporditud kered on WMB E36-l, E46-l ja E60-l, Obel Omegal, Wolksvagen Passatil, Ponyche 911-l, Žigulil ning patrulli kaubikul. Passat on sedaan. [Mudelite allikad ja litsentsid](docs/arendus.md#imporditud-autokered).
 
@@ -175,9 +185,9 @@ Jalgsi võib tugev autolöök või kõrgelt maandumine tegelase pikali võtta. K
 <details>
 <summary><b>Lennuk, paadid ja Kõpu tuletorn</b></summary>
 
-Kärdla lennurajalt saab **G**-ga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga tood merelt välja neli võrku. **M** näitab kaardil sõidukeid ja töö sihtkohti. **G** ilmub paadis siis, kui saad turvaliselt kaldale astuda.
+Kärdla lennurajalt saab **F**-iga lennukisse ja sadamatest mootorpaati. Lennukiga viid külade õhuposti või hüppad langevarjuga, paadiga tood merelt välja neli võrku. **M** näitab kaardil sõidukeid ja töö sihtkohti. **F** ilmub paadis siis, kui saad turvaliselt kaldale astuda.
 
-Kõpu tuletorni idaküljel on redel. Vajuta selle all **G**, roni **W**-ga rõdule, vaata **E**-ga läbi binokli ja hüppa **tühikuga** langevarjuga alla.
+Kõpu tuletorni idaküljel on redel. Vajuta selle all **F**, roni **W**-ga rõdule, vaata **E**-ga läbi binokli ja hüppa **tühikuga** langevarjuga alla.
 
 </details>
 

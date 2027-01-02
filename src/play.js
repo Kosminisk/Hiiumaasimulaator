@@ -195,7 +195,7 @@ function scheduleTraffic(slot) {
 }
 function refillTraffic(slot) {
   pendingTraffic.delete(slot);
-  const spare = parked.filter((c) => !c.userData.police && !ownedAuto(c) && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
+  const spare = parked.filter((c) => !c.userData.police && !ownedAuto(c) && !c.userData.kit?.bike && dist(c.position.x, c.position.z) > 160 && !storyPlates.includes(c.userData.look[1]))[0];
   if (!spare) {
     scheduleTraffic(slot);
     return;
@@ -384,9 +384,10 @@ function sendCop(cop) {
           z = road[i - 1][1] + (road[i][1] - road[i - 1][1]) * t,
           d = dist(x, z),
           behind = (x - s.x) * sin(camYaw) - (z - s.y) * cos(camYaw) < 0;
-        if (d < 105 || !inside(x, z) || cops.some((c) => c.on && Math.hypot(c.x - x, c.z - z) < 20)) continue;
         const score = Math.abs(d - 135) + (behind ? 0 : 60);
-        if (!best || score < best.score) best = { x, z, score };
+        // The coastline test is the dear one, so it runs only for a better spot.
+        if (d < 105 || (best && score >= best.score) || !inside(x, z) || cops.some((c) => c.on && Math.hypot(c.x - x, c.z - z) < 20)) continue;
+        best = { x, z, score };
       }
   if (!best) return;
   calm = 0;

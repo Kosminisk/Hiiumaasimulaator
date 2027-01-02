@@ -230,13 +230,13 @@ const roadside = (() => {
   function hud(W,H,showShortcut){
     if(nearCyclist()){
       const out=s.car||!s.foot||s.scooter;
-      return promptRow(out?"G":"E",out?"Astu ratta juurde":"Pumpa rehv täis",W/2-140,H-282,280);
+      return promptRow(out?"F":"E",out?"Astu ratta juurde":"Pumpa rehv täis",W/2-140,H-282,280);
     }
     if(nearStray())return promptRow("E","Helista karjasele",W/2-140,H-282,280);
     if(phone||keysOpen||phase!=="waiting")return;
     if(near()){
       const out=s.car||!s.foot;
-      promptRow(out?"G":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
+      promptRow(out?"F":"E",out?"Tule sõidukist välja":"Paranda mootor   +"+economy.jobs.roadside+" €",W/2-140,H-282,280);
     }else if(showShortcut&&!drive&&!stars){
       shade("V  Teeabi · "+point[2],W-30,134,13,ui.soft,"right",650);
     }

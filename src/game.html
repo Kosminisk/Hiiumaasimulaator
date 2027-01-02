@@ -1295,6 +1295,7 @@
       // The 3D world stands still behind the open map, missions and police included.
       if (renderer && (mapOpen || intro || shop.open || aid.open || bmwOpen || wardrobeOpen)) return;
       if (craft) return steerCraft(dt);
+      if (waking) return;
       rollCar(dt);
       if (stepHeroFall(dt)) return;
       if (renderer && s.car && carDamage()===100) { route=[]; velocity=ride.side=ride.spin=0; return; }
@@ -1377,7 +1378,7 @@
           if (s.car && !route.length && !shallow(x, y)) say("Siit läheb liiga sügavaks.");
           else if (s.car && !route.length) crashCar(Math.hypot(velocity, ride.side));
           route = [];
-          velocity = bounce();
+          velocity = shallow(x, y) ? bounce() : 0; // Water stops the car; only solid things throw it back.
           if (s.car) ride.side = ride.spin = 0;
           return;
         }
@@ -1737,6 +1738,9 @@
         return;
       }
       if (optionsKey(e) || mapKey(e)) return;
+      // GTA layout: F gets in and out, V changes the camera, 0 points to roadside jobs. G and F1 still work.
+      // Not while the phone or a shop is open: 0 and other keys pick things there.
+      if (renderer && !classicMode && !phone && !shop.open && !aid.open && boundGameKey(controlProfile(), k) === k) k = { f: "g", v: "f1", 0: "v" }[k] || k;
       if (renderer && craftKey(k, e)) return;
       if (bmwKey(e) || wardrobeKey(e)) return;
       if (renderer && k === "f1") {
@@ -1786,7 +1790,7 @@
       if (renderer && !mapOpen && !race && k === "p") togglePhone();
       // A key that chose a job must not go on as a walking key, U would leave the player crouching.
       if (phoneKey(k)) { keys[k] = false; return; }
-      if (renderer && k === "5" && drivingGls()) return toggleGlsRecovery();
+      if (renderer && k === "5" && (drivingGls() || nearParkedGls())) return toggleGlsRecovery();
       if (k === "9") return openAid();
       if (k === "n" && renderer && !mapOpen) {
         const spot = giverSpot(), plan = storyDrives[s.story];
@@ -1821,7 +1825,7 @@
       if (k === "e" && jobKey()) return;
       if (k === "e" || (k === " " && !renderer)) act();
       if (k === "b") {
-        if (s.car) say("Väljumiseks vajuta G.");
+        if (s.car) say("Väljumiseks vajuta F.");
         else if (s.foot || s.scooter) mountBike();
         else if (s.seen.includes(3)) s.ride = !s.ride;
         else say("Külasta esmalt Käina talli.");

@@ -277,6 +277,9 @@ check = """() => {
     }
     const wall = reach(-Math.PI / 2), road = reach(Math.PI / 2)
     if (!(wall < 20 && road === 70)) stop('Headlamp through a house', wall, road)
+    // The player's own lamps lay their patch on the road too, and only from a car.
+    atmosphereTick(0); const driving = beams(); s.car = false; s.foot = true; atmosphereTick(0)
+    if (driving - beams() !== 2) stop('Own light on the road', driving, beams())
     Object.assign(s, { x: lampWas.x, y: lampWas.y, car: lampWas.car, foot: lampWas.foot, islandSeconds: lampWas.hour }); yaw = lampWas.yaw; atmosphereTick(0)
     // Ground pieces follow the player and give their buffers back.
     const before = renderer.info.memory.geometries, main = roads[0]
