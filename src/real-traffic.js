@@ -2,12 +2,14 @@
 // and right-hand travel as the campaign without touching its traffic state.
 function makeRealTraffic(group, graph, sources, clone = openingClone, heightAt = () => 0) {
   const members = [], limit = 4;
+  // Through roads are at least 4.7 m wide. Keep enough separation for two cars.
+  const laneOffset = 1.35;
   let nextSpawn = 0, origin = null, serial = 0;
   function lane(points) {
     return points.map(([x,z],i)=>{
       const a=points[Math.max(0,i-1)], b=points[Math.min(points.length-1,i+1)];
       const dx=b[0]-a[0], dz=b[1]-a[1], length=Math.hypot(dx,dz) || 1;
-      return [x-dz*1.12/length,z+dx*1.12/length];
+      return [x-dz*laneOffset/length,z+dx*laneOffset/length];
     });
   }
   function blocks(x,z,radius) {
