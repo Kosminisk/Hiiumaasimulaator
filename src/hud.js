@@ -373,6 +373,7 @@ function prompts(W, H) {
   else if (inShop() && !s.car) rows.push(["E", "Osta poest"]);
   else if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
+  if (nearRestStopEgg()) rows.push(["E", "Uuri lähemalt"]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
   if (!s.car && dist(...places[0]) < 16) rows.push(["T", "Heltermaa sprint"]);
   promptRows(rows, W, H);

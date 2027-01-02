@@ -100,6 +100,7 @@ function atlas() {
     add("Kärdla Keskväljak", squareStop, "Vaatamist", "Kohvikutepäevade ja laternarongkäigu koht", "#c17425", "K");
     for (const [name,x,z,kind,note] of townPins) add(name,[x,z],kind,note,"#227788","•",{near:true});
     for (const {name,at,note} of islandPins) add(name,at,"Vaatamist",note,"#476f56","i",{near:true});
+    for (const {name, at, note} of restStops) add(name, at, "Peatus", note, "#975629", "P", {near:true});
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "WMB, Obel, Wolksvagen ja Ponyche • uksest sisse, E", "#264bb0", "Ä");
@@ -562,8 +563,13 @@ function drawIsland() {
     halo(text, sx, sy + 5, 15, sheetTone.ink);
   }
   for (const p of list) if (p.village) name(p.at, p.name, view.zoom > 2 ? 16 : 13, "#4b5a60", 4, 600);
+  const showingStops = finder.kind === "Peatus";
+  if (showingStops) {
+    for (const p of list) if (p.kind === "Peatus" && icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
+  }
   if (view.zoom > 1.25)
-    for (const p of list) if (!p.village && p.place === undefined && icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
+    for (const p of list) if (!p.village && p.place === undefined && !(showingStops && p.kind === "Peatus") &&
+        icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
   if (view.zoom >= 8) {
     ctx.font = "600 12px Arial";
     for (const [label,...path] of townStreets) {
@@ -704,11 +710,11 @@ function mapPanel(H) {
     mapButtons.push([pad + w - 32, 20, 38, 50, () => Object.assign(finder, { open: false, text: "", kind: "", pick: null, first: 0 })]);
   }
   let x = pad - 4;
-  for (const kind of ["Vaatamist", "Poed", "Transport", "Küla"]) {
+  for (const [kind, label] of [["Vaatamist", "Vaatamist"], ["Poed", "Poed"], ["Transport", "Transport"], ["Küla", "Külad"], ["Peatus", "Peatused"]]) {
     ctx.font = "600 14px Arial";
-    const wide = ctx.measureText(kind === "Küla" ? "Külad" : kind).width + 24, on = finder.kind === kind;
-    mapButton(x, 84, wide, 30, kind === "Küla" ? "Külad" : kind, () => Object.assign(finder, { kind: on ? "" : kind, open: !on, pick: null, first: 0 }), { size: 14, tone: on ? sheetTone.blue : "#eef1f1", color: on ? "#fff" : sheetTone.ink });
-    x += wide + 7;
+    const wide = ctx.measureText(label).width + 17, on = finder.kind === kind;
+    mapButton(x, 84, wide, 30, label, () => Object.assign(finder, { kind: on ? "" : kind, open: !on, pick: null, first: 0 }), { size: 14, tone: on ? sheetTone.blue : "#eef1f1", color: on ? "#fff" : sheetTone.ink });
+    x += wide + 5;
   }
   const y = 134;
   if (finder.open || (!finder.pick && (finder.text || finder.kind))) return placeList(pad, y, w, H);

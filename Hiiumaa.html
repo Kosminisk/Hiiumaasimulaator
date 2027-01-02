@@ -1555,6 +1555,7 @@ function makeKardla() {
       speak(str);
     }
     function act() {
+      if (readRestStopEgg()) return;
       const b = nearBeggar();
       if (b) {
         giveCoin(b);
@@ -7028,12 +7029,14 @@ function verge(x, z, side, room, accept = () => true) {
       for (let t = 0; t < L; t += 2)
         for (const f of [1, -1]) {
           const px = a + (u * t) / L - (v / L) * side * f, pz = b + (v * t) / L + (u / L) * side * f, d = Math.hypot(px - x, pz - z);
-          if ((best && d >= best.d) || d > 90 || !accept(px, pz)) continue;
+          if ((best && d >= best.d) || d > 90) continue;
           if (!inside(px, pz) || sample(shoreGap, px, pz) < 5 || offRoad(px, pz) < side - 0.4 || onTrack(px, pz) < 4 + room || [-room, 0, room].some((m) => [-room, 0, room].some((n) => paved(px + m, pz + n)))) continue;
           if (obstacles.some(([p, q, w, h]) => Math.abs(p - px) < w + room && Math.abs(q - pz) < h + room)) continue;
           if (parked.some((c) => Math.hypot(c.position.x - px, c.position.z - pz) < room + 4)) continue;
           if (busy.some(([p, q]) => Math.hypot(p - px, q - pz) < room + 6)) continue;
-          best = { d, x: px, z: pz, turn: Math.atan2((v / L) * f, (-u / L) * f) };
+          const turn = Math.atan2((v / L) * f, (-u / L) * f);
+          if (!accept(px, pz, turn)) continue;
+          best = { d, x: px, z: pz, turn };
         }
     }
   return best;
@@ -7115,6 +7118,7 @@ function makeByways() {
       }
   ferryQueue(group, board);
   spit(group, board);
+  makeRestStops(group, board);
   // One picture and one mesh for all boards.
   const texts = [...new Set(boards.map((b) => b.kind + ":" + b.text))], parts = [];
   const map = canvasTexture(512, tall * Math.max(rows, texts.length), (g) => {
@@ -7217,6 +7221,129 @@ function spit(group, board) {
   const [x, z] = line[Math.floor(line.length * 0.35)], [sx, sz] = clearSpot(x + 5, z, 5, 1), g = group(sx, sz);
   for (const f of [-0.8, 0.8]) model(g, trunk, 0x6d5136, f, 0.9, 0, 0.06, 1.8, 0.06);
   board(g, "info", "SÄÄRETIRP", 0, 1.5, 0.08, 2, 0.4);
+}
+
+const restStops = [];
+const restStopAreas = [
+  ["Kõpu metsapeatus", 210, 391, "shelter", "Väike katusealune Kõpu metsatee kõrval."],
+  ["Luidja piknikukoht", 392, 364, "picnic", "Piknikulauad ja parkimiskoht Luidja kandis.", "duck"],
+  ["Tahkuna rajapeatus", 626, 118, "shelter", "Puidust katusealune Tahkuna poole sõites."],
+  ["Lehtma rannapeatus", 676, 118, "rail", "Pingi ja piirdega peatus Lehtma kandis."],
+  ["Palade külapeatus", 872, 330, "picnic", "Kaks lauda ja maanteelt eraldi parkimisplats."],
+  ["Hellamaa teeperv", 934, 384, "rail", "Puhkekoht Hellamaa tee ääres."],
+  ["Sarve rannapeatus", 1011, 506, "rail", "Parkimisplats ja pingid Sarve kandis.", "lighthouse"],
+  ["Vaemla piknikukoht", 842, 526, "picnic", "Piknikulauad vahepeatuseks Vaemla kandis."],
+  ["Kassari piknikukoht", 826, 630, "picnic", "Sissesõiduga peatus Kassari küla lähistel.", "cone"],
+  ["Jausa metsapeatus", 690, 690, "shelter", "Katusealune ja pink Jausa metsa servas."],
+  ["Emmaste külapeatus", 622, 752, "picnic", "Sõida tee pealt kõrvale ja tee Emmaste kandis paus."],
+  ["Männamaa teeperv", 648, 500, "shelter", "Männamaa tee ääres on pink ja varjualune."],
+];
+const restStopEggs = {
+  duck: "Pardi parkimispilet • Kehtib kuni lombi kuivamiseni.",
+  lighthouse: "Taskutuletorn • Töötab ainult pimedas taskus.",
+  cone: "Päevitav liikluskoonus • Vahetus algab pärast päikeseloojangut.",
+};
+function restPoint(x, z, turn, u, v) {
+  const c = cos(turn), t = sin(turn);
+  return [x + u * c + v * t, z - u * t + v * c];
+}
+function restStopFits(x, z, turn) {
+  const floor = ground(x, z);
+  for (const v of [-10, -6, -2, 3, 7, 10]) for (const u of [-5, 0, 5]) {
+    const [a, b] = restPoint(x, z, turn, u, v);
+    if (!dryGround(a, b) || paved(a, b) || offRoad(a, b) < 4.2 || onTrack(a, b) < 4 || onField(a, b) ||
+        blocked(a, b) || Math.abs(ground(a, b) - floor) > 0.55) return false;
+  }
+  return ![...busy, ...sights.map(({at}) => at), ...restStops.map(({at}) => at)].some(([a, b]) =>
+    Math.hypot(a - x, b - z) < 22);
+}
+function makeRestStops(group, board) {
+  const cone = new T.CylinderGeometry(0.06, 0.17, 0.32, 8);
+  const littleTower = new T.CylinderGeometry(0.095, 0.12, 0.4, 9);
+  for (const [name, x, z, kind, note, egg] of restStopAreas) {
+    const spot = verge(...worldAt(x, z), 15, 5, restStopFits);
+    if (!spot) continue;
+    const at = (u, v) => restPoint(spot.x, spot.z, spot.turn, u, v);
+    const stand = at(0, 1), road = at(0, 15), g = group(spot.x, spot.z, spot.turn);
+    g.name = name;
+    restStops.push({name, at: stand, road, note, kind, secret: egg ? restStopEggs[egg] : null, secretAt: egg ? at(-2.3, -6.8) : null});
+    // A continuous strip with two bays and a clear aisle back to the road.
+    yardLanes.push([at(0, -9), road, 4.7]);
+    for (let v = -8.5; v <= 14.5; v += 1.5)
+      for (let u = -4; u <= 4; u += 1.6) pave(...at(u, v), 1.1, 1.1);
+    const beam = (u, y, v, w, h, d, tone = 0x815e3e, geo = cube) => model(g, geo, tone, u, y, v, w, h, d);
+    const solid = (u, v, w, d) => {
+      const [a, b] = at(u, v), c = Math.abs(cos(spot.turn)), t = Math.abs(sin(spot.turn));
+      obstacles.push([a, b, w * c + d * t, w * t + d * c]);
+    };
+    for (const u of [-4.25, -1.6, 1.6, 4.25]) {
+      const stripe = beam(u, 0.085, 0, 0.09, 0.017, 4.4, 0xeee7d0);
+      stripe.castShadow = false;
+    }
+    beam(3.5, 0.94, 6.1, 0.09, 1.88, 0.09, 0x807d72, trunk);
+    board(g, "info", "P", 3.5, 1.81, 6.17, 0.46, 0.46);
+    board(g, "info", "P", 3.5, 1.81, 6.03, 0.46, 0.46, pi);
+    solid(3.5, 6.1, 0.12, 0.12);
+    for (const u of [-1.25, 1.25]) {
+      beam(u, 0.88, -3.2, 0.11, 1.76, 0.11);
+      solid(u, -3.2, 0.1, 0.1);
+    }
+    board(g, "info", name, 0, 1.55, -3.12, 2.95, 0.44);
+    const bench = (u, v) => {
+      beam(u, 0.48, v, 1.85, .09, .39);
+      for (const f of [-.7, .7]) beam(u + f, .25, v, .12, .5, .32);
+      solid(u, v, .96, .24);
+    };
+    if (kind === "picnic") {
+      for (const u of [-2.4, 2.4]) {
+        beam(u, .76, -6.1, 1.77, .12, .84);
+        for (const f of [-.65, .65]) beam(u + f, .39, -6.1, .12, .78, .68);
+        solid(u, -6.1, .92, .46);
+        bench(u, -5.3);
+        bench(u, -6.9);
+      }
+    } else {
+      for (const u of [-2.35, 2.35]) bench(u, -6.5);
+      if (kind === "shelter") {
+        for (const u of [-4.1, 4.1]) for (const v of [-8.35, -4.7]) {
+          beam(u, 1.3, v, .17, 2.6, .17);
+          solid(u, v, .11, .11);
+        }
+        beam(0, 2.6, -6.52, 8.65, .17, 4.15, 0x36554a).rotation.x = 0.11;
+      } else {
+        for (const u of [-4, -2, 0, 2, 4]) beam(u, .52, -8.2, .12, 1.04, .12, 0x9a8364);
+        for (const y of [.5, .93]) beam(0, y, -8.2, 8.2, .12, .1, 0x9a8364);
+        for (let u = -4; u <= 4; u += .4) solid(u, -8.2, .21, .09);
+      }
+    }
+    if (egg === "duck") {
+      beam(-2.3, .92, -6.14, .2, .19, .29, 0xf3bd31, round);
+      beam(-2.3, 1.06, -6.01, .13, .14, .13, 0xfada57, round);
+      beam(-2.3, 1.045, -5.94, .08, .036, .09, 0xf37f31, round);
+      for (const side of [-.048, .048]) beam(-2.3 + side, 1.08, -5.97, .024, .024, .024, 0x252326, round);
+    } else if (egg === "lighthouse") {
+      beam(-2.3, .72, -6.5, 1, 1, 1, 0xe9ddd0, littleTower);
+      beam(-2.3, .67, -6.5, .235, .09, .235, 0xbe3c35);
+      beam(-2.3, .93, -6.5, .15, .12, .15, 0xffc15c);
+      beam(-2.3, 1.01, -6.5, .2, .06, .2, 0x3e4b54);
+    } else if (egg === "cone") {
+      beam(-2.3, .72, -6.9, 1, 1, 1, 0xec6d29, cone).rotation.x = pi / 3;
+      for (const side of [-.05, .05]) beam(-2.3 + side, .8, -6.79, .085, .047, .026, 0x172b33);
+    }
+    beam(4.05, .36, -4, .45, .72, .45, 0x42594e);
+    beam(4.05, .73, -4, .53, .09, .48, 0x2d3f37);
+    solid(4.05, -4, .24, .24);
+  }
+}
+function nearRestStopEgg() {
+  if (!renderer || mapOpen || craft || !s.foot || s.car || s.scooter || s.jail) return null;
+  return restStops.find(({secretAt}) => secretAt && dist(...secretAt) < 1.85);
+}
+function readRestStopEgg() {
+  const spot = nearRestStopEgg();
+  if (!spot) return false;
+  say(spot.secret);
+  return true;
 }
 
 // Coast Rocks 01, Poly Haven (CC0) https://polyhaven.com/a/coast_rocks_01
@@ -19372,6 +19499,7 @@ function prompts(W, H) {
   else if (inShop() && !s.car) rows.push(["E", "Osta poest"]);
   else if (b) rows.push(["E", "Anna 1 €: " + b.name]);
   else if (n >= 0) rows.push(["E", mission() && n === target() ? "Alusta ülesannet" : n === 3 ? "Vaheta hobust ja ratast" : "Räägi: " + places[n][3]]);
+  if (nearRestStopEgg()) rows.push(["E", "Uuri lähemalt"]);
   if (s.foot && !s.car && s.stage === 3) rows.push(["B", "Võta ratas, aku tahab laadimist"]);
   if (!s.car && dist(...places[0]) < 16) rows.push(["T", "Heltermaa sprint"]);
   promptRows(rows, W, H);
@@ -19544,6 +19672,7 @@ function atlas() {
     add("Kärdla Keskväljak", squareStop, "Vaatamist", "Kohvikutepäevade ja laternarongkäigu koht", "#c17425", "K");
     for (const [name,x,z,kind,note] of townPins) add(name,[x,z],kind,note,"#227788","•",{near:true});
     for (const {name,at,note} of islandPins) add(name,at,"Vaatamist",note,"#476f56","i",{near:true});
+    for (const {name, at, note} of restStops) add(name, at, "Peatus", note, "#975629", "P", {near:true});
     add("Lehtma kalakai", fishingBank, "Loodus", "Uudo kalakoht • P ja 7", "#267f85", "⚓");
     add("Samaaria", clothingStop, "Poed", "Riidepood Keskväljakul • Tulge jalgsi, vajutage E", "#a44074", "8");
     add("Kärdla autopood", [dealer[0]+3, dealer[1]], "Poed", "WMB, Obel, Wolksvagen ja Ponyche • uksest sisse, E", "#264bb0", "Ä");
@@ -20006,8 +20135,13 @@ function drawIsland() {
     halo(text, sx, sy + 5, 15, sheetTone.ink);
   }
   for (const p of list) if (p.village) name(p.at, p.name, view.zoom > 2 ? 16 : 13, "#4b5a60", 4, 600);
+  const showingStops = finder.kind === "Peatus";
+  if (showingStops) {
+    for (const p of list) if (p.kind === "Peatus" && icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
+  }
   if (view.zoom > 1.25)
-    for (const p of list) if (!p.village && p.place === undefined && icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
+    for (const p of list) if (!p.village && p.place === undefined && !(showingStops && p.kind === "Peatus") &&
+        icon(p.at, p.tone, p.sign, 9) && view.zoom > 1.9) name(p.at, p.name, 13, p.tone, 25, 600);
   if (view.zoom >= 8) {
     ctx.font = "600 12px Arial";
     for (const [label,...path] of townStreets) {
@@ -20148,11 +20282,11 @@ function mapPanel(H) {
     mapButtons.push([pad + w - 32, 20, 38, 50, () => Object.assign(finder, { open: false, text: "", kind: "", pick: null, first: 0 })]);
   }
   let x = pad - 4;
-  for (const kind of ["Vaatamist", "Poed", "Transport", "Küla"]) {
+  for (const [kind, label] of [["Vaatamist", "Vaatamist"], ["Poed", "Poed"], ["Transport", "Transport"], ["Küla", "Külad"], ["Peatus", "Peatused"]]) {
     ctx.font = "600 14px Arial";
-    const wide = ctx.measureText(kind === "Küla" ? "Külad" : kind).width + 24, on = finder.kind === kind;
-    mapButton(x, 84, wide, 30, kind === "Küla" ? "Külad" : kind, () => Object.assign(finder, { kind: on ? "" : kind, open: !on, pick: null, first: 0 }), { size: 14, tone: on ? sheetTone.blue : "#eef1f1", color: on ? "#fff" : sheetTone.ink });
-    x += wide + 7;
+    const wide = ctx.measureText(label).width + 17, on = finder.kind === kind;
+    mapButton(x, 84, wide, 30, label, () => Object.assign(finder, { kind: on ? "" : kind, open: !on, pick: null, first: 0 }), { size: 14, tone: on ? sheetTone.blue : "#eef1f1", color: on ? "#fff" : sheetTone.ink });
+    x += wide + 5;
   }
   const y = 134;
   if (finder.open || (!finder.pick && (finder.text || finder.kind))) return placeList(pad, y, w, H);
