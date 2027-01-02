@@ -1,8 +1,8 @@
 // The main plot that ties the story missions together. storyDrives keeps its order and count; this file adds
 // chapters, conversations and phone calls by mission index, so old saves simply continue in the right chapter.
 //
-// Plot: you come for one weekend to sell your grandfather Arno's share of the Lehtma boat house to Raivo.
-// Arno was the radio man of the rescue boat and left the island after one stormy night, sure that he had let his
+// Plot: you move to Hiiumaa to start a new life with one bag, the key to your grandfather Arno's boat house
+// and a share of it that Raivo wants to buy. Arno was the radio man of the rescue boat and left the island after one stormy night, sure that he had let his
 // crew down. The missions find out what really happened, and the harbours have to show by spring that they are needed.
 //
 // from: first mission of the chapter. open: said before its offer. close: phone call after its last mission.
@@ -11,20 +11,23 @@
 const voteAfter = 67;
 const saga = [
   {
-    from: 0, title: "Üks nädalavahetus", goal: "Aja aega parajaks, kuni Raivo tuleb",
+    from: 0, title: "Üks kott ja üks võti", goal: "Leia töö ja katus",
     open: [
-      "Joonas • Sa oled Arno lapselaps! Samasugused kõrvad.",
-      "Sina • Vanaisa jättis mulle osa Lehtma paadikuurist. Kirjutan paberid alla ja sõidan õhtul tagasi.",
-      "Joonas • Raivole või? Tema ostab siin kokku kõik, mis vee ääres seisab.",
-      "Sina • Ta maksab hästi. Mina pole seda kuuri näinudki.",
-      "Joonas • Ta jõuab alles õhtul. Seni on sinul aega ja minul mure.",
+      "Joonas • Sina oled Arno lapselaps! Ainult üks kott? Kauaks sa siis tulid?",
+      "Sina • Päriseks. Mul on see kott, vanaisa kuurivõti ja tükk Lehtma paadikuurist.",
+      "Joonas • Siis oled sa juba kuulus. Raivo on sind täna kaks korda küsinud.",
+      "Sina • Mida ta tahab?",
+      "Joonas • Kõike, mis vee ääres seisab. Ta naeratab täpselt nii kaua, kuni sa ütled ei.",
+      "Sina • Mul on raha nädalaks. Mul on tööd vaja, mitte naeratusi.",
+      "Joonas • Tööd? Oled palgatud!",
     ],
     close: [
-      "Raivo • Ootasin sind kail. Paberid on mul kaasas.",
-      "Sina • Ma jään mõneks päevaks. Tahan teada, miks vanaisa siit ära läks.",
-      "Raivo • Vanad lood ei maksa midagi. Minu pakkumine maksab viisteist tuhat.",
+      "Raivo • Esimesed päevad saarel ja juba kõik helistavad sulle? Armas.",
+      "Raivo • Leping on mul kaasas. Viisteist tuhat ja kõik su mured on läbi.",
+      "Sina • Ma pole siin läbisõidul. Ma tulin siia elama.",
+      "Raivo • Elamine on kallis. Loe õhtul oma raha üle. Mina juba lugesin.",
     ],
-    story: "Tulin Hiiumaale, et müüa vanaisa Arno osa Lehtma paadikuurist. Ostja on Raivo, kes tahab endale kõiki sadamaid. Viimane praam läks ilma minuta.",
+    story: "Jätsin mandri selja taha ja kolisin Hiiumaale: üks kott, vanaisa Arno kuurivõti ja osa Lehtma paadikuurist. Raha on napilt, aga tööd leidub. Raivo tahab kõiki sadamaid ja pakub minu osa eest viisteist tuhat.",
   },
   {
     from: 7, title: "Kutsung", goal: "Uuri välja, kes igal õhtul raadios kutsub",
@@ -129,11 +132,11 @@ const saga = [
 // Said after the offer: the first line is yours, the second explains why the job matters.
 const sagaTalk = {
   1: ["Sina • Kas sina tundsid Arnot?", "Vello • Raadiomees Arno? Läks ühel hommikul praamile ega tulnudki tagasi."],
-  2: ["Sina • Ma lähen ju täna ära.", "Volli • Arno oleks enne ära käinud. Kõpus oodati alati tema häält."],
-  3: ["Sina • Raivo kirjutas, et ta jääb hiljaks.", "Sass • Väga hea. Siis saad proovida, kas sinus on natuke hiidlast ka."],
+  2: ["Sina • Ma pole siin veel päevagi olnud.", "Volli • See ongi tööintervjuu. Arno nime pärast usaldame sind, edasi vastutad ise."],
+  3: ["Sina • Raivo saatis sõnumi, et proovisõidud on luuseritele.", "Sass • Siis sõida nii, et ta peab oma sõnumi ära sööma."],
   4: ["Sina • Kelle auto see tegelikult on?", "Rein • Minu, minu. Raivo mehed pargivad kõik kohad täis, läheb segamini."],
-  5: ["Sina • Selle praamiga pidin mina ka minema.", "Leida • Siis on meil ühine mure. Sõida!"],
-  6: ["Sina • Praam läks eile ära. Ilma minuta.", "Liis • Nägin. Pooled siin on kunagi kogemata jäänud."],
+  5: ["Sina • Selle praamiga ma tulingi.", "Leida • Siis sa tead, et ta ei oota kedagi. Sõida!"],
+  6: ["Sina • Raivo küsis, millal ma mandrile tagasi lähen.", "Liis • Seda küsitakse kõigilt uutelt. Ole siin nii kaua, et ta väsib küsimast."],
   7: ["Sina • Kellele see kiri on?", "Liis • Nimi on märg. Näha on ainult A-täht ja poi number."],
   8: ["Sina • Su isa kirjutas Arnole?", "Majakavaht • Nad olid ühes meeskonnas. Isa hoidis tuld, Arno kuulas raadiot."],
   9: ["Sina • Kes sellel sagedusel üldse veel räägib?", "Sass • Seda tahangi teada. Igal õhtul samal ajal tuleb sama kutsung."],
@@ -194,13 +197,13 @@ const sagaTalk = {
 const sagaRide = {
   0: { 1: ["Joonas • See auto on vana, aga aus. Umbes nagu Vello."] },
   2: { 0: ["Volli • Enne sadat sõitu ei usu ma ühtegi autot. Ega juhti."] },
-  5: { 1: ["Leida • Kui praam läheb, kas siis lähed sina ka?", "Sina • Selline oli plaan."] },
+  5: { 1: ["Leida • Kui sa praami näed, ega sul kihku peale hüpata ei tule?", "Sina • Ei. Ma alles pakkisin koti lahti."] },
   6: { 2: ["Liis • Arno parandas mu esimese laua. Raadiolaki ja võrguniidiga."] },
   10: { 1: ["Mari • Raivo tahtis teada, kui palju lapsi siin kümne aasta pärast on.", "Sina • Mis sa vastasid?", "Mari • Et see ei ole tema otsustada."] },
   13: { 2: ["Rein • Kõik majad vasakul on pimedad. Sõida, aga ära generaatorit kraavi vii."] },
   17: { 3: ["Sass • Kui antenn püsti saab, kuuleme kutsungit puhtalt. Hoia seda nagu muna!"] },
   26: { 1: ["Majakavaht • Tahkuna põleb! Näen seda siit rõdult."], 3: ["Leida • Sõru põleb! Rahvas laulab kai peal."] },
-  35: { 2: ["Rein • Kui sa ükskord ära lähed, siis kes need kastid viib?", "Sina • Ma pole veel otsustanud, et lähen."] },
+  35: { 2: ["Rein • Uued tulijad kaovad tavaliselt esimese talvega. Kes siis need kastid viib?", "Sina • Mina. Ma tulin, et jääda."] },
   47: { 2: ["Rein • Sõru mehed panid sulle supi tulele. Sõida rahulikult."] },
   63: { 2: ["Rein • Päeviku viimasel lehel seisab: kuulan veel ühe öö. Vahest keegi vastab."] },
 };
@@ -208,7 +211,7 @@ const sagaVote = [
   "Mari • Hääled on loetud ja jäid võrdselt. Puudu on ainult Arno oma.",
   "Raivo • Minu paber on siin. Kakskümmend tuhat, ja kuur jääb püsti, luban.",
   "Uudo • See on nüüd sinu hääl. Keegi ei pahanda, kumba pidi sa otsustad.",
-  "Sina • Ma tulin siia üheks nädalavahetuseks.",
+  "Sina • Ma tulin siia uut elu alustama. Nüüd tean, milline see on.",
 ];
 const sagaEnds = [
   ["Jäta kuur saarele", [

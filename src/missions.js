@@ -23,7 +23,7 @@ const storyDrives = [
   {
     title: "Esimene ots",
     at: 0,
-    offer: "Joonas • Kool ootab jäätist. Võta mu auto parklast!",
+    offer: "Joonas • Esimene töö: kooli jäätis. Võta punane WMB ja sõida, enne kui sul on kastis supp!",
     pay: 15,
     steps: [
       { text: "Istu punasesse WMB-sse", take: "036 HIU", from: [773.6, 247.8], say: "Võti on päikesesirmi taga." },
@@ -33,7 +33,7 @@ const storyDrives = [
   {
     title: "Pika Maja foto",
     at: townPoint(630,133),
-    offer: "Vello • Sinu vanaisa jättis mulle ühe foto. Servas on sinine kalev. Kus see pilt tehti?",
+    offer: "Vello • Su vanaisa jättis mulle foto, servas sinine kalev. Raivo tahtis selle ära osta. Uuri, kus see tehti!",
     pay: 10,
     steps: [
       { text: "Võrdle fotot Pika Maja fassaadiga", to: townPoint(630,60), foot: true, stop: true,
@@ -47,7 +47,7 @@ const storyDrives = [
   {
     title: "Kõpu tuli",
     at: 2,
-    offer: "Volli • Majakas vajab varuosa, enne kui pimedaks läheb.",
+    offer: "Volli • Majakas vajab varuosa enne pimedat. Jõuad, saad palga. Ei jõua, saab Raivo naerda.",
     pay: 40,
     steps: [
       { text: "Leia auto ja sõida Kõppu", to: 4, car: true, stop: true, time: 150, say: "Majakavaht • Just õigel ajal!" },
@@ -57,7 +57,7 @@ const storyDrives = [
   {
     title: "Pompsude proovisõit",
     at: 2,
-    offer: "Sass • Paneme mootori proovile. Neli punkti, kell käib!",
+    offer: "Sass • Raivo ütles, et mandri inimene kruusal sõita ei oska. Neli punkti, kell käib!",
     pay: 50,
     steps: [
       { text: "Esimene punkt: metsatee", to: [488, 452], car: true, time: 75 },
@@ -74,18 +74,18 @@ const storyDrives = [
     steps: [
       { text: "Võta roheline WMB Selveri parklast", take: "325 KRD", from: [767.5, 247.9], say: "See ei olnudki Reinu auto?!" },
       { text: "Raputa politsei maha", stars: 2, lose: true, say: "Puhas. Nüüd sadamasse." },
-      { text: "Vii auto Heltermaale", to: 7, car: true, stop: true, say: "Rein • Oi. Minu oma oli sinine." },
+      { text: "Vii auto Heltermaale", to: 7, car: true, stop: true, say: "Rein • Oi. Minu oma oli sinine. See roheline on Raivo meeste oma!" },
     ],
   },
   {
     title: "Viimane praam",
     at: 6,
-    offer: "Leida • Pass jäi Ristnasse ja praam väljub Heltermaalt!",
+    offer: "Leida • Mu külalise pass jäi Ristnasse ja praam läheb! Raivo juba pakub talle kallist küüti.",
     pay: 150,
     steps: [
       { text: "Too pass Ristnast", to: 8, car: true, stop: true, time: 260, say: "Liis • See oli surfilaua all!" },
       { text: "Kihuta Heltermaale", to: 7, car: true, stars: 1, time: 240, say: "Rein • Hoian praami minuti kinni!" },
-      { text: "Pargi kai äärde", to: [985, 497], car: true, stop: true, time: 45, say: "Saar on sulle nüüd koduks. Aitäh!" },
+      { text: "Pargi kai äärde", to: [985, 497], car: true, stop: true, time: 45, say: "Leida • Jõudsid! Sa sõidad juba nagu kohalik." },
     ],
   },
 ];

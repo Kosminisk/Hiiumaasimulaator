@@ -4,7 +4,7 @@ const surfPlate = "001 HII",
 storyDrives.push({
   title: "Läänetuule järel",
   at: 8,
-  offer: "Liis • Viid mu surfilaua Kõppu remonti? Võta mu auto!",
+  offer: "Liis • Raivo ostis ära kuuri, kus mu lauda parandati. Vii laud Kõppu remonti. Võta mu auto!",
   pay: 65,
   steps: [
     {
