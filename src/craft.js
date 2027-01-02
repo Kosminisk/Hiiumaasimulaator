@@ -407,25 +407,49 @@ function flyPlane(turn, dt) {
   const c = craft, steps = Math.ceil(dt * 120 - 1e-6);
   for (let i = 0; i < steps && craft === c && !c.wreck; i++) flyStep(turn, dt / steps);
 }
+const compactFlightGround={
+  ground:(x,z)=>ground(x,z), dryGround:(x,z)=>dryGround(x,z), get level(){return SEA;},
+  pavedAt:(x,z)=>Math.abs(x-runway[0])<runway[2]&&Math.abs(z-runway[1])<runway[3],
+  obstacle(x,z,y,speed,airborne){
+    if(!airborne)return blocked(x,z)||(Math.abs(speed)>6&&treeAt(x,z,y));
+    const tall=landmarks.some(one=>one.icon==="A"&&Math.hypot(one.at[0]-x,one.at[1]-z)<5)||
+      Math.hypot(places[4][0]-x,places[4][1]-z)<7?18:6.5;
+    const over=y-ground(x,z)-.07;
+    return (over<tall&&blocked(x,z))||(over<14&&treeAt(x,z,y+.6));
+  },
+  trouble:craftTrouble,
+  landed(c,sink,long){
+    const runwayHit=Math.abs(c.x-runway[0])<runway[2]+6&&Math.abs(c.z-runway[1])<runway[3]+3;
+    if (runwayHit && long && !errand) {
+      const soft = sink > -2.2;
+      if (soft) s.money += economy.mail.softLanding;
+      banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +" + economy.mail.softLanding + " €" : "Järgmine kord pehmemalt", until: clock + 4 };
+    }
+  },
+};
 function flyStep(turn, dt) {
-  const c = craft, up = +!!(keys[" "] || keys.arrowup) - +!!(keys.shift || keys.arrowdown);
-  c.throttle = Math.max(0, Math.min(1, c.throttle + (+!!keys.w - +!!keys.s) * dt * 0.75));
+  const up = Number(!!(keys[" "] || keys.arrowup)) - Number(!!(keys.shift || keys.arrowdown));
+  navigatePlane(craft,turn,up,!!keys.w,!!keys.s,dt,compactFlightGround);
+}
+function navigatePlane(c,turn,up,accelerate,brake,dt,surface){
+  const {ground,dryGround,level,pavedAt,obstacle,trouble,landed}=surface;
+  c.throttle = Math.max(0, Math.min(1, c.throttle + (Number(accelerate) - Number(brake)) * dt * 0.75));
   c.power += (c.throttle - c.power) * (1 - Math.exp(-dt * 1.3));
   // The propeller pulls less the faster it flies. At idle it brakes, which keeps landings short.
   const pull = c.power * (ultralight.thrust / ultralight.mass) * (1 - c.speed * 0.0065), drag = c.speed * c.speed * 0.0008 + 1.5 * (1 - c.power) ** 2;
   const floor = ground(c.x, c.z) + 0.07;
   if (!c.air) {
     // Rolling. S brakes, then backs away slowly from whatever is in the way.
-    const paved = Math.abs(c.x - runway[0]) < runway[2] && Math.abs(c.z - runway[1]) < runway[3];
-    if (keys.s && !c.throttle && c.speed <= 0) c.speed = Math.max(-2.5, c.speed - dt * 2);
+    const paved = pavedAt(c.x,c.z);
+    if (brake && !c.throttle && c.speed <= 0) c.speed = Math.max(-2.5, c.speed - dt * 2);
     else {
-      const rest = (drag + (paved ? 0.2 : 0.9) + (keys.s ? 6.5 : 0)) * dt, next = c.speed + pull * dt;
+      const rest = (drag + (paved ? 0.2 : 0.9) + (brake ? 6.5 : 0)) * dt, next = c.speed + pull * dt;
       c.speed = Math.sign(next) * Math.max(0, Math.abs(next) - rest);
     }
     c.heading += turn * dt * Math.min(1.1, Math.abs(c.speed) * 0.22) * (c.speed < 0 ? -1 : 1);
     const x = c.x + sin(c.heading) * c.speed * dt, z = c.z - cos(c.heading) * c.speed * dt;
-    if (!dryGround(x, z) || blocked(x, z) || (Math.abs(c.speed) > 6 && treeAt(x, z, floor + 1))) {
-      if (Math.abs(c.speed) > 13) return craftTrouble("Lendasid vastu takistust");
+    if (!dryGround(x, z) || obstacle(x, z, floor + 1, c.speed, false)) {
+      if (Math.abs(c.speed) > 13) return trouble("Lendasid vastu takistust");
       c.speed = c.throttle = c.power = 0;
     } else [c.x, c.z] = [x, z];
     c.alt = ground(c.x, c.z) + 0.07;
@@ -443,7 +467,7 @@ function flyStep(turn, dt) {
   }
   c.air += dt;
   // Holding S after the throttle has closed lowers the flaps, but never slows the plane into a stall.
-  const flaps = keys.s && !c.throttle && c.speed > c.lift + 1 ? 3 : 0;
+  const flaps = brake && !c.throttle && c.speed > c.lift + 1 ? 3 : 0;
   const stall = Math.min(1, Math.max(0, c.stall - c.speed) / 3);
   // With full throttle and no other key it still climbs clear of the ground.
   // Otherwise a slow plane lowers its own nose and glides, so letting go of the keys is safe.
@@ -456,22 +480,17 @@ function flyStep(turn, dt) {
   flyAir(c, { pitch: sinking > 0 ? Math.max(nose, Math.min(0.28, sinking * 0.15 - 0.05)) : nose, roll: turn * 0.85 }, c.power, dt);
   if (flaps && c.vel) c.speed = c.was[0] = c.speed - flaps * dt, c.vel.setLength(c.speed), c.vy = c.was[1] = c.vel.y;
   const land = ground(c.x, c.z) + 0.07, over = c.alt - land;
-  if (!dryGround(c.x, c.z) && c.alt < SEA + 0.7) return craftTrouble("Lendasid merre");
-  const tall = landmarks.some((one) => one.icon === "A" && Math.hypot(one.at[0] - c.x, one.at[1] - c.z) < 5) || Math.hypot(places[4][0] - c.x, places[4][1] - c.z) < 7 ? 18 : 6.5;
-  if ((over < tall && blocked(c.x, c.z)) || (over < 14 && treeAt(c.x, c.z, c.alt + 0.6)))
-    return craftTrouble("Lendasid vastu takistust");
+  if (!dryGround(c.x, c.z) && c.alt < level + 0.7) return trouble("Lendasid merre");
+  if (obstacle(c.x,c.z,c.alt,c.speed,true))
+    return trouble("Lendasid vastu takistust");
   if (over > 0) return;
   // Touchdown. The slope counts: flying into a hillside is not a landing.
   const sink = c.vy - (land - floor) / dt;
-  if (sink < -6.5 || Math.abs(c.roll) > 0.6) return craftTrouble("Liiga kõva maandumine");
-  const long = c.air > 30, runwayHit = Math.abs(c.x - runway[0]) < runway[2] + 6 && Math.abs(c.z - runway[1]) < runway[3] + 3;
+  if (sink < -6.5 || Math.abs(c.roll) > 0.6) return trouble("Liiga kõva maandumine");
+  const long = c.air > 30;
   c.alt = land;
   c.air = c.vy = 0;
-  if (runwayHit && long && !errand) {
-    const soft = sink > -2.2;
-    if (soft) s.money += economy.mail.softLanding;
-    banner = { top: soft ? "Sujuv maandumine" : "Maandusid Kärdlas", low: soft ? "Reisijad plaksutavad  •  +" + economy.mail.softLanding + " €" : "Järgmine kord pehmemalt", until: clock + 4 };
-  }
+  landed(c,sink,long);
 }
 function sailBoat(turn, dt) {
   const gas = +!!(keys.w || keys.arrowup) - +!!(keys.s || keys.arrowdown);
@@ -637,18 +656,23 @@ function poseCraft(one, dt) {
   const { obj } = one;
   obj.rotation.order = "YXZ";
   if (one.kind === "boat") return poseBoat(one,clock,SEA);
+  posePlane(one,dt,craft===one,!!keys.s,clock);
+}
+function posePlane(one,dt,on,braking,time){
+  const {obj}=one;
+  obj.rotation.order="YXZ";
   obj.position.set(one.x, one.alt, one.z);
   obj.rotation.set(one.pitch, -one.heading, -one.roll);
-  const { prop, blur, beacon, aileronL, aileronR, elevator, rudder, flapL, flapR } = obj.userData, on = craft === one;
+  const { prop, blur, beacon, aileronL, aileronR, elevator, rudder, flapL, flapR } = obj.userData;
   const move = on && one.air && one.controls || { aileron: 0, elevator: 0, rudder: 0 };
   aileronL.rotation.x = move.aileron * 0.35;
   aileronR.rotation.x = -move.aileron * 0.35;
   elevator.rotation.x = -move.elevator * 0.4;
   rudder.rotation.y = move.rudder * 0.4;
-  flapL.rotation.x = flapR.rotation.x = on && keys.s && !one.throttle ? 0.5 : 0;
+  flapL.rotation.x = flapR.rotation.x = on && braking && !one.throttle ? 0.5 : 0;
   prop.rotation.z += dt * (on ? 9 + one.power * 60 : 0);
   blur.visible = on && one.power > 0.15;
-  beacon.visible = on && Math.floor(clock * 2.2) % 2 === 0;
+  beacon.visible = on && Math.floor(time * 2.2) % 2 === 0;
 }
 function updateWake(dt) {
   const c = craft?.kind === "boat" ? craft : null;
