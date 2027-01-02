@@ -176,7 +176,7 @@ function driveFourWheels(q, turn, gas, dt) {
     if (sliding && drifting && !handbrake) ride.spin = Math.max(-0.7, Math.min(0.7, ride.spin));
     // With the wheel let go the car straightens itself, even with the throttle open.
     const straighten = !turn && !handbrake && sliding;
-    if (Math.abs(drift) > 0.6 || straighten) {
+    if (Math.abs(drift) > (ride.swing > 0.3 && !snowNow[0] ? 0.8 : 0.6) || straighten) {
       // Turn the direction of travel back towards the nose, keeping most of the speed.
       const total = Math.hypot(velocity, ride.side);
       ride.side *= Math.exp(-h * (straighten ? 2 : 3));
@@ -194,13 +194,14 @@ function driveFourWheels(q, turn, gas, dt) {
     // Power oversteer: with a driven rear axle, the throttle and a held wheel from low speed throw the tail
     // out and keep it there until either is let go. A tap stays an ordinary turn, and so does a fast bend.
     const way2 = rear && gas > 0 && !handbrake && !changing ? Math.sign(turn) : 0;
-    ride.swing = way2 && way2 === ride.swingWay && (ride.swing > 0.3 || speed < 14) ? ride.swing + h : 0;
+    // Against an obstacle the wheel must steer the car around it, so the tail stays put for a while.
+    ride.swing = ride.stuck ? -2 : way2 && way2 === ride.swingWay && (ride.swing > 0.3 || speed < 14) ? ride.swing + h : 0;
     ride.swingWay = way2;
     const power = smooth(0.3, 0.75, ride.swing) * (q.drive === "a" ? 0.6 : 1);
     if (power) {
       const pace = Math.max(4, velocity);
       ride.spin += (way2 * Math.min(2.4, 19 / pace) - ride.spin) * Math.min(1, h * 6 * power);
-      ride.side += (-way2 * Math.tan(0.6 * power) * pace - ride.side) * Math.min(1, h * 5 * power);
+      ride.side += (-way2 * Math.tan((snowNow[0] ? 0.55 : 0.7) * power) * pace - ride.side) * Math.min(1, h * 5 * power);
       // The wheels spin and pull the car round: turning the frame below must not eat the speed.
       const most = 11 * tuning.power; // A stronger engine carries a faster drift.
       if (velocity < most) velocity += Math.abs(ride.side * ride.spin) * h * power;

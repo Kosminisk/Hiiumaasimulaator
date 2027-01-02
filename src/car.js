@@ -410,7 +410,7 @@ const puffs = [], tyreMarks = { mesh: null, next: 0, count: 0, last: [] };
 let tyrePuffWait = 0, nextTyrePuff = 0, tyreHaze, tyreSnow;
 const tyreWeather = {
   snow: { colour: 0xe9f9ff, life: 0.62, size: 0.50, growth: 1.05, opacity: 0.82, rise: 1.1, fall: 3.8 },
-  smoke: { colour: 0xcac9c7, life: 0.9, size: 0.64, growth: 2.3, opacity: 0.49, rise: 1.15, fall: 0 },
+  smoke: { colour: 0xcac9c7, life: 1.3, size: 0.85, growth: 2.9, opacity: 0.66, rise: 1.15, fall: 0 },
   spray: { colour: 0xc7d7e2, life: 0.5, size: 0.34, growth: 1.6, opacity: 0.45, rise: 0.9, fall: 2.6 },
   dust: { colour: 0xbbab92, life: 0.75, size: 0.48, growth: 2.0, opacity: 0.46, rise: 1.0, fall: 0 },
 };
@@ -434,7 +434,7 @@ function tyreSmoke(dt) {
         g.fillRect(x - r, y - r, 2 * r, 2 * r);
       }
     });
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 42; i++) {
       const m = new T.Sprite(new T.SpriteMaterial({ map: tyreHaze, transparent: true, depthWrite: false, rotation: i }));
       scene.add(m);
       m.visible = false;

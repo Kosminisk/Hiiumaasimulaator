@@ -512,7 +512,8 @@ for name, r in result["rows"].items():
     for turn in ("coast", "power", "fast"):
         assert r[turn][0] < 9 and r[turn][1] > 6 and r[turn][3] > 25, (name, turn, r[turn])
     # The handbrake breaks the tail loose, and the slide stays inside what a player can catch.
-    assert r["flick"] > 20 and 25 < r["drift"][0] < 45, (name, "slide", r["flick"], r["drift"])
+    # Held throttle and wheel then settle into a 45 degree drift.
+    assert r["flick"] > 20 and 25 < r["drift"][0] < 52, (name, "slide", r["flick"], r["drift"])
     assert r["straight"] < 3 and r["after"] > 20, (name, "recovery", r["straight"], r["after"])
 
 slow, normal, quick = result["rates"]
