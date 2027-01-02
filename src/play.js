@@ -402,9 +402,12 @@ function clearPolice() {
     cop.car.visible = false;
   }
 }
+function policeFine(level) {
+  return economy.fines[Math.min(level, economy.fines.length) - 1] || 0;
+}
 function busted() {
   const patrol = cops.filter((c) => c.on).sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-  const level = Math.ceil(stars), fine = economy.fines[Math.min(level, economy.fines.length) - 1] || 0;
+  const level = Math.ceil(stars), fine = policeFine(level);
   s.money -= fine;
   clearPolice();
   // Keep the current job, vehicle and remaining time. Paying is not an escape.
@@ -590,6 +593,7 @@ function rewardStory(plan) {
   s.realPhoto = 0;
   s.realKopu = null;
   s.realTrial = null;
+  s.realWrongKey = null;
   community.story(plan.title);
   sagaStep(true);
 }
@@ -943,6 +947,7 @@ function driveSave(g) {
     realPhoto: savedRealPhoto(g.realPhoto, g.story),
     realKopu: savedRealKopu(g.realKopu, g.story),
     realTrial: savedRealTrial(g.realTrial, g.story),
+    realWrongKey: savedRealWrongKey(g.realWrongKey, g.story),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),

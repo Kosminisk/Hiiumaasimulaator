@@ -4,7 +4,7 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors;
+  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice;
   const introPlan=storyDrives[0], photoPlan=storyDrives[1];
   const roadJobs={
     2:{field:"realKopu",plan:storyDrives[2],stops:[realKopuStops[1],realKopuStops[0]],
@@ -12,6 +12,7 @@ const realIsland = (() => {
     3:{field:"realTrial",plan:storyDrives[3],stops:realTrialStops,
       deadline:realTrialDeadline, offer:"Räägi Sassiga Pompsude töökojas"},
   };
+  const wrongKeyPlan=storyDrives[4];
   let showProfile = false;
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
@@ -126,6 +127,8 @@ const realIsland = (() => {
     openingActors=makeRealOpeningActors(area,heightAt);
     vello=makeRealPhotoActor(area,heightAt);
     kopuActors=makeRealKopuActors(area,heightAt);
+    keyActors=makeRealWrongKeyActors(area,heightAt);
+    realPolice=makeRealPolice(area,roadGraph,heightAt,canStand);
     storyMarker=new T.Mesh(new T.RingGeometry(.58,.68,24),
       new T.MeshBasicMaterial({color:0xffce68,side:T.DoubleSide}));
     storyMarker.rotation.x=-Math.PI/2;
@@ -136,7 +139,7 @@ const realIsland = (() => {
       data.names[key]=views[key].slice(0,2);
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
-    for(const stop of [...realKopuStops,...realTrialStops])data.names[stop.name]=stop.point;
+    for(const stop of [...realKopuStops,...realTrialStops,...realWrongKeyStops])data.names[stop.name]=stop.point;
     // Keep the villages searchable even when a short search picks the ferry.
     const suggested={"Kärdla Keskväljak":[-10.7,-5.8]};
     for(const name of ["Heltermaa sadam","Sõru sadam","Käina","Elamuskeskus Tuuletorn","Orjaku sadam","Kalana sadam"])
@@ -164,6 +167,8 @@ const realIsland = (() => {
   function close(){
     if(s.realOpening&&openingAvailable()){rememberOpening();save();}
     rememberRoadTask();
+    rememberWrongKey();
+    realPolice?.clear();
     saveView();
     active=driving=search=false;
     speed=0;
@@ -255,7 +260,7 @@ const realIsland = (() => {
   }
   function jump(row){
     if(!row)return;
-    if((s.realOpening&&openingAvailable())||(s.realPhoto&&photoAvailable())||roadTask()){
+    if((s.realOpening&&openingAvailable())||(s.realPhoto&&photoAvailable())||roadTask()||wrongKeyTask()){
       notice="Ülesande ajal juhatab sihtkohta GPS.";
       return;
     }
@@ -285,12 +290,51 @@ const realIsland = (() => {
     }
     notice="Selles kohas pole käidavat maad.";
   }
+  function leaveRealStoryCar(){
+    const dx=Math.sin(angle),dz=-Math.cos(angle);
+    const offsets=[[-dz*2.35,dx*2.35],[dz*2.35,-dx*2.35],[-dx*3.1,-dz*3.1],[dx*3.1,dz*3.1]];
+    const spot=offsets.find(([a,b])=>canStand(x+a,z+b)&&!roadTraffic.blocks(x+a,z+b,.38));
+    if(!spot){notice="Auto kõrval pole väljumiseks ruumi.";return null;}
+    const parked=[x,z,angle];
+    x+=spot[0];z+=spot[1];
+    driving=false;speed=0;zoom=0;changed=true;
+    return parked;
+  }
   function changeVehicle(){
+    const stolen=wrongKeyTask();
+    if(stolen&&stolen.step>0&&driving){
+      const parked=leaveRealStoryCar();
+      if(!parked)return;
+      stolen.parked=parked;
+      rememberWrongKey();
+      return;
+    }
+    const parked=stolen?.parked;
+    if(parked&&!driving&&Math.hypot(x-parked[0],z-parked[1])<4.5){
+      if(!canStand(parked[0],parked[1],1.18))return;
+      [x,z,angle]=parked;
+      driving=true;speed=0;zoom=6;changed=true;
+      if(stolen.step===0){
+        stolen.step=1;
+        focus="Selver";
+        clearCourse();
+        notice=wrongKeyPlan.steps[0].say;
+        speak(notice);
+      }
+      rememberWrongKey();
+      saveView();
+      return;
+    }
+    if(stolen&&stolen.step>0){
+      notice="Mine rohelise WMB juurde.";
+      return;
+    }
     if(s.realOpening && openingAvailable()){
       const task=s.realOpening;
       if(driving){
-        task.parked=[x,z,angle];
-        driving=false;speed=0;zoom=0;
+        const parked=leaveRealStoryCar();
+        if(!parked)return;
+        task.parked=parked;
       }else{
         if(Math.hypot(x-task.parked[0],z-task.parked[1])>4.5){
           notice="Mine punase WMB juurde.";
@@ -344,11 +388,13 @@ const realIsland = (() => {
     else if(k==="e"){
       if(photoAvailable())photoInteract();
       else if(roadJobAvailable())offerRoadJob();
+      else if(wrongKeyAvailable())offerWrongKey();
       else offerOpening();
     }
     else if(k==="r"&&openingAvailable())guideOpening();
     else if(k==="r"&&photoAvailable())guide(photoTarget());
     else if(k==="r"&&roadJobAvailable())guide(roadTarget());
+    else if(k==="r"&&wrongKeyAvailable())guideWrongKey();
     else if(k==="q"&&s.realOpening&&openingAvailable())failOpening("Loobusid ülesandest.");
     else if(k==="q"&&photoAvailable()&&s.realPhoto){
       s.realPhoto=0;
@@ -357,6 +403,7 @@ const realIsland = (() => {
       save();
     }
     else if(k==="q"&&roadJobAvailable()&&roadTask())failRoadJob("Loobusid ülesandest.");
+    else if(k==="q"&&wrongKeyTask())cancelWrongKey();
     else if(k==="f1"){zoom=zoom>0?0:20;changed=true;}
     else if(k==="home")jump(names[0]);
     else if(k==="x")clearCourse();
@@ -371,6 +418,99 @@ const realIsland = (() => {
     zoom=Math.min(170,Math.max(0,(zoom+2)*Math.exp(.0016*e.deltaY)-2));
     changed=true;
   },{capture:true,passive:false});
+  function wrongKeyAvailable(){
+    return realStoryAvailable(4);
+  }
+  function wrongKeyTask(){
+    return wrongKeyAvailable()?s.realWrongKey:null;
+  }
+  function wrongKeyTarget(){
+    const task=wrongKeyTask();
+    return realWrongKeyStops[task?.step===0?1:0];
+  }
+  function nearRein(){
+    const [a,b]=realWrongKeyStops[0].point;
+    return Math.hypot(x-a,z-b)<9;
+  }
+  function offerWrongKey(){
+    if(wrongKeyTask()||driving||!nearRein())return;
+    s.realWrongKey={step:0,retry:0,driving:false,parked:[...realWrongKeyStops[1].point,-1.26]};
+    guideWrongKey();
+    notice=wrongKeyPlan.offer;
+    speak(notice);
+    changed=true;
+    rememberWrongKey();
+    saveView();
+  }
+  function guideWrongKey(){
+    if(wrongKeyTask()?.step!==1)guide(wrongKeyTarget());
+  }
+  function rememberWrongKey(){
+    const task=wrongKeyTask();
+    if(!task)return;
+    task.driving=driving;
+    if(driving&&task.step>0)task.parked=[x,z,angle];
+    save();
+  }
+  function cancelWrongKey(){
+    if(s.realWrongKey.step>0){driving=false;speed=0;zoom=0;}
+    s.realWrongKey=null;
+    realPolice.clear();
+    clearCourse();
+    notice="Loobusid ülesandest.";
+    save();
+  }
+  function checkWrongKey(dt){
+    const task=wrongKeyTask();
+    if(!task||!task.step)return;
+    if(task.step===1){
+      task.retry=Math.max(0,task.retry-dt);
+      if(task.retry)return;
+      const result=realPolice.tick(dt,x,z,speed,wrongKeyPlan.steps[1].stars);
+      if(result==="fine"){
+        const fine=policeFine(wrongKeyPlan.steps[1].stars);
+        s.money-=fine;
+        task.retry=9;
+        speed=0;
+        notice="Kinni peetud! Trahv "+fine+" €.";
+        rememberWrongKey();
+      }
+      if(result==="escaped"){
+        task.step=2;
+        community.escape();
+        guideWrongKey();
+        notice=wrongKeyPlan.steps[1].say;
+        speak(notice);
+        rememberWrongKey();
+      }
+      return;
+    }
+    if(!driving||Math.abs(speed)>.5||!nearRein())return;
+    area.remove(car);
+    car=openingClone(keyActors.car);
+    area.add(car);
+    keyActors.car.visible=false;
+    const line=wrongKeyPlan.steps[2].say;
+    rewardStory(wrongKeyPlan);
+    clearCourse();
+    focus=realWrongKeyStops[0].name;
+    notice=line+"  ·  +"+wrongKeyPlan.pay+" €";
+    speak(line);
+    save();
+  }
+  function wrongKeyHud(w,ink,white){
+    const task=wrongKeyTask(), width=Math.min(375,w-36),left=w-width-18,top=73;
+    const next=task?wrongKeyPlan.steps[task.step].text:
+      (nearRein()&&!driving?"E  ":"")+"Räägi Reinuga Heltermaa sadamas";
+    box(left,top,width,task?95:70,ink,12);
+    txt(wrongKeyPlan.title,left+15,top+25,17,white,"left",700);
+    txt(next,left+15,top+50,15,white,"left");
+    if(task?.step!==1)mapButton(left+width-78,top+7,68,31,"GPS  R",guideWrongKey);
+    if(task){
+      const label=task.step===1?(task.retry>0?"Pärast trahvi jätkub jälitus":"Politsei otsib sind  ★★"):"";
+      txt(label+"  Q Loobu",left+15,top+76,14,"#afd2dd","left");
+    }
+  }
   function roadJobAvailable(){
     return !!roadJobs[s.story]&&realStoryAvailable(s.story);
   }
@@ -481,12 +621,22 @@ const realIsland = (() => {
     save();
   }
   function showStoryActors(){
-    const available=photoAvailable(), kopu=roadJobAvailable();
+    const available=photoAvailable(), kopu=roadJobAvailable(), key=wrongKeyAvailable();
     vello.visible=available&&Math.hypot(x-vello.position.x,z-vello.position.z)<120;
     if(vello.visible)vello.rotation.y=Math.atan2(x-vello.position.x,z-vello.position.z);
     kopuActors.update(kopu,roadTask(),x,z,s.story);
-    const [a,b]=(kopu?roadTarget():photoTarget()).point;
-    storyMarker.visible=(available||kopu)&&Math.hypot(x-a,z-b)<145;
+    const task=wrongKeyTask(), parked=task?.parked;
+    const rein=keyActors.rein;
+    rein.visible=key&&Math.hypot(x-rein.position.x,z-rein.position.z)<130;
+    if(rein.visible)rein.rotation.y=Math.atan2(x-rein.position.x,z-rein.position.z);
+    keyActors.car.visible=!!parked&&(task.step===0||!driving)&&Math.hypot(x-parked[0],z-parked[1])<200;
+    if(keyActors.car.visible){
+      const [u,v,heading]=parked;
+      keyActors.car.rotation.y=-heading;
+      groundRealCar(keyActors.car,u,v,Math.sin(heading),-Math.cos(heading),heightAt,.12);
+    }
+    const [a,b]=(key?wrongKeyTarget():kopu?roadTarget():photoTarget()).point;
+    storyMarker.visible=(available||kopu||(key&&task?.step!==1))&&Math.hypot(x-a,z-b)<145;
     if(storyMarker.visible)storyMarker.position.set(a,heightAt(a,b)+.11,b);
   }
   function rememberOpening(){
@@ -497,6 +647,13 @@ const realIsland = (() => {
     if(driving)task.parked=task.at.slice();
   }
   function resumeRealStory(){
+    const stolen=wrongKeyTask();
+    if(stolen){
+      driving=stolen.driving&&canStand(x,z,1.18);
+      if(driving&&zoom<1)zoom=6;
+      guideWrongKey();
+      return;
+    }
     const task=roadTask();
     if(task){
       driving=task.driving&&canStand(x,z,1.18);
@@ -600,7 +757,7 @@ const realIsland = (() => {
     const fromX = x, fromZ = z;
     const n=Math.ceil(Math.abs(speed*dt)/.34), d=speed*dt/n;
     const dx=Math.sin(angle)*d,dz=-Math.cos(angle)*d,r=driving?1.18:.38;
-    const parked=openingAvailable()?s.realOpening?.parked:null;
+    const parked=openingAvailable()?s.realOpening?.parked:wrongKeyTask()?.parked;
     const free=(a,b)=>canStand(a,b,r)&&!roadTraffic.blocks(a,b,r)&&
       (driving||!parked||Math.hypot(a-parked[0],b-parked[1])>2);
     for(let i=0;i<n;i++){
@@ -654,11 +811,13 @@ const realIsland = (() => {
       roadTraffic.tick(dt,x,z,driving);
       checkOpening(dt);
       checkRoadJob(dt);
+      checkWrongKey(dt);
     }
     followCourse();
-    if (now >= saveAt && (changed || roadTask())) {
+    if (now >= saveAt && (changed || roadTask() || wrongKeyTask())) {
       saveAt = now + 5000;
       rememberRoadTask();
+      rememberWrongKey();
       saveView();
     }
     roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
@@ -686,7 +845,7 @@ const realIsland = (() => {
     const available=openingAvailable(), story=available?s.realOpening:null;
     openingActors.update(available,story,x,z,driving);
     showStoryActors();
-    const playerCar=story ? openingActors.car : car;
+    const playerCar=story ? openingActors.car : wrongKeyTask()?.step>0 ? keyActors.car : car;
     car.visible=false;
     if(driving){
       playerCar.visible=zoom>1;
@@ -712,6 +871,7 @@ const realIsland = (() => {
     if(!search){
       openingHud(w,ink,white);
       if(roadJobAvailable())roadJobHud(w,ink,white);
+      if(wrongKeyAvailable())wrongKeyHud(w,ink,white);
       if(photoAvailable()){
         const width=Math.min(375,w-36), left=w-width-18, top=73;
         const step=s.realPhoto, next=step ? photoPlan.steps[step-1].text : "Räägi Velloga Pika Maja juures";

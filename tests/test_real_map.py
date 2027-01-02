@@ -604,5 +604,48 @@ with sync_playwright() as pw:
             assert page.evaluate("s.realTrial?.leg") == leg + 1
     assert page.evaluate("s.story === 4 && s.realTrial === null")
     assert page.evaluate("s.money") == money + page.evaluate("storyDrives.slice(0,4).reduce((a,p)=>a+p.pay,0)")
+    # Real-scale patrols reach a stopped player and give up after losing sight.
+    assert page.evaluate("""() => {
+      const area=new T.Group(), original=sirenSound;
+      sirenSound=()=>{};
+      const road={
+        nearbyTraffic:()=>[[[0,-165],[0,-60],[0,20]]],
+        find:(at,to)=>({points:[at,to]}),
+      };
+      try {
+        const patrol=makeRealPolice(area,road,()=>0,()=>true);
+        let result;
+        for(let i=0;i<800&&!result;i++)result=patrol.tick(.05,0,0,0,2);
+        if(result!=="fine"||area.children.length)throw Error("A real-scale patrol did not fine the stopped driver");
+        const absent=makeRealPolice(area,{nearbyTraffic:()=>[]},()=>0,()=>true);
+        result=null;
+        for(let i=0;i<600&&!result;i++)result=absent.tick(.05,i*1.6,0,32,2);
+        if(result!=="escaped")throw Error("Real-scale police did not give up when out of range");
+        return true;
+      }finally{sirenSound=original;}
+    }""")
+    def key_checkpoint(index):
+        press("Escape")
+        page.evaluate("""index => {
+          const {name,point:[x,z]}=realWrongKeyStops[index];
+          localStorage.hiiuRealIsland=JSON.stringify({x,z,angle:0,zoom:0,focus:name,distance:0});
+        }""", index)
+        page.reload(timeout=300000)
+        open_real_menu()
+
+    key_checkpoint(0)
+    press("e")
+    assert page.evaluate("s.realWrongKey?.step") == 0
+    key_checkpoint(1)
+    press("g")
+    assert page.evaluate("s.realWrongKey?.step") == 1
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      let patrols=0;
+      renderer.render=area=>{patrols=area.children.filter(c=>c.name==="Hiiumaa 1:1 · politseipatrull").length;};
+      try {drawIsland();} finally {renderer.render=render;}
+      return patrols>0;
+    }""")
+    assert page.evaluate("driveSave(s).realWrongKey.step === 1 && policeFine(2) > 0")
     assert not errors, errors
     browser.close()
