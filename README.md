@@ -34,7 +34,7 @@ Kõik pildid on tehtud mängus.
 
 ## Alusta siit
 
-**Hiiumaa 1:1.** Vali avamenüüst **Hiiumaa 1:1**, et avastada saart jalgsi või autoga päris vahemaadega. Otsi kohti klahviga **/** ja võta auto klahviga **G**. Asukoht ja läbitud kilomeetrid salvestuvad selles režiimis eraldi. Kolm esimest lugu viivad päris Selveri, Kärdla kooli, Pika Maja, sadama ja Kõpu tuletorni juurde.
+**Hiiumaa 1:1.** Vali avamenüüst **Hiiumaa 1:1**, et avastada saart jalgsi või autoga päris vahemaadega. Otsi kohti klahviga **/** ja võta auto klahviga **G**. Asukoht ja läbitud kilomeetrid salvestuvad selles režiimis eraldi. Neli esimest lugu viivad päris Selveri, Kärdla kooli, Pika Maja, sadama, Kõpu tuletorni ja Kärdla-Nõmme juurde.
 
 1. **Windows:** laadi ülalt alla `Hiiumaa.exe` ja ava see või mängi brauseris. Kui fail ei avane, vaata allolevat abi.
 2. Alustad Kärdla Selveri juurest. Räägi Joonasega klahviga **E**.
@@ -56,7 +56,7 @@ Kui väljalaske juures on ZIP-pakk, leiad sealt Windowsi ja brauseri failid koos
 Mäng töötab ka internetita. 3D-vaade vajab WebGL 2 tuge, muidu avaneb 2D-kaart.
 Minikaart ja kompass ilmuvad sõites, teekonna, töö ja tagaotsimise ajal; jalgsi on ekraan puhas (**Seaded** lubab minikaardi alati näidata). Politseinike punktide asemel vilgub kaardil nende otsinguala. Kui sind ei nähta ja vahetad autot või riideid, lõpeb otsimine kiiremini; tärnide all on näha, mida politsei veel teab. Sinu enda sihtkoha joon on tsüaan, missiooni oma roosa.
 
-Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. „Esimene ots“, „Pika Maja foto“ ja „Kõpu tuli“ töötavad mõlemal kaardil. Järgmised lood jätkuvad endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Kärdlas proovi otsingus „Rookopli”, „idapeatus” või „läänepeatus”. **Home** toob tagasi Keskväljaku vaatesse. Mujal proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”. Kaardi taevas ja pilved järgivad põhimängu ilma ning kellaaega. Lähedalt näeb põhimängu puid, kaugemal samade puude pilte. 1:1 kaardil liigub meri nagu põhimängus. Kalda lähedal murduvad lained vahuks. Otsi „Kärdla Põhikool” või „Selver”. Otsing jätab mängija lähimast seinast vähemalt 12 meetri kaugusele.
+Ava 3D-mängus **M** ja seejärel **1**, et uurida [Hiiumaad meetrites](docs/kaart.md). Otsi **/** abil kohti, vaata **H** abil hoone andmeid ja vaheta **G** abil jalgsi liikumine autosõidu vastu. Neli esimest lugu töötavad mõlemal kaardil. Järgmised lood jätkuvad endisel kaardil. Lähedalt näeb Blenderis tehtud aknaid, treppe ja uksi. Kärdlas proovi otsingus „Rookopli”, „idapeatus” või „läänepeatus”. **Home** toob tagasi Keskväljaku vaatesse. Mujal proovi otsingus „Heltermaa sadam”, „Sõru sadam” ja „Käina kirik”. Kaardi taevas ja pilved järgivad põhimängu ilma ning kellaaega. Lähedalt näeb põhimängu puid, kaugemal samade puude pilte. 1:1 kaardil liigub meri nagu põhimängus. Kalda lähedal murduvad lained vahuks. Otsi „Kärdla Põhikool” või „Selver”. Otsing jätab mängija lähimast seinast vähemalt 12 meetri kaugusele.
 
 Kui salvestus on vigane, taastab mäng võimalusel korras väljad ja jätab algse teksti brauseri kohalikku salvestusruumi võtme `hiiu1backup` alla. Mänguseisu teise seadmesse viimiseks ava telefonis (**P**) klahviga **N** „Minu lugu“, vali **Varukoopia** ja **Laadi varukoopia alla**, teises mängus **Taasta failist**. 2D-kaardil on samad nupud reisipäevikus (**J**).
 

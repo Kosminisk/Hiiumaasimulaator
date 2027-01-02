@@ -5,7 +5,7 @@
 
 Vali avamenüüst **Hiiumaa 1:1** või vajuta 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Kaardiandmed ulatuvad koos ümbritsevate saartega umbes 65 km idast läände ja 45 km põhjast lõunasse. Kärdla keskväljaku ja Kõpu tuletorni vahe on linnulennult umbes 32,7 km.
 
-Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Kolme esimese loo tasu ja edenemine on kaartidel ühised.
+Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Nelja esimese loo tasu ja edenemine on kaartidel ühised.
 
 | Klahv | Tegevus |
 | --- | --- |
@@ -56,6 +56,10 @@ Otsi Kärdlas Pompsude töökoda ja räägi Volliga. Sõida Kõpu tuletorni park
 ![Kõpu parkla pärast esimest sõitu](pildid/kopu-tule-parkla.jpg)
 
 ![Tagasi töökojas pärast 79 km sõitu](pildid/kopu-tule-tagasi.jpg)
+
+### Pompsude proovisõit
+
+Räägi Sassiga töökoja juures ja sõida järjest Kärdla-Nõmme metsateele, Kärdla-Nõmme ristmikule, Selveri juurdesõidule ning tagasi töökotta. Viimases punktis peatu. Iga lõigu aeg arvestab selle teepikkust ja GPS liigub ise järgmisele punktile.
 
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 

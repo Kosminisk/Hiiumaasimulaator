@@ -579,5 +579,30 @@ with sync_playwright() as pw:
     page.evaluate("drawIsland()")
     assert page.evaluate("s.story === 3 && s.realKopu === null"), page.evaluate("s.realKopu")
     assert page.evaluate("s.money") == money + page.evaluate("storyDrives.slice(0,3).reduce((a,p)=>a+p.pay,0)")
+    # The test drive reuses the real-road campaign checkpoints and fails cleanly on time.
+    kopu_checkpoint(0)
+    press("e")
+    trial = page.evaluate("s.realTrial")
+    assert trial and trial["leg"] == 0 and 230 < trial["left"] < 340, trial
+    assert page.evaluate("driveSave(s).realTrial.leg === 0")
+    page.evaluate("s.realTrial.left=.001")
+    page.wait_for_timeout(20)
+    page.evaluate("drawIsland()")
+    assert page.evaluate("s.realTrial === null && s.story === 3")
+    press("e")
+    press("g")
+    for leg in range(4):
+        press("Escape")
+        page.evaluate("""leg => {
+          const {name,point:[x,z]}=realTrialStops[leg];
+          localStorage.hiiuRealIsland=JSON.stringify({x,z,angle:0,zoom:0,focus:name,distance:0});
+        }""", leg)
+        page.reload(timeout=300000)
+        open_real_menu()
+        page.evaluate("drawIsland()")
+        if leg < 3:
+            assert page.evaluate("s.realTrial?.leg") == leg + 1
+    assert page.evaluate("s.story === 4 && s.realTrial === null")
+    assert page.evaluate("s.money") == money + page.evaluate("storyDrives.slice(0,4).reduce((a,p)=>a+p.pay,0)")
     assert not errors, errors
     browser.close()

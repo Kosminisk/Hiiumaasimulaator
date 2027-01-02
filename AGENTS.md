@@ -100,6 +100,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `real-opening.js` | First campaign job on the metre-scale map. Uses the same campaign progress and payout as its classic-map version. |
 | `real-photo.js` | Photo story anchors at the metre-scale museum and harbour. |
 | `real-kopu.js` | Kõpu campaign trip on the metre-scale road network, with deadlines derived from road lengths. |
+| `real-road-trial.js` | Metre-scale ordered checkpoints and deadlines for the Pompsud test-drive story. |
 | `real-quays.js`, `real-harbours.js`, `real-marinas.js`, `real-kaina.js`, `real-posti.js` | Metre-scale piers, ferry terminals, small craft and Käina. Refresh dock polygons with tools/make_quays.py. |
 | `real-roofs.js`, `real-facades.js` | Blender exports from tools/make_houses.py and tools/make_facades.py. Generate editable files locally as in docs/kaart.md. |
 | `craft.js` | Source: aeroplane, parachute, motorboats, air mail and fishing nets |

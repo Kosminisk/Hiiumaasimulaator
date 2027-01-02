@@ -30,9 +30,10 @@ function makeRealKopuActors(area, heightAt) {
   }
   const volli=actor("Volli",{coat:0x52654d,legs:0x31343b,top:"jacket",hair:0x3e3224},-1168.5,613.1);
   const keeper=actor("Majakavaht",{coat:0x99734d,legs:0x303743,top:"jacket",hair:0x9a9488},-31461,9047);
-  function update(enabled,task,x,z){
-    for(const person of [volli,keeper]){
-      person.visible=enabled&&(person===volli||task?.leg===0)&&
+  const sass=actor("Sass",{coat:0x513a32,legs:0x35404c,top:"shirt",hair:0x3e3224},-1168.5,613.1);
+  function update(enabled,task,x,z,story){
+    for(const person of [volli,keeper,sass]){
+      person.visible=enabled&&(story===3?person===sass:person===volli||(person===keeper&&task?.leg===0))&&
         Math.hypot(x-person.position.x,z-person.position.z)<140;
       if(person.visible)person.rotation.y=Math.atan2(x-person.position.x,z-person.position.z);
     }
