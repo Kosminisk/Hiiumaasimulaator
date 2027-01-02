@@ -773,5 +773,22 @@ with sync_playwright() as pw:
         atmosphereTick(0);
       }
     }""")
+    # Export and import the actual version-one JSON file through the backup UI.
+    press("Escape")
+    snapshot = page.evaluate("realIsland.backupView()")
+    money = page.evaluate("s.money")
+    page.evaluate("startPanel.close();backupHome()")
+    with page.expect_download() as downloaded:
+        page.get_by_text("Laadi varukoopia alla", exact=True).click()
+    exported=Path(downloaded.value.path()).read_bytes()
+    assert json.loads(exported)["realMap"] == snapshot
+    page.evaluate("localStorage.removeItem('hiiuRealIsland');s.money=0")
+    with page.expect_file_chooser() as picker:
+        page.get_by_text("Taasta failist", exact=True).click()
+    picker.value.set_files({"name":"varukoopia.json","mimeType":"application/json","buffer":exported})
+    page.get_by_role("heading", name="Asenda praegune mänguseis?").wait_for()
+    page.locator("#book footer").get_by_text("Taasta failist", exact=True).click()
+    assert page.evaluate("realIsland.backupView()") == snapshot
+    assert page.evaluate("s.money") == money
     assert not errors, errors
     browser.close()

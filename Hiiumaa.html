@@ -23987,6 +23987,18 @@ function realSaveLandmarks(game) {
   }).sort((a,b)=>a.gap-b.gap).map(row=>row.name);
 }
 
+function savedRealMapView(value){
+  if(!value||!Number.isFinite(value.x)||!Number.isFinite(value.z)||
+    Math.abs(value.x)>=70000||Math.abs(value.z)>=70000)return null;
+  const bound=(number,max,fallback)=>Number.isFinite(number)&&number>=0&&number<=max?number:fallback;
+  return {x:value.x,z:value.z,
+    angle:Number.isFinite(value.angle)?Math.atan2(Math.sin(value.angle),Math.cos(value.angle)):Math.PI,
+    zoom:bound(value.zoom,170,30),
+    focus:typeof value.focus==="string"?value.focus.slice(0,100):"Kärdla Keskväljak",
+    distance:bound(value.distance,1e9,0),
+    islandSeconds:bound(value.islandSeconds,1e10,0)};
+}
+
 // Repeatable local fares with real road distances and the existing taxi economy.
 const realTaxiStart={name:"Kärdla taksopeatus",point:[-29.58,-6.34]};
 const realTaxiStops=[
@@ -24069,6 +24081,26 @@ const realIsland = (() => {
         s.islandSeconds=weatherSaved;
       }
     } catch {}
+  }
+  function backupView(){
+    saveView();
+    try {return savedRealMapView(JSON.parse(localStorage.getItem(saveKey)));}catch{return null;}
+  }
+  function replaceBackupView(view){
+    try{
+      if(view)localStorage.setItem(saveKey,JSON.stringify(view));
+      else localStorage.removeItem(saveKey);
+    }catch{}
+    if(!ready)return;
+    [x,z,angle,zoom]=views["Kärdla Keskväljak"];
+    travelledMetres=0;
+    focus="Kärdla Keskväljak";
+    changed=false;
+    driving=false;
+    speed=0;
+    clearCourse();
+    restore();
+    saveView();
   }
   addEventListener("pagehide", saveView);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
@@ -25093,7 +25125,7 @@ const realIsland = (() => {
       }
     }
   }
-  return {enter,close,draw,get active(){return active;},get ready(){return ready;}};
+  return {enter,close,draw,backupView,replaceBackupView,get active(){return active;},get ready(){return ready;}};
 })();
 
 // Driving jobs: taxi tips, fragile courier loads, time trials and stunt jumps.
@@ -30305,8 +30337,11 @@ function launchGame(api) {
 // A downloaded HTML file may have a different storage origin after an update.
 function exportAlbum() {
   const link = document.createElement("a");
+  const view=realIsland.backupView();
+  const data={version:1,game:s};
+  if(view)data.realMap=view;
   const url = URL.createObjectURL(
-    new Blob([JSON.stringify({ version: 1, game: s })], {
+    new Blob([JSON.stringify(data)], {
       type: "application/json",
     }),
   );
@@ -30381,7 +30416,10 @@ function importAlbum() {
     if (!file) return;
     try {
       if (file.size > 50000) throw Error();
-      const candidate = validateAlbum(JSON.parse(await file.text()));
+      const data=JSON.parse(await file.text());
+      const candidate=validateAlbum(data);
+      const realView=savedRealMapView(data.realMap);
+      if(data.realMap!=null&&!realView)throw Error();
       if (!book.open) return;
       const main = panel(
         "VARUKOOPIA",
@@ -30395,6 +30433,7 @@ function importAlbum() {
             failDrive("");
             clearPolice();
             s = candidate;
+            realIsland.replaceBackupView(realView);
             if (renderer) wearOutfit();
             restorePrison();
             boost = 0;

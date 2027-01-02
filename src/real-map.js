@@ -61,6 +61,26 @@ const realIsland = (() => {
       }
     } catch {}
   }
+  function backupView(){
+    saveView();
+    try {return savedRealMapView(JSON.parse(localStorage.getItem(saveKey)));}catch{return null;}
+  }
+  function replaceBackupView(view){
+    try{
+      if(view)localStorage.setItem(saveKey,JSON.stringify(view));
+      else localStorage.removeItem(saveKey);
+    }catch{}
+    if(!ready)return;
+    [x,z,angle,zoom]=views["Kärdla Keskväljak"];
+    travelledMetres=0;
+    focus="Kärdla Keskväljak";
+    changed=false;
+    driving=false;
+    speed=0;
+    clearCourse();
+    restore();
+    saveView();
+  }
   addEventListener("pagehide", saveView);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
@@ -1084,5 +1104,5 @@ const realIsland = (() => {
       }
     }
   }
-  return {enter,close,draw,get active(){return active;},get ready(){return ready;}};
+  return {enter,close,draw,backupView,replaceBackupView,get active(){return active;},get ready(){return ready;}};
 })();
