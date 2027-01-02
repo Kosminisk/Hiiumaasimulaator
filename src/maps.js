@@ -832,6 +832,7 @@ function overview(x, y, w, H) {
     if (reset) {
       reset = false;
       newGame();
+      if (prefs.menu) startArrival(); // Not inside newGame: tests and tools reset with it.
     } else {
       reset = true;
       setTimeout(() => (reset = false), 3500);
