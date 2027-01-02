@@ -1076,6 +1076,7 @@
       speak(str);
     }
     function act() {
+      if (readRestStopEgg()) return;
       const b = nearBeggar();
       if (b) {
         giveCoin(b);

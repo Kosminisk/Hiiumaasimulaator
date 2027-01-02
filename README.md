@@ -194,7 +194,7 @@ Kõpu tuletorni idaküljel on redel. Vajuta selle all **F**, roni **W**-ga rõdu
 <details>
 <summary><b>Kaart, politsei, ilm ja inimesed</b></summary>
 
-**M** avab saarekaardi. Liidese seade **Avastamata alade udu** hämardab külastamata kohad saarekaardil ja satelliidivaates. Vaikimisi on udu väljas. Kärdlas saad sõita Keskväljakult mööda linnaparki ja Pikka maja kuni sadama muulideni. Suurenda kaarti tänavanimede nägemiseks. Mujal Hiiumaal otsi näiteks Mihkli talumuuseumi või Reigi kirikut. [Mõõtkava ja kaardi allikad](docs/kaart.md).
+**M** avab saarekaardi. Vali **Peatused**, et leida üle saare piknikulauad, katusealused ja vaatekohad. Kõigil peatuskohtadel on autoga ligipääs ja parkimisruum. Liidese seade **Avastamata alade udu** hämardab külastamata kohad saarekaardil ja satelliidivaates. Vaikimisi on udu väljas. Kärdlas saad sõita Keskväljakult mööda linnaparki ja Pikka maja kuni sadama muulideni. Suurenda kaarti tänavanimede nägemiseks. Mujal Hiiumaal otsi näiteks Mihkli talumuuseumi või Reigi kirikut. [Mõõtkava ja kaardi allikad](docs/kaart.md).
 
 Mopeedil või mootorrattal hoia sõidu ajal **W + U**, et tõsta esiratas üles. **Shift** tõstab ratast kõrgemale. U vabastamisel või pidurdamisel laskub ratas teele.
 
