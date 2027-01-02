@@ -101,6 +101,7 @@ function blenderCar(colour, plate, kind) {
     compact(shell);
   }
   modelledBody(shell, kind, paint);
+  carBadges(shell, kind, at);
   if (!at.originalCabin) {
     plateMesh(shell, plate, ...plates[0], pi);
     plateMesh(shell, plate, ...plates[1], 0);

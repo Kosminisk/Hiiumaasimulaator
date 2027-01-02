@@ -35,20 +35,15 @@ function makePatrol(i) {
       g.save();
       g.translate(f > 0 ? 1024 : 0, f > 0 ? 512 : 0);
       g.scale(-f, 1);
-      rect(blue, 0, y + 97, 1024, 70);
-      rect(lime, 0, y + 95, 1024, 9);
-      poly(blue, [0,y+3], [323,y+3], [245,y+101], [0,y+101]);
-      poly(blue, [1024,y-8], [751,y-8], [691,y+102], [1024,y+102]);
-      for (let j = 0; j < 5; j++) {
-        const a = 38 + j * 57, b = 777 + j * 58;
-        poly(lime, [a,y+10], [a+32,y+10], [a-9,y+62], [a-41,y+62]);
-        poly(lime, [b,y], [b+31,y], [b+6,y+44], [b-25,y+44]);
-      }
-      rect(dark, 0, y+117, 1024, 10);
+      // Two rows of blue and lime blocks along the doors, deep blue below.
+      for (let row = 0; row < 2; row++)
+        for (let n = 0; n < 16; n++) rect((n + row) % 2 ? lime : blue, n * 64, y + 62 + row * 31, 64, 31);
+      rect(dark, 0, y + 124, 1024, 60);
+      rect(dark, 0, y + 56, 1024, 6);
       g.restore();
       const base = f > 0 ? 512 : 0;
-      letter("POLITSEI", dark, 512, base+y+53, 56, 373);
-      letter("112", white, f > 0 ? 83 : 941, base+y+72, 39, 82);
+      letter("POLITSEI", blue, 512, base+y+30, 52, 360);
+      letter("112", dark, f > 0 ? 93 : 931, base+y+30, 40, 82);
     }
     // Bonnet on the left of the last row, tailgate on the right.
     poly(blue, [22,1040], [490,1040], [428,1512], [84,1512]);
@@ -136,13 +131,13 @@ function makePatrol(i) {
     bar(led,f*.466,van?1.2:1.04,van?L-.06:glass[2]-.03,.167,.041,.023);
     for(let n=0;n<6;n++){
       const x=f*(.157+n*(half-.19)/5);
-      bar(led,x,roof+.131,bz,.069,.077,.20);
+      bar(led,x,roof+.108,bz,.08,.052,.19);
     }
   }
-  inset(P.trim,0,roof+.071,bz,2*half,.015,.218,.007);
-  inset(chrome,0,roof+.188,bz,2*half,.012,.20,.006);
-  bar(P.dark,0,roof+.131,bz,2*half,.089,.16);
-  bar(P.white,0,roof+.131,bz,.214,.072,.208);
+  inset(P.trim,0,roof+.071,bz,2*half,.015,.205,.007);
+  inset(P.dark,0,roof+.14,bz,2*half,.014,.19,.007);
+  bar(P.dark,0,roof+.108,bz,2*half,.06,.15);
+  bar(P.white,0,roof+.108,bz,.214,.054,.196);
   compact(detail);
   const lights=pulse.map(mat=>detail.children.find(m=>m.material===mat));
   car.visible=false;
