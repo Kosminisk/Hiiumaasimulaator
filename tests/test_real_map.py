@@ -819,7 +819,7 @@ with sync_playwright() as pw:
 
     ignored=real_controls("w",20)
     walked=real_controls("]",20)
-    assert ignored["pos"]==[-29.58,-6.34] and walked["pos"][1]<-8.3 and "] A S D" in walked["label"]
+    assert ignored["pos"]==[-29.58,-6.34] and walked["pos"][1]<-8.3 and "] A S D" in walked["label"], (ignored, walked)
     press("g")
     ignored=real_controls("w",20)
     drove=real_controls(".",34)
