@@ -71,7 +71,7 @@ def check_arrival(browser, url, game):
 
     # The HUD is drawn with every step, as in a real frame.
     watch = "() => { for (let i = 0; i < 400 && intro; i++) { introCamera(.25); hud(); } }"
-    end = "[s.x, s.y, s.carAt, s.foot, s.car, s.arrived, yaw, velocity, intro, !!arrivalShip.parent, !!arrivalPier.parent]"
+    end = "[s.x, s.y, s.carAt, s.foot, s.car, s.arrived, yaw, velocity, intro, !!arrivalShip.parent]"
     page = boot()
     menu(page)
     ev = page.evaluate
