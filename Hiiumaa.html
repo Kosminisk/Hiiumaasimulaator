@@ -20616,7 +20616,7 @@ const realFacades = {"wood":[[-0.715,0.04,0.036,0.715,0.04,0.036,0.715,1.66,0.03
 
 // Coordinates are east and south in metres. Polygon holes stay open for courtyards.
 // The square's individually modelled buildings still use these collision outlines.
-function buildRealBuildings(root, T, features, roofMeshes) {
+function buildRealBuildings(root, T, features, roofMeshes, heightAt=()=>0) {
   const special = new Set([215390004,1123673924,1124458195,1123423126,215388991,249448393,31299699,251781723,1304839791,709025969,213321292,211207815,213318718]);
   const cells = new Map(), visible = new Map(), size = 240;
   const key = (i,j) => i*4096+j;
@@ -20628,7 +20628,7 @@ function buildRealBuildings(root, T, features, roofMeshes) {
       left=Math.min(left,ring[i]);right=Math.max(right,ring[i]);
       top=Math.min(top,ring[i+1]);bottom=Math.max(bottom,ring[i+1]);
     }
-    const house={feature,left,right,top,bottom};
+    const house={feature,left,right,top,bottom,base:heightAt((left+right)/2,(top+bottom)/2)};
     for(let i=cell(left-2);i<=cell(right+2);i++) for(let j=cell(top-2);j<=cell(bottom+2);j++){
       const id=key(i,j);
       if(!cells.has(id)) cells.set(id,[]);
@@ -20775,7 +20775,10 @@ function buildRealBuildings(root, T, features, roofMeshes) {
         for(let i=0,j=path.length-2;i<path.length;j=i,i+=2){
           const x=path[j],z=path[j+1],a=path[i],b=path[i+1];
           const w=Math.hypot(a-x,b-z);
-          sides.push(x,0,z,a,0,b,a,eave,b,x,0,z,a,eave,b,x,eave,z);
+          const mid=heightAt((x+a)/2,(z+b)/2);
+          const groundA=Math.min(h.base,mid,heightAt(x,z))-.18, groundB=Math.min(h.base,mid,heightAt(a,b))-.18;
+          const top=h.base+eave;
+          sides.push(x,groundA,z,a,groundB,b,a,top,b,x,groundA,z,a,top,b,x,top,z);
           const range=w<2||small||width*depth>2000?0:Math.round(w/3.7);
           const bay=range&&path===outer&&i===front?Math.floor(range/2):-1;
           doors.push(bay,bay,bay,bay,bay,bay);
@@ -20792,14 +20795,14 @@ function buildRealBuildings(root, T, features, roofMeshes) {
           const c=tri[i]===2?brick:tri[i]===1?roof:wall;
           for(let n=1;n<4;n++){
             const t=tri[i+n]*3;
-            caps.push(origin[0]+pos[t],pos[t+1],origin[1]+pos[t+2]);
+            caps.push(origin[0]+pos[t],h.base+pos[t+1],origin[1]+pos[t+2]);
             tile.push(c.r,c.g,c.b);
           }
         }
       }else{
         const triangles=T.ShapeUtils.triangulateShape(points[0],points.slice(1)), flat=points.flat();
         for(const tri of triangles)for(const n of tri){
-          caps.push(flat[n].x,height,flat[n].y);
+          caps.push(flat[n].x,h.base+height,flat[n].y);
           tile.push(roof.r,roof.g,roof.b);
         }
       }
@@ -20862,7 +20865,7 @@ function buildRealBuildings(root, T, features, roofMeshes) {
             if(cost>budget)continue;
             budget-=cost;
           }
-          pose.position.set(a,door?.03:(level+.245)*storey,c);
+          pose.position.set(a,h.base+(door?.03:(level+.245)*storey),c);
           pose.scale.set(Math.min(1.35,w/bays*.34),door?Math.min(1,storey/2.6):storey*.34,1);
           pose.updateMatrix();
           part.setMatrixAt(part.count++,pose.matrix);
@@ -20939,11 +20942,12 @@ function buildRealBuildings(root, T, features, roofMeshes) {
 
 // The two iron lighthouses have point locations instead of building polygons.
 // Keep the original Kõpu footprint for collision with its stone buttresses.
-function realBeacons(root,T,names) {
+function realBeacons(root,T,names,heightAt=()=>0) {
   function tower(name,x,z,height,r,stone=false) {
     names[name]=[x,z];
     const group=new T.Group(), red=0xb6372b, white=0xf5f2e7, dark=0x293941;
-    group.position.set(x,0,z);
+    group.name=name;
+    group.position.set(x,heightAt(x,z),z);
     root.add(group);
     const ristna=name.startsWith("Ristna"), base=height-7;
     const wall=ristna?red:white;
@@ -20959,12 +20963,16 @@ function realBeacons(root,T,names) {
     }
     if(stone){
       group.rotation.y=-.073;
-      put(new T.BoxGeometry(10.3,base,10.3),white,base/2);
+      const foot=Math.min(...[-1,1].flatMap(a=>[-1,1].map(b=>heightAt(x+a*8,z+b*8))));
+      const foundation=Math.max(.22,group.position.y-foot+.18);
+      put(new T.BoxGeometry(10.3,base+foundation,10.3),white,(base-foundation)/2);
       for(let i=0;i<4;i++){
         const yaw=i*Math.PI/2;
         const brace=new T.BoxGeometry(i===0?7:5,21,5);
         for(let j=0;j<brace.attributes.position.count;j++){
-          if(brace.attributes.position.getY(j)>0)brace.attributes.position.setZ(j,-2.5);
+          const coords=brace.attributes.position;
+          if(coords.getY(j)>0)coords.setZ(j,-2.5);
+          else coords.setY(j,coords.getY(j)-foundation);
         }
         brace.computeVertexNormals();
         put(brace,white,10.5,7.53,yaw);
@@ -20999,9 +21007,208 @@ function realBeacons(root,T,names) {
   tower("Tahkuna tuletorn",-9241.56,-10460.55,45.2,4.475);
 }
 
+// Stream a continuous, measured ground surface in the same east/south
+// metre grid as the roads. Tile textures keep the vector shoreline and
+// land use boundaries at a finer scale than the height mesh.
+const realTerrainStep=20;
+
+// Keep overlays in a single terrain plane per triangle. Long strips that
+// cut across a grid diagonal otherwise disappear on convex slopes.
+function onRealTerrain(points,emit) {
+  const step=realTerrainStep;
+  function clip(input,distance) {
+    if(!input.length)return input;
+    const out=[];
+    let a=input.at(-1), da=distance(a);
+    for(const b of input){
+      const db=distance(b);
+      if((da<0)!==(db<0)){
+        const t=da/(da-db);
+        out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+      }
+      if(db>=0)out.push(b);
+      a=b;da=db;
+    }
+    return out;
+  }
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+  for(const [x,z] of points){
+    x0=Math.min(x,x0);x1=Math.max(x,x1);
+    z0=Math.min(z,z0);z1=Math.max(z,z1);
+  }
+  for(let x=Math.floor(x0/step)*step;x<=x1;x+=step){
+    const column=clip(clip(points,p=>p[0]-x),p=>x+step-p[0]);
+    for(let z=Math.floor(z0/step)*step;z<=z1;z+=step){
+      const cell=clip(clip(column,p=>p[1]-z),p=>z+step-p[1]);
+      if(cell.length<3)continue;
+      const diagonal=p=>x+z+step-p[0]-p[1];
+      for(const half of [clip(cell,diagonal),clip(cell,p=>-diagonal(p))]){
+        if(half.length<3)continue;
+        // A strip exactly on an edge can leave a zero-area polygon.
+        let area=0;
+        const [u,v]=half[0];
+        for(let i=1;i+1<half.length;i++){
+          area+=(half[i][0]-u)*(half[i+1][1]-v)-(half[i][1]-v)*(half[i+1][0]-u);
+        }
+        if(Math.abs(area)>1e-6)emit(half);
+      }
+    }
+  }
+}
+
+function buildRealTerrain(root, T, elevation, land, water, areas, palette) {
+  const size = 320, step = realTerrainStep, intervals = size / step, pixels = 192;
+  const cells = new Map(), active = new Map(), group = new T.Group();
+  group.name = "Hiiumaa 1:1 · maapind";
+  root.add(group);
+  const key = (i,j) => i * 65536 + j;
+  const turf = photoTexture(turfPhoto);
+  const material = new T.MeshLambertMaterial({alphaTest:.47, map:turf});
+
+  material.onBeforeCompile = shader => {
+    shader.uniforms.turf = {value:turf};
+    shader.vertexShader = "varying vec2 terrainXZ;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\n terrainXZ=position.xz;");
+    shader.fragmentShader = "uniform sampler2D turf;\nvarying vec2 terrainXZ;\n" + shader.fragmentShader.replace(
+      "#include <map_fragment>", `#include <map_fragment>
+      if(diffuseColor.g>diffuseColor.r*1.12 && diffuseColor.g>diffuseColor.b*1.3) {
+        vec3 grass=texture2D(turf,terrainXZ*.39).rgb;
+        float turfTone=texture2D(turf,mat2(.8,.6,-.6,.8)*terrainXZ*.068).g;
+        diffuseColor.rgb*=clamp((grass+.12)*(.85+1.6*turfTone),.34,1.46);
+      }`);
+  };
+
+  function index(polygons, color, base) {
+    for (const polygon of polygons) {
+      const path = new Path2D();
+      let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity;
+      for (const ring of polygon) {
+        if (ring.length<6) continue;
+        path.moveTo(ring[0],ring[1]);
+        for(let i=0;i<ring.length;i+=2){
+          const x=ring[i],z=ring[i+1];
+          if(i)path.lineTo(x,z);
+          left=Math.min(left,x);right=Math.max(right,x);
+          top=Math.min(top,z);bottom=Math.max(bottom,z);
+        }
+        path.closePath();
+      }
+      const feature={path,color,base};
+      for(let i=Math.floor(left/size);i<=Math.floor(right/size);i++){
+        for(let j=Math.floor(top/size);j<=Math.floor(bottom/size);j++){
+          const id=key(i,j);
+          if(!cells.has(id))cells.set(id,[]);
+          cells.get(id).push(feature);
+        }
+      }
+    }
+  }
+  index(land,"#85a559",true);
+  for(const [kind,color] of Object.entries(palette)){
+    if(areas[kind])index(areas[kind],"#"+color.toString(16).padStart(6,"0"),false);
+  }
+  index(water,"#4a92a2",false);
+
+  // The collision and camera sample the same triangles that are rendered.
+  const sample=(x,z)=>Math.max(0,elevation.at(x,z)??0);
+  function height(x,z){
+    const u=Math.floor(x/step)*step, v=Math.floor(z/step)*step;
+    const a=(x-u)/step,b=(z-v)/step;
+    const side=sample(u+step,v)*a+sample(u,v+step)*b;
+    if(a+b<=1)return sample(u,v)*(1-a-b)+side;
+    return sample(u+step,v+step)*(a+b-1)+sample(u+step,v)*(1-b)+sample(u,v+step)*(1-a);
+  }
+
+  function build(i,j,features){
+    if(!features?.some(f=>f.base))return null;
+    const left=i*size,top=j*size;
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=pixels;
+    const g=canvas.getContext("2d");
+    g.setTransform(pixels/size,0,0,pixels/size,-i*pixels,-j*pixels);
+    for(const f of features){
+      g.globalCompositeOperation=f.base?"source-over":"source-atop";
+      g.fillStyle=f.color;
+      g.fill(f.path,"evenodd");
+    }
+    const texture=new T.CanvasTexture(canvas);
+    texture.colorSpace=T.SRGBColorSpace;
+    texture.anisotropy=4;
+    const mat=material.clone();
+    mat.map=texture;
+    mat.onBeforeCompile=material.onBeforeCompile;
+    mat.customProgramCacheKey=material.customProgramCacheKey;
+    const positions=[], normals=[], uv=[], indices=[], stride=intervals+1;
+    for(let b=0;b<=intervals;b++){
+      for(let a=0;a<=intervals;a++){
+        const x=left+a*step,z=top+b*step;
+        positions.push(x,sample(x,z),z);
+        const nx=sample(x-step,z)-sample(x+step,z), nz=sample(x,z-step)-sample(x,z+step);
+        const n=Math.hypot(nx,2*step,nz);
+        normals.push(nx/n,2*step/n,nz/n);
+        uv.push(a/intervals,1-b/intervals);
+        if(a<intervals && b<intervals){
+          const v=b*stride+a;
+          indices.push(v,v+stride,v+1,v+1,v+stride,v+stride+1);
+        }
+      }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute("position",new T.Float32BufferAttribute(positions,3));
+    geometry.setAttribute("normal",new T.Float32BufferAttribute(normals,3));
+    geometry.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    geometry.setIndex(indices);
+    const mesh=new T.Mesh(geometry,mat);
+    mesh.receiveShadow=true;
+    group.add(mesh);
+    return mesh;
+  }
+  function forget(mesh){
+    group.remove(mesh);
+    mesh.material.map.dispose();
+    mesh.material.dispose();
+    mesh.geometry.dispose();
+  }
+  let lastI,lastJ;
+  function update(x,z){
+    const i=Math.floor(x/size),j=Math.floor(z/size);
+    if(i===lastI && j===lastJ)return;
+    lastI=i;lastJ=j;
+    for(const [id,{a,b,mesh}] of active){
+      if(Math.abs(a-i)<=5 && Math.abs(b-j)<=5)continue;
+      if(mesh)forget(mesh);
+      active.delete(id);
+    }
+    for(let a=i-5;a<=i+5;a++)for(let b=j-5;b<=j+5;b++){
+      if(Math.hypot(a-i,b-j)>5.5)continue;
+      const id=key(a,b);
+      if(!active.has(id))active.set(id,{a,b,mesh:build(a,b,cells.get(id))});
+    }
+  }
+  function dispose(){
+    for(const {mesh} of active.values())if(mesh)forget(mesh);
+    active.clear();
+    material.dispose();
+    root.remove(group);
+  }
+  return {height,update,dispose};
+}
+
+function groundRealCar(car,x,z,u,v,heightAt,clearance){
+  const axle=1.3, halfTrack=.75;
+  const front=heightAt(x+u*axle,z+v*axle), rear=heightAt(x-u*axle,z-v*axle);
+  const left=heightAt(x+v*halfTrack,z-u*halfTrack), right=heightAt(x-v*halfTrack,z+u*halfTrack);
+  car.position.set(x,Math.max(heightAt(x,z),(front+rear)/2)+clearance,z);
+  car.rotation.order="YXZ";
+  car.rotation.x=Math.atan2(front-rear,2*axle);
+  car.rotation.z=Math.atan2(right-left,2*halfTrack);
+}
+
 // Coordinates are metres east and south of Keskväljak. A polygon contains its
 // outside ring followed by any holes. Roads start with the highway type.
-function buildRealRoads(group, T, roads, water, land, areas={}) {
+function buildRealRoads(group, T, roads, water, land, areas={}, elevation=null) {
+  let terrain;
+  const heightAt=(x,z)=>terrain?.height(x,z)??0;
   const size = 320, chunks = new Map(), active = new Map(), ground = new T.Group();
   group.add(ground);
 
@@ -21045,16 +21252,17 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
   }
   // Keep the paint above asphalt and shoulders even at a grazing camera angle.
   material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>",
-      "#include <project_vertex>\n gl_Position.z -= position.y * 0.00004 * gl_Position.w;");
+    shader.vertexShader = "attribute float paintHeight;\n" + shader.vertexShader.replace("#include <project_vertex>",
+      "#include <project_vertex>\n gl_Position.z -= paintHeight * 0.00004 * gl_Position.w;");
   };
   const colours = new Map();
-  function batch() {
-    const xyz = [], rgb = [], uv = [], indices = [];
+  function batch(drape=false) {
+    const xyz = [], rgb = [], uv = [], paintHeight = [], indices = [];
     function point(x, y, z, tint) {
       if (!colours.has(tint)) colours.set(tint, new T.Color(tint));
       const c = colours.get(tint);
-      xyz.push(x, y, z);
+      xyz.push(x, y + (drape?heightAt(x,z):0), z);
+      paintHeight.push(y);
       rgb.push(c.r, c.g, c.b);
       uv.push(x / 8, z / 8);
     }
@@ -21063,6 +21271,7 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
       geometry.setAttribute("position", new T.Float32BufferAttribute(xyz, 3));
       geometry.setAttribute("color", new T.Float32BufferAttribute(rgb, 3));
       geometry.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      geometry.setAttribute("paintHeight", new T.Float32BufferAttribute(paintHeight, 1));
       geometry.setIndex(indices);
       geometry.computeVertexNormals();
       const mesh = new T.Mesh(geometry, material);
@@ -21096,7 +21305,7 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
           }
         }
       }
-      if (!rings.length) continue;
+      if (!rings.length || terrain) continue;
       const base = buf.count(), triangles = T.ShapeUtils.triangulateShape(rings[0], rings.slice(1));
       for (const ring of rings) for (const p of ring) buf.point(p.x, y, p.y, tint);
       // A positive winding in the x,z plane points down in Three.js.
@@ -21150,13 +21359,16 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
     }
   }
   ocean.material=waves;
-  surfaces(land, coast, 0, 0x85a559,-29);
   const palette={industrial:0x989893,commercial:0xb6b3a5,farmland:0xb4b36e,meadow:0x9ca960,
     grassland:0x9bad65,scrub:0x68894c,allotments:0x879353,park:0x709a58,cemetery:0x65894b,
     village_green:0x859e56,grass:0x94ae60,pitch:0x60915a,beach:0xe6d7ae,sand:0xd9c699};
-  let order=-28;
-  for(const [kind,tint] of Object.entries(palette)){
-    if(areas[kind])surfaces(areas[kind],null,0,tint,order++);
+  if(elevation)terrain=buildRealTerrain(group,T,elevation,land,water,areas,palette);
+  surfaces(land, coast, 0, 0x85a559,-29);
+  if(!terrain){
+    let order=-28;
+    for(const [kind,tint] of Object.entries(palette)){
+      if(areas[kind])surfaces(areas[kind],null,0,tint,order++);
+    }
   }
   surfaces(water, lakes, .015, 0x4a92a2,-1);
 
@@ -21236,26 +21448,33 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
   }
 
   function build(paths) {
-    const buf = batch();
+    const buf = batch(true);
     for (const {kind,x,z,u,v,len,offset,radius:r} of paths) {
+      function polygon(points,y,tint) {
+        function add(corners){
+          const first=buf.count();
+          for(const [east,south] of corners)buf.point(east,y,south,tint);
+          for(let n=1;n+1<corners.length;n++)buf.indices.push(first,first+n,first+n+1);
+        }
+        if(terrain)onRealTerrain(points,add);
+        else add(points);
+      }
+      function roadPoint(t,side){
+        return [x+u*t-v*side,z+v*t+u*side];
+      }
       function strip(left, right, y, tint, a = 0, b = len) {
-        const i = buf.count();
-        buf.point(x+u*a-v*left, y,z+v*a+u*left,tint);
-        buf.point(x+u*a-v*right,y,z+v*a+u*right,tint);
-        buf.point(x+u*b-v*left, y,z+v*b+u*left,tint);
-        buf.point(x+u*b-v*right,y,z+v*b+u*right,tint);
-        buf.indices.push(i,i+1,i+2,i+2,i+1,i+3);
+        polygon([roadPoint(a,left),roadPoint(a,right),roadPoint(b,right),roadPoint(b,left)],y,tint);
       }
       // Half-octagons round the ends and close the gaps on the outside of bends.
       function ribbon(w, y, tint) {
         strip(-w,w,y,tint);
         for (const sign of [-1,1]) {
-          const t = sign < 0 ? 0 : len, i = buf.count();
+          const t = sign < 0 ? 0 : len, corners=[];
           for (let j = 0; j <= 4; j++) {
             const a = t + sign*w*Math.sin(j*Math.PI/4), b = sign*w*Math.cos(j*Math.PI/4);
-            buf.point(x+u*a-v*b,y,z+v*a+u*b,tint);
+            corners.push(roadPoint(a,b));
           }
-          buf.indices.push(i,i+1,i+2,i,i+2,i+3,i,i+3,i+4);
+          polygon(corners,y,tint);
         }
       }
       if (kind === "shore") {
@@ -21290,11 +21509,14 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
         }
       }
     }
-    return buf.finish();
+    const mesh=buf.finish();
+    mesh.name="Hiiumaa 1:1 · sõiduteed";
+    return mesh;
   }
   let lastX = Infinity, lastZ = Infinity;
   function update(x,z,dt=0) {
     rippleTime.value+=dt;
+    terrain?.update(x,z);
     if (Math.hypot(x-lastX,z-lastZ) < 64) return;
     lastX = x;
     lastZ = z;
@@ -21331,6 +21553,7 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
   }
   function dispose() {
     group.remove(ground);
+    terrain?.dispose();
     for (const mesh of ground.children) mesh.geometry.dispose();
     material.dispose();
     background.dispose();
@@ -21345,7 +21568,7 @@ function buildRealRoads(group, T, roads, water, land, areas={}) {
     ground.clear();
   }
   update(0,0);
-  return {update, isWater, nearRoad, dispose};
+  return {update, isWater, nearRoad, heightAt, dispose};
 }
 
 // The offline road extract uses metres. Route only on eligible road lines,
@@ -21549,7 +21772,7 @@ function buildRealRoutes(roads) {
 
 // Nearby cars on the metre-scale road network. They use the same car models
 // and right-hand travel as the campaign without touching its traffic state.
-function makeRealTraffic(group, graph, sources, clone = openingClone) {
+function makeRealTraffic(group, graph, sources, clone = openingClone, heightAt = () => 0) {
   const members = [], limit = 4;
   let nextSpawn = 0, origin = null, serial = 0;
   function lane(points) {
@@ -21574,7 +21797,7 @@ function makeRealTraffic(group, graph, sources, clone = openingClone) {
       const [, ,u,v]=along(path,0);
       car.name="Hiiumaa 1:1 · liiklus";
       car.visible=true;
-      car.position.set(a,.075,b);
+      car.position.set(a,heightAt(a,b)+.075,b);
       car.rotation.set(0,-Math.atan2(u,-v),0);
       group.add(car);
       members.push({car,path,total,at:0,speed:5,cruise:10+slot%4});
@@ -21617,7 +21840,7 @@ function makeRealTraffic(group, graph, sources, clone = openingClone) {
       if(dt>0)member.speed=Math.min(member.speed,clearance/dt);
       member.at=Math.min(total,at+member.speed*dt);
       const [px,pz,dirX,dirZ]=along(path,Math.min(member.at,total-.001));
-      car.position.set(px,.075,pz);
+      groundRealCar(car,px,pz,dirX,dirZ,heightAt,.075);
       const heading = -Math.atan2(dirX,-dirZ), error = heading-car.rotation.y;
       car.rotation.y+=Math.atan2(Math.sin(error),Math.cos(error))*Math.min(1,dt*9);
     }
@@ -21737,7 +21960,7 @@ function buildRealWoods(group,T,woods,buildings,roads) {
       const seed=candidate(i,j),x=i*step+offset(seed),z=j*step+offset(seed>>>16);
       if(!allowed(x,z))continue;
       const pick=random(),type=pick<.08?3:pick<.32?Math.floor(random()*3):dominant;
-      positions.push(x,0,z);
+      positions.push(x,roads.heightAt(x,z),z);
       kinds.push([11,12,10,1.7][type]*(.68+.62*random()),type,random()*40);
     }
     if(!positions.length)return {a,b};
@@ -21748,7 +21971,7 @@ function buildRealWoods(group,T,woods,buildings,roads) {
     geo.setAttribute("spot",new T.InstancedBufferAttribute(new Float32Array(positions),3));
     geo.setAttribute("kind",new T.InstancedBufferAttribute(new Float32Array(kinds),3));
     geo.instanceCount=positions.length/3;
-    geo.boundingSphere=new T.Sphere(new T.Vector3((a+.5)*size,6,(b+.5)*size),size/Math.SQRT2+12);
+    geo.boundingSphere=new T.Sphere(new T.Vector3((a+.5)*size,6,(b+.5)*size),Math.hypot(size/Math.SQRT2,100)+12);
     const mesh=new T.Mesh(geo,far);
     group.add(mesh);
     return {a,b,mesh};
@@ -21769,7 +21992,7 @@ function buildRealWoods(group,T,woods,buildings,roads) {
         const u=spot.getX(i),v=spot.getZ(i);
         if((u-x)**2+(v-z)**2>=TREE_NEAR**2)continue;
         const h=kind.getX(i),turn=kind.getZ(i),w=h*(.86+.3*(turn%1));
-        pose.position.set(u,0,v);
+        pose.position.set(u,spot.getY(i),v);
         pose.rotation.set(Math.sin(turn*5)*.035,turn,Math.sin(turn*9)*.035);
         pose.scale.set(w,h,w);
         pose.updateMatrix();
@@ -22393,13 +22616,14 @@ function detailKardla(group, T) {
 
 // The shop shells use the mapped footprints and heights. Panes, materials,
 // parking bays and the market square's three regulars are interpretations.
-function detailShops(group, T, buildings) {
+function detailShops(group, T, buildings, heightAt=()=>0) {
   const cream=0xf5f2e9, steel=0x465059, glass=0x456372, blue=0x17589b, red=0xb41f2d;
   const cube=new T.BoxGeometry(), matte=new T.MeshLambertMaterial();
   const neighbours=[];
   function shop(id, selver) {
     const [,height,ring]=buildings.find(b=>b[0]===id);
     const store=new T.Group(), shape=new T.Shape();
+    store.position.y=selver?heightAt(978,865):heightAt(-6,-106);
     group.add(store);
     shape.moveTo(ring[0],-ring[1]);
     for(let i=2;i<ring.length;i+=2) shape.lineTo(ring[i],-ring[i+1]);
@@ -22594,7 +22818,7 @@ function buildRealQuays(root,T,roads) {
     const pos=[],uv=[],rgb=[],index=[];
     const tint=new T.Color(type?0xc7a176:0xb5b4aa),side=new T.Color(0x564f45);
     function vertex(x,h,z,u,v,c) {
-      pos.push(x,h,z);
+      pos.push(x,h+(type?0:roads.heightAt(x,z)),z);
       uv.push(u,v);
       rgb.push(c.r,c.g,c.b);
     }
@@ -22615,7 +22839,7 @@ function buildRealQuays(root,T,roads) {
         }
         rings.push(points);
       }
-      bounds.push({left,right,top,bottom,polygon});
+      bounds.push({left,right,top,bottom,polygon,y,type});
       const c=Math.cos(angle)/2,s=Math.sin(angle)/2;
       for(const ring of rings)for(const p of ring) {
         const x=p.x-left,z=p.y-top;
@@ -22645,7 +22869,8 @@ function buildRealQuays(root,T,roads) {
     root.add(mesh);
   }
 
-  function isDeck(x,z) {
+  function deckHeight(x,z) {
+    let height=null;
     for(const b of bounds) {
       if(x<b.left||x>b.right||z<b.top||z>b.bottom)continue;
       let inside=false;
@@ -22653,15 +22878,20 @@ function buildRealQuays(root,T,roads) {
         const a=ring[j+1],v=ring[i+1];
         if((a>z)!==(v>z)&&x<ring[j]+(ring[i]-ring[j])*(z-a)/(v-a))inside=!inside;
       }
-      if(inside)return true;
+      if(inside){
+        const level=b.y+(b.type?0:roads.heightAt(x,z));
+        height=Math.max(height??-Infinity,level);
+      }
     }
-    return false;
+    return height;
   }
+  const isDeck=(x,z)=>deckHeight(x,z)!==null;
+  isDeck.heightAt=deckHeight;
   // Mark the drop at long seaward quay edges. Skip the inland ends of
   // clipped aprons, the ferry ramps and the gangways to floating pontoons.
   const posts=[],dummy=new T.Object3D();
   function mark(x,y,z,w,h,d,yaw,color){
-    dummy.position.set(x,y,z);
+    dummy.position.set(x,y+(deckHeight(x,z)??0),z);
     dummy.rotation.y=yaw;
     dummy.scale.set(w,h,d);
     dummy.updateMatrix();
@@ -23399,6 +23629,7 @@ function detailPosti(root,T,names,views,roads) {
     for(const [paw,f] of pet.paws)paw.rotation.x=f*.62*Math.sin(9*t);
     walker.limbs[1].fore.localToWorld(hand.set(0,-.28,0));
     pet.dog.localToWorld(collar.set(0,.62,.23));
+    root.worldToLocal(hand);root.worldToLocal(collar);
     const line=leash.geometry.attributes.position;
     line.setXYZ(0,hand.x,hand.y,hand.z);line.setXYZ(1,collar.x,collar.y,collar.z);
     line.needsUpdate=true;
@@ -23447,6 +23678,7 @@ const realIsland = (() => {
   const views={"Kärdla Keskväljak":[x,z,angle,zoom],
     "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
     "Keskväljak · läänepeatus":[-36,27.3,-2.451,0]};
+  const heightAt=(x,z)=>isDeck.heightAt(x,z)??roads.heightAt(x,z);
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
@@ -23485,23 +23717,44 @@ const realIsland = (() => {
     sun.shadow.bias=-.0002;
     sun.shadow.autoUpdate=false;
     area.add(sun.target);
-    realBeacons(area,T,data.names);
     area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
     roadGraph = buildRealRoutes(data.roads);
-    roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
+    // Detailed plazas and harbour aprons already have authored floors, steps
+    // and ramps. Grade their immediate plots and join them back into the DTM.
+    const sites=[
+      [0,20,110,110], [-6,-106,42,37], [978,865,67,81],
+      [1554,18626,224,233], [246,-650,115,65],
+      [17212,14684,215,240,0],[-12888,33963,100,240,0],
+    ].map(([x,z,w,d,y])=>({x,z,w,d,y:y??elevation.at(x,z)??0}));
+    function gradedHeight(x,z){
+      const site=sites.find(p=>Math.max(Math.abs(x-p.x)-p.w,Math.abs(z-p.z)-p.d)<45);
+      const measured=elevation.at(x,z)??0;
+      if(!site)return measured;
+      const gap=Math.max(Math.abs(x-site.x)-site.w,Math.abs(z-site.z)-site.d);
+      return T.MathUtils.lerp(site.y,measured,T.MathUtils.smoothstep(gap,0,45));
+    }
+    function detailRoot(x,z){
+      const root=new T.Group();
+      root.position.y=roads.heightAt(x,z);
+      area.add(root);
+      return root;
+    }
+    roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas,{at:gradedHeight});
     isDeck=buildRealQuays(area,T,roads);
+    realBeacons(area,T,data.names,heightAt);
     harbours=detailHarbours(area,T,data.names);
-    kaina=detailKaina(area,T,data.names,data.buildings);
+    kaina=detailKaina(detailRoot(1554,18626),T,data.names,data.buildings);
     Object.assign(views,harbours.views,kaina.views);
-    houses=buildRealBuildings(area,T,data.buildings,roofMeshes);
+    houses=buildRealBuildings(area,T,data.buildings,roofMeshes,heightAt);
     woods=buildRealWoods(area,T,data.woods,houses,roads);
-    square=detailKardla(area,T);
-    shops=detailShops(area,T,data.buildings);
-    posti=detailPosti(area,T,data.names,views,data.roads);
+    square=detailKardla(detailRoot(0,20),T);
+    shops=detailShops(area,T,data.buildings,heightAt);
+    posti=detailPosti(detailRoot(246,-650),T,data.names,views,data.roads);
     addMarinas(area,T,data,roads,isDeck,views,canStand);
     car=openingClone(myCar);
     area.add(car);
-    roadTraffic = makeRealTraffic(area,roadGraph,parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2])));
+    const localCars=parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2]));
+    roadTraffic = makeRealTraffic(area,roadGraph,localCars,openingClone,heightAt);
     delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
     for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
       data.names[key]=views[key].slice(0,2);
@@ -23577,11 +23830,14 @@ const realIsland = (() => {
     search = false;
     notice = "";
     const positions = [], indices = [];
-    for (let i=1;i<trip.points.length;i++) {
+    for(let i=1;i<trip.points.length;i++){
       const [a,b]=trip.points[i-1], [c,d]=trip.points[i], len=trip.cumulative[i]-trip.cumulative[i-1];
-      const u=(d-b)*.47/len, v=(c-a)*.47/len, n=positions.length/3;
-      positions.push(a+u,.069,b-v,a-u,.069,b+v,c+u,.069,d-v,c-u,.069,d+v);
-      indices.push(n,n+1,n+2,n+2,n+1,n+3);
+      const u=(d-b)*.47/len,v=(c-a)*.47/len;
+      onRealTerrain([[a+u,b-v],[a-u,b+v],[c-u,d+v],[c+u,d-v]],corners=>{
+        const start=positions.length/3;
+        for(const [x,z] of corners)positions.push(x,heightAt(x,z)+.12,z);
+        for(let n=1;n+1<corners.length;n++)indices.push(start,start+n,start+n+1);
+      });
     }
     if (positions.length) {
       const geometry = new T.BufferGeometry();
@@ -23760,21 +24016,25 @@ const realIsland = (() => {
     if(Math.abs(x)<180 && Math.abs(z)<240)square(dt);
     const dx=Math.sin(angle), dz=-Math.cos(angle);
     if(!sun.shadow.map||Math.abs(x-sun.target.position.x)>18||Math.abs(z-sun.target.position.z)>18){
-      sun.target.position.set(x,0,z);
-      sun.position.set(x-80,125,z+62);
+      const ground=heightAt(x,z);
+      sun.target.position.set(x,ground,z);
+      sun.position.set(x-80,ground+125,z+62);
       sun.shadow.needsUpdate=true;
     }
     const overhead=T.MathUtils.smoothstep(zoom,30,80);
     const distance=zoom*(1-.4*overhead);
     const y=1.69+zoom*(.59+.41*overhead);
-    eye.position.set(x-dx*distance,y,z-dz*distance);
+    const cameraX=x-dx*distance,cameraZ=z-dz*distance;
+    eye.position.set(cameraX,Math.max(heightAt(x,z)+y,heightAt(cameraX,cameraZ)+1.4),cameraZ);
     const raised=T.MathUtils.smoothstep(zoom,0,6);
     const beacon=beaconView?T.MathUtils.smoothstep(zoom,6,16):0;
     const ahead=10+8*raised+14*beacon;
-    eye.lookAt(x+dx*ahead,1.55*(1-raised)+19*beacon,z+dz*ahead);
+    const targetX=x+dx*ahead,targetZ=z+dz*ahead;
+    eye.lookAt(targetX,heightAt(targetX,targetZ)+1.55*(1-raised)+19*beacon,targetZ);
     if(eye.aspect!==w/h){eye.aspect=w/h;eye.updateProjectionMatrix();}
     car.visible=driving&&zoom>1;
-    car.position.set(x,.12,z);car.rotation.set(0,-angle,0);
+    car.rotation.y=-angle;
+    if(car.visible)groundRealCar(car,x,z,dx,dz,heightAt,.12);
     renderer.domElement.style.display="block";
     dome.position.copy(eye.position);
     dome.children[0].visible=scene.userData.sky.children[0].visible;

@@ -171,6 +171,47 @@ with sync_playwright() as pw:
         page.keyboard.type(term)
         press("Enter")
         draw("1:1   /   " + expected, term)
+        if term == "kopu tuletorn":
+            # Cast against the actual 3D terrain, not just the input height data.
+            press("F1")
+            relief = page.evaluate("""() => {
+              const render=renderer.render;
+              let sample;
+              renderer.render=function(area,eye){
+                const terrain=area.getObjectByName("Hiiumaa 1:1 · maapind");
+                area.updateMatrixWorld(true);
+                const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,160);
+                function ground(x,z){
+                  ray.ray.origin.set(x,150,z);
+                  return ray.intersectObjects(terrain.children,false)[0]?.point.y;
+                }
+                const {x,y,z}=eye.position, road=[], tower=area.getObjectByName("Kõpu tuletorn");
+                area.traverse(mesh=>{
+                  if(mesh.name!=="Hiiumaa 1:1 · sõiduteed"||road.length>=16)return;
+                  const {position,paintHeight}=mesh.geometry.attributes, indices=mesh.geometry.index.array;
+                  for(let i=0;i<indices.length && road.length<16;i+=3){
+                    const a=indices[i],b=indices[i+1],c=indices[i+2];
+                    const px=(position.getX(a)+position.getX(b)+position.getX(c))/3;
+                    const pz=(position.getZ(a)+position.getZ(b)+position.getZ(c))/3;
+                    if(Math.hypot(px-x,pz-z)>180)continue;
+                    const py=(position.getY(a)+position.getY(b)+position.getY(c))/3;
+                    const lift=(paintHeight.getX(a)+paintHeight.getX(b)+paintHeight.getX(c))/3;
+                    const surface=ground(px,pz);
+                    if(Number.isFinite(surface))road.push(py-surface-lift);
+                  }
+                });
+                sample={eye:y, ground:ground(x,z), tower:tower.position.y,
+                  lower:ground(x+160,z), road, tiles:terrain.children.length};
+                return render.call(this,area,eye);
+              };
+              try { window.labels=[];drawIsland(); } finally { renderer.render=render; }
+              return sample;
+            }""")
+            assert 59 < relief["ground"] < 66 and 64 < relief["tower"] < 68, relief
+            assert abs(relief["eye"] - relief["ground"] - 1.69) < .02, relief
+            assert relief["ground"] - relief["lower"] > 2 and 0 < relief["tiles"] <= 121, relief
+            assert len(relief["road"]) == 16 and max(map(abs, relief["road"])) < .015, relief
+            press("F1")
         if term in ("selver","kardla kool","kardla pohikool","hiiu konsum"):
             fid = {"selver":251781723,"hiiu konsum":31299699}.get(term,220617690)
             press("h")

@@ -39,6 +39,7 @@ const realIsland = (() => {
   const views={"Kärdla Keskväljak":[x,z,angle,zoom],
     "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
     "Keskväljak · läänepeatus":[-36,27.3,-2.451,0]};
+  const heightAt=(x,z)=>isDeck.heightAt(x,z)??roads.heightAt(x,z);
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
@@ -77,23 +78,44 @@ const realIsland = (() => {
     sun.shadow.bias=-.0002;
     sun.shadow.autoUpdate=false;
     area.add(sun.target);
-    realBeacons(area,T,data.names);
     area.add(sun,new T.HemisphereLight(0xfffaff,0xabad85,1.18));
     roadGraph = buildRealRoutes(data.roads);
-    roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas);
+    // Detailed plazas and harbour aprons already have authored floors, steps
+    // and ramps. Grade their immediate plots and join them back into the DTM.
+    const sites=[
+      [0,20,110,110], [-6,-106,42,37], [978,865,67,81],
+      [1554,18626,224,233], [246,-650,115,65],
+      [17212,14684,215,240,0],[-12888,33963,100,240,0],
+    ].map(([x,z,w,d,y])=>({x,z,w,d,y:y??elevation.at(x,z)??0}));
+    function gradedHeight(x,z){
+      const site=sites.find(p=>Math.max(Math.abs(x-p.x)-p.w,Math.abs(z-p.z)-p.d)<45);
+      const measured=elevation.at(x,z)??0;
+      if(!site)return measured;
+      const gap=Math.max(Math.abs(x-site.x)-site.w,Math.abs(z-site.z)-site.d);
+      return T.MathUtils.lerp(site.y,measured,T.MathUtils.smoothstep(gap,0,45));
+    }
+    function detailRoot(x,z){
+      const root=new T.Group();
+      root.position.y=roads.heightAt(x,z);
+      area.add(root);
+      return root;
+    }
+    roads=buildRealRoads(area,T,data.roads,data.water,data.land,data.areas,{at:gradedHeight});
     isDeck=buildRealQuays(area,T,roads);
+    realBeacons(area,T,data.names,heightAt);
     harbours=detailHarbours(area,T,data.names);
-    kaina=detailKaina(area,T,data.names,data.buildings);
+    kaina=detailKaina(detailRoot(1554,18626),T,data.names,data.buildings);
     Object.assign(views,harbours.views,kaina.views);
-    houses=buildRealBuildings(area,T,data.buildings,roofMeshes);
+    houses=buildRealBuildings(area,T,data.buildings,roofMeshes,heightAt);
     woods=buildRealWoods(area,T,data.woods,houses,roads);
-    square=detailKardla(area,T);
-    shops=detailShops(area,T,data.buildings);
-    posti=detailPosti(area,T,data.names,views,data.roads);
+    square=detailKardla(detailRoot(0,20),T);
+    shops=detailShops(area,T,data.buildings,heightAt);
+    posti=detailPosti(detailRoot(246,-650),T,data.names,views,data.roads);
     addMarinas(area,T,data,roads,isDeck,views,canStand);
     car=openingClone(myCar);
     area.add(car);
-    roadTraffic = makeRealTraffic(area,roadGraph,parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2])));
+    const localCars=parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2]));
+    roadTraffic = makeRealTraffic(area,roadGraph,localCars,openingClone,heightAt);
     delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
     for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
       data.names[key]=views[key].slice(0,2);
@@ -169,11 +191,14 @@ const realIsland = (() => {
     search = false;
     notice = "";
     const positions = [], indices = [];
-    for (let i=1;i<trip.points.length;i++) {
+    for(let i=1;i<trip.points.length;i++){
       const [a,b]=trip.points[i-1], [c,d]=trip.points[i], len=trip.cumulative[i]-trip.cumulative[i-1];
-      const u=(d-b)*.47/len, v=(c-a)*.47/len, n=positions.length/3;
-      positions.push(a+u,.069,b-v,a-u,.069,b+v,c+u,.069,d-v,c-u,.069,d+v);
-      indices.push(n,n+1,n+2,n+2,n+1,n+3);
+      const u=(d-b)*.47/len,v=(c-a)*.47/len;
+      onRealTerrain([[a+u,b-v],[a-u,b+v],[c-u,d+v],[c+u,d-v]],corners=>{
+        const start=positions.length/3;
+        for(const [x,z] of corners)positions.push(x,heightAt(x,z)+.12,z);
+        for(let n=1;n+1<corners.length;n++)indices.push(start,start+n,start+n+1);
+      });
     }
     if (positions.length) {
       const geometry = new T.BufferGeometry();
@@ -352,21 +377,25 @@ const realIsland = (() => {
     if(Math.abs(x)<180 && Math.abs(z)<240)square(dt);
     const dx=Math.sin(angle), dz=-Math.cos(angle);
     if(!sun.shadow.map||Math.abs(x-sun.target.position.x)>18||Math.abs(z-sun.target.position.z)>18){
-      sun.target.position.set(x,0,z);
-      sun.position.set(x-80,125,z+62);
+      const ground=heightAt(x,z);
+      sun.target.position.set(x,ground,z);
+      sun.position.set(x-80,ground+125,z+62);
       sun.shadow.needsUpdate=true;
     }
     const overhead=T.MathUtils.smoothstep(zoom,30,80);
     const distance=zoom*(1-.4*overhead);
     const y=1.69+zoom*(.59+.41*overhead);
-    eye.position.set(x-dx*distance,y,z-dz*distance);
+    const cameraX=x-dx*distance,cameraZ=z-dz*distance;
+    eye.position.set(cameraX,Math.max(heightAt(x,z)+y,heightAt(cameraX,cameraZ)+1.4),cameraZ);
     const raised=T.MathUtils.smoothstep(zoom,0,6);
     const beacon=beaconView?T.MathUtils.smoothstep(zoom,6,16):0;
     const ahead=10+8*raised+14*beacon;
-    eye.lookAt(x+dx*ahead,1.55*(1-raised)+19*beacon,z+dz*ahead);
+    const targetX=x+dx*ahead,targetZ=z+dz*ahead;
+    eye.lookAt(targetX,heightAt(targetX,targetZ)+1.55*(1-raised)+19*beacon,targetZ);
     if(eye.aspect!==w/h){eye.aspect=w/h;eye.updateProjectionMatrix();}
     car.visible=driving&&zoom>1;
-    car.position.set(x,.12,z);car.rotation.set(0,-angle,0);
+    car.rotation.y=-angle;
+    if(car.visible)groundRealCar(car,x,z,dx,dz,heightAt,.12);
     renderer.domElement.style.display="block";
     dome.position.copy(eye.position);
     dome.children[0].visible=scene.userData.sky.children[0].visible;

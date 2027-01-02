@@ -1,6 +1,6 @@
 // Nearby cars on the metre-scale road network. They use the same car models
 // and right-hand travel as the campaign without touching its traffic state.
-function makeRealTraffic(group, graph, sources, clone = openingClone) {
+function makeRealTraffic(group, graph, sources, clone = openingClone, heightAt = () => 0) {
   const members = [], limit = 4;
   let nextSpawn = 0, origin = null, serial = 0;
   function lane(points) {
@@ -25,7 +25,7 @@ function makeRealTraffic(group, graph, sources, clone = openingClone) {
       const [, ,u,v]=along(path,0);
       car.name="Hiiumaa 1:1 · liiklus";
       car.visible=true;
-      car.position.set(a,.075,b);
+      car.position.set(a,heightAt(a,b)+.075,b);
       car.rotation.set(0,-Math.atan2(u,-v),0);
       group.add(car);
       members.push({car,path,total,at:0,speed:5,cruise:10+slot%4});
@@ -68,7 +68,7 @@ function makeRealTraffic(group, graph, sources, clone = openingClone) {
       if(dt>0)member.speed=Math.min(member.speed,clearance/dt);
       member.at=Math.min(total,at+member.speed*dt);
       const [px,pz,dirX,dirZ]=along(path,Math.min(member.at,total-.001));
-      car.position.set(px,.075,pz);
+      groundRealCar(car,px,pz,dirX,dirZ,heightAt,.075);
       const heading = -Math.atan2(dirX,-dirZ), error = heading-car.rotation.y;
       car.rotation.y+=Math.atan2(Math.sin(error),Math.cos(error))*Math.min(1,dt*9);
     }

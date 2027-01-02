@@ -21,7 +21,7 @@ GPS kuvab tee pikkuse kilomeetrites ja märgib sõidutee sinise joonega. **X** e
 
 ### Maapinna kõrgus
 
-1:1 vaate asukohakaart näitab mõõdetud maapinna kõrgust. GPS-iga valitud teekonnal avab **L** mõõdetud kõrgusprofiili. Kõrgused on EH2000 süsteemis. Päris reljeef on praegu profiilil ja asukohakaardil, 3D-maastiku, teede ning hoonete kõrgus pole veel nende andmetega ühendatud.
+1:1 vaate asukohakaart näitab mõõdetud maapinna kõrgust ja GPS-i marsruudil avab **L** mõõdetud kõrgusprofiili. Kõrgused on EH2000 süsteemis. 3D-maapind, teed ja GPS-joon järgivad sama kõrguspinda. Kaamera, autod, mets ja hooned paiknevad selle järgi. Keskväljaku, modelleeritud hoonekomplekside ja parvlaevaterminalide vahetu ümbrus on mängu tarbeks tasandatud, et platsid, trepid ja laadimisrambid omavahel sobiksid. Pinnavõrk ei kirjelda sildade ja tunnelite eraldi korruseid.
 
 Alusandmed on Maa- ja Ruumiameti maapinna kõrgusmudel 25 m (LiDAR 2021–2024). Lõikasime Hiiumaa osa välja ja proovistasime selle mängu 50 m võrgule. Mäng ei laadi töötamise ajal andmeid võrgust. [Andmeallikas](https://geoportaal.maaruum.ee/eng/spatial-data/elevation-data/download-elevation-data-p664.html) · [Avaandmete litsents](https://geoportaal.maaruum.ee/opendata-licence)
 
