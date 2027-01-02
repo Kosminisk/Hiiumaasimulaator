@@ -18240,7 +18240,7 @@ function buildHarbour(ox, oz, heading, fit = (p) => p) {
   const lift = new T.Group();
   lift.position.y = QUAY_TOP - 0.022;
   port.add(lift);
-  const isDeck = buildRealQuays(lift, T, { isWater: wet, nearRoad: (a, b) => a < 1 && Math.abs(b) < 5 }, (surfaces) => {
+  const isDeck = buildRealQuays(lift, T, { isWater: wet, nearRoad: (a, b) => a < 1 && Math.abs(b) < 5, heightAt: () => 0 }, (surfaces) => {
     // The ramp end of the mapped apron, moved to this quay: the real frame is detailHarbours'.
     const ax = 17297.33, az = 14611.69, c = cos(0.526), n = sin(0.526);
     const apron = surfaces[0].find(([r]) => r.some((x, i) => !(i % 2) && Math.hypot(x - ax, r[i + 1] - az) < 12))[0];
