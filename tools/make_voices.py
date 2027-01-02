@@ -48,6 +48,7 @@ cast = {
     "Piret": ("f4", 48, 155, "kylli", 1.05),
     "Karjane": ("f2", 40, 145, "kylli", 0.95),
     "Juht": ("m3", 66, 185, "tambet", 1.1),
+    "Rattur": ("m2", 55, 165, "meelis", 1.0),
 }
 # Lines whose speaker is not written in the text.
 unnamed = {
