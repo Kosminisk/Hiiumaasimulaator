@@ -8,7 +8,7 @@ const arrivalTalk = [
   "Sina • Selge. Auto on maas, sõidan Kärdlasse.",
 ];
 const arrivalSail = 24; // Seconds from open water to the quay.
-let arrivalShip = null, arrivalAt = null;
+let arrivalShip = null, arrivalPier = null, arrivalAt = null;
 
 function arrivalHarbour() {
   // The nearest shore by Heltermaa with open water straight out to sea. Measured, so it follows the map.
@@ -32,10 +32,17 @@ function startArrival() {
   if (!renderer || s.arrived || intro || classicMode) return;
   arrivalAt = arrivalHarbour();
   if (!arrivalAt) return void (s.arrived = true);
-  const { quay, ux, uz } = arrivalAt;
+  const { quay, ux, uz, shore } = arrivalAt;
   arrivalShip ??= makeArrivalShip();
   arrivalShip.rotation.y = Math.atan2(ux, uz);
-  scene.add(arrivalShip);
+  // A slipway from the sand up to the bow ramp, there for the scene only.
+  const from = Math.hypot(quay[0] - places[7][0], quay[1] - places[7][1]) + 1, to = shore + 3.5;
+  const low = ground(...quay) - 0.15, high = SEA + 0.9, mid = (from + to) / 2;
+  arrivalPier ??= model(new T.Group(), cube, 0x8d8a83);
+  arrivalPier.scale.set(7, 0.3, Math.hypot(to - from, high - low));
+  arrivalPier.position.set(places[7][0] + ux * mid, (low + high) / 2, places[7][1] + uz * mid);
+  arrivalPier.rotation.set(-Math.atan2(high - low, to - from), Math.atan2(ux, uz), 0, "YXZ");
+  scene.add(arrivalShip, arrivalPier);
   // The player waits on the quay the whole time: saves stay on dry ground and the island round it is built.
   [s.x, s.y] = quay;
   s.car = false;
@@ -55,7 +62,7 @@ function startArrival() {
 }
 function finishArrival() {
   const { quay, ux, uz } = arrivalAt;
-  scene.remove(arrivalShip);
+  scene.remove(arrivalShip, arrivalPier);
   intro = null;
   hushVoice();
   s.arrived = true;
@@ -90,7 +97,7 @@ function arrivalCamera() {
     camera.position.y = Math.max(from.y, ground(from.x, from.z) + 0.6);
     camera.lookAt(to);
   };
-  if (at < 8) look(on(-22 + at, 9, -34), on(0, 3, 0)); // The ship out at sea.
+  if (at < 8) look(on(-36 + at, 15, -66), on(0, 3, -8)); // The ship out at sea.
   else if (at < 17) look(on(stand[0] + 1.6, deck + 2.3, stand[1] + 3.2), on(stand[0], deck + 1.2, stand[1] - 14)); // Over the shoulder, the island ahead.
   else if (!ashore) look(new T.Vector3(quay[0] - uz * 22, SEA + 7, quay[1] + ux * 22), on(0, 2, -length / 3)); // Docking.
   else {
