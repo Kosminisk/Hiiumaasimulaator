@@ -178,7 +178,7 @@ storyDrives.push(
       { text: "Leia kohver Jausa tee äärest", to: [688,700], hide: true, prop: "bag", work: 2 },
       { text: "Võta teine kohver Kassari teelt", to: [830,626], hide: true, prop: "bag", work: 2 },
       { text: "Kolmas kohver sõidab võõra autoga! Järgne talle, aga hoia vahet", follow: [760,483], to: [947,498], car: true, checkpoint: true,
-        say: "Auto peatus Suuremõisa juures. Kohver on käes!" },
+        say: "Auto peatus Heltermaa sadama lähedal. Kohver on käes!" },
       { text: "Anna kohvrid Reinule", to: 7, prop: "bag", work: 2, time: 70 },
     ],
   },

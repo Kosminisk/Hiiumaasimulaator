@@ -828,7 +828,7 @@ with sync_playwright() as pw:
                             if(drive?.steps[drive.step]!==step)throw Error('Stopped at speed gate')
                         }
                         velocity=(step.speed||0)/3.6
-                        if(drive.chase){
+                        if(step.follow){
                             // Tail the moving car until it stops.
                             for(let t=0;t<6000&&drive?.steps[drive.step]===step;t++){
                                 clock+=.05;driveTraffic(.05)

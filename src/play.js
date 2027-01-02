@@ -826,8 +826,6 @@ function updateMissions(dt) {
 // ---- GPS and phone ----
 let gps = null, waypoint = null, gpsAt = 0, phone = false, banner = null;
 function wayGoal() {
-  // No route to a moving car: it would be searched again every few metres.
-  if (drive?.chase?.on && s.car) return null;
   if (drive) {
     const step = drive.steps[drive.step];
     if (!s.car && (step.car || step.plate)) {
@@ -853,7 +851,8 @@ function updateGps() {
   // Craft use the heading marker. A road route is only useful after disembarking.
   if (craft) return;
   if (waypoint && !drive && dist(...waypoint) < 2) waypoint = null;
-  const goal = wayGoal();
+  // No route line to a moving car: it would be searched again every few metres.
+  const goal = drive?.chase?.on && !drive.chase.done ? null : wayGoal();
   if (!goal || route.length) {
     if (!goal) gps = null;
     return;
