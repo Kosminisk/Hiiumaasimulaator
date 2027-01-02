@@ -1,4 +1,4 @@
-"""Boot and reload five historical save layouts in isolated browser contexts."""
+"""Boot and reload five historical save layouts and a save inside the garage in isolated browser contexts."""
 import json
 import os
 from functools import partial
@@ -35,6 +35,8 @@ def check_save_generations(browser, url):
                                       jumps={"1": 16}, journal={
             "task": 3, "round": 2, "seconds": 41, "finished": [21, 32, 43],
             "pins": 3, "paint": 0}),
+        # The garage is one block while loading, which used to push the player outside.
+        "saved inside the garage": dict(base, map=2, x=210.75, y=370.75),
     }
     for name, fixture in saves.items():
         start = perf_counter()
