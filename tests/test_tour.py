@@ -98,7 +98,16 @@ def check_arrival(browser, url, game):
     assert page.evaluate("s.arrived && !intro"), "A finished crossing must not replay"
 
     # A new game from the map sheet closes the map. A reload in the middle starts the scene again.
-    ev("() => { toggleMap(); newGame(); }")
+    # The real button of the sheet, which asks to be pressed twice.
+    ev("""() => {
+        window.sheetNewGame = () => {
+            if (!mapOpen) toggleMap();
+            drawIsland();
+            const press = mapButtons.find(b => String(b[4]).includes("newGame"))[4];
+            press(); press();
+        };
+        sheetNewGame();
+    }""")
     assert ev("!mapOpen && intro?.arrival"), "The map must not hold the crossing still"
     ev("() => { introCamera(1); introCamera(1); save(); }")
     page.reload(timeout=120000)
@@ -112,7 +121,7 @@ def check_arrival(browser, url, game):
     press("Space")
     assert ev(end) == watched, "Skipping must end where watching ends"
     # E through every line also ends it.
-    ev("() => { newGame(); introCamera(1); }")
+    ev("() => { newGame(); startArrival(); introCamera(1); }")
     for _ in range(12):
         press("e")
         ev("hud()")
@@ -124,17 +133,19 @@ def check_arrival(browser, url, game):
     assert ev("driveSave({}).arrived && driveSave({arrived: false}).arrived === false")
     page.context.close()
 
+    # A new game from the map sheet, with the menu off and in the classic mode.
+    sheet = "() => { toggleMap(); drawIsland(); const b = mapButtons.find(b => String(b[4]).includes('newGame'))[4]; b(); b(); }"
     for page in (boot(menu=False), boot(args="#classic")):
         if "#classic" in page.url:
             menu(page)
-        page.evaluate("newGame()")
+        page.evaluate(sheet)
         assert page.evaluate("!intro"), page.url
         page.context.close()
     flat = browser.browser_type.launch(executable_path=os.environ.get("CHROMIUM"), args=["--disable-webgl"])
     browser, page = flat, None
     page = boot()
     menu(page)
-    page.evaluate("newGame()")
+    page.evaluate("() => { newGame(); startArrival(); }")
     assert page.evaluate("!renderer && !intro")
     flat.close()
     assert not errors, errors

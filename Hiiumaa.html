@@ -19852,7 +19852,6 @@ function newGame() {
   waypoint = gps = null;
   until = 0;
   save();
-  if (prefs.menu && !startPanel.open) startArrival(); // From the menu it starts as the menu closes.
 }
 
 // The full-screen map: search, place cards, directions and layers.
@@ -20689,6 +20688,7 @@ function overview(x, y, w, H) {
     if (reset) {
       reset = false;
       newGame();
+      if (prefs.menu) startArrival(); // Not inside newGame: tests and tools reset with it.
     } else {
       reset = true;
       setTimeout(() => (reset = false), 3500);

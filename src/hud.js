@@ -446,5 +446,4 @@ function newGame() {
   waypoint = gps = null;
   until = 0;
   save();
-  if (prefs.menu && !startPanel.open) startArrival(); // From the menu it starts as the menu closes.
 }
