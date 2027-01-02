@@ -8,6 +8,17 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+def same_campaign(before, after):
+    """The 1:1 map leaves the campaign alone. Only the shared island clock (weather, time of day) runs on."""
+    assert after[1:] == before[1:], (before[1:], after[1:])
+    if not before[0]:
+        assert after[0] == before[0], after[0]
+        return
+    old, new = json.loads(before[0]), json.loads(after[0])
+    assert new.pop("islandSeconds", 0) >= old.pop("islandSeconds", 0), "The island clock went back"
+    assert new == old, {k: (old.get(k), new.get(k)) for k in old.keys() | new.keys() if old.get(k) != new.get(k)}
+
+
 root = Path(__file__).resolve().parents[1]
 encoded = (root / "src/real-data.js").read_text().split('"')[1]
 data = json.loads(gzip.decompress(base64.b64decode(encoded)))
@@ -422,8 +433,7 @@ with sync_playwright() as pw:
       return realIsland.active;
     }""")
     after = page.evaluate("() => [localStorage.hiiu1 || null,s.x,s.y,s.story,clock]")
-    assert after == campaign, ({k: (v, json.loads(after[0]).get(k)) for k, v in json.loads(campaign[0]).items()
-                               if json.loads(after[0]).get(k) != v}, after[1:], campaign[1:])
+    same_campaign(campaign, after)
     press("/")
     page.keyboard.type("Rookopli")
     press("Enter")
@@ -451,8 +461,7 @@ with sync_playwright() as pw:
                         math.hypot(travelled["x"]-initial["x"], travelled["z"]-initial["z"]),
                         abs_tol=.001), travelled
     after = page.evaluate("() => [localStorage.hiiu1 || null,s.x,s.y,s.story,clock]")
-    assert after == campaign, ({k: (v, json.loads(after[0]).get(k)) for k, v in json.loads(campaign[0]).items()
-                               if json.loads(after[0]).get(k) != v}, after[1:], campaign[1:])
+    same_campaign(campaign, after)
     page.reload(timeout=300000)
     open_real_menu()
     restored = page.evaluate("""() => {
