@@ -92,3 +92,17 @@ c.scooter = null; c.craft = { tone: 1.3, throttle: 0.5 };
 note((52 + (0.15 + 0.5 * 0.85) * 120) * 1.3);
 assert.equal(capture.oscillators, 3);
 console.log("Shared road revs: muted audio, stale predecessor, autopilot, bikes, scooter, diesel, cutoffs and one reused engine graph.");
+
+// A decoded loop takes over from the synthetic note and follows the revs.
+{
+  const seen = [];
+  const param = { setTargetAtTime: (v) => seen.push(v), value: 0 };
+  const node = () => ({ connect: (to) => to, start() {}, stop() {}, gain: { ...param }, playbackRate: { ...param } });
+  const d = vm.createContext({ audioCtx: { currentTime: 0, createBufferSource: node, createGain: node }, audioGroups: { engine: {} },
+    engineClips: {}, atob, Uint8Array });
+  vm.runInContext("const engineBuffers = { car: { duration: 3 }, moto: null }; let recorded = null;" + grab("car", "recordedEngine"), d);
+  assert.equal(vm.runInContext('recordedEngine("car", 0.5, 0.1)', d), true);
+  assert.deepEqual(seen, [0.7 + 0.5 * 0.9, 0.1]);
+  assert.equal(vm.runInContext('recordedEngine("moto", 0.5, 0.1)', d), false);
+  assert.equal(vm.runInContext("recorded", d), null);
+}
