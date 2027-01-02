@@ -1,6 +1,6 @@
 // Keep both forms in sync with the upcoming release tag.
-#define HIU_VERSION_NUM 1,5,0,0
-#define HIU_VERSION_TEXT "1.5.0"
+#define HIU_VERSION_NUM 1,4,2,0
+#define HIU_VERSION_TEXT "1.4.2"
 
 LANGUAGE 0x25, 0x01 // Estonian (Estonia).
 

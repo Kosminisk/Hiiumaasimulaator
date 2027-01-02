@@ -1,16 +1,16 @@
-v1.5.0    •    Uus lennuk ja GTA klahvid
+v1.4.2    •    Uus lennuk, peatuskohad ja garaaž
 
 LENNUK    /    Aerodünaamiline lend
 Uus mudel liikuvate tüüridega. Parema hiirenupuga
 vaatad ringi. Krahhi järel ärkad Selveri prügikastis.
 
-KLAHVID    /    Nagu GTA-s
-F sisse ja välja, V kaamera, 0 teeabi GPS, F11
-täisekraan. G ja F1 töötavad endiselt.
+KAART    /    12 uut peatuskohta
+Ava M-kaart ja vali Peatused. Kolmes kohas on ka
+midagi peidus, mida saad jalgsi E-ga uurida.
 
-PILT    /    Tuled ja hämarik
-Auto tuled paistavad öösel teel, koit ja hämarik on
-mahedamad ning mäng jookseb kergemalt.
+GARAAŽ    /    Pompsude töökoda
+Sõida tõstukipostide vahele ja ava töökoda J-ga.
+GLS-i taastumisrežiimi saab käivitada ka auto kõrval.
 
 v1.4.1    •    Parem sõit, kaart ja rahakott
 
