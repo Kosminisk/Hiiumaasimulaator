@@ -62,7 +62,7 @@ with sync_playwright() as pw:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
     page.add_init_script("""window.requestAnimationFrame=()=>0;
-        localStorage.hiiuSettings=JSON.stringify({opening:false,menu:false,quality:2})""")
+        localStorage.hiiuSettings??=JSON.stringify({opening:false,menu:false,quality:2})""")  # Keeps saved keys over a reload.
     page.route("http://localhost/game", lambda r: r.fulfill(
         path=root / "Hiiumaa.html", content_type="text/html; charset=utf-8"))
     page.goto("http://localhost/game", timeout=300000)
@@ -804,6 +804,7 @@ with sync_playwright() as pw:
     # Custom keys still work when opening the measured map after a reload.
     press("Escape")
     page.evaluate("""() => {
+      prefs.menu=false;
       prefs.bindings.walk.forward="]";
       prefs.bindings.car.accelerate=".";
       savePrefs();
@@ -812,6 +813,11 @@ with sync_playwright() as pw:
     }""")
     page.reload(timeout=300000)
     open_real_menu()
+    # The reload dropped the text recorder.
+    page.evaluate("""() => {
+      const write=ctx.fillText.bind(ctx);
+      ctx.fillText=(text,...args)=>{window.labels.push(text);write(text,...args)};
+    }""")
 
     def real_controls(key, frames):
         page.keyboard.down(key)
