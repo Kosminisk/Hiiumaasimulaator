@@ -191,7 +191,7 @@ Small steps are easiest to review. One mission, one building or one car per pull
 - **A setting:** add one row to `groups` in `settings.js` and read it as `prefs.id`. The comment above `sections` explains the fields and how to add a group.
 - **Screen texts:** use the colours in `ui` and the fonts `uiFont` and `uiTitle`. `keycap`, `promptRow`, `title` and `goalCard` in `hud.js` draw the shared shapes, and `appIcons` in `phone.js` holds the phone icons.
 - **Brand names:** cars have parody names (WMB, Obel, Wolksvagen, Skooda, Mertsedees, Ponyche). Internal kinds such as `e36`, number plates and the saved field `bmws` keep theirs.
-- **A key:** taken are W A S D, Shift, E, B, G, M, R, X, T, C, Q, F, H, N, P, K, O, L, I, Y (weather), Z, Space, Tab, 1–4 and 9 (roadside help). J and V are for the journal and its activities. Escape and comma open settings during play.
+- **A key:** taken are W A S D, Shift, Space, U (crouch), E, F (in and out, G still works), V (camera, F1 still works), 0 (roadside job GPS), B, M, R, X, T, C, Q, H, N, P, K, O, L, I, Y (weather), Z, J (workshop), Tab, 1–4, 5 (GLS recovery), 8 (clothes shop), Ä (car dealer), 9 (roadside help), F2 (free look) and F11 (fullscreen). The other digits belong to the phone and menus. The F, V and 0 layout needs 3D; with `classicMode` J is the journal and V the minigames. Escape and comma open settings during play.
 
 ## Agreed limits
 

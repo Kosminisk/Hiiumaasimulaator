@@ -815,6 +815,19 @@ def test_tour():
                 if(bubble?.shout)throw Error('Praise on foot')
             } finally {await audio.close();voiceOff=muted;newGame()}
         }""")
+        # GTA keys: F gets in and G still gets out, V changes the camera, 0 tracks the roadside job.
+        ev("() => { newGame(); phone = mapOpen = false; s.foot = true; [s.x, s.y] = s.carAt }")
+        eye = ev("useEyeView()")
+        press("v")
+        assert ev("useEyeView()") != eye
+        press("v")
+        press("f")
+        assert ev("s.car")
+        press("g")
+        assert ev("!s.car && !roadside.tracking()")
+        press("0")
+        assert ev("roadside.tracking()")
+        ev("newGame()")
         # Switching graphics must rebuild the materials, and only high graphics
         # keeps a wide shadow map for far houses and trees.
         assert page.evaluate("""()=>{
