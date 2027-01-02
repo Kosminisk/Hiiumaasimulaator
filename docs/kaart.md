@@ -53,6 +53,10 @@ Pärast jäätiste viimist räägi Pika Maja juures Velloga. Võrdle fotot maja 
 
 Otsi Kärdlas Pompsude töökoda ja räägi Volliga. Sõida Kõpu tuletorni parklasse, peatu märgil ning too vana lamp töökotta. Üks ots on umbes 39,55 km ja selleks on 46 minutit. Taimer peatub, kui sulged 1:1 kaardi või avad kohaotsingu. Sõidu suund ja aeg taastuvad salvestusest.
 
+![Kõpu parkla pärast esimest sõitu](pildid/kopu-tule-parkla.jpg)
+
+![Tagasi töökojas pärast 79 km sõitu](pildid/kopu-tule-tagasi.jpg)
+
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 
 ### Kärdla Keskväljak
