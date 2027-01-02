@@ -12450,9 +12450,9 @@ function getSurfaceAt(x, z, out = surfaceHere) {
   out.loose = gravel;
   return out;
 }
-function changeGear(q, speed, gas, dt) {
-  const speeds = gearSpeeds(q);
-  if (motor.car !== myCar) Object.assign(motor, { gear: 0, rev: 0, pedal: 0, change: 0, car: myCar });
+function changeGear(q, velocity, gas, dt, {car,motor,tuning}) {
+  const speed = Math.abs(velocity), speeds = gearSpeeds(q);
+  if (motor.car !== car) Object.assign(motor, { gear: 0, rev: 0, pedal: 0, change: 0, car });
   motor.change = Math.max(0, motor.change - dt);
   while (motor.gear > 0 && speed < speeds[motor.gear - 1] * (gas > 0 ? 0.72 : 0.5)) motor.gear--;
   if (!motor.change && motor.gear < speeds.length - 1 && speed > speeds[motor.gear] * (gas > 0 ? 0.96 : 0.8)) {
@@ -12466,10 +12466,11 @@ function changeGear(q, speed, gas, dt) {
 }
 const driveline = 740; // Watts per kW that reach the road.
 const carPush = { drive: 0, brakes: 0, drag: 0 };
-function pedalForces(q, gas, handbrake, changing, ground, dt) {
+function pedalForces(q, velocity, gas, changing, dt, state) {
+  const {handbrake,ground,motor,tuning,carPush,health}=state;
   // Accelerations along the car in m/s²: from the engine, from the brakes, and from everything that only slows down.
   const speed = Math.abs(velocity), way = Math.sign(velocity);
-  changeGear(q, speed, changing || handbrake ? 0 : gas, dt);
+  changeGear(q, velocity, changing || handbrake ? 0 : gas, dt, state);
   carPush.drag = way * (ground.slow + (q.drag * speed * speed) / tuning.mass);
   carPush.drive = 0;
   carPush.brakes = changing ? way * (27.78 ** 2 / 2 / q.stop) * tuning.brake * ground.grip : 0;
@@ -12477,7 +12478,6 @@ function pedalForces(q, gas, handbrake, changing, ground, dt) {
   if (gas > 0) {
     const end = q.speeds[motor.gear], ratio = speed / end;
     const rev = Math.max(0.22, Math.min(1, ratio));
-    const health = 1 - carDamage() * 0.007;
     // Softer limiter: the pull fades over the last three per cent of the revs.
     const limit = 1 - smooth(1, 1.03, ratio);
     // The governor tapers upgraded torque before the car's speed limit.
@@ -12488,10 +12488,11 @@ function pedalForces(q, gas, handbrake, changing, ground, dt) {
 }
 // Sideways force of a tyre: grows with the slip angle, peaks near nine degrees and then fades a little.
 const tyre = (slip) => Math.sin(1.4 * Math.atan(13 * slip));
-function driveFourWheels(q, turn, gas, dt) {
-  if (velocity * gas >= 0 && outOfFuel()) gas = 0; // The brakes still work with an empty tank.
-  const kit = myCar.userData.kit, base = kit?.base || 2.7, handbrake = !!keys[" "], ground = getSurfaceAt(s.x, s.y);
-  fitParts();
+function integrateFourWheels(q, turn, gas, dt, state) {
+  const {car,ground,tuning,ride,handbrake,carPush}=state;
+  let {velocity,yaw,steerNow}=state;
+  if (velocity * gas >= 0 && state.empty) gas = 0; // The brakes still work with an empty tank.
+  const kit = car.userData.kit, base = kit?.base || 2.7;
   // All-terrain tyres bite better on loose ground.
   const grip = ground.grip * (1 + ((kit?.grip || 1) - 1) * ground.loose);
   // Distances from the centre of mass to the front and rear axle.
@@ -12501,12 +12502,12 @@ function driveFourWheels(q, turn, gas, dt) {
   const steps = Math.max(1, Math.ceil(dt * 120 - 1e-6)), h = dt / steps;
   for (let i = 0; i < steps; i++) {
     const speed = Math.abs(velocity), way = Math.sign(velocity), changing = velocity * gas < 0;
-    pedalForces(q, gas, handbrake, changing, ground, h);
+    pedalForces(q, velocity, gas, changing, h, state);
     // Weight moves back under power and forward under braking. In a bend the inner tyres lift and the axle loses some grip.
     const shift = Math.max(-0.16, Math.min(0.16, (ride.push / 9.81) * high)), lateral = Math.min(1.2, Math.abs(velocity * ride.spin) / 9.81);
     const holdFront = mu * 9.81 * (q.front - shift) * (1 - (q.drive === "f" ? 0.13 : 0.11) * lateral),
       // A hard turn under power lets a driven rear axle break grip on snow. Feed it in above parking speed.
-      driftMode = gas > 0 && turn && (keys.shift || buildOf(myCar)?.diff),
+      driftMode = gas > 0 && turn && state.drift,
       snowTurn = snowNow[0] && gas > 0 && turn ? rear : 0,
       powerSlide = snowTurn * smooth(2.5, 6, speed) * smooth(0.35, 0.8, Math.abs(steerNow)),
       drifting = driftMode || powerSlide > 0.15,
@@ -12582,6 +12583,15 @@ function driveFourWheels(q, turn, gas, dt) {
   }
   if ((!gas || handbrake) && Math.abs(velocity) < 0.08) velocity = 0;
   if (!velocity && Math.abs(ride.side) < 0.3) ride.side = ride.spin = 0;
+  Object.assign(state,{velocity,yaw,steerNow,gas});
+}
+function driveFourWheels(q, turn, gas, dt) {
+  const handbrake=!!keys[" "],ground=getSurfaceAt(s.x,s.y);
+  fitParts();
+  const state={car:myCar,ground,tuning,ride,handbrake,carPush,motor,velocity,yaw,steerNow,
+    health:1-carDamage()*.007,empty:outOfFuel(),drift:keys.shift||buildOf(myCar)?.diff};
+  integrateFourWheels(q,turn,gas,dt,state);
+  ({velocity,yaw,steerNow,gas}=state);
   const changing = velocity * gas < 0;
   telemetry.speed = Math.hypot(velocity, ride.side) * 3.6;
   telemetry.rpm = motorRevs();
@@ -19152,15 +19162,15 @@ function savedBuilds(data) {
 }
 const buildOf = (car) => s.builds?.[car.userData.look?.[1]];
 const partLevel = (id) => (id === "engine" ? s.tune : buildOf(myCar)?.[id]) || 0;
-function fitParts(b = buildOf(myCar) || {}, engine = s.tune || 0) {
+function fitParts(b = buildOf(myCar) || {}, engine = s.tune || 0, parts = tuning) {
   // Read by driveFourWheels before every step.
   // Each level adds 10% to the previous level's power.
-  tuning.power = 1.1 ** Math.max(0, Math.min(4, engine));
-  tuning.shift = 0.2 - 0.07 * (b.gearbox || 0);
-  tuning.grip = 1 + 0.035 * (b.tyres || 0) + 0.01 * (b.springs || 0);
-  tuning.brake = 1 + 0.07 * (b.brakes || 0);
-  tuning.mass = 1 - 0.035 * (b.weight || 0);
-  tuning.soft = 1 - 0.17 * (b.springs || 0);
+  parts.power = 1.1 ** Math.max(0, Math.min(4, engine));
+  parts.shift = 0.2 - 0.07 * (b.gearbox || 0);
+  parts.grip = 1 + 0.035 * (b.tyres || 0) + 0.01 * (b.springs || 0);
+  parts.brake = 1 + 0.07 * (b.brakes || 0);
+  parts.mass = 1 - 0.035 * (b.weight || 0);
+  parts.soft = 1 - 0.17 * (b.springs || 0);
 }
 const darkGlass = [];
 function dressCar(car, build = {}) {
@@ -21229,8 +21239,19 @@ function buildRealTerrain(root, T, elevation, land, water, areas, palette) {
   return {height,update,dispose};
 }
 
+function cloneRealCar(source){
+  const nodes=new Map();
+  const clone=openingClone(source,nodes);
+  const {kit,look,size,wheels}=source.userData;
+  Object.assign(clone.userData,{kit,look,size,wheels:(wheels||[]).flatMap(({wheel,steer})=>{
+    const mesh=nodes.get(wheel);
+    return mesh?[{wheel:mesh,steer:nodes.get(steer)}]:[];
+  })});
+  return clone;
+}
+
 function groundRealCar(car,x,z,u,v,heightAt,clearance){
-  const axle=1.3, halfTrack=.75;
+  const kit=car.userData.kit, axle=(kit?.base||2.6)/2, halfTrack=(kit?.W||.915)*.82;
   const front=heightAt(x+u*axle,z+v*axle), rear=heightAt(x-u*axle,z-v*axle);
   const left=heightAt(x+v*halfTrack,z-u*halfTrack), right=heightAt(x-v*halfTrack,z+u*halfTrack);
   car.position.set(x,Math.max(heightAt(x,z),(front+rear)/2)+clearance,z);
@@ -21456,8 +21477,8 @@ function buildRealRoads(group, T, roads, water, land, areas={}, elevation=null) 
       }
     }
   }
-  function lineAt(x,z,radius) {
-    let stream = false;
+  function lineAt(x,z,radius,surface=false) {
+    let stream = false, loose = null;
     const right = Math.floor((x+radius)/cell), bottom = Math.floor((z+radius)/cell);
     for (let a = Math.floor((x-radius)/cell); a <= right; a++) {
       for (let b = Math.floor((z-radius)/cell); b <= bottom; b++) {
@@ -21467,12 +21488,18 @@ function buildRealRoads(group, T, roads, water, land, areas={}, elevation=null) 
           const dx = x-p.x, dz = z-p.z, t = Math.max(0, Math.min(p.len, dx*p.u + dz*p.v));
           const ex = dx-t*p.u, ez = dz-t*p.v, width = p.radius + radius;
           if (ex*ex + ez*ez > width*width) continue;
-          if (!streams.has(p.kind)) return "road"; // Bridges take priority.
+          if (!streams.has(p.kind)) {
+            if(!surface)return "road"; // Bridges take priority.
+            if(p.kind==="shore")loose??="sand";
+            else if(p.kind==="track"||p.kind==="path")loose="gravel";
+            else return "asphalt";
+            continue;
+          }
           stream = true;
         }
       }
     }
-    return stream ? "water" : null;
+    return surface ? loose : stream ? "water" : null;
   }
   function nearRoad(x,z,radius = 0) {
     return lineAt(x,z,radius) === "road";
@@ -21603,7 +21630,7 @@ function buildRealRoads(group, T, roads, water, land, areas={}, elevation=null) 
     ground.clear();
   }
   update(0,0);
-  return {update, isWater, nearRoad, heightAt, dispose};
+  return {update, isWater, nearRoad, surfaceAt:(x,z)=>lineAt(x,z,.45,true)||"grass", heightAt, dispose};
 }
 
 // The offline road extract uses metres. Route only on eligible road lines,
@@ -23707,7 +23734,7 @@ function makeRealOpeningActors(area, heightAt) {
   const {giver, school}=realOpeningStops;
   const plan=storyDrives[0], plate=plan.steps[0].take;
   const original=findPlate(plate);
-  const car=original ? openingClone(original) : blenderCar(0xa21823,plate,"e36");
+  const car=original ? cloneRealCar(original) : blenderCar(0xa21823,plate,"e36");
   car.name="Esimene ots · "+plate;
   car.visible=false;
   area.add(car);
@@ -23931,7 +23958,7 @@ function makeRealWrongKeyActors(area,heightAt) {
   }
   area.add(frame);
   const plate=storyDrives[4].steps[0].take, original=findPlate(plate);
-  const car=original?openingClone(original):blenderCar(0x24603e,plate,"e36");
+  const car=original?cloneRealCar(original):blenderCar(0x24603e,plate,"e36");
   car.visible=false;
   car.name="Vale võti · "+plate;
   area.add(car);
@@ -24105,6 +24132,8 @@ const realIsland = (() => {
   addEventListener("pagehide", saveView);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
+  const driven={ride:{side:0,spin:0,push:0},tuning:{},motor:{},carPush:{},steerNow:0};
+  let wheelTravel=0;
   let shops,square,sun,hemisphere,weatherMeshes,lightAt=0,beaconView=false,harbours,kaina,isDeck,posti;
   const views={"Kärdla Keskväljak":[x,z,angle,zoom],
     "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
@@ -24188,10 +24217,10 @@ const realIsland = (() => {
     shops=detailShops(area,T,data.buildings,heightAt);
     posti=detailPosti(detailRoot(246,-650),T,data.names,views,data.roads);
     addMarinas(area,T,data,roads,isDeck,views,canStand);
-    car=openingClone(myCar);
+    car=cloneRealCar(myCar);
     area.add(car);
     const localCars=parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2]));
-    roadTraffic = makeRealTraffic(area,roadGraph,localCars,openingClone,heightAt);
+    roadTraffic = makeRealTraffic(area,roadGraph,localCars,cloneRealCar,heightAt);
     openingActors=makeRealOpeningActors(area,heightAt);
     vello=makeRealPhotoActor(area,heightAt);
     kopuActors=makeRealKopuActors(area,heightAt);
@@ -24652,7 +24681,7 @@ const realIsland = (() => {
     }
     if(!driving||Math.abs(speed)>.5||!nearRein())return;
     area.remove(car);
-    car=openingClone(keyActors.car);
+    car=cloneRealCar(keyActors.car);
     area.add(car);
     keyActors.car.visible=false;
     const line=wrongKeyPlan.steps[2].say;
@@ -24912,7 +24941,7 @@ const realIsland = (() => {
     if(!driving||Math.abs(speed)>.5||Math.hypot(x-realOpeningStops.school[0],z-realOpeningStops.school[1])>=9)return;
     const finished=openingActors.car;
     area.remove(car);
-    car=openingClone(finished);
+    car=cloneRealCar(finished);
     area.add(car);
     finished.visible=false;
     rewardStory(introPlan);
@@ -24937,6 +24966,11 @@ const realIsland = (() => {
       txt(label+"  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
     }
   }
+  function activeCar(){
+    if(openingAvailable()&&s.realOpening)return openingActors.car;
+    if(wrongKeyTask()?.step>0)return keyActors.car;
+    return car;
+  }
   function move(dt){
     const bindings=prefs.bindings[driving?"car":"walk"];
     const held=(binding,alternate)=>keysDown.has(binding)||keysDown.has(alternate);
@@ -24944,21 +24978,40 @@ const realIsland = (() => {
     const gas=Number(held(bindings.forward??bindings.accelerate,"arrowup"))-
       Number(held(bindings.back??bindings.reverse,"arrowdown"));
     if(turn||gas){notice="";beaconView=false;}
+    let lateral=0;
     if(driving){
-      speed=Math.max(-8,Math.min(32,speed+gas*dt*(gas*speed<0?14:6)));
-      const brake=keysDown.has(bindings.handbrake);
-      if(!gas||brake)speed*=Math.exp(-dt*(brake?7:1.2));
+      const car=activeCar(),spec=carSpec(car), brake=keysDown.has(bindings.handbrake);
       const steering=turn*prefs.steering*(prefs.invert?-1:1);
-      angle+=steering*dt*Math.max(-1,Math.min(1,speed/3))*1.6/(1+.032*Math.abs(speed));
+      if(spec){
+        if(!speed||driven.car!==car){
+          Object.assign(driven.ride,{side:0,spin:0,push:0});
+          driven.steerNow=0;
+        }
+        const name=roads.surfaceAt(x,z),type=surfaceTypes[name],parts=buildOf(car)||{};
+        const grip=type.grip*(1-(snowNow[0]?type.snow:type.rain*wetness.value));
+        fitParts(parts,s.tune,driven.tuning);
+        Object.assign(driven,{car,velocity:speed,yaw:angle,handbrake:brake,empty:false,
+          health:1-(s.damage?.[car.userData.look?.[1]]||0)*.007,drift:keysDown.has("shift")||parts.diff,
+          ground:{name,grip,slow:type.slow,loose:1-type.grip}});
+        integrateFourWheels(spec,steering,gas,dt,driven);
+        speed=driven.velocity;
+        angle=driven.yaw;
+        lateral=driven.ride.side;
+      }else{
+        speed=Math.max(-8,Math.min(32,speed+gas*dt*(gas*speed<0?14:6)));
+        if(!gas||brake)speed*=Math.exp(-dt*(brake?7:1.2));
+        angle+=steering*dt*Math.max(-1,Math.min(1,speed/3))*1.6/(1+.032*Math.abs(speed));
+      }
     }else{
       angle+=turn*dt*1.95;
       speed=gas*(keysDown.has(bindings.sprint)?6.2:2.1)*(coffee>0?1.18:1);
     }
     if (turn) changed = true;
-    if(!speed)return;
+    if(!dt||(!speed&&!lateral))return;
     const fromX = x, fromZ = z;
-    const n=Math.ceil(Math.abs(speed*dt)/.34), d=speed*dt/n;
-    const dx=Math.sin(angle)*d,dz=-Math.cos(angle)*d,r=driving?1.18:.38;
+    const n=Math.ceil(Math.hypot(speed,lateral)*dt/.34), h=dt/n;
+    const dx=(Math.sin(angle)*speed+Math.cos(angle)*lateral)*h,
+      dz=(-Math.cos(angle)*speed+Math.sin(angle)*lateral)*h,r=driving?1.18:.38;
     const parked=openingAvailable()?s.realOpening?.parked:wrongKeyTask()?.parked;
     const free=(a,b)=>canStand(a,b,r)&&!roadTraffic.blocks(a,b,r)&&
       (driving||!parked||Math.hypot(a-parked[0],b-parked[1])>2);
@@ -24969,6 +25022,7 @@ const realIsland = (() => {
       else {if(driving)taxiImpact(Math.abs(speed));speed=0;break;}
     }
     const moved = Math.hypot(x - fromX, z - fromZ);
+    wheelTravel=driving&&speed<0?-moved:moved;
     if (moved) {
       travelledMetres += moved;
       changed = true;
@@ -25059,12 +25113,14 @@ const realIsland = (() => {
     const available=openingAvailable(), story=available?s.realOpening:null;
     openingActors.update(available,story,x,z,driving);
     showStoryActors();
-    const playerCar=story ? openingActors.car : wrongKeyTask()?.step>0 ? keyActors.car : car;
+    const playerCar=activeCar();
     car.visible=false;
     if(driving){
       playerCar.visible=zoom>1;
       playerCar.rotation.y=-angle;
       groundRealCar(playerCar,x,z,dx,dz,heightAt,.12);
+      turnWheels(playerCar,search?0:wheelTravel,driven.steerNow*.5);
+      wheelTravel=0;
     }
     renderer.domElement.style.display="block";
     dome.position.copy(eye.position);

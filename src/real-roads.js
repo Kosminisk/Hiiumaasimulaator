@@ -215,8 +215,8 @@ function buildRealRoads(group, T, roads, water, land, areas={}, elevation=null) 
       }
     }
   }
-  function lineAt(x,z,radius) {
-    let stream = false;
+  function lineAt(x,z,radius,surface=false) {
+    let stream = false, loose = null;
     const right = Math.floor((x+radius)/cell), bottom = Math.floor((z+radius)/cell);
     for (let a = Math.floor((x-radius)/cell); a <= right; a++) {
       for (let b = Math.floor((z-radius)/cell); b <= bottom; b++) {
@@ -226,12 +226,18 @@ function buildRealRoads(group, T, roads, water, land, areas={}, elevation=null) 
           const dx = x-p.x, dz = z-p.z, t = Math.max(0, Math.min(p.len, dx*p.u + dz*p.v));
           const ex = dx-t*p.u, ez = dz-t*p.v, width = p.radius + radius;
           if (ex*ex + ez*ez > width*width) continue;
-          if (!streams.has(p.kind)) return "road"; // Bridges take priority.
+          if (!streams.has(p.kind)) {
+            if(!surface)return "road"; // Bridges take priority.
+            if(p.kind==="shore")loose??="sand";
+            else if(p.kind==="track"||p.kind==="path")loose="gravel";
+            else return "asphalt";
+            continue;
+          }
           stream = true;
         }
       }
     }
-    return stream ? "water" : null;
+    return surface ? loose : stream ? "water" : null;
   }
   function nearRoad(x,z,radius = 0) {
     return lineAt(x,z,radius) === "road";
@@ -362,5 +368,5 @@ function buildRealRoads(group, T, roads, water, land, areas={}, elevation=null) 
     ground.clear();
   }
   update(0,0);
-  return {update, isWater, nearRoad, heightAt, dispose};
+  return {update, isWater, nearRoad, surfaceAt:(x,z)=>lineAt(x,z,.45,true)||"grass", heightAt, dispose};
 }

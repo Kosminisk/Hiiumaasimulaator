@@ -25,7 +25,7 @@ function makeRealWrongKeyActors(area,heightAt) {
   }
   area.add(frame);
   const plate=storyDrives[4].steps[0].take, original=findPlate(plate);
-  const car=original?openingClone(original):blenderCar(0x24603e,plate,"e36");
+  const car=original?cloneRealCar(original):blenderCar(0x24603e,plate,"e36");
   car.visible=false;
   car.name="Vale võti · "+plate;
   area.add(car);

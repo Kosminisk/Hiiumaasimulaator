@@ -5,7 +5,7 @@
 
 Vali avamenüüst **Hiiumaa 1:1** või vajuta 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Kaardiandmed ulatuvad koos ümbritsevate saartega umbes 65 km idast läände ja 45 km põhjast lõunasse. Kärdla keskväljaku ja Kõpu tuletorni vahe on linnulennult umbes 32,7 km.
 
-Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Kui avad 1:1 kaardi vana salvestusega esimest korda, alustad oma varasema asukoha lähima kaardil tuntud koha juures. Edasi avad 1:1 kaardi sealt, kuhu viimati jäid. Päeviku varukoopia võtab kaasa ka 1:1 kaardi asukoha, läbitud kilomeetrid ja kellaaja. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Kuue esimese loo tasu ja edenemine on kaartidel ühised.
+Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Autod kasutavad mõlemal kaardil sama mootorit, käiguvahetust ja rehvide mudelit. Vihm, lumi, kruus ja muru mõjutavad haardumist päris kaardil. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Kui avad 1:1 kaardi vana salvestusega esimest korda, alustad oma varasema asukoha lähima kaardil tuntud koha juures. Edasi avad 1:1 kaardi sealt, kuhu viimati jäid. Päeviku varukoopia võtab kaasa ka 1:1 kaardi asukoha, läbitud kilomeetrid ja kellaaja. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Kuue esimese loo tasu ja edenemine on kaartidel ühised.
 
 | Klahv | Tegevus |
 | --- | --- |

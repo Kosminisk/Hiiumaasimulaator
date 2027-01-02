@@ -822,7 +822,16 @@ with sync_playwright() as pw:
     assert ignored["pos"]==[-29.58,-6.34] and walked["pos"][1]<-8.3 and "] A S D" in walked["label"]
     press("g")
     ignored=real_controls("w",20)
-    drove=real_controls(".",24)
+    drove=real_controls(".",34)
     assert ignored["label"].startswith("0 km/h") and drove["pos"][1]<ignored["pos"][1]-2 and ". A S D" in drove["label"]
+    assert page.evaluate("""() => {
+      const render=renderer.render;
+      let car;
+      renderer.render=area=>{car=area.children.find(c=>c.visible&&c.userData.wheels?.length===4&&
+        c.name!=="Hiiumaa 1:1 · liiklus");};
+      try{drawIsland();}finally{renderer.render=render;}
+      return !!car?.userData.kit && !!carSpec(car);
+    }""")
+
     assert not errors, errors
     browser.close()

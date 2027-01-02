@@ -185,8 +185,19 @@ function buildRealTerrain(root, T, elevation, land, water, areas, palette) {
   return {height,update,dispose};
 }
 
+function cloneRealCar(source){
+  const nodes=new Map();
+  const clone=openingClone(source,nodes);
+  const {kit,look,size,wheels}=source.userData;
+  Object.assign(clone.userData,{kit,look,size,wheels:(wheels||[]).flatMap(({wheel,steer})=>{
+    const mesh=nodes.get(wheel);
+    return mesh?[{wheel:mesh,steer:nodes.get(steer)}]:[];
+  })});
+  return clone;
+}
+
 function groundRealCar(car,x,z,u,v,heightAt,clearance){
-  const axle=1.3, halfTrack=.75;
+  const kit=car.userData.kit, axle=(kit?.base||2.6)/2, halfTrack=(kit?.W||.915)*.82;
   const front=heightAt(x+u*axle,z+v*axle), rear=heightAt(x-u*axle,z-v*axle);
   const left=heightAt(x+v*halfTrack,z-u*halfTrack), right=heightAt(x-v*halfTrack,z+u*halfTrack);
   car.position.set(x,Math.max(heightAt(x,z),(front+rear)/2)+clearance,z);

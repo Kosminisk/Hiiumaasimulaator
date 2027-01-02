@@ -84,6 +84,8 @@ const realIsland = (() => {
   addEventListener("pagehide", saveView);
   let x=-10.7,z=-5.8,angle=Math.PI,zoom=30,last=0,speed=0,driving=false;
   let search=false, query="", focus="Kärdla Keskväljak", rows=[], index=0, notice="";
+  const driven={ride:{side:0,spin:0,push:0},tuning:{},motor:{},carPush:{},steerNow:0};
+  let wheelTravel=0;
   let shops,square,sun,hemisphere,weatherMeshes,lightAt=0,beaconView=false,harbours,kaina,isDeck,posti;
   const views={"Kärdla Keskväljak":[x,z,angle,zoom],
     "Rookopli":[-29.82,18,0,0],"Keskväljak · idapeatus":[-25,38.2,.677,0],
@@ -167,10 +169,10 @@ const realIsland = (() => {
     shops=detailShops(area,T,data.buildings,heightAt);
     posti=detailPosti(detailRoot(246,-650),T,data.names,views,data.roads);
     addMarinas(area,T,data,roads,isDeck,views,canStand);
-    car=openingClone(myCar);
+    car=cloneRealCar(myCar);
     area.add(car);
     const localCars=parked.filter(car=>["e36","e46","omega","passat","superb"].includes(car.userData.look?.[2]));
-    roadTraffic = makeRealTraffic(area,roadGraph,localCars,openingClone,heightAt);
+    roadTraffic = makeRealTraffic(area,roadGraph,localCars,cloneRealCar,heightAt);
     openingActors=makeRealOpeningActors(area,heightAt);
     vello=makeRealPhotoActor(area,heightAt);
     kopuActors=makeRealKopuActors(area,heightAt);
@@ -631,7 +633,7 @@ const realIsland = (() => {
     }
     if(!driving||Math.abs(speed)>.5||!nearRein())return;
     area.remove(car);
-    car=openingClone(keyActors.car);
+    car=cloneRealCar(keyActors.car);
     area.add(car);
     keyActors.car.visible=false;
     const line=wrongKeyPlan.steps[2].say;
@@ -891,7 +893,7 @@ const realIsland = (() => {
     if(!driving||Math.abs(speed)>.5||Math.hypot(x-realOpeningStops.school[0],z-realOpeningStops.school[1])>=9)return;
     const finished=openingActors.car;
     area.remove(car);
-    car=openingClone(finished);
+    car=cloneRealCar(finished);
     area.add(car);
     finished.visible=false;
     rewardStory(introPlan);
@@ -916,6 +918,11 @@ const realIsland = (() => {
       txt(label+"  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
     }
   }
+  function activeCar(){
+    if(openingAvailable()&&s.realOpening)return openingActors.car;
+    if(wrongKeyTask()?.step>0)return keyActors.car;
+    return car;
+  }
   function move(dt){
     const bindings=prefs.bindings[driving?"car":"walk"];
     const held=(binding,alternate)=>keysDown.has(binding)||keysDown.has(alternate);
@@ -923,21 +930,40 @@ const realIsland = (() => {
     const gas=Number(held(bindings.forward??bindings.accelerate,"arrowup"))-
       Number(held(bindings.back??bindings.reverse,"arrowdown"));
     if(turn||gas){notice="";beaconView=false;}
+    let lateral=0;
     if(driving){
-      speed=Math.max(-8,Math.min(32,speed+gas*dt*(gas*speed<0?14:6)));
-      const brake=keysDown.has(bindings.handbrake);
-      if(!gas||brake)speed*=Math.exp(-dt*(brake?7:1.2));
+      const car=activeCar(),spec=carSpec(car), brake=keysDown.has(bindings.handbrake);
       const steering=turn*prefs.steering*(prefs.invert?-1:1);
-      angle+=steering*dt*Math.max(-1,Math.min(1,speed/3))*1.6/(1+.032*Math.abs(speed));
+      if(spec){
+        if(!speed||driven.car!==car){
+          Object.assign(driven.ride,{side:0,spin:0,push:0});
+          driven.steerNow=0;
+        }
+        const name=roads.surfaceAt(x,z),type=surfaceTypes[name],parts=buildOf(car)||{};
+        const grip=type.grip*(1-(snowNow[0]?type.snow:type.rain*wetness.value));
+        fitParts(parts,s.tune,driven.tuning);
+        Object.assign(driven,{car,velocity:speed,yaw:angle,handbrake:brake,empty:false,
+          health:1-(s.damage?.[car.userData.look?.[1]]||0)*.007,drift:keysDown.has("shift")||parts.diff,
+          ground:{name,grip,slow:type.slow,loose:1-type.grip}});
+        integrateFourWheels(spec,steering,gas,dt,driven);
+        speed=driven.velocity;
+        angle=driven.yaw;
+        lateral=driven.ride.side;
+      }else{
+        speed=Math.max(-8,Math.min(32,speed+gas*dt*(gas*speed<0?14:6)));
+        if(!gas||brake)speed*=Math.exp(-dt*(brake?7:1.2));
+        angle+=steering*dt*Math.max(-1,Math.min(1,speed/3))*1.6/(1+.032*Math.abs(speed));
+      }
     }else{
       angle+=turn*dt*1.95;
       speed=gas*(keysDown.has(bindings.sprint)?6.2:2.1)*(coffee>0?1.18:1);
     }
     if (turn) changed = true;
-    if(!speed)return;
+    if(!dt||(!speed&&!lateral))return;
     const fromX = x, fromZ = z;
-    const n=Math.ceil(Math.abs(speed*dt)/.34), d=speed*dt/n;
-    const dx=Math.sin(angle)*d,dz=-Math.cos(angle)*d,r=driving?1.18:.38;
+    const n=Math.ceil(Math.hypot(speed,lateral)*dt/.34), h=dt/n;
+    const dx=(Math.sin(angle)*speed+Math.cos(angle)*lateral)*h,
+      dz=(-Math.cos(angle)*speed+Math.sin(angle)*lateral)*h,r=driving?1.18:.38;
     const parked=openingAvailable()?s.realOpening?.parked:wrongKeyTask()?.parked;
     const free=(a,b)=>canStand(a,b,r)&&!roadTraffic.blocks(a,b,r)&&
       (driving||!parked||Math.hypot(a-parked[0],b-parked[1])>2);
@@ -948,6 +974,7 @@ const realIsland = (() => {
       else {if(driving)taxiImpact(Math.abs(speed));speed=0;break;}
     }
     const moved = Math.hypot(x - fromX, z - fromZ);
+    wheelTravel=driving&&speed<0?-moved:moved;
     if (moved) {
       travelledMetres += moved;
       changed = true;
@@ -1038,12 +1065,14 @@ const realIsland = (() => {
     const available=openingAvailable(), story=available?s.realOpening:null;
     openingActors.update(available,story,x,z,driving);
     showStoryActors();
-    const playerCar=story ? openingActors.car : wrongKeyTask()?.step>0 ? keyActors.car : car;
+    const playerCar=activeCar();
     car.visible=false;
     if(driving){
       playerCar.visible=zoom>1;
       playerCar.rotation.y=-angle;
       groundRealCar(playerCar,x,z,dx,dz,heightAt,.12);
+      turnWheels(playerCar,search?0:wheelTravel,driven.steerNow*.5);
+      wheelTravel=0;
     }
     renderer.domElement.style.display="block";
     dome.position.copy(eye.position);

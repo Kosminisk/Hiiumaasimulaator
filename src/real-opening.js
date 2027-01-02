@@ -22,7 +22,7 @@ function makeRealOpeningActors(area, heightAt) {
   const {giver, school}=realOpeningStops;
   const plan=storyDrives[0], plate=plan.steps[0].take;
   const original=findPlate(plate);
-  const car=original ? openingClone(original) : blenderCar(0xa21823,plate,"e36");
+  const car=original ? cloneRealCar(original) : blenderCar(0xa21823,plate,"e36");
   car.name="Esimene ots · "+plate;
   car.visible=false;
   area.add(car);
