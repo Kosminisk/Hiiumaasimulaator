@@ -1,7 +1,7 @@
 // The car ferry of the opening scene. Model: shipmesh.js. Bow towards -z, y = 0 is the waterline.
 function makeArrivalShip() {
   const ship = new T.Group(), hull = new T.Group(), ramp = new T.Group(), trim = new T.Group();
-  const paint = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
   const solid = (parent, list, y, z) => {
     const position = [], color = [], c = new T.Color();
     for (const [hex, text] of list) {
@@ -16,7 +16,8 @@ function makeArrivalShip() {
     geo.setAttribute("position", new T.Float32BufferAttribute(position, 3));
     geo.setAttribute("color", new T.Float32BufferAttribute(color, 3));
     geo.computeVertexNormals();
-    model(parent, geo, paint, 0, 0, 0);
+    const mesh = model(parent, geo, paint, 0, 0, 0);
+    mesh.castShadow = mesh.receiveShadow = true;
   };
   solid(hull, shipMesh.hull, 0, 0);
   // The ramp turns about its lower end on the car deck.
@@ -44,13 +45,13 @@ function makeArrivalShip() {
     g.textBaseline = "middle";
     g.fillText("HIIU TUULED", 512, 68);
   });
-  const lettering = new T.MeshLambertMaterial({ map, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
+  const lettering = new T.MeshStandardMaterial({ map, roughness: 0.75, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
   for (const side of [-1, 1]) model(ship, new T.PlaneGeometry(7.2, 0.9), lettering, side * 5.73, 2.2, -17).rotation.y = side * pi / 2;
 
   ship.add(hull, ramp, trim);
   Object.assign(ship.userData, {
     deck,
-    stand: [4.95, -30],
+    stand: [4.95, -31.7],
     length: 65.6,
     width: 11.4,
     // 0: raised for the crossing, 1: the tip about 1 m above the water, at quay level.

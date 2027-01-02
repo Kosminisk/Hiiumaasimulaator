@@ -37,7 +37,7 @@ for o in objects:
     me = o.data
     me.calc_loop_triangles()
     for t in me.loop_triangles:
-        # Game axes: x right, y up from the waterline (the top of the blue stripe), -z to the bow.
+        # Game axes: x right, y up from the waterline (the bottom of the blue stripe), -z to the bow.
         tri = []
         for i in t.vertices:
             p = o.matrix_world @ me.vertices[i].co
