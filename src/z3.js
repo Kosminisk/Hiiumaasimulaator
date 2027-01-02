@@ -46,6 +46,7 @@ function makeZ3() {
   bone(shell, P.trim, [-0.342, 0.86, 0.148], [-0.342, 0.747, -0.111], 0.041);
   compact(shell);
   modelledBody(shell, "z3", paint);
+  carBadges(shell, "z3", carBodies.z3.at);
   plateMesh(shell, plate, ...at.plates[0], pi);
   plateMesh(shell, plate, ...at.plates[1], 0);
   // Joonas wears his shop uniform. Keep the vertex-coloured skin out of compact().
