@@ -16,6 +16,20 @@ from pathlib import Path
 
 out = Path(__file__).resolve().parents[1] / "src" / "sfx.js"
 loops = {
+    # A car without its own row plays "car" or "diesel".
+    "e36": "1990s BMW E36 straight six petrol engine, smooth metallic inline-six growl, steady medium revs, recorded at the exhaust, constant pitch",
+    "e46": "BMW E46 straight six petrol engine, crisp raspy inline-six, steady medium revs, recorded at the exhaust, constant pitch",
+    "e60": "large modern BMW straight six sedan engine, deep refined purr, steady medium revs, recorded at the exhaust, constant pitch",
+    "z3": "small BMW Z3 roadster sport exhaust, throaty and open, steady medium revs, recorded at the exhaust, constant pitch",
+    "omega": "old Opel Omega four cylinder petrol engine, slightly rough, steady medium revs, recorded at the exhaust, constant pitch",
+    "passat": "Volkswagen 1.9 TDI turbo diesel, hard diesel clatter, steady medium revs, recorded at the exhaust, constant pitch",
+    "ponyche": "air cooled Porsche 911 flat six, sharp boxer rasp, steady medium revs, recorded at the exhaust, constant pitch",
+    "gls": "Mercedes twin turbo V8, deep heavy burble, steady medium revs, recorded at the exhaust, constant pitch",
+    "sedan": "old Soviet Lada four cylinder carburetor engine, buzzy and loose muffler, steady medium revs, recorded at the exhaust, constant pitch",
+    "hatch": "tiny three cylinder city car engine, thrummy, steady medium revs, recorded at the exhaust, constant pitch",
+    "van": "old delivery van diesel, slow heavy clatter, steady medium revs, recorded at the exhaust, constant pitch",
+    "pickup": "large american pickup V8 truck engine, loud lazy rumble, steady medium revs, recorded at the exhaust, constant pitch",
+    "superb": "modern two litre turbo diesel sedan, muted smooth diesel hum, steady medium revs, recorded at the exhaust, constant pitch",
     "car": "small petrol four cylinder car engine running at steady medium revs, recorded at the exhaust, constant pitch",
     "diesel": "old diesel engine running at steady medium revs, clatter, constant pitch",
     "moto": "small two-stroke motorcycle engine running at steady revs, constant pitch",
