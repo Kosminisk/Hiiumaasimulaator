@@ -142,7 +142,7 @@ function nearCar() {
   };
   check(myCar, s.carAt[0], s.carAt[1], "own");
   for (const car of parked) if (!car.userData.police) check(car, car.position.x, car.position.z, "parked");
-  for (const t of traffic) if (t.car.visible) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
+  for (const t of traffic) if (t.car.visible && !t.follow) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
   return best;
 }
 function ownedAuto(car) {
@@ -591,6 +591,7 @@ function startDrive(plan, kind) {
   }
 }
 function nextStep() {
+  chaseEnd();
   drive.step++;
   drive.work = 0;
   drive.ring = null;
@@ -637,6 +638,7 @@ function nextStep() {
     if (drive.step === 1) drive.left = drive.limit = 60;
   } else drive.left = drive.limit = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
+  if (step.follow) chaseStart(step);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
     let car = findPlate(step.take);
@@ -673,6 +675,7 @@ function failDrive(reason) {
   if (!drive) return;
   const resume = drive.kind === "story" && drive.steps[s.checkpoint]?.checkpoint ? "  •  P → 1 jätkab kontrollpunktist" : "";
   if (reason) banner = { top: "Ülesanne katkes", low: reason + resume, until: clock + 5, bad: true };
+  chaseEnd();
   drive = null;
   gps = null;
   rider3.off = true;
@@ -686,6 +689,7 @@ function driveTarget() {
   const step = drive.steps[drive.step];
   if (drive.carry) return s.carAt.slice(0, 2);
   if (step.reportBoat) return giverSpot();
+  if (drive.chase) return [drive.chase.t.car.position.x, drive.chase.t.car.position.z];
   if (step.take) {
     const car = findPlate(step.take);
     if (!car) return step.from;
@@ -805,6 +809,9 @@ function updateMissions(dt) {
       done = drive.work >= step.work;
       if (done && step.load && carWaits()) done = !(drive.carry = true);
     }
+  } else if (drive.chase) {
+    done = chaseTick(dt, step);
+    if (!drive) return;
   } else {
     const speed = route.length ? routeSpeed() : Math.abs(velocity);
     done = dist(...goal) < (step.stop ? 9 : 11) && inMissionVehicle(step) &&
@@ -819,6 +826,8 @@ function updateMissions(dt) {
 // ---- GPS and phone ----
 let gps = null, waypoint = null, gpsAt = 0, phone = false, banner = null;
 function wayGoal() {
+  // No route to a moving car: it would be searched again every few metres.
+  if (drive?.chase?.on && s.car) return null;
   if (drive) {
     const step = drive.steps[drive.step];
     if (!s.car && (step.car || step.plate)) {

@@ -282,7 +282,7 @@ function driveTraffic(dt) {
       [mx, mz, mine] = [px, pz, 0];
       reach = change ? change - t.run + 5 : 10;
     }
-    const cruise = (gravelRoads.has(t.road) ? 10.5 : 15) * (1 - Math.min(0.6, bend * 0.6)) * (t.hit > clock ? 1.3 : 1) * caution;
+    const cruise = (gravelRoads.has(t.road) ? 10.5 : 15) * (1 - Math.min(0.6, bend * 0.6)) * (t.hit > clock ? 1.3 : 1) * (t.follow ? 0.8 : 1) * caution;
     let want = cruise, slow = null, free = true;
     const room = 8 + t.speed * (1.1 + wet * 0.5 + (rush ? 0.25 : 0));
     const meet = (a, b, speed, person, wide = 2.1, rolling = false) => {
@@ -371,7 +371,7 @@ function driveTraffic(dt) {
     if (t.speed > 0 && !(t.through > clock) && carAhead(t, px, pz, gear, !nudge)) t.speed = t.slip = 0;
     // A knot of cars that doesn't come undone: once nobody looks, this one starts again somewhere else.
     t.still = t.speed < 0.2 && !blockedByPlayer && slow !== "person" && slow !== "rolling" && !(t.stall > clock) ? (t.still || 0) + dt : 0;
-    if (t.still > 8 && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
+    if (t.still > 8 && !t.follow && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
       Object.assign(t, { at: dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : t.total - 30, turn: null, pass: 0, still: 0 });
       if (t.roams) t.total = 0;
       continue;

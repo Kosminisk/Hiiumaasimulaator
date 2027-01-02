@@ -159,7 +159,8 @@ function taskLines() {
       else if (s.car || s.scooter) hint = "F   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "F   Istu rooli";
       else hint = "Mine auto juurde, seejärel G";
-    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
+    } else if (drive.chase) hint = chaseHint();
+    else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
     else if (drive.spot && dist(...driveTarget()) < searchRange) hint = searchHint();
     if (step.speed && s.foot && !craft) hint = "F   Istu autosse, ratas ei jõua nii kiiresti";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";

@@ -19,6 +19,7 @@
 //   bottles collect this many bottles around `to`
 //   stars   start the step with this many police stars
 //   lose    true: shake off the police
+//   follow  [x, z] where another driver waits. Tail the car to `to`, on the same road (chase.js)
 //   say     line shown when the step is done
 //   checkpoint  after a failure the mission goes on from this step. Nothing from the skipped
 //           steps is restored, so not where a passenger, charge or car from them is needed
