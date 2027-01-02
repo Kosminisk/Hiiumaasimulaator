@@ -5,7 +5,7 @@
 
 Vali avamenüüst **Hiiumaa 1:1** või vajuta 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Kaardiandmed ulatuvad koos ümbritsevate saartega umbes 65 km idast läände ja 45 km põhjast lõunasse. Kärdla keskväljaku ja Kõpu tuletorni vahe on linnulennult umbes 32,7 km.
 
-Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Kahe esimese loo tasu ja edenemine on kaartidel ühised.
+Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Kolme esimese loo tasu ja edenemine on kaartidel ühised.
 
 | Klahv | Tegevus |
 | --- | --- |
@@ -48,6 +48,10 @@ Pärast jäätiste viimist räägi Pika Maja juures Velloga. Võrdle fotot maja 
 ![Kärdla sadama kai ülesande ajal](pildid/pika-maja-sadam.jpg)
 
 ![Tagasi Pika Maja juures pärast ülesande lõpetamist](pildid/pika-maja-tagasi.jpg)
+
+### Kõpu tuli
+
+Otsi Kärdlas Pompsude töökoda ja räägi Volliga. Sõida Kõpu tuletorni parklasse, peatu märgil ning too vana lamp töökotta. Üks ots on umbes 39,55 km ja selleks on 46 minutit. Taimer peatub, kui sulged 1:1 kaardi või avad kohaotsingu. Sõidu suund ja aeg taastuvad salvestusest.
 
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 

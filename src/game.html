@@ -965,6 +965,7 @@
       story: 0,
       realOpening: null,
       realPhoto: 0,
+      realKopu: null,
       bmws: [], outfits: [0], outfit: 0,
       arms: [],
       ammo: 0,
@@ -1035,6 +1036,7 @@
       game.savings = savedSavings(game.savings);
       game.realOpening = savedRealOpening(game.realOpening, game.story);
       game.realPhoto = savedRealPhoto(game.realPhoto, game.story);
+      game.realKopu = savedRealKopu(game.realKopu, game.story);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;

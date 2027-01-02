@@ -547,5 +547,30 @@ with sync_playwright() as pw:
     assert page.evaluate("s.money") == money + page.evaluate("storyDrives[0].pay + storyDrives[1].pay")
     press("e")
     assert page.evaluate("s.story === 2"), "The photo story rewarded the player twice"
+    # A full-scale round trip has separate deadlines and retains its leg on reload.
+    def kopu_checkpoint(i):
+        press("Escape")
+        page.evaluate("""i => {
+          const [x,z]=realKopuStops[i].point;
+          localStorage.hiiuRealIsland=JSON.stringify({x,z,angle:0,zoom:0,
+              focus:realKopuStops[i].name,distance:0});
+        }""", i)
+        page.reload(timeout=300000)
+        open_real_menu()
+
+    kopu_checkpoint(0)
+    press("e")
+    assert page.evaluate("s.realKopu?.leg === 0 && s.realKopu.left > 2500"), page.evaluate("s.realKopu")
+    kopu_checkpoint(1)
+    assert page.evaluate("s.realKopu.leg === 0 && driveSave(s).realKopu.left > 2500")
+    page.evaluate("drawIsland()")
+    assert page.evaluate("s.realKopu.leg === 0"), "On foot advanced the driving leg"
+    press("g")
+    page.evaluate("drawIsland()")
+    assert page.evaluate("s.realKopu?.leg === 1 && s.realKopu.left > 2500"), page.evaluate("s.realKopu")
+    kopu_checkpoint(0)
+    page.evaluate("drawIsland()")
+    assert page.evaluate("s.story === 3 && s.realKopu === null"), page.evaluate("s.realKopu")
+    assert page.evaluate("s.money") == money + page.evaluate("storyDrives.slice(0,3).reduce((a,p)=>a+p.pay,0)")
     assert not errors, errors
     browser.close()

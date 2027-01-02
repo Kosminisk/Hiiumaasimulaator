@@ -4,8 +4,9 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, photoMarker;
+  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors;
   const introPlan=storyDrives[0], photoPlan=storyDrives[1];
+  const kopuPlan=storyDrives[2];
   let showProfile = false;
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
@@ -119,16 +120,18 @@ const realIsland = (() => {
     roadTraffic = makeRealTraffic(area,roadGraph,localCars,openingClone,heightAt);
     openingActors=makeRealOpeningActors(area,heightAt);
     vello=makeRealPhotoActor(area,heightAt);
-    photoMarker=new T.Mesh(new T.RingGeometry(.58,.68,24),
+    kopuActors=makeRealKopuActors(area,heightAt);
+    storyMarker=new T.Mesh(new T.RingGeometry(.58,.68,24),
       new T.MeshBasicMaterial({color:0xffce68,side:T.DoubleSide}));
-    photoMarker.rotation.x=-Math.PI/2;
-    photoMarker.visible=false;
-    area.add(photoMarker);
+    storyMarker.rotation.x=-Math.PI/2;
+    storyMarker.visible=false;
+    area.add(storyMarker);
     delete data.names["Kärdla keskväljak"]; // replace the ambiguous stop with both platforms
     for(const key of ["Rookopli","Keskväljak · idapeatus","Keskväljak · läänepeatus"])
       data.names[key]=views[key].slice(0,2);
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
+    for(const stop of realKopuStops)data.names[stop.name]=stop.point;
     // Keep the villages searchable even when a short search picks the ferry.
     const suggested={"Kärdla Keskväljak":[-10.7,-5.8]};
     for(const name of ["Heltermaa sadam","Sõru sadam","Käina","Elamuskeskus Tuuletorn","Orjaku sadam","Kalana sadam"])
@@ -155,6 +158,7 @@ const realIsland = (() => {
   }
   function close(){
     if(s.realOpening&&openingAvailable()){rememberOpening();save();}
+    rememberKopu();
     saveView();
     active=driving=search=false;
     speed=0;
@@ -246,7 +250,7 @@ const realIsland = (() => {
   }
   function jump(row){
     if(!row)return;
-    if((s.realOpening&&openingAvailable())||(s.realPhoto&&photoAvailable())){
+    if((s.realOpening&&openingAvailable())||(s.realPhoto&&photoAvailable())||(s.realKopu&&kopuAvailable())){
       notice="Ülesande ajal juhatab sihtkohta GPS.";
       return;
     }
@@ -332,9 +336,14 @@ const realIsland = (() => {
     if(k==="/")find();
     else if(k==="h")notice=houses.inspect(x,z,Math.sin(angle),-Math.cos(angle));
     else if(k==="g"||k==="f")changeVehicle();
-    else if(k==="e"){if(photoAvailable())photoInteract();else offerOpening();}
+    else if(k==="e"){
+      if(photoAvailable())photoInteract();
+      else if(kopuAvailable())offerKopu();
+      else offerOpening();
+    }
     else if(k==="r"&&openingAvailable())guideOpening();
     else if(k==="r"&&photoAvailable())guide(photoTarget());
+    else if(k==="r"&&kopuAvailable())guide(kopuTarget());
     else if(k==="q"&&s.realOpening&&openingAvailable())failOpening("Loobusid ülesandest.");
     else if(k==="q"&&photoAvailable()&&s.realPhoto){
       s.realPhoto=0;
@@ -342,6 +351,7 @@ const realIsland = (() => {
       notice="Loobusid ülesandest.";
       save();
     }
+    else if(k==="q"&&kopuAvailable()&&s.realKopu)failKopu("Loobusid ülesandest.");
     else if(k==="f1"){zoom=zoom>0?0:20;changed=true;}
     else if(k==="home")jump(names[0]);
     else if(k==="x")clearCourse();
@@ -356,6 +366,76 @@ const realIsland = (() => {
     zoom=Math.min(170,Math.max(0,(zoom+2)*Math.exp(.0016*e.deltaY)-2));
     changed=true;
   },{capture:true,passive:false});
+  function kopuAvailable(){
+    return realStoryAvailable(2);
+  }
+  function kopuTarget(){
+    return realKopuStops[s.realKopu?.leg===0?1:0];
+  }
+  function kopuNearby(){
+    const [a,b]=kopuTarget().point;
+    return Math.hypot(x-a,z-b)<8;
+  }
+  function offerKopu(){
+    if(s.realKopu||!kopuNearby())return;
+    if(!startKopuLeg(0))return;
+    notice=kopuPlan.offer;
+    speak(notice);
+  }
+  function startKopuLeg(leg){
+    const target=realKopuStops[1-leg];
+    const trip=roadGraph.find([x,z],target.point);
+    if(!trip){notice="Sihtkohani ei leitud sõiduteed.";return false;}
+    s.realKopu={leg,left:realKopuDeadline(trip.metres,kopuPlan.steps[leg].time),driving};
+    guide(target);
+    changed=true;
+    rememberKopu();
+    saveView();
+    return true;
+  }
+  function rememberKopu(){
+    if(!s.realKopu||!kopuAvailable())return;
+    s.realKopu.driving=driving;
+    save();
+  }
+  function failKopu(line){
+    s.realKopu=null;
+    clearCourse();
+    notice=line;
+    save();
+  }
+  function checkKopu(dt){
+    if(!kopuAvailable()||!s.realKopu)return;
+    const task=s.realKopu;
+    task.left-=dt;
+    if(task.left<=0){failKopu("Aeg sai läbi. Uue katse jaoks mine Pompsude töökotta.");return;}
+    if(!driving||Math.abs(speed)>.5||!kopuNearby())return;
+    const step=kopuPlan.steps[task.leg];
+    if(task.leg===0){
+      if(!startKopuLeg(1))return;
+      focus=realKopuStops[1].name;
+      notice=step.say;
+    }else{
+      rewardStory(kopuPlan);
+      clearCourse();
+      focus=realKopuStops[0].name;
+      notice=step.say+"  ·  +"+kopuPlan.pay+" €";
+      save();
+    }
+    speak(step.say);
+  }
+  function kopuHud(w,ink,white){
+    const task=s.realKopu,width=Math.min(375,w-36),left=w-width-18,top=73;
+    const next=task?kopuPlan.steps[task.leg].text:
+      (kopuNearby()?"E  ":"")+"Räägi Volliga Pompsude töökojas";
+    box(left,top,width,task?95:70,ink,12);
+    txt(kopuPlan.title,left+15,top+25,17,white,"left",700);
+    txt(next,left+15,top+50,15,white,"left");
+    mapButton(left+width-78,top+7,68,31,"GPS  R",()=>guide(kopuTarget()));
+    if(task){
+      txt(Math.ceil(task.left/60)+" min jäänud  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
+    }
+  }
   function realStoryAvailable(index){
     return s.story===index && !drive && !s.jail && !intro && !race && !craft;
   }
@@ -390,12 +470,14 @@ const realIsland = (() => {
     saveView();
     save();
   }
-  function showPhoto(){
-    const available=photoAvailable(), step=s.realPhoto, [a,b]=photoTarget().point;
+  function showStoryActors(){
+    const available=photoAvailable(), kopu=kopuAvailable();
     vello.visible=available&&Math.hypot(x-vello.position.x,z-vello.position.z)<120;
     if(vello.visible)vello.rotation.y=Math.atan2(x-vello.position.x,z-vello.position.z);
-    photoMarker.visible=available&&Math.hypot(x-a,z-b)<145;
-    if(photoMarker.visible)photoMarker.position.set(a,heightAt(a,b)+.11,b);
+    kopuActors.update(kopu,s.realKopu,x,z);
+    const [a,b]=(kopu?kopuTarget():photoTarget()).point;
+    storyMarker.visible=(available||kopu)&&Math.hypot(x-a,z-b)<145;
+    if(storyMarker.visible)storyMarker.position.set(a,heightAt(a,b)+.11,b);
   }
   function rememberOpening(){
     const task=s.realOpening;
@@ -405,6 +487,12 @@ const realIsland = (() => {
     if(driving)task.parked=task.at.slice();
   }
   function resumeRealStory(){
+    if(kopuAvailable()&&s.realKopu){
+      driving=s.realKopu.driving&&canStand(x,z,1.18);
+      if(driving&&zoom<1)zoom=6;
+      guide(kopuTarget());
+      return;
+    }
     if(photoAvailable()&&s.realPhoto){guide(photoTarget());return;}
     resumeOpening();
   }
@@ -554,10 +642,12 @@ const realIsland = (() => {
       move(dt);
       roadTraffic.tick(dt,x,z,driving);
       checkOpening(dt);
+      checkKopu(dt);
     }
     followCourse();
-    if (now >= saveAt && changed) {
+    if (now >= saveAt && (changed || (s.realKopu&&kopuAvailable()))) {
       saveAt = now + 5000;
+      rememberKopu();
       saveView();
     }
     roads.update(x,z,dt);houses.update(x,z);woods.update(x,z);
@@ -584,7 +674,7 @@ const realIsland = (() => {
     if(eye.aspect!==w/h){eye.aspect=w/h;eye.updateProjectionMatrix();}
     const available=openingAvailable(), story=available?s.realOpening:null;
     openingActors.update(available,story,x,z,driving);
-    showPhoto();
+    showStoryActors();
     const playerCar=story ? openingActors.car : car;
     car.visible=false;
     if(driving){
@@ -610,6 +700,7 @@ const realIsland = (() => {
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
     if(!search){
       openingHud(w,ink,white);
+      if(kopuAvailable())kopuHud(w,ink,white);
       if(photoAvailable()){
         const width=Math.min(375,w-36), left=w-width-18, top=73;
         const step=s.realPhoto, next=step ? photoPlan.steps[step-1].text : "Räägi Velloga Pika Maja juures";
