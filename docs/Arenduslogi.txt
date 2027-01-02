@@ -1,3 +1,19 @@
+v1.4.3    •    Heltermaa, uued autohääled ja Hiiumaa 1:1
+
+HELTERMAA    /    Uus mäng algab praamil
+Saabu Heltermaa uue kai ja terminali juurde.
+Loo vestlustes saad vastuseid valida ja ülesandes
+„Kahe sadama vahel“ jälitad liikuvat autot.
+
+AUTOD    /    Superb, mootorihääled ja drift
+Uus Skooda Superb, paroodiamärgid ja politseikujundus.
+Igal autol on oma mootorihääl. Hoia W ja S, et
+soojendada rehve ja saada lühike kiirendusboonus.
+
+KAART    /    Päris teed ja mõõdetud reljeef
+Vali menüüst Hiiumaa 1:1 ning proovi GPS-i ja liiklust.
+Lennukiga saad teha tünnipöördeid ja surmasõlmi.
+
 v1.4.2    •    Uus lennuk, peatuskohad ja garaaž
 
 LENNUK    /    Aerodünaamiline lend
