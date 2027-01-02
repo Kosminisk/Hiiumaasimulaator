@@ -1546,7 +1546,7 @@ with sync_playwright() as pw:
                 save()
                 const kept=JSON.parse(localStorage.hiiu1)
                 if(!dryGround(kept.x,kept.y)||blocked(kept.x,kept.y))stop('saved in the air')
-                stars=3;sim(16,{},()=>({a:true}))
+                stars=3;sim(16,{},()=>({a:craft.roll>-.8})) // A held key now rolls: bank into the turn, then let go.
                 if(stars||craft!==plane)stop('police in the air')
                 // Land from the sea, then stop on the runway and step out.
                 Object.assign(craft,{x:1000,z:246,heading:-pi/2,alt:45,speed:28,pitch:0,roll:0,vy:0,throttle:.4})

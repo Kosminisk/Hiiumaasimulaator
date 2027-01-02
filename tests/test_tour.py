@@ -878,6 +878,19 @@ def test_tour():
             check(s.story===13&&!s.checkpoint&&s.money===money+plan.pay,'Finish after resume')
             newGame()
         }""")
+        # The aeroplane turns freely: a full barrel roll without a limit.
+        ev("""() => {
+            const plane=crafts.find(one=>one.kind==='plane'), was=craft, held=keys;
+            craft=plane;keys={d:true};
+            Object.assign(plane,{x:1000,z:246,heading:-pi/2,alt:80,speed:32,pitch:0,roll:0,vy:0,air:5,throttle:1,power:1,was:null});
+            let turned=0,last=0;
+            // Once round, then let go close to level: a held bank stays, as in a real aeroplane.
+            for(let i=0;i<600&&!(turned>5.5&&Math.abs(plane.roll)<.1);i++){flyPlane(1,1/60);const d=plane.roll-last;turned+=Math.atan2(Math.sin(d),Math.cos(d));last=plane.roll}
+            if(turned<5.5)throw Error('No barrel roll: '+turned);
+            keys={};for(let i=0;i<180;i++)flyPlane(0,1/60);
+            if(plane.wreck||Math.abs(plane.roll)>0.3)throw Error('Did not level out: '+plane.roll);
+            craft=was;keys=held;sendHome(plane);
+        }""")
         assert not errors, errors
         browser.close()
         print("OK: Ristna–Kõpu–Ristna, immediate G+R, 3P orbit, F1/U, patrol vehicles, ramps, shops, school patrol and four phone jobs")
