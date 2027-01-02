@@ -4,11 +4,13 @@ const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadTraffic, course, ribbon;
+  let roadGraph, roadTraffic, course, ribbon, elevation;
+  let showProfile = false;
   const compass = ["põhja", "kirdesse", "itta", "kagusse", "lõunasse", "edelasse", "läände", "loodesse"];
   let travelledMetres = 0, saveAt = 0, changed = false;
   const saveKey = "hiiuRealIsland";
   const km = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 3});
+  const metres = new Intl.NumberFormat("et-EE", {maximumFractionDigits: 1});
   function save() {
     if (!ready || !changed) return;
     try {
@@ -40,13 +42,16 @@ const realIsland = (() => {
   const canStand=(a,b,r=.38)=>
     (!roads.isWater(a,b)||isDeck(a,b)) && !harbours.blocked(a,b,r) && !kaina.blocked(a,b,r) && !posti.blocked(a,b,r) &&
      !houses.blockedAt(a,b,r) && !woods.blockedAt(a,b,r) && !square.blocked(a,b,r);
-  async function unpack(payload) {
+  function unpack(payload) {
     const bytes=Uint8Array.from(atob(payload), c=>c.charCodeAt(0));
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-    return new Response(stream).json();
+    return new Response(stream);
   }
   async function load() {
-    const [data,roofMeshes]=await Promise.all([unpack(realMapData),unpack(realRoofs)]);
+    const [data,roofMeshes,terrain]=await Promise.all([
+      unpack(realMapData).json(),unpack(realRoofs).json(),unpack(realElevationData).arrayBuffer()
+    ]);
+    elevation=makeRealElevation(realElevationGrid,terrain);
     area=new T.Scene();
     // setupAtmosphere moves makeSky's panorama into the dome's clouds uniform.
     // Share its textures and weather uniforms, but follow the map camera.
@@ -159,7 +164,8 @@ const realIsland = (() => {
       return;
     }
     clearCourse();
-    course = {...trip, name:row.name, index:0, remaining:trip.metres, arrived:false};
+    course = {...trip, name:row.name, index:0, remaining:trip.metres, arrived:false,
+      elevation:elevation.profile(trip)};
     search = false;
     notice = "";
     const positions = [], indices = [];
@@ -260,6 +266,7 @@ const realIsland = (() => {
     else if(k==="f1"){zoom=zoom>0?0:20;changed=true;}
     else if(k==="home")jump(names[0]);
     else if(k==="x")clearCourse();
+    else if(k==="l" && course)showProfile=!showProfile;
     else keysDown.add(k);
   }
   for(const name of ["keydown","keyup"])addEventListener(name,key,true);
@@ -298,6 +305,31 @@ const realIsland = (() => {
       travelledMetres += moved;
       changed = true;
     }
+  }
+  function drawElevation(width,top,ink,white) {
+    const series=course.elevation, known=series.filter(h=>h!==null);
+    const low=Math.floor(Math.min(...known)), high=Math.ceil(Math.max(...known));
+    const plotLeft=36,plotRight=width-3,plotTop=top+41,plotBottom=top+101;
+    box(18,top,width,150,ink,12);
+    txt("Tee kõrgusprofiil",34,top+26,16,white,"left",700);
+    txt(low+"–"+high+" m",plotRight,top+26,14,"#afd2dd","right");
+    ctx.beginPath();
+    let connected=false;
+    for(let i=0;i<series.length;i++){
+      const metres=series[i];
+      if(metres===null){connected=false;continue;}
+      const u=plotLeft+(plotRight-plotLeft)*i/(series.length-1);
+      const v=plotBottom-(plotBottom-plotTop)*(metres-low)/Math.max(1,high-low);
+      if(connected)ctx.lineTo(u,v);
+      else ctx.moveTo(u,v);
+      connected=true;
+    }
+    ctx.lineWidth=2;
+    ctx.strokeStyle="#58deed";
+    ctx.stroke();
+    txt("0 km",plotLeft,top+119,12,white,"left");
+    txt(km.format(course.metres/1000)+" km",plotRight,top+119,12,white,"right");
+    txt("Maapind · Maa- ja Ruumiamet 2021–2024",plotLeft,top+140,12,"#afd2dd","left");
   }
   function draw(w,h){
     const now=performance.now(),dt=Math.max(0,Math.min(.09,(now-last)/1000));
@@ -344,7 +376,8 @@ const realIsland = (() => {
     box(18,18,376,102,ink,13);
     txt("1:1   /   "+focus.slice(0,29),34,48,20,white,"left",700);
     txt((58.9975-z/111400).toFixed(5)+"° N   "+(22.74703+x/57470).toFixed(5)+"° E",34,77,16,"#b7d9de","left");
-    txt("Läbitud " + km.format(travelledMetres / 1000) + " km",34,102,15,white,"left",600);
+    const height=elevation.at(x,z), altitude=height===null ? "" : "  ·  Maapind " + metres.format(height) + " m";
+    txt("Läbitud " + km.format(travelledMetres / 1000) + " km" + altitude,34,102,15,white,"left",600);
     mapButton(w-284,22,126,42,"Otsi   /",find);
     mapButton(w-146,22,124,42,returnToMenu ? "Menüü  Esc" : "Kaart  Esc",close);
     box(18,h-86,Math.min(850,w-36),65,ink,12);
@@ -352,14 +385,18 @@ const realIsland = (() => {
     txt(notice||"© OpenStreetMapi kaastöölised · ODbL 1.0 · Protomaps     Enamiku majade kõrgus on hinnanguline",32,h-35,14,"#afd2dd","left");
     if (course && !search) {
       const top = 130, width = Math.min(430,w-36);
-      box(18,top,width,66,ink,12);
-      txt(course.name.slice(0,37),34,top+24,16,white,"left",700);
+      box(18,top,width,69,ink,12);
+      txt(course.name.slice(0,26),34,top+24,16,white,"left",700);
       const next = course.offRoute ? "Leia lähim marsruudijoon" :
         course.direction ? "Suund " + course.direction : "Sõida marsruudile";
       const guidance = course.arrived ? "Kohal · lähim sõidutee" :
         km.format(course.remaining / 1000) + " km teed mööda · " + next;
       txt(guidance,34,top+49,14,white,"left");
       mapButton(18+width-49,top+8,40,36,"×",clearCourse);
+      if(course.elevation.some(value=>value!==null)){
+        mapButton(18+width-145,top+7,85,32,showProfile?"Peida L":"Reljeef L",()=>{showProfile=!showProfile;});
+        if(showProfile)drawElevation(width,top+76,ink,white);
+      }
     }
     if(search){
       const start=Math.max(0,index-6), end=Math.min(start+7,rows.length);
