@@ -594,6 +594,7 @@ function rewardStory(plan) {
   s.realKopu = null;
   s.realTrial = null;
   s.realWrongKey = null;
+  s.realFerry = null;
   community.story(plan.title);
   sagaStep(true);
 }
@@ -948,6 +949,7 @@ function driveSave(g) {
     realKopu: savedRealKopu(g.realKopu, g.story),
     realTrial: savedRealTrial(g.realTrial, g.story),
     realWrongKey: savedRealWrongKey(g.realWrongKey, g.story),
+    realFerry: savedRealFerry(g.realFerry, g.story),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),

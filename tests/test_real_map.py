@@ -647,5 +647,32 @@ with sync_playwright() as pw:
       return patrols>0;
     }""")
     assert page.evaluate("driveSave(s).realWrongKey.step === 1 && policeFine(2) > 0")
+    # The ferry deadline uses the same minute-scale highway distances after restore.
+    press("Escape")
+    page.evaluate("""() => {
+      s.story=5;
+      save();
+      const {name,point:[x,z]}=realFerryStart;
+      localStorage.hiiuRealIsland=JSON.stringify({x,z,angle:0,zoom:0,focus:name,distance:0});
+    }""")
+    page.reload(timeout=300000)
+    open_real_menu()
+    press("e")
+    assert page.evaluate("s.realFerry?.leg === 0 && s.realFerry.left >= 3300")
+    press("g")
+    for leg in range(3):
+        press("Escape")
+        page.evaluate("""leg => {
+          const {name,point:[x,z]}=realFerryStops[leg];
+          localStorage.hiiuRealIsland=JSON.stringify({x,z,angle:0,zoom:0,focus:name,distance:0});
+        }""", leg)
+        page.reload(timeout=300000)
+        open_real_menu()
+        page.evaluate("drawIsland()")
+        if leg==0:
+            assert page.evaluate("s.realFerry?.leg === 1 && s.realFerry.left >= 4450")
+        elif leg==1:
+            assert page.evaluate("s.realFerry?.leg === 2 && s.realFerry.left >= 44")
+    assert page.evaluate("s.story === 6 && s.realFerry === null")
     assert not errors, errors
     browser.close()

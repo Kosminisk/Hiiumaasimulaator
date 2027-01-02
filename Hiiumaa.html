@@ -1448,6 +1448,7 @@ function makeKardla() {
       realKopu: null,
       realTrial: null,
       realWrongKey: null,
+      realFerry: null,
       bmws: [], outfits: [0], outfit: 0,
       arms: [],
       ammo: 0,
@@ -1521,6 +1522,7 @@ function makeKardla() {
       game.realKopu = savedRealKopu(game.realKopu, game.story);
       game.realTrial = savedRealTrial(game.realTrial, game.story);
       game.realWrongKey = savedRealWrongKey(game.realWrongKey, game.story);
+      game.realFerry = savedRealFerry(game.realFerry, game.story);
       if (JSON.stringify(game) !== original) backupLocalState();
       // Older saves parked the car facing the sea.
       if (game.carAt[0] === 773.6 && game.carAt[1] === 247.8) game.carAt[2] = Math.PI;
@@ -16315,6 +16317,7 @@ function rewardStory(plan) {
   s.realKopu = null;
   s.realTrial = null;
   s.realWrongKey = null;
+  s.realFerry = null;
   community.story(plan.title);
   sagaStep(true);
 }
@@ -16669,6 +16672,7 @@ function driveSave(g) {
     realKopu: savedRealKopu(g.realKopu, g.story),
     realTrial: savedRealTrial(g.realTrial, g.story),
     realWrongKey: savedRealWrongKey(g.realWrongKey, g.story),
+    realFerry: savedRealFerry(g.realFerry, g.story),
     jobs: count(g.jobs, 0, 1e6),
     trials: savedTrials(g.trials), jumps: savedJumps(g.jumps),
     ...forageSave(g),
@@ -23929,19 +23933,54 @@ function makeRealWrongKeyActors(area,heightAt) {
   return {rein:frame,car};
 }
 
+// Use public approach roads to the beach and ferry gates on the measured map.
+const realFerryStart={name:"Leida · Sõru sadam",point:[-12920,33947]};
+const realFerryStops=[
+  {name:"Ristna lõunaranna parkla",point:[-40227.08,7999.97]},
+  {name:"Heltermaa sadama sissesõit",point:[17193.28,14713.19]},
+  {name:"Heltermaa praamikai",point:[17289,14617]},
+];
+
+function savedRealFerry(value,story){
+  if(story!==5||!value||![0,1,2].includes(value.leg)||
+    !Number.isFinite(value.left)||value.left<=0||value.left>9000)return null;
+  const retry=Number.isFinite(value.retry)?Math.min(12,Math.max(0,value.retry)):0;
+  return {leg:value.leg,left:value.left,driving:value.driving===true,retry,evaded:value.evaded===true};
+}
+
+function realFerryDeadline(metres,minimum,leg){
+  return leg===2?Math.max(minimum,Math.ceil((metres/8+20)/5)*5):realKopuDeadline(metres,minimum);
+}
+
+function makeRealFerryActor(area,heightAt){
+  const [x,z]=realFerryStart.point;
+  const {frame,limbs}=makeFigure({coat:0x375369,legs:0x343d49,top:"jacket",long:true,slim:true,hair:0x726047});
+  frame.name="Leida · Sõru sadam";
+  frame.position.set(x-1.6,heightAt(x-1.6,z),z);
+  frame.visible=false;
+  for(const limb of limbs){
+    limb.arm.rotation.z=limb.f*.10;
+    limb.fore.rotation.x=-.19;
+  }
+  area.add(frame);
+  return frame;
+}
+
 // A walkable, drivable map in local metres. The campaign keeps its shorter
 // distances and save coordinates, and stays paused like it does on the 2D map.
 const realIsland = (() => {
   let active=false, loading=null, ready=false, failure="", area, eye, roads, houses, woods, car, names;
   const keysDown=new Set();
   let dome, returnToMenu = null;
-  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice;
+  let roadGraph, roadTraffic, course, ribbon, elevation, openingActors, vello, storyMarker, kopuActors, keyActors, realPolice, leida;
   const introPlan=storyDrives[0], photoPlan=storyDrives[1];
   const roadJobs={
     2:{field:"realKopu",plan:storyDrives[2],stops:[realKopuStops[1],realKopuStops[0]],
       deadline:realKopuDeadline, offer:"Räägi Volliga Pompsude töökojas"},
     3:{field:"realTrial",plan:storyDrives[3],stops:realTrialStops,
       deadline:realTrialDeadline, offer:"Räägi Sassiga Pompsude töökojas"},
+    5:{field:"realFerry",plan:storyDrives[5],start:realFerryStart,stops:realFerryStops,
+      deadline:realFerryDeadline, offer:"Räägi Leidaga Sõru sadamas"},
   };
   const wrongKeyPlan=storyDrives[4];
   let showProfile = false;
@@ -24060,6 +24099,7 @@ const realIsland = (() => {
     kopuActors=makeRealKopuActors(area,heightAt);
     keyActors=makeRealWrongKeyActors(area,heightAt);
     realPolice=makeRealPolice(area,roadGraph,heightAt,canStand);
+    leida=makeRealFerryActor(area,heightAt);
     storyMarker=new T.Mesh(new T.RingGeometry(.58,.68,24),
       new T.MeshBasicMaterial({color:0xffce68,side:T.DoubleSide}));
     storyMarker.rotation.x=-Math.PI/2;
@@ -24070,7 +24110,7 @@ const realIsland = (() => {
       data.names[key]=views[key].slice(0,2);
     data.names["Kärdla Põhikool"]=data.names["Kärdla Kool"];
     data.names["Pikk Maja"]=data.names["Hiiumaa muuseum"];
-    for(const stop of [...realKopuStops,...realTrialStops,...realWrongKeyStops])data.names[stop.name]=stop.point;
+    for(const stop of [...realKopuStops,...realTrialStops,...realWrongKeyStops,realFerryStart,...realFerryStops])data.names[stop.name]=stop.point;
     // Keep the villages searchable even when a short search picks the ferry.
     const suggested={"Kärdla Keskväljak":[-10.7,-5.8]};
     for(const name of ["Heltermaa sadam","Sõru sadam","Käina","Elamuskeskus Tuuletorn","Orjaku sadam","Kalana sadam"])
@@ -24450,7 +24490,8 @@ const realIsland = (() => {
   }
   function roadTarget(){
     const task=roadTask();
-    return task?roadJobs[s.story].stops[task.leg]:realKopuStops[0];
+    const job=roadJobs[s.story];
+    return task?job.stops[task.leg]:job.start||realKopuStops[0];
   }
   function roadTargetNearby(){
     const [a,b]=roadTarget().point;
@@ -24466,7 +24507,9 @@ const realIsland = (() => {
     const job=roadJobs[s.story], target=job.stops[leg];
     const trip=roadGraph.find([x,z],target.point);
     if(!trip){notice="Sihtkohani ei leitud sõiduteed.";return false;}
-    s[job.field]={leg,left:job.deadline(trip.metres,job.plan.steps[leg].time),driving};
+    const step=job.plan.steps[leg];
+    s[job.field]={leg,left:job.deadline(trip.metres,step.time,leg),driving};
+    if(step.stars)Object.assign(s[job.field],{retry:0,evaded:false});
     guide(target);
     changed=true;
     rememberRoadTask();
@@ -24481,6 +24524,7 @@ const realIsland = (() => {
   }
   function failRoadJob(line){
     s[roadJobs[s.story].field]=null;
+    realPolice.clear();
     clearCourse();
     notice=line;
     save();
@@ -24489,10 +24533,29 @@ const realIsland = (() => {
     const task=roadTask();
     if(!task)return;
     task.left-=dt;
-    if(task.left<=0){failRoadJob("Aeg sai läbi. Uue katse jaoks mine Pompsude töökotta.");return;}
-    const {plan,stops}=roadJobs[s.story], step=plan.steps[task.leg];
+    const {plan,stops,start}=roadJobs[s.story], step=plan.steps[task.leg];
+    if(task.left<=0){failRoadJob("Aeg sai läbi. Uue katse koht: "+(start||realKopuStops[0]).name+".");return;}
+    if(step.stars&&!task.evaded){
+      task.retry=Math.max(0,task.retry-dt);
+      if(!task.retry){
+        const result=realPolice.tick(dt,x,z,speed,step.stars);
+        if(result==="fine"){
+          const fine=policeFine(step.stars);
+          s.money-=fine;
+          task.retry=9;
+          speed=0;
+          notice="Kinni peetud! Trahv "+fine+" €. Sõit jätkub.";
+          rememberRoadTask();
+        }else if(result==="escaped"){
+          task.evaded=true;
+          community.escape();
+          rememberRoadTask();
+        }
+      }
+    }
     if(!driving||(step.stop&&Math.abs(speed)>.5)||!roadTargetNearby())return;
     focus=stops[task.leg].name;
+    if(step.stars)realPolice.clear();
     if(task.leg+1<plan.steps.length){
       if(!startRoadLeg(task.leg+1))return;
       notice=step.say||"Kontrollpunkt läbitud.";
@@ -24514,7 +24577,8 @@ const realIsland = (() => {
     if(task){
       const seconds=Math.ceil(task.left);
       const time=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
-      txt(time+" jäänud  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
+      const pursuit=job.plan.steps[task.leg].stars&&!task.retry&&!task.evaded?"  ·  Politsei ★":"";
+      txt(time+" jäänud"+pursuit+"  ·  Q Loobu",left+15,top+76,14,"#afd2dd","left");
     }
   }
   function realStoryAvailable(index){
@@ -24555,7 +24619,9 @@ const realIsland = (() => {
     const available=photoAvailable(), kopu=roadJobAvailable(), key=wrongKeyAvailable();
     vello.visible=available&&Math.hypot(x-vello.position.x,z-vello.position.z)<120;
     if(vello.visible)vello.rotation.y=Math.atan2(x-vello.position.x,z-vello.position.z);
-    kopuActors.update(kopu,roadTask(),x,z,s.story);
+    kopuActors.update(kopu&&s.story!==5,roadTask(),x,z,s.story);
+    leida.visible=kopu&&s.story===5&&Math.hypot(x-leida.position.x,z-leida.position.z)<130;
+    if(leida.visible)leida.rotation.y=Math.atan2(x-leida.position.x,z-leida.position.z);
     const task=wrongKeyTask(), parked=task?.parked;
     const rein=keyActors.rein;
     rein.visible=key&&Math.hypot(x-rein.position.x,z-rein.position.z)<130;

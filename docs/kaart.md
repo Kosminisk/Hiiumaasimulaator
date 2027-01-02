@@ -5,7 +5,7 @@
 
 Vali avamenüüst **Hiiumaa 1:1** või vajuta 3D-mängus **M** ja seejärel **1**. Selles vaates on üks maailmaühik ligikaudu üks meeter. Kaardiandmed ulatuvad koos ümbritsevate saartega umbes 65 km idast läände ja 45 km põhjast lõunasse. Kärdla keskväljaku ja Kõpu tuletorni vahe on linnulennult umbes 32,7 km.
 
-Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Viie esimese loo tasu ja edenemine on kaartidel ühised.
+Läbitud kilomeetrid kogunevad jalgsi ja autoga liikudes. Otsinguga teise kohta hüppamine neid ei lisa. Asukoht ja vahemaa salvestuvad eraldi. Suurem osa loost ja politsei kasutavad endiselt lühendatud mängukaarti. Kuue esimese loo tasu ja edenemine on kaartidel ühised.
 
 | Klahv | Tegevus |
 | --- | --- |
@@ -70,6 +70,10 @@ Räägi Sassiga töökoja juures ja sõida järjest Kärdla-Nõmme metsateele, K
 Räägi Heltermaa sadamas Reinuga. Võta Selveri juurest roheline WMB ning kaota jälitavad politseiautod enne sadamasse naasmist. Kinnipidamisel saad trahvi ka siis, kui raha on otsas. Lugu jätkub ja politsei eest tuleb endiselt pääseda.
 
 ![Reinule auto tagasi viimine Heltermaal](pildid/vale-voti-heltermaa.jpg)
+
+### Viimane praam
+
+Kapten Leida ootab Sõru sadamas. Too pass Ristna lõunarannast ja sõida Heltermaale. Esimene sõit on umbes 50 km, teine umbes 66 km. Sadama sissesõidust juhatab GPS eraldi viimase parkimiskohani. Kui politsei sind teel peatab, tuleb trahv ja ajaga sõit jätkub.
 
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 
