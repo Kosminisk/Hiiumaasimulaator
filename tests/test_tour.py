@@ -390,7 +390,7 @@ def test_tour():
         assert ev("drive?.step === 2 && dist(...places[4]) < 9")
         ev("go(...wayGoal())")
         ev("advanceTour(3000, true)")  # Room for slowing behind other cars; arrival is still required.
-        assert ev("!drive && s.story === 7 && dist(...places[8]) < 9 && !stars")
+        assert ev("!drive && s.story === 7 && dist(...places[8]) < 9 && !stars"), ev("JSON.stringify({step:drive?.step,title:drive?.title,story:s.story,far:dist(...places[8]),stars,car:s.car,foot:s.foot,x:s.x,y:s.y,banner})")
         assert ev("s.money - storyDrives[6].pay") >= before
 
         heading = ev("yaw")
