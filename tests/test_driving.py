@@ -71,6 +71,11 @@ measure = """() => {
         let most = 0; for (let i = 0; i < 240; i++) { keys = shift && i < 90 ? {shift: true} : {}; driveFourWheels(carSpec(), i < 90 ? 1 : 0, 1, 1 / 60); if (i < 90) most = Math.max(most, Math.abs(Math.atan2(ride.side, velocity))) }
         keys = {}; s.builds = {}; return [most, Math.abs(Math.atan2(ride.side, velocity))] }
     const drifts = {grip: slide(false, false), shift: slide(true, false), kit: slide(false, true)}
+    // Throttle and a held wheel from rest, no Shift: the tail comes out and the car turns tightly, not a slow circle.
+    start(); for (let i = 0; i < 180; i++) driveFourWheels(carSpec(), 1, 1, 1 / 60)
+    const donut = [Math.abs(Math.atan2(ride.side, velocity)), Math.abs(ride.spin)]
+    for (let i = 0; i < 90; i++) driveFourWheels(carSpec(), 0, 1, 1 / 60)
+    donut.push(Math.abs(Math.atan2(ride.side, velocity)))
     const winterDrifts = [-1, 1].flatMap(turn => [0, 45].map(initial => {
         start(undefined, road, initial);
         snowNow[0] = 1;
@@ -100,7 +105,7 @@ measure = """() => {
     drive(0, -1, 20, 60, () => { wet += Math.max(0, velocity) / 60; return velocity <= .1 }); wetness.value = 0
     start(undefined, road, 60); drive(0, 0, .1); const live = {...telemetry}
     myCar = real
-    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, winterDrifts, kept, cornering, glsLevels}
+    return {rows, rates, coast: coast(), field: getSurfaceAt(...field).name, road: getSurfaceAt(...road).name, live, jump, names, shifted, plain, tuned, wet, drifts, donut, winterDrifts, kept, cornering, glsLevels}
 }"""
 
 coasting = """() => {
@@ -526,6 +531,8 @@ assert c["away"] > .7 and c["drift"] > 45 and c["upgraded"] > 65, ("steering eat
 for winter in result["winterDrifts"]:
     assert winter["speed"] > (30 if winter["initial"] else 23), ("winter drift lost speed", winter)
     assert 0.31 < winter["angle"] < 0.7 and winter["exit"] < 0.15, ("winter drift angle and exit", winter)
+angle, spin, after = result["donut"]
+assert angle > .45 and spin > 1.1 and after < .12, ("power oversteer", result["donut"])
 d = result["drifts"]
 assert d["shift"][0] > d["grip"][0] + .25 and d["kit"][0] > d["grip"][0] + .25, d
 assert max(d["shift"][1], d["kit"][1]) < .12, d

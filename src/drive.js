@@ -191,8 +191,23 @@ function driveFourWheels(q, turn, gas, dt) {
         ride.side += (ride.side / total) * lost * h * 0.6;
       }
     }
+    // Power oversteer: with a driven rear axle, the throttle and a held wheel from low speed throw the tail
+    // out and keep it there until either is let go. A tap stays an ordinary turn, and so does a fast bend.
+    const way2 = rear && gas > 0 && !handbrake && !changing ? Math.sign(turn) : 0;
+    ride.swing = way2 && way2 === ride.swingWay && (ride.swing > 0.3 || speed < 14) ? ride.swing + h : 0;
+    ride.swingWay = way2;
+    const power = smooth(0.3, 0.75, ride.swing) * (q.drive === "a" ? 0.6 : 1);
+    if (power) {
+      const pace = Math.max(4, velocity);
+      ride.spin += (way2 * Math.min(2.4, 19 / pace) - ride.spin) * Math.min(1, h * 6 * power);
+      ride.side += (-way2 * Math.tan(0.6 * power) * pace - ride.side) * Math.min(1, h * 5 * power);
+      // The wheels spin and pull the car round: turning the frame below must not eat the speed.
+      const most = 11 * tuning.power; // A stronger engine carries a faster drift.
+      if (velocity < most) velocity += Math.abs(ride.side * ride.spin) * h * power;
+      else velocity -= (velocity - most) * h * 1.5 * power; // A tight drift, not a wide bend at road speed.
+    }
     // Tyre slip means nothing at parking speed. There the car simply follows its front wheels.
-    const crawl = 1 - smooth(1.5, 4, speed);
+    const crawl = (1 - smooth(1.5, 4, speed)) * (1 - power);
     if (crawl > 0 && !(handbrake && speed > 2.5)) {
       const rate = (velocity / base) * Math.tan(wheel), ease = crawl * (1 - Math.exp(-h * 40));
       ride.spin += (rate - ride.spin) * ease;
