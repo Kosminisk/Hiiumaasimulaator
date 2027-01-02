@@ -73,7 +73,11 @@ Räägi Heltermaa sadamas Reinuga. Võta Selveri juurest roheline WMB ning kaota
 
 ### Viimane praam
 
-Kapten Leida ootab Sõru sadamas. Too pass Ristna lõunarannast ja sõida Heltermaale. Esimene sõit on umbes 50 km, teine umbes 66 km. Sadama sissesõidust juhatab GPS eraldi viimase parkimiskohani. Kui politsei sind teel peatab, tuleb trahv ja ajaga sõit jätkub.
+Kapten Leida ootab Sõru sadamas. Too pass Ristna lõunarannast ja sõida Heltermaale. Esimene sõit on umbes 50 km, teine umbes 66 km. Sadama sissesõidust juhatab GPS eraldi viimase parkimiskohani. Kui politsei sind teel peatab, saad trahvi ja ajavõtt jätkub.
+
+![Pass leitud Ristna lõunarannas](pildid/viimase-praami-pass.jpg)
+
+![Viimase praami lugu lõpetatud Heltermaal](pildid/viimane-praam-heltermaal.jpg)
 
 Pooleliolev sõit salvestub. Loo lõpetamine kummalgi kaardil viib sama salvestuse järgmisse peatükki.
 
