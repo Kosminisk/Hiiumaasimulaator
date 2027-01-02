@@ -877,6 +877,40 @@ def test_tour():
             const money=s.money;nextStep();nextStep()
             check(s.story===13&&!s.checkpoint&&s.money===money+plan.pay,'Finish after resume')
             newGame()
+
+            // Following a moving car.
+            const index=storyDrives.findIndex(one=>one.steps.some(step=>step.follow))
+            const at=storyDrives[index].steps.findIndex(step=>step.follow)
+            const begin=()=>{
+                newGame();s.story=index;s.checkpoint=at;startDrive(storyDrives[index],'story')
+                check(drive.step===at&&drive.chase,'No car to follow')
+                return drive.chase.t
+            }
+            // The player keeps `gap` metres behind the car.
+            const tail=(t,gap,seconds)=>{
+                for(let n=0;n<seconds*20&&drive?.step===at;n++){
+                    clock+=.05;driveTraffic(.05)
+                    const {x,z}=t.car.position,h=t.turn
+                    ;[s.x,s.y]=[x-sin(h)*gap,z+cos(h)*gap];s.carAt=[s.x,s.y,h];s.car=true;s.foot=false
+                    updateMissions(.05)
+                }
+            }
+            let t=begin()
+            const start=[t.car.position.x,t.car.position.z]
+            const wait=()=>{for(let n=0;n<100;n++){clock+=.05;driveTraffic(.05);updateMissions(.05)}}
+            ;[s.x,s.y]=[start[0]+100,start[1]];s.car=true;wait()
+            ;[s.x,s.y]=[start[0]+20,start[1]];s.car=false;s.foot=true;wait()
+            check(!drive.chase.on&&Math.hypot(t.car.position.x-start[0],t.car.position.z-start[1])<1,'Left without the player')
+            s.car=true;s.foot=false;s.x=t.car.position.x;s.y=t.car.position.z
+            check(nearCar()?.extra!==t,'The followed car can be taken')
+            tail(t,30,200)
+            check(drive.step===at+1&&!t.follow&&t.roams,'Following did not finish')
+            t=begin();tail(t,5,60)
+            check(!drive&&banner.low.includes('vahet')&&t.roams,'Tailgating unnoticed')
+            t=begin();tail(t,30,3);const lastX=t.car.position.x
+            for(let n=0;n<400&&drive;n++){clock+=.05;driveTraffic(.05);s.x=lastX+400;updateMissions(.05)}
+            check(!drive&&banner.low.includes('silmist')&&banner.low.includes('kontrollpunkt'),'Lost car unnoticed')
+            newGame()
         }""")
         # A choice in the talk is asked, cannot be skipped, is saved and is answered back one mission later.
         page.evaluate("""()=>{

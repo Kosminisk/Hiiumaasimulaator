@@ -76,6 +76,7 @@ Run commands from the repository root. Game sources below are under `src/`, test
 | `economy.js` | Source: all prices, wages and fines in `economy`, fuel, petrol stations (`stations`), crash damage, repairs, towing and the help menu on 9 (`aid`) |
 | `homes.js` | Village homes: five kinds in `homeKinds`, drawn by `buildHome`. `homeLot` finds a plot by the road, `makeLot` adds the driveway, walls and garden. While `plan` is set, everything `fixed` draws turns with the house. Register yard walls and fences with `yardWall`, so grass grows beside them and Space climbs over them (`startClimb` in `body.js`) |
 | `drivers.js` | Other drivers: `driveTraffic` (lanes, bends, overtaking), `carAhead` (two cars never share a place), arcs through junctions and three-point turns at dead ends (`measureRoads`, `planAhead`), `roamers` that follow the player around the island, `driverHit` after a crash, `robDriver` for the driver of a stolen car |
+| `chase.js` | Mission steps with `follow`: one of the other drivers leads the way and the player keeps a distance |
 | `drive.js` | Source: driving physics of cars. `carSpecs` holds power, weight, gears, brakes and grip per car, `tuning` the multipliers for workshop parts, `telemetry` the live values for sounds and dials, `getSurfaceAt(x, z)` the grip of the ground |
 | `z3.js`, `z3-route.js` | Joonas’s WMB Z3, night route and Selver parking |
 | `fleet.js` | Source: `blenderCar` (every car), scooters and motorcycles, and how the player sits on anything rideable |

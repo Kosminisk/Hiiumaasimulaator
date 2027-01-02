@@ -12157,7 +12157,7 @@ function driveTraffic(dt) {
       [mx, mz, mine] = [px, pz, 0];
       reach = change ? change - t.run + 5 : 10;
     }
-    const cruise = (gravelRoads.has(t.road) ? 10.5 : 15) * (1 - Math.min(0.6, bend * 0.6)) * (t.hit > clock ? 1.3 : 1) * caution;
+    const cruise = (gravelRoads.has(t.road) ? 10.5 : 15) * (1 - Math.min(0.6, bend * 0.6)) * (t.hit > clock ? 1.3 : 1) * (t.follow ? 0.8 : 1) * caution;
     let want = cruise, slow = null, free = true;
     const room = 8 + t.speed * (1.1 + wet * 0.5 + (rush ? 0.25 : 0));
     const meet = (a, b, speed, person, wide = 2.1, rolling = false) => {
@@ -12246,7 +12246,7 @@ function driveTraffic(dt) {
     if (t.speed > 0 && !(t.through > clock) && carAhead(t, px, pz, gear, !nudge)) t.speed = t.slip = 0;
     // A knot of cars that doesn't come undone: once nobody looks, this one starts again somewhere else.
     t.still = t.speed < 0.2 && !blockedByPlayer && slow !== "person" && slow !== "rolling" && !(t.stall > clock) ? (t.still || 0) + dt : 0;
-    if (t.still > 8 && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
+    if (t.still > 8 && !t.follow && (dist(px, pz) > 90 || (dist(px, pz) > 25 && (px - s.x) * sin(camYaw) - (pz - s.y) * cos(camYaw) < -10))) {
       Object.assign(t, { at: dist(...smoothRoads[0][0]) > dist(...smoothRoads[0].at(-1)) ? 30 : t.total - 30, turn: null, pass: 0, still: 0 });
       if (t.roams) t.total = 0;
       continue;
@@ -12360,6 +12360,62 @@ function updateRobbed(dt) {
   feel(robbed, robbed.time < 1.6 ? "shock" : "angry");
   liveFace(robbed, d, dt);
   position.y = ground(position.x, position.z) + (offRoad(position.x, position.z) < 3.4 ? 0.07 : 0);
+}
+
+// Following a moving car. A mission step with `follow` (start, map units) and `to` on the same road
+// borrows one of the other drivers, who waits there until the player arrives in a car.
+// shortcut: one road only and no catching variant; add junction routing when a mission needs it.
+const chaseClose = 9, chaseFar = 150;
+function chaseStart(step) {
+  const t = traffic.find((o) => o.roams && !o.car.visible) || traffic.find((o) => o.roams);
+  if (!t) return; // No other drivers (2D): the step is an ordinary drive to `to`.
+  if (!roadLengths) measureRoads();
+  const from = worldAt(...step.follow), to = spotOf(step.to);
+  const near = (line, [x, z]) => line.x.reduce((best, u, i) => {
+    const gap = Math.hypot(u - x, line.z[i] - z);
+    return gap < best[0] ? [gap, i * line.step] : best;
+  }, [Infinity, 0]);
+  const [, road, at, end] = driveLines.map((line, i) => {
+    const a = near(line, from), b = near(line, to);
+    return [a[0] + b[0], i, a[1], b[1]];
+  }).sort((a, b) => a[0] - b[0])[0];
+  const way = Math.sign(end - at), p = lanePose(road, at, way);
+  Object.assign(t, { follow: true, roams: false, road, at, way, total: roadLengths[road], speed: 0, side: lane, turn: p.h, slip: 0, wheel: 0, holds: 0, arc: null, plan: null, seen: null, pass: 0, hit: 0, waits: 0, still: 0, stall: clock + 1 });
+  placeCar(t.car, p.x, p.z, p.h);
+  t.car.visible = dist(p.x, p.z) < 220;
+  drive.chase = { t, end, on: false, done: false, close: 0, far: 0 };
+}
+function chaseEnd() {
+  // The driver goes back to roaming the island.
+  if (!drive?.chase) return;
+  Object.assign(drive.chase.t, { follow: false, roams: true });
+  drive.chase = null;
+}
+function chaseGap() {
+  const { x, z } = drive.chase.t.car.position;
+  return dist(x, z);
+}
+function chaseTick(dt, step) {
+  // True when the car has arrived and the player is still with it.
+  const c = drive.chase, { t } = c, d = chaseGap(), ready = inMissionVehicle(step);
+  c.on ||= ready && d < 40;
+  c.done ||= c.on && (c.end - t.at) * t.way < 6;
+  if (!c.on || c.done) {
+    t.stall = clock + 1;
+    return c.done && ready && d < 40;
+  }
+  c.close = d < chaseClose && t.speed > 3 ? c.close + dt : 0;
+  c.far = d > chaseFar ? c.far + dt : 0;
+  if (c.close > 3) failDrive("Juht märkas sind. Hoia pikemat vahet");
+  else if (c.far > 10) failDrive("Auto kadus silmist");
+  return false;
+}
+function chaseHint() {
+  const c = drive.chase, d = chaseGap(), far = "  •  " + Math.round(d) + " m";
+  if (!c.on) return "Auto ootab, sõida talle järele" + far;
+  if (c.done) return "Auto peatus, sõida juurde" + far;
+  if (d < chaseClose + 3) return "Liiga lähedal! Hoia vahet";
+  return (d > chaseFar * 0.7 ? "Jääd maha!" : "Püsi sabas") + far;
 }
 
 // How cars pull, change gear, brake and hold the road. Two-wheelers keep the simpler rules in driveCar.
@@ -13533,6 +13589,7 @@ function makePatrol(i) {
 //   bottles collect this many bottles around `to`
 //   stars   start the step with this many police stars
 //   lose    true: shake off the police
+//   follow  [x, z] where another driver waits. Tail the car to `to`, on the same road (chase.js)
 //   say     line shown when the step is done
 //   checkpoint  after a failure the mission goes on from this step. Nothing from the skipped
 //           steps is restored, so not where a passenger, charge or car from them is needed
@@ -13956,7 +14013,8 @@ storyDrives.push(
     steps: [
       { text: "Leia kohver Jausa tee äärest", to: [688,700], hide: true, prop: "bag", work: 2 },
       { text: "Võta teine kohver Kassari teelt", to: [830,626], hide: true, prop: "bag", work: 2 },
-      { text: "Läbi Suuremõisa teerist", to: [912,448], time: 120 },
+      { text: "Kolmas kohver sõidab võõra autoga! Järgne talle, aga hoia vahet", follow: [760,483], to: [947,498], car: true, checkpoint: true,
+        say: "Auto peatus Heltermaa sadama lähedal. Kohver on käes!" },
       { text: "Anna kohvrid Reinule", to: 7, prop: "bag", work: 2, time: 70 },
     ],
   },
@@ -15884,7 +15942,7 @@ function nearCar() {
   };
   check(myCar, s.carAt[0], s.carAt[1], "own");
   for (const car of parked) if (!car.userData.police) check(car, car.position.x, car.position.z, "parked");
-  for (const t of traffic) if (t.car.visible) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
+  for (const t of traffic) if (t.car.visible && !t.follow) check(t.car, t.car.position.x, t.car.position.z, "traffic", t);
   return best;
 }
 function ownedAuto(car) {
@@ -16333,6 +16391,7 @@ function startDrive(plan, kind) {
   }
 }
 function nextStep() {
+  chaseEnd();
   drive.step++;
   drive.work = 0;
   drive.ring = null;
@@ -16379,6 +16438,7 @@ function nextStep() {
     if (drive.step === 1) drive.left = drive.limit = 60;
   } else drive.left = drive.limit = stepTime(step, before);
   if (step.stars) stars = Math.max(stars, step.stars);
+  if (step.follow) chaseStart(step);
   if (step.take) {
     // Make sure the wanted car exists and is at its place.
     let car = findPlate(step.take);
@@ -16415,6 +16475,7 @@ function failDrive(reason) {
   if (!drive) return;
   const resume = drive.kind === "story" && drive.steps[s.checkpoint]?.checkpoint ? "  •  P → 1 jätkab kontrollpunktist" : "";
   if (reason) banner = { top: "Ülesanne katkes", low: reason + resume, until: clock + 5, bad: true };
+  chaseEnd();
   drive = null;
   gps = null;
   rider3.off = true;
@@ -16428,6 +16489,7 @@ function driveTarget() {
   const step = drive.steps[drive.step];
   if (drive.carry) return s.carAt.slice(0, 2);
   if (step.reportBoat) return giverSpot();
+  if (drive.chase) return [drive.chase.t.car.position.x, drive.chase.t.car.position.z];
   if (step.take) {
     const car = findPlate(step.take);
     if (!car) return step.from;
@@ -16547,6 +16609,9 @@ function updateMissions(dt) {
       done = drive.work >= step.work;
       if (done && step.load && carWaits()) done = !(drive.carry = true);
     }
+  } else if (drive.chase) {
+    done = chaseTick(dt, step);
+    if (!drive) return;
   } else {
     const speed = route.length ? routeSpeed() : Math.abs(velocity);
     done = dist(...goal) < (step.stop ? 9 : 11) && inMissionVehicle(step) &&
@@ -16586,7 +16651,8 @@ function updateGps() {
   // Craft use the heading marker. A road route is only useful after disembarking.
   if (craft) return;
   if (waypoint && !drive && dist(...waypoint) < 2) waypoint = null;
-  const goal = wayGoal();
+  // No route line to a moving car: it would be searched again every few metres.
+  const goal = drive?.chase?.on && !drive.chase.done ? null : wayGoal();
   if (!goal || route.length) {
     if (!goal) gps = null;
     return;
@@ -19553,7 +19619,8 @@ function taskLines() {
       else if (s.car || s.scooter) hint = "F   Välju sõidukist";
       else if (nearCar() && (!step.plate || nearCar().car.userData.look[1] === step.plate)) hint = "F   Istu rooli";
       else hint = "Mine auto juurde, seejärel F";
-    } else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
+    } else if (drive.chase) hint = chaseHint();
+    else if (atWork()) hint = route.length || Math.abs(velocity) >= 1 ? "Peatu tähise juures" : step.shop ? "E   Ava kassa töölaud" : s.car ? "E   Astu välja ja tee töö ära" : "E   Tee töö ära";
     else if (drive.spot && dist(...driveTarget()) < searchRange) hint = searchHint();
     if (step.speed && s.foot && !craft) hint = "F   Istu autosse, ratas ei jõua nii kiiresti";
     if (step.fish && drive.work) hint = "Näkkas!   •   Kerin sisse…";
