@@ -301,13 +301,17 @@ with sync_playwright() as pw:
     assert after == campaign, (after[0] == campaign[0], after[1:], campaign[1:])
     page.reload(timeout=300000)
     open_real_menu()
-    assert page.evaluate("""expected => {
-      const render=renderer.render;
+    restored = page.evaluate("""() => {
+      const render=renderer.render, write=ctx.fillText;
+      const labels=[];
       let position;
       renderer.render=(area,eye)=>{position=[eye.position.x,eye.position.z];};
-      try { window.labels=[];drawIsland(); } finally {renderer.render=render;}
-      return position[0]===expected.x && position[1]===expected.z &&
-        labels.some(line=>line.includes("Rookopli"));
-    }""", travelled), travelled
+      ctx.fillText=(label,...args)=>{labels.push(label);write.call(ctx,label,...args);};
+      try { drawIsland(); } finally { renderer.render=render;ctx.fillText=write; }
+      return {position,labels};
+    }""")
+    assert restored["position"] == [travelled["x"], travelled["z"]], (restored, travelled)
+    assert "1:1   /   Rookopli" in restored["labels"], restored
+    assert "Läbitud 0,002 km" in restored["labels"], restored
     assert not errors, errors
     browser.close()
