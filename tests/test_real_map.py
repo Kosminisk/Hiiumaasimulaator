@@ -422,7 +422,8 @@ with sync_playwright() as pw:
       return realIsland.active;
     }""")
     after = page.evaluate("() => [localStorage.hiiu1 || null,s.x,s.y,s.story,clock]")
-    assert after == campaign, (after[0] == campaign[0], after[1:], campaign[1:])
+    assert after == campaign, ({k: (v, json.loads(after[0]).get(k)) for k, v in json.loads(campaign[0]).items()
+                               if json.loads(after[0]).get(k) != v}, after[1:], campaign[1:])
     press("/")
     page.keyboard.type("Rookopli")
     press("Enter")
@@ -450,7 +451,8 @@ with sync_playwright() as pw:
                         math.hypot(travelled["x"]-initial["x"], travelled["z"]-initial["z"]),
                         abs_tol=.001), travelled
     after = page.evaluate("() => [localStorage.hiiu1 || null,s.x,s.y,s.story,clock]")
-    assert after == campaign, (after[0] == campaign[0], after[1:], campaign[1:])
+    assert after == campaign, ({k: (v, json.loads(after[0]).get(k)) for k, v in json.loads(campaign[0]).items()
+                               if json.loads(after[0]).get(k) != v}, after[1:], campaign[1:])
     page.reload(timeout=300000)
     open_real_menu()
     restored = page.evaluate("""() => {
