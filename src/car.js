@@ -790,11 +790,14 @@ function engineSound() {
     const rpm = craft ? 0 : roadRevs(scooter, spec);
     const exhaust = spec ? partLevel("exhaust") : 0;
     // Scooters keep their synthetic whine.
+    const own = myCar?.userData.look?.[2];
     const kind = craft ? (craft.kind === "plane" ? "plane" : "boat")
-      : scooter ? null : myCar.userData.kit?.bike ? "moto" : myCar.userData.kit?.diesel ? "diesel" : "car";
+      : scooter ? null : myCar.userData.kit?.bike ? "moto"
+      : typeof engineClips !== "undefined" && engineClips[own] ? own : myCar.userData.kit?.diesel ? "diesel" : "car";
     if (typeof recordedEngine === "function") {
       const rev = craft ? 0.15 + craft.throttle * 0.85 : rpm / 6600;
-      const tone = craft ? 1 : myCar.userData.kit?.tone || 1;
+      // A car's own recording already has its voice; only the shared loops are tuned per car.
+      const tone = craft || kind === own ? 1 : myCar.userData.kit?.tone || 1;
       const loud = s.car && outOfFuel() ? 0 : (0.07 + rev * 0.08) * (exhaust ? 1.65 : 1);
       if (recordedEngine(kind, rev * (0.6 + 0.4 * tone), loud)) {
         engine.gain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
