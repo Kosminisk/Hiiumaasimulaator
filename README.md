@@ -221,3 +221,5 @@ Jalutajad lehvitavad ja teretavad, kui jalgsi nende juurde lähed. Hiiu Konsumi 
 [Arendus ja litsentsid](docs/arendus.md) · [Koostööjuhend](AGENTS.md) · [Lähtekood](src) · [Testid](tests) · [Tööriistad](tools)
 
 Joonase helesinine WMB Z3 seisab kell 06–22 Selveri parklas. Öösel sõidab ta Heltermaa, Käina ja Sõru kaudu tagasi Kärdlasse. Autopoe hall Wolksvagen Passat 1.9 TDI teeb diislihäält ja kiirendades tuleb summutist tahma.
+
+Heltermaa sadam on ehitatud päris sadama eeskujul: pikk terava otsaga praamikai, rambiga sissesõidutee, ootejärjekord, parkla ja punase katusega sadamamaja. Kail saab käia ja autoga sõita.

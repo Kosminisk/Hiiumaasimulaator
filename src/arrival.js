@@ -8,9 +8,10 @@ const arrivalTalk = [
   "Sina • Selge. Auto on maas, sõidan Kärdlasse.",
 ];
 const arrivalSail = 24; // Seconds from open water to the quay.
-let arrivalShip = null, arrivalPier = null, arrivalAt = null;
+let arrivalShip = null, arrivalAt = null;
 
-function arrivalHarbour() {
+const arrivalHarbour = () => harbourSpot; // Measured once, before the quay is built.
+function measureHarbour() {
   // The nearest shore by Heltermaa with open water straight out to sea. Measured, so it follows the map.
   const [hx, hz] = places[7], wet = (x, z) => !dryGround(x, z) && ground(x, z) < SEA - 0.65;
   let best = null;
@@ -34,17 +35,10 @@ function startArrival() {
   if (mapOpen) toggleMap(); // The map sheet would hold the scene still.
   arrivalAt = arrivalHarbour();
   if (!arrivalAt) return void (s.arrived = true);
-  const { quay, ux, uz, shore } = arrivalAt;
+  const { quay, ux, uz } = arrivalAt;
   arrivalShip ??= makeArrivalShip();
   arrivalShip.rotation.y = Math.atan2(ux, uz);
-  // A slipway from the sand up to the bow ramp, there for the scene only.
-  const from = Math.hypot(quay[0] - places[7][0], quay[1] - places[7][1]) + 1, to = shore + 3.5;
-  const low = ground(...quay) - 0.15, high = SEA + 0.9, mid = (from + to) / 2;
-  arrivalPier ??= model(new T.Group(), cube, 0x8d8a83);
-  arrivalPier.scale.set(7, 0.3, Math.hypot(to - from, high - low));
-  arrivalPier.position.set(places[7][0] + ux * mid, (low + high) / 2, places[7][1] + uz * mid);
-  arrivalPier.rotation.set(-Math.atan2(high - low, to - from), Math.atan2(ux, uz), 0, "YXZ");
-  scene.add(arrivalShip, arrivalPier);
+  scene.add(arrivalShip);
   // The player waits on the quay the whole time: saves stay on dry ground and the island round it is built.
   [s.x, s.y] = quay;
   s.car = false;
@@ -65,14 +59,14 @@ function startArrival() {
 }
 function finishArrival() {
   const { quay, ux, uz } = arrivalAt;
-  scene.remove(arrivalShip, arrivalPier);
+  scene.remove(arrivalShip);
   intro = null;
   hushVoice();
   s.arrived = true;
   cameraHeight = null;
   [s.x, s.y] = quay;
   // The car came over on the same ferry and waits a few steps inland.
-  const park = clearSpot(quay[0] - ux * 9, quay[1] - uz * 9, 0, 2.2);
+  const park = [quay[0] - ux * 9, quay[1] - uz * 9]; // The free lane of the harbour approach.
   s.carAt = [...park, Math.atan2(-ux, uz)];
   if (myCar) parkCar(myCar, ...s.carAt);
   say("F   Istu autosse   •   R näitab teed Selverisse");

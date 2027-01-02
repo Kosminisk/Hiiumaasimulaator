@@ -595,7 +595,7 @@
     bg.height = 1880;
     ctx = bg.getContext("2d");
     function inside(x, y) {
-      return ctxMap.isPointInPath(land, x, y) || ctxMap.isPointInPath(dams, x, y);
+      return ctxMap.isPointInPath(land, x, y) || ctxMap.isPointInPath(dams, x, y) || onQuay(x, y);
     }
     const ctxMap = document.createElement("canvas").getContext("2d");
     let seed = 456;

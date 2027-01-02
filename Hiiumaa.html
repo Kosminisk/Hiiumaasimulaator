@@ -1074,7 +1074,7 @@ function makeKardla() {
     bg.height = 1880;
     ctx = bg.getContext("2d");
     function inside(x, y) {
-      return ctxMap.isPointInPath(land, x, y) || ctxMap.isPointInPath(dams, x, y);
+      return ctxMap.isPointInPath(land, x, y) || ctxMap.isPointInPath(dams, x, y) || onQuay(x, y);
     }
     const ctxMap = document.createElement("canvas").getContext("2d");
     let seed = 456;
@@ -3405,6 +3405,7 @@ function setupWorld() {
   setupSigns();
   pickSights();
   makeByways();
+  makeHarbour();
   makeIslandPins();
   makeTerrain();
   makeRoads();
@@ -3433,7 +3434,7 @@ function setupWorld() {
   for (let k = 0; k < safe.length; k++) {
     const [x, z] = navAt(k);
     // Where the coast cuts into a road, the asphalt still counts.
-    if (!safe[k] && offRoad(x, z) < 3.8 && dryGround(x, z)) safe[k] = 1;
+    if (!safe[k] && ((offRoad(x, z) < 3.8 && dryGround(x, z)) || onQuay(x, z))) safe[k] = 1;
     if (!safe[k]) continue;
     onRoad[k] = offRoad(x, z) < 3.8 ? 1 : 0;
   }
@@ -4710,7 +4711,7 @@ function sample(field, x, z) {
     (field[n + GW] * (1 - a) + field[n + GW + 1] * a) * b
   );
 }
-const ground = (x, z) => (heights ? sample(heights, x, z) : 0);
+const ground = (x, z) => (heights ? (onQuay(x, z) ? QUAY_TOP : sample(heights, x, z)) : 0);
 const offRoad = (x, z) => (roadGap ? sample(roadGap, x, z) : 0);
 // The raised roadbed includes a grass verge where it crosses the coast.
 const roadBed = 5;
@@ -17879,8 +17880,8 @@ function makeArrivalShip() {
     stand: [4.95, -31.7],
     length: 65.6,
     width: 11.4,
-    // 0: raised for the crossing, 1: the tip about 1 m above the water, at quay level.
-    setRamp: (t) => { ramp.rotation.x = -0.27 * Math.max(0, Math.min(1, t)); },
+    // 0: raised for the crossing, 1: the tip on the concrete of the harbour quay.
+    setRamp: (t) => { ramp.rotation.x = -0.312 * Math.max(0, Math.min(1, t)); },
   });
   return ship;
 }
@@ -17895,9 +17896,10 @@ const arrivalTalk = [
   "Sina • Selge. Auto on maas, sõidan Kärdlasse.",
 ];
 const arrivalSail = 24; // Seconds from open water to the quay.
-let arrivalShip = null, arrivalPier = null, arrivalAt = null;
+let arrivalShip = null, arrivalAt = null;
 
-function arrivalHarbour() {
+const arrivalHarbour = () => harbourSpot; // Measured once, before the quay is built.
+function measureHarbour() {
   // The nearest shore by Heltermaa with open water straight out to sea. Measured, so it follows the map.
   const [hx, hz] = places[7], wet = (x, z) => !dryGround(x, z) && ground(x, z) < SEA - 0.65;
   let best = null;
@@ -17921,17 +17923,10 @@ function startArrival() {
   if (mapOpen) toggleMap(); // The map sheet would hold the scene still.
   arrivalAt = arrivalHarbour();
   if (!arrivalAt) return void (s.arrived = true);
-  const { quay, ux, uz, shore } = arrivalAt;
+  const { quay, ux, uz } = arrivalAt;
   arrivalShip ??= makeArrivalShip();
   arrivalShip.rotation.y = Math.atan2(ux, uz);
-  // A slipway from the sand up to the bow ramp, there for the scene only.
-  const from = Math.hypot(quay[0] - places[7][0], quay[1] - places[7][1]) + 1, to = shore + 3.5;
-  const low = ground(...quay) - 0.15, high = SEA + 0.9, mid = (from + to) / 2;
-  arrivalPier ??= model(new T.Group(), cube, 0x8d8a83);
-  arrivalPier.scale.set(7, 0.3, Math.hypot(to - from, high - low));
-  arrivalPier.position.set(places[7][0] + ux * mid, (low + high) / 2, places[7][1] + uz * mid);
-  arrivalPier.rotation.set(-Math.atan2(high - low, to - from), Math.atan2(ux, uz), 0, "YXZ");
-  scene.add(arrivalShip, arrivalPier);
+  scene.add(arrivalShip);
   // The player waits on the quay the whole time: saves stay on dry ground and the island round it is built.
   [s.x, s.y] = quay;
   s.car = false;
@@ -17952,14 +17947,14 @@ function startArrival() {
 }
 function finishArrival() {
   const { quay, ux, uz } = arrivalAt;
-  scene.remove(arrivalShip, arrivalPier);
+  scene.remove(arrivalShip);
   intro = null;
   hushVoice();
   s.arrived = true;
   cameraHeight = null;
   [s.x, s.y] = quay;
   // The car came over on the same ferry and waits a few steps inland.
-  const park = clearSpot(quay[0] - ux * 9, quay[1] - uz * 9, 0, 2.2);
+  const park = [quay[0] - ux * 9, quay[1] - uz * 9]; // The free lane of the harbour approach.
   s.carAt = [...park, Math.atan2(-ux, uz)];
   if (myCar) parkCar(myCar, ...s.carAt);
   say("F   Istu autosse   •   R näitab teed Selverisse");
@@ -18003,6 +17998,210 @@ function arrivalCamera() {
   // Rein speaks only once the ramp is down.
   const wait = lines[line + 1]?.startsWith("Rein") && !text.startsWith("Rein") && at < arrivalSail + 2.2;
   if (!wait && since > 1 + text.length * 0.06 && !voiceNow) nextLine();
+}
+
+// Heltermaa harbour: the terminal quay, approach lanes, car park and terminal house.
+// Laid out after the real harbour at real size in local metres: a runs out to sea from the ferry ramp,
+// b to the west of it. The mapped apron and quay come from real-quays.js (© OpenStreetMap, ODbL).
+// Keeps within 35 m of the ferry axis: beyond that belongs to the small craft basin.
+const QUAY_TOP = 0.14, QUAY_BEAM = 4.5; // The game's ferry is narrower than the mapped berth.
+var quayDeck, harbourSpot; // var: inside() asks before this file has run.
+function onQuay(x, z) {
+  return !!quayDeck?.(x, z);
+}
+// The mapped quay is 112 m long and would run past the inlet: 3/4 of it here, berth edge unchanged.
+const quayFit = ([a, b]) => [a * 0.73, -11 + QUAY_BEAM + (b + 11 - QUAY_BEAM) * 0.75];
+function harbourClip(points, [a0, a1, b0, b1]) {
+  for (const [axis, limit, sign] of [[0, a0, 1], [0, a1, -1], [1, b0, 1], [1, b1, -1]]) {
+    const out = [], within = (p) => (p[axis] - limit) * sign >= 0;
+    points.forEach((q, i) => {
+      const p = points.at(i - 1);
+      if (within(p) !== within(q)) {
+        const t = (limit - p[axis]) / (q[axis] - p[axis]);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+      if (within(q)) out.push(q);
+    });
+    points = out;
+  }
+  return points;
+}
+// The compressed island: on the shore by places[7] that arrival.js measures.
+function makeHarbour() {
+  const measured = measureHarbour();
+  if (!measured) return;
+  harbourSpot = measured;
+  const { ux, uz, shore } = measured, [hx, hz] = places[7];
+  // The ferry's lowered ramp rests just past the edge of the quay.
+  const ox = hx + ux * (shore + 2), oz = hz + uz * (shore + 2);
+  const { at, local, isDeck } = buildHarbour(ox, oz, Math.atan2(uz, ux), quayFit);
+  // The terrain must not poke through the concrete, and grass does not grow on it.
+  for (let j = Math.floor((oz - 130 - MAP.z) / CELL); j < (oz + 130 - MAP.z) / CELL; j++)
+    for (let i = Math.floor((ox - 130 - MAP.x) / CELL); i < (ox + 130 - MAP.x) / CELL; i++)
+      if (isDeck(...local(MAP.x + i * CELL, MAP.z + j * CELL))) heights[j * GW + i] = Math.min(heights[j * GW + i], 0);
+  for (const [a0, a1, b0, b1] of [[-46, 0, -14, 14], [-34, -2, 14, 28]]) {
+    const [x, z] = at((a0 + a1) / 2, (b0 + b1) / 2);
+    pavements.push([x, z, (b1 - b0) / 2 + 1, (a1 - a0) / 2 + 1]);
+  }
+  harbourSpot.quay = at(-4, 0);
+  harbourSpot.mooring = at(48, 16); // Open water west of the berth, clear of the ferry.
+}
+// Everything in metres round (ox, oz), where the ramp rests; heading is atan2(z, x) of the way out to sea.
+// For the 1:1 island: buildHarbour(17297.33, 14611.69, -0.526) is the mapped ramp. fit shrinks the quay.
+function buildHarbour(ox, oz, heading, fit = (p) => p) {
+  const ux = cos(heading), uz = sin(heading);
+  const at = (a, b) => [ox + ux * a - uz * b, oz + uz * a + ux * b];
+  const local = (x, z) => [(x - ox) * ux + (z - oz) * uz, (z - oz) * ux - (x - ox) * uz];
+  const wet = (a, b) => ground(...at(a, b)) < SEA - 0.1 && !onQuay(...at(a, b));
+  const port = new T.Group();
+  port.position.set(ox, 0, oz);
+  port.rotation.y = Math.atan2(-uz, ux);
+  scene.add(port);
+
+  const ring = (points) => [points.flat()];
+  const rect = (a0, a1, b0, b1) => ring([[a0, b0], [a1, b0], [a1, b1], [a0, b1]]);
+  const lift = new T.Group();
+  lift.position.y = QUAY_TOP - 0.022;
+  port.add(lift);
+  const isDeck = buildRealQuays(lift, T, { isWater: wet, nearRoad: (a, b) => a < 1 && Math.abs(b) < 5 }, (surfaces) => {
+    // The ramp end of the mapped apron, moved to this quay: the real frame is detailHarbours'.
+    const ax = 17297.33, az = 14611.69, c = cos(0.526), n = sin(0.526);
+    const apron = surfaces[0].find(([r]) => r.some((x, i) => !(i % 2) && Math.hypot(x - ax, r[i + 1] - az) < 12))[0];
+    const mapped = [];
+    for (let i = 0; i < apron.length; i += 2) {
+      const dx = apron[i] - ax, dz = apron[i + 1] - az;
+      mapped.push([dx * c - dz * n, dx * n + dz * c + QUAY_BEAM]);
+    }
+    return [[
+      ring(harbourClip(mapped, [-46, 0, -14, 14])), // Approach and lanes.
+      ring(harbourClip(mapped, [0, 114, -33, -11 + QUAY_BEAM]).map(fit)), // The long quay with its pointed end.
+      rect(-34, -2, 14, 28), // Forecourt of the terminal.
+    ], []];
+  });
+  quayDeck = (x, z) => Math.abs(x - ox) < 130 && Math.abs(z - oz) < 130 && isDeck(...local(x, z));
+  // A collision box in quay coordinates, cut small so it follows the quay's angle.
+  const wall = (a, b, long, wide) => {
+    const m = Math.ceil(long / 0.8), n = Math.ceil(wide / 0.8);
+    for (let i = 0; i < m; i++)
+      for (let j = 0; j < n; j++) {
+        const [x, z] = at(a + ((i + 0.5) / m - 0.5) * long, b + ((j + 0.5) / n - 0.5) * wide);
+        obstacles.push([x, z, Math.max(0.15, long / m / 2), Math.max(0.15, wide / n / 2)]);
+      }
+  };
+
+  // Check-in booths and queue lanes, as at the mapped terminal.
+  const queue = detailHarbours(port, T, {}, [-30, 9.4, 0, 2, "ROHUKÜLA", -6, 27]);
+  for (const { x, z, w, d } of queue.barriers) wall(x, z, w * 2, d * 2);
+
+  // Everything painted, and the repeated hardware, as instances of one box, rock and post each.
+  const shapes = [cube, new T.IcosahedronGeometry(0.8, 0), new T.CylinderGeometry(0.5, 0.5, 1, 10)];
+  const batches = shapes.map(() => []), pose = new T.Object3D();
+  const put = (shape, colour, a, y, b, w, h, d, turn = 0) => {
+    pose.position.set(a, y, b);
+    pose.rotation.set(shape === 1 ? turn : 0, turn, 0);
+    pose.scale.set(w, h, d);
+    pose.updateMatrix();
+    batches[shape].push([pose.matrix.clone(), new T.Color(colour)]);
+  };
+  const paint = (a, b, long, wide, colour = 0xe9e7dc, lift = 0.008) => put(0, colour, a, QUAY_TOP + lift, b, long, 0.012, wide);
+  // Two-way approach with a dashed middle, a crossing and marked parking.
+  paint(-23, 0, 46, 10, 0x4d5054);
+  for (const b of [-4.6, 4.6]) paint(-23, b, 46, 0.14, 0xe9e7dc, 0.016);
+  for (let a = -44; a < -3; a += 4) paint(a, 0, 2, 0.14, 0xe9e7dc, 0.016);
+  for (let b = -4; b <= 4; b += 1.15) paint(-24, b, 3.2, 0.6, 0xf4f2ea, 0.022);
+  for (let a = -36; a <= -3; a += 3) paint(a, -10.4, 0.12, 5.4);
+  // Fenders on the berth and beside the ramp.
+  for (let a = 4; a <= 60; a += 4) put(2, 0x17191b, a, -0.2, -6.35, 0.7, 1, 0.5);
+  for (const b of [-5, 5]) put(2, 0x17191b, 0.3, -0.25, b, 0.5, 0.9, 0.9);
+  // Lamp posts along the approach and the quay.
+  for (const [a, b] of [[-38, -5.6], [-18, -5.6], [-4, -5.6], [-38, 4.9], [-4, 4.9], [10, -14], [27, -17], [45, -19], [64, -13]]) {
+    if (!isDeck(a, b)) continue;
+    put(2, 0x70787f, a, 3.4, b, 0.18, 6.6, 0.18);
+    put(0, 0xe8eef2, a, 6.75, b, 0.9, 0.2, 0.4);
+    wall(a, b, 0.3, 0.3);
+  }
+  // Boulders against the open sides of the quay.
+  let seed = 71;
+  const rand = () => ((seed = (seed * 48271) % 2147483647), seed / 2147483647); // Not rnd(): it would move the island's scenery.
+  for (const [line, wide] of [
+    [[[1, 14.6], [-9, 14.6]], 2],
+    [[[2, -33.4], [65, -33.4], [114, -13.8]].map(fit), 2], // The mapped seaward side.
+  ])
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = line[i - 1], [p, q] = line[i], long = Math.hypot(p - a, q - b);
+      for (let t = 0; t < long; t += 0.7)
+        for (let k = 0; k < wide; k++) {
+          const u = a + ((p - a) * t) / long + (rand() - 0.5) * 0.9, v = b + ((q - b) * t) / long + (rand() - 0.5) * 0.9;
+          if (isDeck(u, v) || !wet(u, v)) continue;
+          const size = 0.7 + rand() * 0.6;
+          put(1, [0x8d8a83, 0x77746e, 0x9c968c][Math.floor(rand() * 3)], u, SEA + rand() * 0.2, v, size, size * 0.7, size, rand() * 6);
+        }
+    }
+
+  // The terminal: white brick, steep red roof, its front and name towards the lanes.
+  const house = new T.Group(), roof = 0xa8322a, dark = 0x2d3a42;
+  port.add(house);
+  const slab = (colour, a, y, b, w, h, d) => model(house, cube, colour, a, y, b, w, h, d);
+  const gable = (a, y, b, long, wide, high) => {
+    const shape = new T.Shape([new T.Vector2(-wide / 2, 0), new T.Vector2(wide / 2, 0), new T.Vector2(0, high)]);
+    const geo = new T.ExtrudeGeometry(shape, { depth: long, bevelEnabled: false });
+    geo.translate(0, 0, -long / 2);
+    model(house, geo, roof, a, y, b).rotation.y = pi / 2;
+  };
+  slab(0x8d8a83, -18, 0.3, 22.5, 20.2, 0.6, 9.2);
+  slab(0xeceae3, -18, 2.2, 22.5, 20, 3.8, 9);
+  gable(-18, 4.1, 22.5, 21, 10.6, 3.6);
+  for (let y = 0.8; y < 4; y += 0.4) slab(0xd2cfc6, -18, y, 22.5, 20.12, 0.035, 9.12);
+  slab(0xeceae3, -11, 2.6, 17.4, 5.4, 4.6, 2.4); // The porch with the name.
+  gable(-11, 4.9, 17.9, 6, 3.8, 1.7);
+  slab(roof, -18, 3.55, 17.6, 20.4, 0.3, 1.1);
+  for (const a of [-26.5, -24, -21.5, -19, -16.5]) {
+    slab(dark, a, 2.1, 17.98, 1.4, 1.5, 0.08);
+    slab(0xf8faf5, a, 2.1, 17.95, 0.07, 1.5, 0.08);
+  }
+  slab(dark, -11, 1.5, 16.18, 2.2, 2.4, 0.08);
+  compact(house);
+  wall(-18, 22.5, 20, 9);
+  wall(-11, 17.4, 5.4, 2.4);
+  const name = canvasTexture(768, 128, (g) => {
+    g.fillStyle = "#30363c";
+    g.fillRect(0, 0, 768, 128);
+    g.fillStyle = "#fff";
+    g.font = "bold 96px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText("HELTERMAA", 384, 68, 720);
+  });
+  const board = new T.MeshStandardMaterial({ map: name, roughness: 0.6 });
+  model(port, new T.PlaneGeometry(5, 0.85), board, -11, 3.9, 16.14).rotation.y = pi;
+
+  shapes.forEach((geo, i) => {
+    const mesh = new T.InstancedMesh(geo, new T.MeshLambertMaterial(), batches[i].length);
+    batches[i].forEach(([matrix, colour], j) => {
+      mesh.setMatrixAt(j, matrix);
+      mesh.setColorAt(j, colour);
+    });
+    mesh.receiveShadow = true;
+    mesh.castShadow = i > 0;
+    port.add(mesh);
+  });
+
+  // Cars queue for the ferry and stand in the car park. The middle stays free for the road.
+  const seaward = Math.atan2(-ux, -uz);
+  for (const [a, b, turn, colour, kind] of [
+    [-21, 7.4, 0, 0x8c1f1a, "e36"], [-15, 7.4, 0, 0x2d4f78, "van"], [-8, 7.4, 0, 0xd9d6cd, "e36"], [-19, 11.4, 0, 0x3d4247, "e36"],
+    [-34.5, -10.4, -pi / 2, 0x556b3a, "e36"], [-31.5, -10.4, -pi / 2, 0xb9bcc0, "e36"], [-16.5, -10.4, -pi / 2, 0x20252b, "e36"],
+  ]) {
+    const car = blenderCar(colour, `${Math.round(100 - a * 7)} HLT`, kind), [x, z] = at(a, b);
+    car.position.set(x, QUAY_TOP, z);
+    car.rotation.y = seaward + turn;
+    wall(a, b, turn ? 2 : 4.4, turn ? 4.4 : 2);
+  }
+  [[-14, 14.6, 0x2c5a68], [-8.5, 15.2, 0x8c4a2f], [-26, 5, 0xd9a52c], [20, -9, 0xe0a428], [-27, -6.5, 0x4a4f63]].forEach(([a, b, coat], i) => {
+    const one = person(...at(a, b), { coat, long: i % 2 === 1, slim: i % 2 === 1 });
+    one.g.rotation.y = seaward + i * 1.7;
+  });
+  return { at, local, isDeck };
 }
 
 // The phone: a model in the player's hand and its screen in the corner.
@@ -22439,7 +22638,8 @@ function detailShops(group, T, buildings) {
 
 // Pier polygons, lines and coastline © OpenStreetMap contributors, ODbL 1.0.
 // Rebuild the surfaces array with tools/make_quays.py after a map update.
-function buildRealQuays(root,T,roads) {
+// pick: another place may build its own cut of the surfaces (harbour.js).
+function buildRealQuays(root,T,roads,pick) {
   const surfaces = [[[[-39682.63,8590.38,-39668.92,8601.03,-39647.03,8628.33,-39612.96,8675.38,-39594.92,8696.36,-39590.3,8699.44,-39581.67,8701.45,-39576.89,8702.06,-39572.57,8701.29,-39564.1,8699.13,-39560.09,8697.59,-39557.62,8693.27,-39560.55,8681.39,-39562.71,8682.01,-39562.86,8680.16,-39583.21,8684.01,-39646.26,8593.32,-39647.95,8594.09,-39683.41,8544.27,-39651.81,8522.05,-39659.51,8508.33,-39650.11,8499.53,-39602.17,8535.94,-39595.08,8537.94,-39420.12,8496.14,-39418.58,8490.12,-39417.96,8482.1,-39426.75,8480.25,-39463.9,8488.27,-39471.92,8488.89,-39483.01,8488.89,-39493.5,8487.35,-39502.9,8488.74,-39512.46,8487.81,-39523.25,8490.74,-39563.94,8503.7,-39603.4,8514.8,-39612.34,8511.72,-39639.01,8481.64,-39634.23,8478.4,-39629.61,8477.01,-39623.93,8475.0,-39692.0,8475.0,-39692.0,8585.25,-39686.8,8587.92]],[[-12952.23,34079.82,-12957.48,34096.44,-12972.43,34167.39,-12971.35,34172.83,-12967.5,34173.92,-12968.73,34181.06,-12964.41,34181.52,-12951.77,34121.28,-12937.59,34124.85,-12931.12,34083.24,-12920.48,34085.1,-12918.32,34075.79,-12926.65,34058.86,-12913.39,33986.35,-12916.78,33982.47,-12914.01,33965.24,-12907.69,33964.15,-12888.57,33849.26,-12885.8,33835.44,-12885.34,33833.73,-12882.56,33833.73,-12877.78,33804.07,-12858.36,33782.49,-12856.66,33780.48,-12845.57,33769.92,-12836.16,33781.1,-12827.38,33775.66,-12820.9,33773.33,-12820.31,33760.0,-12926.0,33760.0,-12926.0,33945.0,-12946.09,33945.0,-12935.74,33958.71]],[[-12816.12,33793.52,-12836.63,33802.06,-12842.17,33857.64,-12871.46,33859.35,-12881.79,33901.11,-12890.27,33999.24,-12903.83,34082.31,-12902.45,34089.92,-12908.15,34136.34,-12906.3,34137.58,-12900.29,34136.03,-12893.35,34107.62,-12884.87,34099.39,-12880.0,34085.11,-12880.0,33945.0,-12825.98,33945.0,-12821.52,33935.74,-12815.0,33927.56,-12815.0,33784.65,-12819.05,33786.69]],[[1341.78,23194.0,1345.47,23196.33,1352.26,23196.02,1356.88,23195.09,1362.43,23191.99,1341.36,23140.0,1336.0,23140.0,1336.0,23187.78,1339.0,23191.22]],[[1382.01,23169.39,1386.48,23176.66,1386.17,23189.05,1363.2,23204.69,1374.3,23223.27,1387.4,23214.75,1389.41,23217.69,1399.12,23211.96,1401.43,23215.22,1404.97,23213.05,1412.22,23225.74,1394.18,23241.85,1383.09,23230.08,1380.47,23232.4,1391.72,23243.55,1399.27,23252.22,1393.26,23258.11,1391.72,23256.87,1365.82,23281.02,1371.83,23288.3,1398.04,23263.99,1396.96,23263.06,1404.05,23256.4,1407.44,23257.8,1413.3,23257.49,1426.86,23264.76,1431.64,23266.31,1439.2,23267.86,1439.39,23267.86,1439.4,23266.35,1442.4,23266.37,1442.39,23267.86,1455.84,23267.86,1476.85,23268.57,1476.85,23267.13,1479.85,23267.13,1479.85,23268.68,1487.75,23268.94,1490.06,23270.18,1495.61,23275.14,1498.54,23278.39,1500.24,23281.02,1500.85,23283.65,1502.24,23299.14,1504.09,23308.74,1501.6,23310.0,1534.78,23310.0,1534.92,23309.82,1535.1,23310.0,1539.0,23310.0,1539.0,23140.0,1360.57,23140.0,1380.0,23170.62]],[[17325.38,14878.04,17318.91,14851.62,17318.45,14840.5,17311.82,14825.36,17308.74,14815.47,17303.96,14806.36,17302.73,14794.3,17297.64,14777.46,17297.95,14768.97,17303.5,14743.01,17303.34,14737.14,17297.64,14720.76,17296.41,14711.03,17293.48,14679.82,17290.39,14660.05,17290.39,14639.19,17293.48,14636.26,17297.79,14634.71,17300.88,14633.94,17302.11,14629.77,17302.26,14622.35,17299.95,14618.34,17297.33,14611.69,17292.55,14603.04,17352.67,14566.89,17388.59,14545.11,17387.97,14540.32,17385.96,14539.24,17269.28,14541.56,17268.97,14525.8,17231.47,14526.49,17231.53,14528.0,17228.54,14528.13,17228.47,14526.54,17226.89,14526.57,17228.27,14598.41,17212.7,14599.33,17213.01,14608.6,17209.93,14609.07,17207.46,14613.55,17207.15,14620.96,17208.54,14629.46,17208.7,14635.64,17188.81,14652.48,17183.57,14655.26,17179.25,14651.71,17176.94,14651.24,17174.94,14651.4,17172.16,14653.25,17168.62,14646.76,17127.62,14671.48,17111.43,14645.84,17106.27,14636.04,17105.09,14636.78,17103.51,14634.23,17104.84,14633.4,17089.2,14605.59,17088.02,14606.35,17086.39,14603.83,17087.67,14603.01,17071.51,14577.09,17064.88,14576.16,17058.87,14573.84,17056.09,14571.99,17051.93,14567.05,17050.93,14564.44,17049.67,14562.96,17041.29,14562.1,17040.57,14560.19,17040.06,14560.09,17037.62,14552.47,17034.05,14543.1,17034.53,14542.82,17033.59,14539.86,17041.29,14536.77,17043.65,14538.19,17044.99,14537.69,17047.3,14539.86,17047.88,14540.73,17048.23,14540.94,17048.83,14542.18,17052.08,14547.12,17058.25,14559.79,17060.41,14565.35,17063.28,14566.68,17069.19,14566.89,17075.0,14561.8,17075.0,14563.75,17078.13,14561.79,17078.6,14557.62,17076.44,14552.06,17074.9,14546.96,17075.21,14541.4,17075.7,14540.83,17075.51,14539.86,17076.89,14539.45,17077.21,14539.08,17107.27,14530.51,17122.22,14526.11,17122.81,14526.9,17122.99,14526.88,17143.08,14554.0,17142.87,14554.0,17171.24,14592.69,17175.09,14595.32,17180.95,14596.71,17185.88,14596.09,17188.19,14595.16,17189.27,14591.92,17187.73,14588.37,17184.96,14586.2,17178.17,14582.8,17173.55,14578.79,17167.85,14569.52,17162.3,14563.49,17155.52,14551.91,17131.39,14517.56,17126.73,14514.81,17123.36,14514.28,17117.41,14514.91,17081.37,14525.03,17077.46,14525.58,17075.51,14526.11,17063.34,14527.81,17062.48,14527.71,17059.64,14528.12,17052.55,14527.34,17039.91,14527.81,17037.9,14528.42,17019.25,14542.48,17026.65,14550.52,17029.12,14555.0,17032.66,14571.37,17032.04,14598.87,17038.98,14625.13,17045.3,14638.42,17059.33,14654.02,17075.0,14672.11,17075.0,14677.1,17035.59,14705.31,17049.0,14739.92,17085.07,14726.94,17093.39,14751.35,17069.35,14761.24,17069.19,14761.4,17079.52,14841.12,17147.35,14825.67,17134.71,14798.63,17191.74,14781.33,17205.0,14842.51,17254.94,14840.19,17253.09,14906.16,17337.25,14905.08,17335.32,14900.7,17330.93,14896.43]],[[9269.07,2381.05,9261.05,2382.75,9268.3,2409.7,9227.91,2408.93,9204.79,2402.77,9203.25,2410.47,9223.9,2416.47,9219.12,2438.0,9279.0,2438.0,9279.0,2428.18]],[[9200.0,2438.0,9212.8,2438.0,9200.0,2430.11]],[[4197.19,-200.8,4201.5,-202.18,4203.66,-198.95,4206.28,-197.56,4214.91,-217.72,4217.53,-228.81,4218.61,-238.5,4221.7,-255.12,4225.7,-269.28,4220.92,-266.51,4217.07,-263.12,4212.75,-258.2,4210.29,-252.97,4194.26,-237.88,4190.56,-225.57,4186.7,-214.95,4182.23,-206.18,4178.38,-201.1,4149.4,-211.72,4140.15,-252.66,4188.09,-261.89,4201.35,-273.13,4203.48,-276.0,4177.85,-276.0,4135.0,-265.25,4135.0,-192.0,4190.19,-192.0,4194.87,-197.72]],[[331.96,-1180.52,337.66,-1182.83,348.25,-1185.79,347.38,-1189.14,348.92,-1189.6,349.87,-1186.24,377.74,-1193.91,433.7,-1210.06,436.47,-1207.76,438.94,-1206.06,441.71,-1205.91,443.56,-1207.6,445.1,-1209.6,446.03,-1212.37,422.6,-1332.84,413.5,-1377.92,410.88,-1380.53,408.11,-1381.3,404.87,-1379.46,402.87,-1377.3,402.25,-1374.22,403.02,-1371.45,405.64,-1368.07,428.92,-1248.22,433.85,-1225.45,431.44,-1224.75,431.85,-1223.45,430.31,-1223.14,430.0,-1224.34,372.66,-1207.76,371.73,-1212.06,364.18,-1210.06,361.71,-1218.22,359.55,-1221.76,357.09,-1224.06,340.08,-1233.57,338.28,-1230.68,336.89,-1231.6,338.69,-1234.34,328.88,-1239.76,325.64,-1243.14,323.48,-1247.45,311.75,-1285.72,308.07,-1284.68,307.45,-1286.84,311.11,-1287.86,296.1,-1339.1,292.04,-1337.92,291.27,-1340.84,295.25,-1341.99,283.4,-1382.38,294.35,-1388.53,292.5,-1394.69,364.33,-1414.99,364.18,-1415.76,376.66,-1419.15,386.37,-1421.3,403.95,-1423.92,418.9,-1424.53,421.98,-1423.61,426.45,-1425.15,428.15,-1427.61,428.46,-1430.22,427.69,-1432.53,426.14,-1433.92,419.98,-1434.38,384.83,-1429.45,365.41,-1425.3,335.04,-1417.15,275.54,-1400.07,254.0,-1393.61,254.0,-1170.0,324.18,-1170.0,328.57,-1176.83]]],[[[-11684.84,-3831.16,-11678.68,-3821.79,-11677.44,-3822.56,-11674.98,-3818.56,-11673.44,-3819.63,-11682.38,-3832.55,-11697.33,-3842.54,-11698.41,-3840.7,-11688.23,-3833.32]],[[292.04,-1337.92,344.29,-1353.15,348.92,-1337.61,351.85,-1338.38,341.52,-1373.76,338.59,-1372.84,343.52,-1356.07,315.16,-1347.92,315.16,-1347.76,291.27,-1340.84]],[[360.63,-1299.45,365.26,-1283.14,368.03,-1283.91,357.86,-1319.3,355.08,-1318.53,359.86,-1301.61,307.45,-1286.84,308.07,-1284.68]],[[428.92,-1228.53,430.31,-1223.14,431.85,-1223.45,430.15,-1228.83,431.08,-1229.14,406.88,-1347.45,404.1,-1346.84,427.99,-1228.37]],[[340.13,-1236.53,336.89,-1231.6,338.28,-1230.68,341.83,-1236.37,387.45,-1249.6,386.37,-1252.22,339.98,-1238.99]],[[364.95,-1187.45,350.61,-1183.6,348.92,-1189.6,347.38,-1189.14,349.07,-1182.68,341.36,-1180.52,341.98,-1178.37,365.72,-1184.68]],[[522.95,-981.43,544.68,-1042.05,542.52,-1043.28,520.79,-982.35]],[[8801.57,2179.31,8806.78,2191.3,8809.53,2190.11,8804.33,2178.12]],[[8706.77,2257.74,8711.71,2166.2,8708.72,2166.04,8703.78,2257.58]],[[8774.13,2306.81,8808.31,2291.25,8807.07,2288.52,8772.89,2304.08]],[[9051.26,2304.21,9051.41,2302.36,9050.64,2302.36,9050.95,2298.67,9050.03,2298.51,9049.72,2302.21,9049.1,2302.05,9048.95,2304.06]],[[-12850.0,18696.14,-12854.15,18699.61,-12852.23,18701.91,-12848.08,18698.44]],[[1476.85,23267.13,1476.85,23295.22,1479.85,23295.22,1479.85,23267.13]],[[1439.4,23266.35,1439.23,23306.67,1442.23,23306.68,1442.4,23266.37]],[[1540.3,23313.43,1513.84,23340.34,1515.98,23342.45,1542.44,23315.53]],[[9068.83,2314.53,9069.91,2308.67,9068.68,2308.52,9068.06,2312.22,9064.21,2311.45,9063.9,2313.6]],[[17129.29,14576.1,17126.76,14577.73,17125.88,14576.4,17123.38,14578.06,17124.24,14579.36,17121.6,14581.07,17120.6,14579.36,17118.01,14580.87,17119.08,14582.7,17116.51,14584.27,17115.44,14582.59,17112.9,14584.2,17114.03,14585.96,17110.68,14588.13,17109.44,14586.14,17106.9,14587.74,17108.16,14589.76,17105.17,14591.69,17104.11,14589.87,17101.52,14591.38,17102.65,14593.32,17099.67,14595.25,17098.13,14592.93,17095.63,14594.59,17097.15,14596.88,17094.2,14598.78,17092.83,14596.5,17090.26,14598.05,17091.68,14600.41,17086.39,14603.83,17088.02,14606.35,17094.29,14602.3,17098.16,14608.51,17100.7,14606.92,17096.81,14600.67,17102.15,14597.21,17106.02,14603.41,17108.56,14601.82,17104.67,14595.58,17109.76,14592.3,17113.73,14598.62,17116.27,14597.03,17112.28,14590.67,17117.29,14587.42,17121.25,14593.98,17123.82,14592.43,17119.82,14585.8,17123.19,14583.81,17123.11,14583.67,17124.34,14582.87,17128.19,14589.19,17130.75,14587.63,17126.91,14581.32,17130.92,14578.61]],[[17114.45,14618.94,17118.27,14625.07,17112.99,14628.33,17109.28,14622.45,17106.74,14624.05,17110.44,14629.93,17103.51,14634.23,17105.09,14636.78,17114.29,14631.07,17118.45,14638.16,17121.03,14636.64,17116.85,14629.49,17122.79,14625.8,17127.11,14632.91,17129.68,14631.35,17125.34,14624.22,17129.98,14621.48,17129.92,14621.38,17131.75,14620.24,17136.07,14627.2,17138.62,14625.62,17134.3,14618.66,17140.97,14614.52,17145.13,14621.47,17147.71,14619.93,17143.56,14613.0,17148.49,14609.86,17146.91,14607.31,17143.04,14609.71,17139.24,14603.3,17136.66,14604.84,17140.49,14611.29,17135.68,14614.27,17131.98,14608.09,17129.41,14609.63,17133.13,14615.85,17128.38,14618.8,17124.74,14612.73,17122.17,14614.27,17125.83,14620.38,17120.82,14623.49,17117.0,14617.35]],[[19244.51,2971.24,19085.91,3012.35,19086.67,3015.26,19245.26,2974.15]],[[17231.82,14513.28,17227.96,14513.28,17226.73,14514.21,17226.89,14518.07,17227.96,14519.46,17228.16,14519.46,17228.54,14528.13,17231.53,14528.0,17231.16,14519.32,17231.36,14519.31,17232.74,14518.54,17232.74,14514.52]],[[17376.41,14619.11,17372.86,14610.46,17364.85,14613.7,17368.24,14622.35]],[[17339.57,14633.17,17347.12,14630.23,17343.88,14621.74,17336.18,14624.67]]]];
   const bounds=[];
 
@@ -22469,7 +22669,8 @@ function buildRealQuays(root,T,roads) {
     return map;
   }
 
-  for(const [type,polygons] of surfaces.entries()) {
+  const shown=pick?pick(surfaces):surfaces;
+  for(const [type,polygons] of shown.entries()) {
     const y=type ? .085 : .022;
     const pos=[],uv=[],rgb=[],index=[];
     const tint=new T.Color(type?0xc7a176:0xb5b4aa),side=new T.Color(0x564f45);
@@ -22547,7 +22748,7 @@ function buildRealQuays(root,T,roads) {
     dummy.updateMatrix();
     posts.push([dummy.matrix.clone(),new T.Color(color)]);
   }
-  for(const [ring] of surfaces[0]){
+  for(const [ring] of shown[0]){
     for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
       const x=ring[j],z=ring[j+1],dx=ring[i]-x,dz=ring[i+1]-z;
       const len=Math.hypot(dx,dz);
@@ -22579,12 +22780,13 @@ function buildRealQuays(root,T,roads) {
 // The routes end at the mapped loading ramps. Local x follows the ferry out
 // to sea, local z points to starboard. The vessels and booths are models,
 // not live timetables. Quay surfaces and individual pontoons are separate.
-function detailHarbours(root,T,names) {
+// queue: only the check-in lanes, [x, z, heading, lanes, destination, from, to] (harbour.js).
+function detailHarbours(root,T,names,queue) {
   const views={}, barriers=[], cube=new T.BoxGeometry(), tube=new T.CylinderGeometry(.5,.5,1,12);
   const white=0xf8faf5, blue=0x125a99, navy=0x162e48, sea=0x009ca1, glass=0x264653;
   const yellow=0xf2bc36, orange=0xf57728, black=0x242b2c, red=0xc82c36, grey=0x73818b;
   const matte=new T.MeshLambertMaterial(), half=Math.PI/2;
-  function harbour(name, ox, oz, angle, large) {
+  function harbour(name, ox, oz, angle, large, queue) {
     const port=new T.Group(), batches=new Map(), dummy=new T.Object3D(), basis=new T.Matrix4();
     port.position.set(ox,0,oz);
     root.add(port);
@@ -22621,6 +22823,7 @@ function detailHarbours(root,T,names) {
       port.add(face);
     }
 
+    if(!queue){
     // The berth follows the seawall. Leave the painted embarkation lane
     // open up to the ramp, but don't let a car drive into a stationary ship.
     const length=large?114:45, beam=large?19.7:12, centre=length/2+4;
@@ -22706,14 +22909,15 @@ function detailHarbours(root,T,names) {
     for(const [i,color] of [blue,black,white].entries())
       box(color,1.13,wheelhouse+8.8-i*.44,0,2.15,.44,.05);
 
+    }
     // Check-in islands and queue lanes. Gate arms are raised for boarding.
-    function lanes(x,z,heading,count,destination) {
+    function lanes(x,z,heading,count,destination,from=-16,to=36) {
       frame(x,z,heading);
       const width=count*4;
-      box(0x64686a,10,.034,0,52,.034,width+1.6);
+      box(0x64686a,(from+to)/2,.034,0,to-from,.034,width+1.6);
       for(let i=0;i<=count;i++){
         const side=i*4-width/2;
-        box(white,11,.061,side,49,.015,.14);
+        box(white,(from+to)/2+1,.061,side,to-from-3,.015,.14);
         box(0xbabdb7,0,.17,side,7,.25,.78);
         pole(yellow,2,side,.29,1.2,.21);
         if(i===count)continue;
@@ -22733,7 +22937,8 @@ function detailHarbours(root,T,names) {
       box(blue,-3.3,5.9,0,.45,1.24,width+2.48);
       sign(destination,"#154f82",-3.55,5.92,0,7.3,1.19,-half);
     }
-    if(large){
+    if(queue)lanes(...queue);
+    else if(large){
       lanes(-155,145,.45,4,"ROHUKÜLA");
       view(name,-3,-63,2.15,45);
       view("Heltermaa piletikassa",-165,152,1.12,17);
@@ -22742,6 +22947,7 @@ function detailHarbours(root,T,names) {
       view(name,-21,35,1.10,34);
       view("Sõru piletikassa",35.7,-235,-3.02,16);
     }
+    if(!queue){
     frame(0,0,angle);
     for(const side of [-1,1]){
       const z=side*(large?7.2:5.25);
@@ -22753,6 +22959,7 @@ function detailHarbours(root,T,names) {
       box(0x155244,-7.36,1.99,z,.11,.44,.45);
     }
     sign(name.toUpperCase(),"#154f82",-7.21,4.95,large?7.2:5.25,5.9,1.07,-half);
+    }
     for(const [geometry,items] of batches){
       const mesh=new T.InstancedMesh(geometry,matte,items.length);
       items.forEach(([color,matrix],i)=>{
@@ -22763,8 +22970,11 @@ function detailHarbours(root,T,names) {
       port.add(mesh);
     }
   }
+  if(queue)harbour("",0,0,0,true,queue);
+  else{
   harbour("Heltermaa sadam",17297.33,14611.69,.526,true);
   harbour("Sõru sadam",-12945.76,34122.83,-1.79,false);
+  }
   function blocked(x,z,r=.38) {
     for(const b of barriers){
       const dx=x-b.x,dz=z-b.z;
@@ -22772,7 +22982,7 @@ function detailHarbours(root,T,names) {
     }
     return false;
   }
-  return {blocked,views};
+  return {blocked,views,barriers};
 }
 
 // Marina positions are mapped. The small craft are scenery, not a berth register.
@@ -24069,7 +24279,7 @@ function makeCrafts() {
   piers.push([fishingBank[0] + 4.4, fishingBank[1], 0, 3.6]);
   const [rx, rz, w] = runway;
   addCraft("plane", planeModel(), rx - w + 5.5, rz, pi / 2);
-  const harbours = [[landmarks.find((one) => one.icon === "⚓").at, 0x1f4e79, "MERIKE"], [places[7], 0xa8322a, "KATARIINA"], [places[6], 0x1f6b52, "LEIGER"]];
+  const harbours = [[landmarks.find((one) => one.icon === "⚓").at, 0x1f4e79, "MERIKE"], [harbourSpot?.mooring ?? places[7], 0xa8322a, "KATARIINA"], [places[6], 0x1f6b52, "LEIGER"]];
   for (const [at, tone, name] of harbours) {
     const spot = mooring(...at);
     if (spot) addCraft("boat", boatModel(tone, name), ...spot, Math.atan2(spot[0] - at[0], at[1] - spot[1]) + pi / 2);
@@ -29202,7 +29412,7 @@ function setupTraffic() {
     ferries.push({ obj, x, z, dx, dz, phase: 0 });
   }
   // In open water: the bay south of Heltermaa and off the shore of Sõru.
-  ferry(places[7][0] + 30, places[7][1] + 170, 2, 30);
+  ferry(places[7][0] + 30, places[7][1] + 420, 2, 30);
   ferry(places[6][0] + 35, places[6][1] + 140, 41, -2);
 
   let time = 0;

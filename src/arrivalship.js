@@ -54,8 +54,8 @@ function makeArrivalShip() {
     stand: [4.95, -31.7],
     length: 65.6,
     width: 11.4,
-    // 0: raised for the crossing, 1: the tip about 1 m above the water, at quay level.
-    setRamp: (t) => { ramp.rotation.x = -0.27 * Math.max(0, Math.min(1, t)); },
+    // 0: raised for the crossing, 1: the tip on the concrete of the harbour quay.
+    setRamp: (t) => { ramp.rotation.x = -0.312 * Math.max(0, Math.min(1, t)); },
   });
   return ship;
 }

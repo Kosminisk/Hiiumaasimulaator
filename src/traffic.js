@@ -274,7 +274,7 @@ function setupTraffic() {
     ferries.push({ obj, x, z, dx, dz, phase: 0 });
   }
   // In open water: the bay south of Heltermaa and off the shore of Sõru.
-  ferry(places[7][0] + 30, places[7][1] + 170, 2, 30);
+  ferry(places[7][0] + 30, places[7][1] + 420, 2, 30);
   ferry(places[6][0] + 35, places[6][1] + 140, 41, -2);
 
   let time = 0;
