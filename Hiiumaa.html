@@ -13269,6 +13269,24 @@ function withoutBadges(kind, geo) {
   if (keep.length < idx.length) geo.setIndex(keep);
   return geo;
 }
+// Triangles a download gave the wrong material: [from, to, x, y, z, half width, half height].
+const miscoloured = {
+  e46: [["trim", "paint", 0.06, 0.775, -2.07, 0.1, 0.03]], // a black chip on the bonnet
+  sedan: [["paint", "trim", 0, 0.63, -1.93, 0.52, 0.14]], // the grille panel was half body colour
+};
+function recolour(kind, parts) {
+  for (const [from, to, x, y, z, w, h] of miscoloured[kind] || []) {
+    const geo = parts[from], pos = geo.attributes.position, idx = geo.index.array, keep = [], move = [];
+    const inside = (i) => Math.abs(pos.getX(i) - x) <= w && Math.abs(pos.getY(i) - y) <= h && Math.abs(pos.getZ(i) - z) <= 0.06;
+    for (let t = 0; t < idx.length; t += 3)
+      (inside(idx[t]) && inside(idx[t + 1]) && inside(idx[t + 2]) ? move : keep).push(idx[t], idx[t + 1], idx[t + 2]);
+    geo.setIndex(keep);
+    // The name before the dot picks the material; the corners stay shared.
+    const fixed = geo.clone();
+    fixed.setIndex(move);
+    parts[`${to}.fix`] = fixed;
+  }
+}
 function modelledBody(shell, kind, paint) {
   // A body from Blender (tools/make_cars.py). Cars of one kind share their geometry.
   if (!bodyShapes.has(kind)) {
@@ -13280,6 +13298,7 @@ function modelledBody(shell, kind, paint) {
       geo.setIndex(new T.BufferAttribute(new Uint16Array(raw, verts * 9 + (verts % 2), count), 1));
       parts[name] = /^(paint|glass)/.test(name) ? geo : withoutBadges(kind, geo);
     }
+    recolour(kind, parts);
     bodyShapes.set(kind, parts);
   }
   detailMaterials();
@@ -13348,6 +13367,8 @@ function carBadges(shell, kind, { L, plates }) {
     badge.userData.badge = true;
     break;
   }
+  // Chrome bars across the flat grille of the old saloon.
+  if (kind === "sedan") for (const y of [0.55, 0.59, 0.67, 0.71]) model(shell, cube, carParts.chrome, 0, y, -1.945, 0.98, 0.012, 0.012);
 }
 // ---- Dents ----
 let struck = null; // Direction of the last crash in the car's own frame: [right, forward].
